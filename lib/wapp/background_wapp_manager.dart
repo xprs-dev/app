@@ -350,20 +350,10 @@ class _WappBackgroundService extends BackgroundService {
     wappDataStorageFor(prefs, name),
   );
 
-  /// Activity feed archive (shared with the foreground page), so posts received
-  /// while running headless show up when the user later opens the Activity tab.
-  late final ActivityArchive _activityArchive = ActivityArchive.forStorage(
-    wappDataStorageFor(prefs, name),
-  );
-
-  /// Social's feed archive, the SAME file the page reads. There used to be a
-  /// second one for the Following tab, and a followed person's post went into
-  /// it INSTEAD of this one — so a post received while the app was in the
-  /// background was missing from Mesh, and its thread came back empty.
-  late final ActivityArchive _socialArchive = ActivityArchive.forStorage(
-    wappDataStorageFor(prefs, name),
-    fileName: 'social_all.zx',
-  );
+  /// The feed archive, the SAME one the page reads (ActivityArchive.feedOf),
+  /// so posts and reactions received while running headless show up when the
+  /// feed is opened. Opened in [onStart], before the first frame.
+  ActivityArchive? _feedArchive;
 
   // Conversation history shared with the foreground page through the SAME
   // `conversations.zx`. Without this, a 1:1 received while running
@@ -459,6 +449,7 @@ class _WappBackgroundService extends BackgroundService {
   @override
   Future<void> onStart() async {
     await _loadConversations(); // before the first frame can arrive
+    _feedArchive = await ActivityArchive.feedOf(wappDataStorageFor(prefs, name));
     // Drain when the wapp WRITES, not only when we poke it.
     //
     // The event broker calls `engine.handleEvent()` directly, so a wapp woken
@@ -575,9 +566,7 @@ class _WappBackgroundService extends BackgroundService {
           // filter over it, and a row filed anywhere else is a row the feed
           // and the thread view cannot see. (It also opened a fresh store
           // handle per message.)
-          if (msg is Map) {
-            (name == 'social' ? _socialArchive : _activityArchive).add(msg);
-          }
+          if (msg is Map) _feedArchive?.add(msg);
         }
         // Auto-fetch shared media even with no UI: an incoming message carrying
         // a file: token + ih:/pa: hints joins the swarm so the bytes land in the
@@ -650,7 +639,7 @@ class _WappBackgroundService extends BackgroundService {
         final mid = (data['mid'] ?? '').toString();
         final from = (data['from'] ?? '').toString();
         if (mid.isNotEmpty && from.isNotEmpty) {
-          _activityArchive.setReaction(
+          _feedArchive?.setReaction(
             mid,
             from,
             data['like'] == true,

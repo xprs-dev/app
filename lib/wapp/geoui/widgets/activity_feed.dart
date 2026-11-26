@@ -159,7 +159,6 @@ class ActivityFeed extends StatefulWidget {
   /// Null/unknown → 'all'. Changes are reported via [onFilterChanged].
   final String? initialFilter;
   final ValueChanged<String>? onFilterChanged;
-  final bool curatedAll;
 
   /// Read-only mode (search results): no composer, no All/Following bar, no
   /// "new posts" pill — just the tappable post/result cards, shown as-is.
@@ -210,7 +209,6 @@ class ActivityFeed extends StatefulWidget {
     this.onLoadOlder,
     this.initialFilter,
     this.onFilterChanged,
-    this.curatedAll = false,
     this.readOnly = false,
     this.hint = "What's happening?",
     this.maxBytes,
@@ -222,7 +220,7 @@ class ActivityFeed extends StatefulWidget {
 
 /// Activity feed view filter: everything, only people we follow, or the posts
 /// we've bookmarked.
-enum _ActivityFilter { all, following, favorites, nomadnet }
+enum _ActivityFilter { all, following, favorites }
 
 class _ActivityFeedState extends State<ActivityFeed> {
   final _input = TextEditingController();
@@ -290,13 +288,11 @@ class _ActivityFeedState extends State<ActivityFeed> {
   static _ActivityFilter _filterFromString(String? s) => switch (s) {
     'following' => _ActivityFilter.following,
     'favorites' => _ActivityFilter.favorites,
-    'nomadnet' => _ActivityFilter.nomadnet,
     _ => _ActivityFilter.all,
   };
   static String _filterToString(_ActivityFilter f) => switch (f) {
     _ActivityFilter.following => 'following',
     _ActivityFilter.favorites => 'favorites',
-    _ActivityFilter.nomadnet => 'nomadnet',
     _ActivityFilter.all => 'all',
   };
 
@@ -462,14 +458,6 @@ class _ActivityFeedState extends State<ActivityFeed> {
         // and then vanished at this line: a full database behind an empty
         // screen. Curating by engagement is meaningless anyway, because a
         // t:status carries no like and no reply to curate by (section 27).
-        posts = src.reversed
-            .where((p) => _isStreamPost(p) && _isRoot(p))
-            .toList();
-        break;
-      case _ActivityFilter.nomadnet:
-        // Publications fetched over Reticulum: root posts, newest-first, from
-        // anyone. NO curation — the host already verified signatures; just show
-        // what the mesh returned.
         posts = src.reversed
             .where((p) => _isStreamPost(p) && _isRoot(p))
             .toList();
@@ -761,8 +749,6 @@ class _ActivityFeedState extends State<ActivityFeed> {
       _ActivityFilter.following =>
         'Nothing from people you follow yet.\nFollow callsigns to see their posts here.',
       _ActivityFilter.all =>
-        'Nothing heard yet.\nStatuses from stations in range appear here.',
-      _ActivityFilter.nomadnet =>
         'Nothing heard yet.\nStatuses from stations in range appear here.',
     };
     return Center(

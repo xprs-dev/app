@@ -1,6 +1,6 @@
 {
   "id":              "tools.xprs.app-creator",
-  "version":         "0.3.7",
+  "version":         "0.3.8",
   "kind":            "system",
   "title":           "App Creator",
   "description":     "Write, compile and install C wapps without leaving xprs.",
@@ -8,6 +8,8 @@
   "icon":            "media/icons/app-creator.svg",
   "tags":            ["system", "tools", "dev"],
   "entry_ui":        "screens/home.ui.json",
+  "layout":          "editor",
+  "launcher":        false,
   "tick_interval_ms": 500,
   "permissions":     ["tests.invoke"],
   "provides": {

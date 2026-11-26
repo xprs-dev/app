@@ -144,14 +144,17 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
     final seen = <String>{};
 
     final installed = installedAppsStorage();
+    // The wapp editor lives at its own location (editor_install.dart); an old
+    // profile may also hold a copy among its wapps, from before it moved.
+    // Its id is how that copy is known, whatever the folder is called.
+    try {
+      _editorId = (await editorWappStorage().readJson('manifest.json'))?['id']
+          as String?;
+    } catch (_) {}
     if (await installed.directoryExists('')) {
       final entries = await installed.listDirectory('');
       for (final entry in entries) {
         if (!entry.isDirectory) continue;
-        // The wapp editor is never a grid tile — it's the built-in editor
-        // reached via each wapp's Edit action. Skip it here too so legacy
-        // profiles that seeded it into wapps/ don't surface it.
-        if (entry.name == 'app-creator') continue;
         // Temporarily hidden wapps (unfinished) — kept out of the grid even on
         // profiles that already have them installed.
         // Hidden from the grid, not from the host: what it provides (the
@@ -194,6 +197,9 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
     if (mounted) setState(() => _wapps = wapps);
   }
 
+  /// The installed wapp editor's id, read at each scan.
+  String? _editorId;
+
   Future<void> _scanManifest(
     ProfileStorage pkg,
     List<WappManifest> wapps,
@@ -235,6 +241,9 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
       // they register as providers in the FunctionalityRegistry and
       // count as installed when the resolver checks requires.libraries.
       const validKinds = {'app', 'system', 'addon', 'library'};
+      // `"launcher": false` (the wapp editor, reached through each wapp's Edit
+      // action) is never a tile, nor is the editor's old copy in wapps/.
+      if (!manifest.onLauncher || manifest.id == _editorId) return;
       if (validKinds.contains(manifest.kind) && seen.add(manifest.id)) {
         wapps.add(manifest);
       }
@@ -269,10 +278,11 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
     // being badged and stops being pulled into the dock.
     await NewWappTracker.instance.markSeen(wappId);
     await LaunchCountStore.instance.increment(wappId);
-    // Opening the feed IS looking at it: the status bar's "N new posts" counts
+    // Opening the feed (whichever wapp provides the `social` intent) IS
+    // looking at it: the status bar's "N new posts" counts
     // what followed accounts posted since this moment, so it drops to nothing
     // once you have read them — which is what makes the number worth a glance.
-    if (wappId == 'social') {
+    if (manifest.providedIntents.contains('social')) {
       PreferencesService.instanceSync?.socialLastSeenMs =
           DateTime.now().millisecondsSinceEpoch;
     }

@@ -154,6 +154,19 @@ bool wappOwnsConversations(String? manifestJson) {
   }
 }
 
+/// `"layout": "editor"` in `manifest.json`: the wapp is a wapp editor and the
+/// host draws its editor around it (Projects, then Code / UI / Translations /
+/// Settings, and opening straight onto one wapp from its Edit action).
+bool wappUsesEditorLayout(String? manifestJson) {
+  if (manifestJson == null || manifestJson.isEmpty) return false;
+  try {
+    final m = jsonDecode(manifestJson);
+    return m is Map && m['layout'] == 'editor';
+  } catch (_) {
+    return false;
+  }
+}
+
 Set<String> declaredPermissions(String? manifestJson) {
   if (manifestJson == null || manifestJson.isEmpty) return const {};
   try {

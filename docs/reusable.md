@@ -464,6 +464,32 @@ settings field does the same with a `Timer` cancelled and restarted in
 `onChanged`, flushed in `dispose`; an invalid value is pointed out and not
 stored.
 
+### What a wapp declares instead of the host naming it
+
+**Files:** `lib/wapp/wapp_page.dart`, `lib/wapp/hal_permissions.dart`
+(`wappUsesEditorLayout`), `lib/launcher/wapp_manifest.dart` (`onLauncher`),
+`../core/.../preferences_service.dart` (`wappKvDefaults`),
+`../core/.../activity_archive.dart` (`ActivityArchive.feedOf`)
+
+The host never branches on a wapp's name (arch guard
+`no-wapp-special-case-in-host`); a wapp asks for the behaviour:
+
+| Where | Declaration | Effect |
+|---|---|---|
+| feed field (`$type:"chat"`, name `activity`) | `"reactions": "wapp"` | a like is sent to the wapp (`activity_like`), not as the host's NOSTR reaction |
+| | `"edit": true` | edit, withdraw and version history on own posts (XPRS.md 7.8) |
+| | `"votes": false`, `"repost": false` | no vote or repost buttons (a wire without those packets) |
+| people field | `"profiles": true` | names and pictures filled from known profiles; a tap opens the person's profile; rows default to a `<field>_unfollow` action |
+| screen | `"tail": false` | the screen keeps its place instead of following new output |
+| manifest | `"layout": "editor"` | the host draws its wapp-editor scaffold (App Creator) |
+| manifest | `"launcher": false` | never a home-grid tile |
+| manifest | `provides.intents: ["social"]` | opening it resets the status bar's "new posts" count |
+| preferences | `wapp.kvDefaults` `{"<wapp>": {"<key>": "<value>"}}` | a deployment seeds the wapp's KV on first run |
+
+Every wapp's feed opens through `ActivityArchive.feedOf` (page and headless
+engine alike), every feed pages older posts and remembers its tab, and a
+system wapp (`"kind": "system"`) is never removed at another wapp's request.
+
 ### Periodic work without a poll — the update scheduler
 
 **Files:** `lib/services/update_models.dart` (`updateCheckDue`,

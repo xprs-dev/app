@@ -14,7 +14,8 @@
 # back it up, never commit it; the returned folderId is the npub to share):
 #   curl -s -XPOST $API/api/rns/folder/adddisk -d '{"path":"/srv/aurora-wapps"}'
 # Share that npub; users paste it into Settings -> Sharing folders -> Wapp store
-# folder (or it can be set as PreferencesService.wappStoreSource).
+# folder (or a deployment seeds it: PreferencesService.wappKvDefaults,
+# {"install": {"source": "<npub>"}} under wapp.kvDefaults).
 #
 # Usage:
 #   publish_wapp_folder.sh <wapp-dir>

@@ -46,10 +46,8 @@ import 'geoui/widgets/stats_grid_field.dart';
 import 'geoui/widgets/chat_palette.dart';
 import 'geoui/widgets/chat_view_field.dart';
 import 'geoui/widgets/slippy_map.dart';
-import '../services/social/nostr_all_poller.dart';
 import '../services/media/media_fetch.dart';
 import '../services/media/media_preview.dart' show kPreviewSourceMax;
-import '../services/social/nomadnet_poller.dart';
 import 'geoui/widgets/activity_feed.dart';
 import 'geoui/widgets/edit_history_list.dart';
 import 'geoui/widgets/message_info_page.dart';
@@ -279,7 +277,9 @@ class _WappPageState extends State<WappPage>
   /// where the initial view is just the Projects panel (no tabs) and
   /// the Code / UI / Settings tabs are only revealed after the user
   /// picks or creates a project.
-  bool get _isAppCreator => _wappName == 'app-creator';
+  /// The wapp declares `"layout": "editor"` in its manifest (the App
+  /// Creator): the host draws its editor scaffold around it.
+  bool _isAppCreator = false;
 
   /// Editor-mode flag for App Creator. False = show Projects panel
   /// only; true = show Code/UI/Settings tabs with a back arrow.
@@ -471,7 +471,7 @@ class _WappPageState extends State<WappPage>
   /// The selected Social timeline. Kept by the host as well as the widget so
   /// archive queries never build one mixed list and hope a display filter can
   /// reconstruct database provenance afterwards.
-  String _socialFeedFilter = 'all';
+  String _feedFilter = 'all';
 
   /// Callsigns to hide from the Activity feed (blocked + muted), pushed by the
   /// wapp via ui.activity.filter. Uppercased.
@@ -482,21 +482,6 @@ class _WappPageState extends State<WappPage>
   /// Bumped whenever the Activity archive changes, so an open (pushed) thread
   /// page rebuilds with newly-arrived replies/likes.
   final ValueNotifier<int> _activityRev = ValueNotifier<int>(0);
-
-  /// The Social "All" firehose: a ONE-SHOT poll-and-close poller on the MAIN
-  /// isolate. The engine isolate freezes whenever it reopens a WebSocket, so the
-  /// feed died every time the public relays cut its persistent sockets. Modern
-  /// NOSTR clients (and off-grid reality) demand the opposite: open a socket only
-  /// as briefly as needed, pull what is new, disconnect. This poller does exactly
-  /// that and writes survivors into [_activityArchive]. See NostrAllPoller.
-  NostrAllPoller? _allPoller;
-
-  /// The Social "Nomadnet" feed: NOSTR publications fetched over RETICULUM
-  /// (archivers + peers across the hubs) + this device's local store, into its
-  /// OWN separate archive (social_nomadnet2.zx). Runs only while the Nomadnet
-  /// tab is viewed (started/stopped in onFilterChanged) to save battery.
-  ActivityArchive? _nomadnetArchive;
-  NomadnetPoller? _nomadPoller;
 
   /// Newest engagement time (ms) per curated post id, from the poller. A post
   /// whose latest like/reply is well after it was posted is shown "(updated)".
@@ -549,10 +534,11 @@ class _WappPageState extends State<WappPage>
   /// open/send/close path that actually reaches relays.
   void _likePost(String mid, bool like) {
     if (mid.isEmpty) return;
-    // Social is XPRS: the wapp airs a t:reaction (6.5) naming the post's
-    // section-5 id, and the vote lands in the core activity archive under our
-    // callsign. The heard copy returning through the spool is idempotent.
-    if (_wappName == 'social') {
+    // A feed that declares `"reactions": "wapp"` reacts through its wapp (a
+    // Status wapp airs a t:reaction, 6.5, naming the post's section-5 id);
+    // the vote lands in the archive under our callsign at once, and the heard
+    // copy returning through the spool is idempotent.
+    if (_feedReactsInWapp) {
       final self = (ProfileService.instance.activeProfile?.wireCallsign ?? '')
           .toUpperCase();
       if (self.isNotEmpty) {
@@ -568,18 +554,12 @@ class _WappPageState extends State<WappPage>
     final self = RnsService.instance.nostrSelfHex()?.toLowerCase();
     if (self != null) {
       _activityArchive?.setReaction(mid, self, like, true);
-      _nomadnetArchive?.setReaction(mid, self, like, true);
     }
     _activityRev.value++;
     setState(() {});
     if (like) {
-      // Look the author up in whichever archive holds the post (Nomadnet posts
-      // are only in the Nomadnet archive).
       final author =
-          (_activityArchive?.byMid(mid)?['author'] ??
-                  _nomadnetArchive?.byMid(mid)?['author'] ??
-                  '')
-              .toString();
+          (_activityArchive?.byMid(mid)?['author'] ?? '').toString();
       // The core chooses the lanes (RnsService.react).
       unawaited(RnsService.instance.react(mid, author));
     }
@@ -1095,14 +1075,12 @@ class _WappPageState extends State<WappPage>
     // async _loadWapp to read it, build 1 would pass the default 'all', the
     // widget's mount-time onFilterChanged would write 'all' back to prefs, and
     // the saved tab would be clobbered on every open.
-    if (_wappName == 'social') {
-      _socialFeedFilter =
-          PreferencesService.instanceSync?.getWappUiPref(
-            _wappName,
-            'feedFilter',
-          ) ??
-          _socialFeedFilter;
-    }
+    _feedFilter =
+        PreferencesService.instanceSync?.getWappUiPref(
+          _wappName,
+          'feedFilter',
+        ) ??
+        _feedFilter;
     // Deep-linked post (launcher hero tap): open its thread on the FIRST frame
     // with the row the caller already holds — before the engine even boots, so
     // the feed never flashes underneath. Replies fill in as the wapp's
@@ -1251,6 +1229,9 @@ class _WappPageState extends State<WappPage>
   }
 
   Future<void> _loadWapp() async {
+    // What the manifest asks of the host's layout, before anything is drawn.
+    _isAppCreator =
+        wappUsesEditorLayout(await _pkg.readString('manifest.json'));
     // Load the wapp's translation tables first so the screens we're
     // about to parse can resolve their `@key` references right away.
     // On first run this reads `lang/<locale>.json` from the wapp
@@ -1354,60 +1335,15 @@ class _WappPageState extends State<WappPage>
     await wappData.createDirectory('');
     _wappData = wappData;
     _geoArchive = GeoChatArchive.forStorage(wappData);
-    _activityArchive = ActivityArchive.forStorage(wappData);
+    // The feed's archive, the same one the headless engine writes
+    // (ActivityArchive.feedOf).
+    _activityArchive = await ActivityArchive.feedOf(wappData);
     _feedBackfill ??= FeedBackfill(
       archive: () => _activityArchive,
       groupTopics: _openGroupTopics,
       onGroupNotes: _mergeGroupNotes,
       onChanged: _onActivityBackfilled,
     )..start();
-    if (_wappName == 'social') {
-      final legacyArchive = _activityArchive!;
-      _activityArchive = ActivityArchive.forStorage(
-        wappData,
-        fileName: 'social_all.zx',
-      );
-      _socialFeedFilter =
-          PreferencesService.instanceSync?.getWappUiPref(
-            _wappName,
-            'feedFilter',
-          ) ??
-          'all';
-      legacyArchive.copyRoutedTo(
-        all: _activityArchive!,
-        following: _activityArchive!,
-        followedPubkeys: RnsService.instance.nostrFollowPubkeys(),
-      );
-      // The feed is XPRS statuses now. Old NOSTR rows (firehose/discovery)
-      // are dropped wholesale rather than migrated: they came from a lane
-      // this wapp no longer has.
-      _activityArchive!.retainSources({'xprs', 'following'});
-      // The internet firehose is gone: the feed is XPRS statuses now.
-
-      // Nomadnet: its OWN separate archive + a poller that runs ONLY while the
-      // Nomadnet tab is viewed (started/stopped in onFilterChanged) — battery.
-      // v2 filename (social_nomadnet2.zx): the first archive was written by
-      // earlier builds that leaked internet posts in, and was abandoned
-      // wholesale rather than migrated. This DB is now fed ONLY by tag-filtered (reticulum-native)
-      // polls, so it is safe to KEEP across sessions — we show its cached posts
-      // instantly on open, then lazily refresh. (No clear-on-open: an empty tab
-      // on every open is the bug the user hit.)
-      _nomadnetArchive = ActivityArchive.forStorage(
-        wappData,
-        fileName: 'social_nomadnet2.zx',
-      );
-      // The NOSTR-over-Reticulum poller is gone with it.
-      // No self-note echo: our own status comes back through the spool.
-      // Live push trigger: a peer archiver fanned a z=rns event (post or
-      // reaction) into our store — surface it on the open Nomadnet feed at once,
-      // no poll, no socket. Fires regardless of the current tab (cached for the
-      // next visit); refreshes live when Nomadnet is on screen.
-      RnsService.instance.onNomadnetInbound = (json) {
-        final poller = _nomadPoller;
-        if (poller == null || _nomadnetArchive == null) return;
-        poller.ingestPushed(json);
-      };
-    }
     // NOSTR web of trust: never firehose-evict posts from people the user
     // follows or who follow them. Harmless for other wapps (their callsign
     // authors never intersect the hex-pubkey trust set).
@@ -1437,19 +1373,13 @@ class _WappPageState extends State<WappPage>
     await _suspendDone;
     await _loadConversations();
 
-    // Seed the install wapp's `source` KV on first run (when the user has
-    // not set one on its Repositories screen). A host-configured default
-    // (PreferencesService.wappStoreSource) lets a deployment point the store
-    // elsewhere without rebuilding the wasm; otherwise the wasm's own
-    // DEFAULT_SOURCE applies, which is the canonical catalog at
-    // https://xprs.dev/apps (WappCatalogService.defaultSource). A source
-    // checkout is not probed any more: the catalog on xprs.dev is the one
-    // starting point on every machine.
-    if (_wappName == 'install' && !_engine.hasKvKey('source')) {
-      final hostDefault = PreferencesService.instanceSync?.wappStoreSource;
-      if (hostDefault != null && hostDefault.isNotEmpty) {
-        _engine.kvSet('source', hostDefault);
-      }
+    // Settings a deployment seeds into this wapp's store on first run
+    // (PreferencesService.wappKvDefaults): a store pointed at another catalog
+    // without rebuilding its wasm. What the wapp already holds stays.
+    final seeds =
+        PreferencesService.instanceSync?.wappKvDefaults(_wappName) ?? const {};
+    for (final e in seeds.entries) {
+      if (!_engine.hasKvKey(e.key)) _engine.kvSet(e.key, e.value);
     }
 
     // Paint the tab bar + fields NOW — the archive/conversation caches are
@@ -2716,13 +2646,6 @@ class _WappPageState extends State<WappPage>
                 parent: parent,
                 withThumbnail: true,
               );
-              // If the author is looking at Nomadnet, surface their own post
-              // right away: it is now in the local relay store carrying the
-              // reticulum-native marker, so a poll picks it up from the local
-              // leg without waiting for the 90s timer.
-              if (_wappName == 'social' && _socialFeedFilter == 'nomadnet') {
-                await _nomadPoller?.pollOnce();
-              }
             }());
           }
         } else if (type == 'ui.snack') {
@@ -2935,12 +2858,11 @@ class _WappPageState extends State<WappPage>
       _syncAppBadge();
       setState(() {});
       // Terminal-style wapps tail their log — auto-scroll to the
-      // newest line. The Wapp Store (install wapp) reuses the same
-      // controller but wants the user to land at the TOP with the
-      // featured banner + first cards visible, so we skip the jump
-      // there. Any wapp that doesn't want auto-tail can be added
-      // to this exclusion list.
-      if (_wappName != 'install') {
+      // newest line. A screen that declares `"tail": false` (a store that
+      // opens on its featured banner) keeps its place at the top.
+      final tab = _tabController?.index ?? 0;
+      final onScreen = tab < _tabScreens.length ? _tabScreens[tab] : null;
+      if (onScreen?.getBool('tail') != false) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_scrollController.hasClients) {
             _scrollController.jumpTo(
@@ -3360,7 +3282,11 @@ class _WappPageState extends State<WappPage>
 
   Future<void> _handleWappRemove(Map<String, dynamic> data) async {
     final name = _wappSlug(data['name'] as String? ?? '');
-    if (name.isEmpty || name == 'install' || name == _wappName) return;
+    if (name.isEmpty || name == _wappName) return;
+    // A wapp asking to remove another never removes a system one (the store,
+    // the file manager): those are part of the host, whoever asks.
+    final target = await _installed.readJson('$name/manifest.json');
+    if (target?['kind'] == 'system') return;
     final result = await WappInstallerService.instance.uninstall(name);
     if (!result.ok) {
       _outputLines.add(_OutputLine(result.error ?? 'Uninstall failed', 'err'));
@@ -5175,16 +5101,6 @@ class _WappPageState extends State<WappPage>
     _feedBackfill?.dispose();
     _feedBackfill = null;
     // Stop the one-shot firehose poller: no more polls once nobody is looking.
-    _allPoller?.dispose();
-    _allPoller = null;
-    _nomadPoller?.dispose();
-    _nomadPoller = null;
-    // Drop the own-post echo + push trigger so a disposed page's archive/setState
-    // isn't touched.
-    if (_wappName == 'social') {
-      RnsService.instance.onSelfNotePublished = null;
-      RnsService.instance.onNomadnetInbound = null;
-    }
     _tickTimer?.cancel();
     // Flush any pending conversation writes so the latest messages aren't lost.
     _convDb?.close();
@@ -5565,12 +5481,8 @@ class _WappPageState extends State<WappPage>
   Widget build(BuildContext context) {
     _reportOnScreen();
     if (_tabController == null) {
-      // Give the open a voice. The social wapp spends this moment loading and
-      // firing its first firehose poll; a spinner + "Getting fresh posts" beats a
-      // silent two-second freeze. Other wapps show their status line.
-      final loadingLabel = _wappName == 'social'
-          ? tr('wapp_host.loading.posts')
-          : (_status.isEmpty ? tr('common.loading') : _status);
+      // Give the open a voice: the wapp's status line under a spinner.
+      final loadingLabel = _status.isEmpty ? tr('common.loading') : _status;
       return Scaffold(
         appBar: AppBar(title: Text(widget.title)),
         body: Center(
@@ -7374,9 +7286,12 @@ class _WappPageState extends State<WappPage>
               .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
               .toList()
         : const <Map<String, dynamic>>[];
-    final hydrated = _wappName == 'social' && name == 'follows_list'
-        ? _hydrateFollowingPeople(sections)
-        : sections;
+    // `"profiles": true`: the people are authors of the feed (by callsign or
+    // key). The host fills in the names and pictures it knows, and a tap
+    // opens the person's profile, like a tap on an author in the feed.
+    final profiles = field.getBool('profiles') ?? false;
+    final hydrated =
+        profiles ? _hydrateFollowingPeople(sections, name) : sections;
     // Filter tabs (`"tabs": "People,Groups"` on the screen): a row of chips
     // under the search box. "All" shows every section; another one shows the
     // sections the wapp tagged `"tab": "<that label>"`. Purely a view filter,
@@ -7502,7 +7417,7 @@ class _WappPageState extends State<WappPage>
             loadAsset: _readWappArt,
             headers: field.getString('layout') == 'headers',
             onTap: (id) {
-              if (_wappName == 'social' && name == 'follows_list') {
+              if (profiles) {
                 _openNostrProfile(id);
                 return;
               }
@@ -7521,6 +7436,7 @@ class _WappPageState extends State<WappPage>
 
   List<Map<String, dynamic>> _hydrateFollowingPeople(
     List<Map<String, dynamic>> sections,
+    String field,
   ) {
     return [
       for (final section in sections)
@@ -7537,7 +7453,7 @@ class _WappPageState extends State<WappPage>
                   // An installed wapp can retain a pre-upgrade people payload
                   // until its first tick. Keep this destructive action explicit
                   // even for that short-lived cached shape.
-                  item['action'] ??= 'follows_list_unfollow';
+                  item['action'] ??= '${field}_unfollow';
                   item['actionLabel'] ??= 'Unfollow';
                   // A CALLSIGN is the id on an XPRS feed, and it is short:
                   // `X1ARKL` is six characters. Everything below resolves a
@@ -8024,12 +7940,9 @@ class _WappPageState extends State<WappPage>
       final hex = RnsService.instance.nostrHexFromNpub(npub);
       if (hex != null && hex.length == 64) return hex;
     }
-    // Last resort: any feed archive that holds a row by this author keeps the
-    // full pubkey — resolves reticulum (Nomadnet) authors we have no profile
-    // for, so their card shows a callsign instead of a hex prefix.
-    final fromArch =
-        _nomadnetArchive?.authorForShort(short) ??
-        _activityArchive?.authorForShort(short);
+    // Last resort: the feed archive keeps the full pubkey of a row's author,
+    // so a card shows a callsign instead of a hex prefix.
+    final fromArch = _activityArchive?.authorForShort(short);
     if (fromArch != null && fromArch.length == 64) return fromArch;
     return null;
   }
@@ -8066,53 +7979,31 @@ class _WappPageState extends State<WappPage>
   int _rankedCacheRev = -1;
   String _rankedCacheFilter = '';
 
-  List<Map<String, dynamic>> _socialActivityPosts() {
+  List<Map<String, dynamic>> _feedPosts() {
     // Cache hit: same archive revision, same tab. _activityRev is bumped at
     // every write site (adds, reactions, profile updates), so rev+filter is a
     // complete invalidation key. Without this, every build() ran a 200-300 row
     // synchronous SELECT on the UI thread.
-    final filter = '$_wappName/$_socialFeedFilter';
+    final filter = '$_wappName/$_feedFilter';
     if (_rankedCache != null &&
         _rankedCacheRev == _activityRev.value &&
         _rankedCacheFilter == filter) {
       return _rankedCache!;
     }
-    final List<Map<String, dynamic>> posts;
-    if (_wappName != 'social') {
-      posts = _activityArchive?.recent() ?? const <Map<String, dynamic>>[];
-    } else if (_socialFeedFilter == 'following') {
-      // The SAME rows Mesh reads; the feed narrows them to the callsigns you
-      // follow (activity_feed.dart `_filtered`).
-      //
-      // This used to read a second archive fed only when a row ARRIVED already
-      // labelled `source:"following"`, so following somebody showed nothing
-      // until they posted again — and a post received while the app was
-      // backgrounded went into that second archive INSTEAD of this one, which
-      // is why it was then missing from Mesh and its thread came back empty.
-      // One archive, filtered at read time: following is retroactive by
-      // construction and there is nothing left to drift.
-      posts =
-          _activityArchive?.recent(limit: 200) ?? const <Map<String, dynamic>>[];
-    } else {
-      // The Mesh feed: raw newest-first, NO curation/ranking. Statuses have no
-      // likes or replies, so ranking by engagement would sort by nothing and
-      // the 60-post cap would silently hide the rest.
-      posts =
-          _activityArchive?.recent(limit: 200) ??
-          const <Map<String, dynamic>>[];
-    }
+    // Every tab reads the same rows, newest first, uncurated; the feed
+    // narrows them (Following is a filter over Mesh, activity_feed.dart
+    // `_filtered`), so following somebody is retroactive. Older rows page in
+    // through onLoadOlder.
+    final posts =
+        _activityArchive?.recent(limit: 200) ?? const <Map<String, dynamic>>[];
     _rankedCache = posts;
     _rankedCacheRev = _activityRev.value;
     _rankedCacheFilter = filter;
     return posts;
   }
 
-  Future<List<Map<String, dynamic>>> _loadOlderSocialPosts(int beforeMs) async {
+  Future<List<Map<String, dynamic>>> _loadOlderFeedPosts(int beforeMs) async {
     // `following` pages the same archive as `all` — the feed filters it.
-    if (_socialFeedFilter == 'nomadnet') {
-      return _nomadnetArchive?.olderBefore(beforeMs) ??
-          const <Map<String, dynamic>>[];
-    }
     return _activityArchive?.olderBefore(beforeMs) ??
         const <Map<String, dynamic>>[];
   }
@@ -8406,6 +8297,11 @@ class _WappPageState extends State<WappPage>
   /// The Activity screen's per-post limit (its field's `"max"`), null for none.
   int? _activityMaxBytes;
 
+  /// What the wapp's feed field declares (its UI file), read when the feed is
+  /// built. `"reactions": "wapp"`: a like is the wapp's to send, not the
+  /// host's NOSTR reaction.
+  bool _feedReactsInWapp = false;
+
   Widget _buildChatFeedScreen(GeoUiBlock chat) {
     final name = chat.name ?? 'activity';
     // A wapp's `@key` hint in its own language, like every other label.
@@ -8415,10 +8311,18 @@ class _WappPageState extends State<WappPage>
     // post stream) and renders from the PERSISTED archive, so posts received in
     // the background (app closed) appear alongside live ones.
     if (name == 'activity') {
-      final posts = _socialActivityPosts();
+      final posts = _feedPosts();
       // The wapp's size limit for one post (`"max"`, UTF-8 bytes), kept for
       // the thread page's reply box too.
       _activityMaxBytes = chat.getNumber('max')?.toInt();
+      // What this feed offers, as its field declares it: corrections and
+      // withdrawals (`"edit": true`, XPRS.md 7.8), votes and reposts (on
+      // unless `false`: a feed whose wire has no such packet turns them off,
+      // and the widget then omits buttons that would lie).
+      _feedReactsInWapp = chat.getString('reactions') == 'wapp';
+      final editable = chat.getBool('edit') ?? false;
+      final votes = chat.getBool('votes') ?? true;
+      final reposts = chat.getBool('repost') ?? true;
       return ActivityFeed(
         posts: posts,
         maxBytes: _activityMaxBytes,
@@ -8451,11 +8355,11 @@ class _WappPageState extends State<WappPage>
           ..._activityHidden,
           ...RnsService.instance.mutedCallsigns,
         },
-        // XPRS.md 7.8: Status posts can be corrected and withdrawn by their
-        // author, and an edited one lists its versions. The wapp judges each.
-        onEdit: _wappName == 'social' ? _editActivityPost : null,
-        onUnsend: _wappName == 'social' ? _unsendActivityPost : null,
-        onHistory: _wappName == 'social' ? _activityHistory : null,
+        // XPRS.md 7.8: posts can be corrected and withdrawn by their author,
+        // and an edited one lists its versions. The wapp judges each.
+        onEdit: editable ? _editActivityPost : null,
+        onUnsend: editable ? _unsendActivityPost : null,
+        onHistory: editable ? _activityHistory : null,
         onBlock: (from) {
           if (from.isEmpty) return;
           _fieldValues['activity_call'] = from;
@@ -8494,11 +8398,10 @@ class _WappPageState extends State<WappPage>
         likeInfo: _likeInfoFor,
         // Votes are host-side NOSTR (NIP-25 "+"/"-"): the wapp does not need to
         // know, and every other NOSTR client reads them.
-        // Social is XPRS now: a like travels as t:reaction (6.5) via
-        // _likePost, but section 27 has no vote or repost packet, so those
-        // callbacks stay off and the widget omits buttons that would lie.
+        // Off when the field says `"votes": false` (an XPRS feed: section 27
+        // has no vote packet).
         voteInfo: (mid) => RnsService.instance.nostrVotes(mid),
-        onVote: _wappName == 'social'
+        onVote: !votes
             ? null
             : (mid, vote) {
                 final author = _activityAuthorHex(mid);
@@ -8515,7 +8418,7 @@ class _WappPageState extends State<WappPage>
           setState(() {});
         },
         isReposted: (mid) => _wappReposted.contains(mid),
-        onRepost: _wappName == 'social' ? null : _repostPost,
+        onRepost: reposts ? _repostPost : null,
         onSelfTap: () {
           final self = ProfileService.instance.activeProfile;
           if (self != null) _openProfile(self.callsign);
@@ -8539,27 +8442,16 @@ class _WappPageState extends State<WappPage>
           _sendCommand('${name}_refresh');
           await Future<void>.delayed(const Duration(milliseconds: 250));
           if (filter == 'all') {
-            // The reliable path: a one-shot poll on the main isolate (open,
-            // fetch, disconnect). Also nudge the legacy curator burst in case
-            // the engine sockets happen to be alive — harmless, deduped by mid.
-            final poller = _allPoller;
-            final fresh = poller == null ? 0 : await poller.pollOnce();
             final count = await RnsService.instance.nostrRefreshBurst(n: 100);
-            LogService.instance.add(
-              'social refresh: filter=all poll=$fresh burst=$count',
-            );
-          } else if (filter == 'nomadnet') {
-            final n = await _nomadPoller?.pollOnce() ?? 0;
-            LogService.instance.add('social refresh: filter=nomadnet poll=$n');
+            LogService.instance.add('social refresh: filter=all burst=$count');
           } else {
             RnsService.instance.nostrResume();
             LogService.instance.add('social refresh: filter=$filter reopened');
           }
         },
-        onLoadOlder: _wappName == 'social' ? _loadOlderSocialPosts : null,
-        curatedAll: _wappName == 'social',
+        onLoadOlder: _loadOlderFeedPosts,
         // Remember the All/Following/Saved tab across restarts, per wapp.
-        initialFilter: _socialFeedFilter,
+        initialFilter: _feedFilter,
         onFilterChanged: (f) {
           PreferencesService.instanceSync?.setWappUiPref(
             _wappName,
@@ -8568,16 +8460,8 @@ class _WappPageState extends State<WappPage>
           );
           _fieldValues['activity_filter'] = f;
           _sendCommand('activity_filter_changed');
-          if (_wappName == 'social' && _socialFeedFilter != f) {
-            setState(() => _socialFeedFilter = f);
-          }
-          // Battery: the Nomadnet poller runs ONLY while its tab is viewed.
-          if (_wappName == 'social') {
-            if (f == 'nomadnet') {
-              _nomadPoller?.start();
-            } else {
-              _nomadPoller?.stop();
-            }
+          if (_feedFilter != f) {
+            setState(() => _feedFilter = f);
           }
         },
         onSend: (text) {
@@ -8763,15 +8647,6 @@ class _WappPageState extends State<WappPage>
   /// the wapp's own archive, then the NOSTR engine — whose tallies are now
   /// seeded from persisted reaction receipts, so a hero-opened thread shows
   /// its counts instantly instead of waiting for a relay round trip.
-  /// The archive backing the feed currently on screen. Nomadnet is its OWN
-  /// store (posts/replies/likes fetched over Reticulum); every other Social
-  /// tab uses the Internet archive. Thread view, save toggles, etc. must read
-  /// the SAME archive the stream does — otherwise a Nomadnet thread queries the
-  /// Internet DB and shows no replies.
-  ActivityArchive? get _activeActivityArchive =>
-      (_wappName == 'social' && _socialFeedFilter == 'nomadnet')
-      ? _nomadnetArchive
-      : _activityArchive;
 
   // Per-revision memo for the store-backed card stats. _actionRow asks for
   // like and reply counts for EVERY visible card on EVERY frame, and the
@@ -8786,7 +8661,7 @@ class _WappPageState extends State<WappPage>
   final Map<String, int> _replyStatCache = {};
 
   void _statsCacheCheck() {
-    final tab = '$_wappName/$_socialFeedFilter';
+    final tab = '$_wappName/$_feedFilter';
     if (_statsCacheRev == _activityRev.value && _statsCacheTab == tab) return;
     _statsCacheRev = _activityRev.value;
     _statsCacheTab = tab;
@@ -8796,12 +8671,6 @@ class _WappPageState extends State<WappPage>
 
   ({int count, bool mine}) _likeInfoFor(String mid) {
     _statsCacheCheck();
-    // Nomadnet likes live in the Nomadnet archive (fetched/pushed over Reticulum
-    // as kind-7), separate from the Internet archive.
-    if (_wappName == 'social' && _socialFeedFilter == 'nomadnet') {
-      return _likeStatCache[mid] ??=
-          _nomadnetArchive?.likeInfo(mid) ?? (count: 0, mine: false);
-    }
     final s = _wappPostStats[mid];
     if (s != null) return (count: s.likes, mine: s.mine);
     final cached = _likeStatCache[mid];
@@ -8822,18 +8691,13 @@ class _WappPageState extends State<WappPage>
     _statsCacheCheck();
     final cached = _replyStatCache[mid];
     if (cached != null) return cached;
-    final int out;
-    if (_wappName == 'social' && _socialFeedFilter == 'nomadnet') {
-      out = _nomadnetArchive?.threadReplyCount(mid) ?? 0;
-    } else {
-      final archived = _activityArchive?.threadReplyCount(mid) ?? 0;
-      final live = _wappPostStats[mid]?.replies;
-      out = archived > 0
-          ? archived
-          : (live != null && live > 0
-                ? live
-                : RnsService.instance.nostrStats(mid).replies);
-    }
+    final archived = _activityArchive?.threadReplyCount(mid) ?? 0;
+    final live = _wappPostStats[mid]?.replies;
+    final out = archived > 0
+        ? archived
+        : (live != null && live > 0
+              ? live
+              : RnsService.instance.nostrStats(mid).replies);
     _replyStatCache[mid] = out;
     return out;
   }
@@ -8875,7 +8739,7 @@ class _WappPageState extends State<WappPage>
               focusReply: reply,
               revision: _activityRev,
               loadThread: (rootMid) =>
-                  _activeActivityArchive?.threadReplies(rootMid) ??
+                  _activityArchive?.threadReplies(rootMid) ??
                   const <Map<String, dynamic>>[],
               replyCount: _replyCountFor,
               likeInfo: _likeInfoFor,
@@ -8889,9 +8753,9 @@ class _WappPageState extends State<WappPage>
                 _activityRev.value++;
                 setState(() {});
               },
-              isSaved: (m) => _activeActivityArchive?.isSaved(m) ?? false,
+              isSaved: (m) => _activityArchive?.isSaved(m) ?? false,
               onSave: (p) {
-                _activeActivityArchive?.toggleSaved(p);
+                _activityArchive?.toggleSaved(p);
                 _activityRev.value++;
               },
               isReposted: (m) => _wappReposted.contains(m),
@@ -11397,10 +11261,10 @@ class _WappPageState extends State<WappPage>
     ColorScheme cs, {
     bool dark = false,
   }) {
-    // The store wapp itself (`install`) is what we're currently
-    // running — there's no meaningful "install" action on its own
-    // card, so show a muted "Running" chip.
-    if (wapp.name == 'install') {
+    // The card of the wapp showing this catalog (the store's own) is
+    // what is running right now: no install action, a muted "Running"
+    // chip.
+    if (wapp.name == _wappName) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
