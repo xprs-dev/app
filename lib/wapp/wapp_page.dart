@@ -5090,9 +5090,11 @@ class _WappPageState extends State<WappPage>
     ).then(closed);
   }
 
-  /// Drain the curated firehose host-side into the Social "All" archive.
   @override
   void dispose() {
+    for (final stop in List.of(_pendingOpens)) {
+      stop();
+    }
     NotificationService.instance.leftView('wapp:$_wappName');
     WidgetsBinding.instance.removeObserver(this);
     RnsService.instance.removeProfileListener(_onProfilesChanged);
@@ -7106,18 +7108,53 @@ class _WappPageState extends State<WappPage>
     ScaffoldMessenger.maybeOf(
       context,
     )?.showSnackBar(SnackBar(content: Text(tr('wapp_host.nostr.fetching'))));
-    var tries = 0;
-    Timer.periodic(const Duration(milliseconds: 400), (t) {
-      tries++;
-      final got = RnsService.instance.nostrEventById(rootId);
-      if (got != null) {
-        t.cancel();
-        if (mounted) _openActivityThread(_postFromEvent(got));
-      } else if (tries > 15 || !mounted) {
-        t.cancel();
-      }
-    });
+    _openWhenFound<Map<String, dynamic>>(
+      () => RnsService.instance.nostrEventById(rootId),
+      (ev) => _openActivityThread(_postFromEvent(ev)),
+      listen: RnsService.instance.addNostrListener,
+      unlisten: RnsService.instance.removeNostrListener,
+      giveUp: const Duration(seconds: 6),
+    );
   }
+
+  /// Opens what [lookup] finds, now or at the first change [listen] reports
+  /// after which it finds it; quietly gives up after [giveUp]. No polling:
+  /// the activity archive ([_activityRev]) and the NOSTR hub both say when
+  /// something landed.
+  void _openWhenFound<T extends Object>(
+    T? Function() lookup,
+    void Function(T) open, {
+    required void Function(VoidCallback) listen,
+    required void Function(VoidCallback) unlisten,
+    Duration giveUp = const Duration(seconds: 12),
+  }) {
+    final now = lookup();
+    if (now != null) {
+      open(now);
+      return;
+    }
+    Timer? deadline;
+    late final VoidCallback check;
+    void stop() {
+      deadline?.cancel();
+      unlisten(check);
+      _pendingOpens.remove(stop);
+    }
+
+    check = () {
+      if (!mounted) return stop();
+      final got = lookup();
+      if (got == null) return;
+      stop();
+      open(got);
+    };
+    listen(check);
+    deadline = Timer(giveUp, stop);
+    _pendingOpens.add(stop);
+  }
+
+  /// Cancels of [_openWhenFound] waits still pending, run on dispose.
+  final List<VoidCallback> _pendingOpens = [];
 
   Map<String, dynamic>? _postFromArchive(String mid) =>
       _activityArchive?.byMid(mid);
@@ -8704,22 +8741,17 @@ class _WappPageState extends State<WappPage>
 
   /// Open the thread for [mid] as soon as its post exists in the activity
   /// archive. On a fresh launch the post usually isn't stored yet — the wapp
-  /// has just been told (via `view.open`) to subscribe to it — so poll briefly
-  /// instead of opening a blank thread. Gives up quietly after ~12s: the feed
-  /// is still on screen, which is a sane place to land.
+  /// has just been told (via `view.open`) to subscribe to it — so wait for it
+  /// to land instead of opening a blank thread. Gives up quietly after 12 s:
+  /// the feed is still on screen, which is a sane place to land.
   void _openPostWhenAvailable(String mid) {
     if (mid.isEmpty) return;
-    var tries = 0;
-    Timer.periodic(const Duration(milliseconds: 600), (t) {
-      if (!mounted) return t.cancel();
-      final row = _activityArchive?.byMid(mid);
-      if (row != null) {
-        t.cancel();
-        _openActivityThread(row);
-      } else if (++tries >= 20) {
-        t.cancel();
-      }
-    });
+    _openWhenFound<Map<String, dynamic>>(
+      () => _activityArchive?.byMid(mid),
+      _openActivityThread,
+      listen: _activityRev.addListener,
+      unlisten: _activityRev.removeListener,
+    );
   }
 
   void _openActivityThread(Map<String, dynamic> post, {bool reply = false}) {
