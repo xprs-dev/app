@@ -2,38 +2,6 @@ part of 'launcher.dart';
 
 // ── Launcher ──────────────────────────────────────────────────────────
 
-/// Wapps that are installed but temporarily hidden from the grid (their
-/// implementation isn't finished yet). Folder names, matched during the scan.
-///
-/// `torrents`, `mail` and `mp4player` are hidden for a different reason again:
-/// they work, they are simply not what this network is being used for right
-/// now. Nothing behind them is removed -- the wapps still ship in assets/ and
-/// still run if started -- so unhiding is deleting a word from this set.
-///
-/// `terminal`, `circles` and the Wapp Store (`install`) are hidden for the
-/// same reason (2026-10-06): unused, and on the grid they only confused. The
-/// store's catalog publishes one demo app, so it offered nothing to install.
-///
-/// `bluetooth` (2026-10-13): Bluetooth is the core's bearer and needs no app
-/// of its own; a tile named after the radio only made people think they had
-/// to set something up there.
-///
-/// `xprs` (2026-10-13): a browser of raw packets and the stations behind
-/// them. Few people could say what it was for, and nothing else needs it.
-const Set<String> _kHiddenWapps = {
-  'maps',
-  'atm',
-  'wallet',
-  'torrents',
-  'mail',
-  'mp4player',
-  'terminal',
-  'circles',
-  'install',
-  'bluetooth',
-  'xprs',
-};
-
 /// Outcome of the unmet-dependency dialog shown before launching a wapp.
 enum _DepAction { cancel, openAnyway }
 
@@ -155,14 +123,8 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
       final entries = await installed.listDirectory('');
       for (final entry in entries) {
         if (!entry.isDirectory) continue;
-        // Temporarily hidden wapps (unfinished) — kept out of the grid even on
-        // profiles that already have them installed.
-        // Hidden from the grid, not from the host: what it provides (the
-        // Player's file handlers, a functionality) is still registered below,
-        // or a song in a chat or on a station's shelf had "no media player".
         final pkg = wappPackageStorage(installed.getAbsolutePath(entry.path));
-        await _scanManifest(
-            pkg, _kHiddenWapps.contains(entry.name) ? hidden : wapps, seen);
+        await _scanManifest(pkg, wapps, hidden, seen);
       }
     }
 
@@ -203,6 +165,7 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
   Future<void> _scanManifest(
     ProfileStorage pkg,
     List<WappManifest> wapps,
+    List<WappManifest> hidden,
     Set<String> seen,
   ) async {
     final json = await pkg.readJson('manifest.json');
@@ -241,11 +204,13 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
       // they register as providers in the FunctionalityRegistry and
       // count as installed when the resolver checks requires.libraries.
       const validKinds = {'app', 'system', 'addon', 'library'};
-      // `"launcher": false` (the wapp editor, reached through each wapp's Edit
-      // action) is never a tile, nor is the editor's old copy in wapps/.
-      if (!manifest.onLauncher || manifest.id == _editorId) return;
+      // The editor's old copy in wapps/ (from before it moved) is not a wapp.
+      if (manifest.id == _editorId) return;
       if (validKinds.contains(manifest.kind) && seen.add(manifest.id)) {
-        wapps.add(manifest);
+        // `"launcher": false` keeps a wapp off the grid, not out of the host:
+        // what it provides (the Player's file handlers, a functionality) is
+        // still registered, or a song in a chat had "no media player".
+        (manifest.onLauncher ? wapps : hidden).add(manifest);
       }
     } catch (_) {}
   }

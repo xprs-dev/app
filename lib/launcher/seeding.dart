@@ -4,23 +4,11 @@ part of 'launcher.dart';
 
 /// Folder names always auto-installed on first run, on top of every
 /// `kind: "system"` wapp. Keeps the default set in one place.
-/// Never seeded, whatever else says otherwise.
 ///
-/// THREE passes install wapps, each selecting differently, and each one leaks
-/// a wapp the others would have caught: the filesystem sweep takes anything
-/// declaring `kind: "system"`; the asset sweep takes EVERY bundled `.wapp`
-/// with no filter at all; and upgradeBundledWapps installs any bundled wapp
-/// that is not already present, on every boot. One list, checked in all
-/// three -- a name removed from only one of them comes back.
-///
-///  - `app-creator` is the wapp editor, installed to its own location and
-///    reached through each wapp's Edit action; it was never a grid tile.
-///
-/// The Wapp Store (`install`) was on this list while it was unfinished; it
-/// reads the catalog at https://xprs.dev/apps now and seeds like any other
-/// bundled wapp.
-const _kNeverSeed = {'app-creator'};
-
+/// The wapp editor (`"layout": "editor"`) is never among them: it ships
+/// unpacked at assets/editor and is installed to its own location
+/// (editor_install.dart), so the asset sweeps never see it, and the
+/// filesystem sweep skips it by that declaration.
 const _kDefaultSeedNames = {
   'mail',
   'chat',
@@ -276,10 +264,6 @@ Future<int> upgradeBundledWapps() async {
     for (final asset in bundles) {
       final name =
           asset.substring(prefix.length, asset.length - '.wapp'.length);
-      // This sweep INSTALLS a bundled wapp that is not present, so without
-      // this it would put the Wapp Store back on every boot of a profile that
-      // does not have it — quietly undoing the seeding rules above.
-      if (_kNeverSeed.contains(name)) continue;
       final instManifest = await installed.readJson('$name/manifest.json');
       if (instManifest == null) {
         // Not installed: first-time bundle addition → install once.
@@ -339,7 +323,6 @@ Future<int> _seedDefaultsFromAssets() async {
     for (final asset in bundles) {
       final name =
           asset.substring(prefix.length, asset.length - '.wapp'.length);
-      if (_kNeverSeed.contains(name)) continue;
       final res = await WappInstallerService.instance.installFromBytes(
           wappId: name, zipBytes: await _bundledWappBytes(name));
       if (res.ok) count++;
@@ -366,7 +349,7 @@ Future<int> _seedDefaultsFromFilesystem() async {
       final pkg = wappPackageStorage(dir);
       final manifest = await pkg.readJson('manifest.json');
       if (manifest == null) continue;
-      if (_kNeverSeed.contains(entry.name)) continue;
+      if (manifest['layout'] == 'editor') continue; // the wapp editor
       final kind = manifest['kind'] as String? ?? 'app';
       if (!_kDefaultSeedNames.contains(entry.name) && kind != 'system') {
         continue;

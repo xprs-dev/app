@@ -482,7 +482,7 @@ The host never branches on a wapp's name (arch guard
 | people field | `"profiles": true` | names and pictures filled from known profiles; a tap opens the person's profile; rows default to a `<field>_unfollow` action |
 | screen | `"tail": false` | the screen keeps its place instead of following new output |
 | manifest | `"layout": "editor"` | the host draws its wapp-editor scaffold (App Creator) |
-| manifest | `"launcher": false` | never a home-grid tile |
+| manifest | `"launcher": false` | not a home-grid tile; still scanned, so its file handlers and functionalities register (Player, Store, Mail…) |
 | manifest | `provides.intents: ["social"]` | opening it resets the status bar's "new posts" count |
 | preferences | `wapp.kvDefaults` `{"<wapp>": {"<key>": "<value>"}}` | a deployment seeds the wapp's KV on first run |
 
@@ -1854,3 +1854,12 @@ pure for tests. It reads the store (one query plus one per archiver), so a
 loop that runs every minute keeps a copy and re-reads it every ten minutes
 (`MeshService._knownArchivers`); a page reads it on refresh.
 
+## Wait for something to land, without polling
+
+`_openWhenFound<T>(lookup, open, listen:, unlisten:, giveUp:)` in
+`lib/wapp/wapp_page.dart`: checks once, then re-checks on each change a
+listener source reports (`_activityRev.addListener`,
+`RnsService.addNostrListener`), with a one-shot deadline; pending waits are
+cancelled on dispose. Use it instead of a `Timer.periodic` that retries a
+lookup (`no-sub-minute-poll`). Lift it to a shared helper when a second page
+needs it.
