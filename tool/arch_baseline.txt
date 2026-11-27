@@ -90,8 +90,6 @@
 ../reticulum-dart/lib/src/services/social/nostr_engine.dart :: no-native-import-outside-io-file :: import 'dart:isolate';
 ../reticulum-dart/lib/src/services/social/nostr_ws_server.dart :: no-native-import-outside-io-file :: import 'dart:io';
 lib/connections/bluetooth/ble_service_io.dart :: no-sub-minute-poll :: Timer.periodic(const Duration(seconds: 2), (_) => _dartTick());
-lib/launcher/launcher_page.dart :: no-wapp-special-case-in-host :: if (entry.name == 'app-creator') continue;
-lib/launcher/launcher_page.dart :: no-wapp-special-case-in-host :: if (wappId == 'social') {
 lib/main.dart :: no-sub-minute-poll :: Timer.periodic(const Duration(milliseconds: 500), (_) {
 lib/profile/profile_edit_page.dart :: no-native-import-outside-io-file :: import 'dart:io';
 lib/profile/profile_edit_page.dart :: no-whole-file-read :: final bytes = await file.readAsBytes();
@@ -125,23 +123,4 @@ lib/wapp/wapp_engine.dart :: no-whole-file-read :: f.readAsBytesSync(),
 lib/wapp/wapp_page.dart :: no-sub-minute-poll :: Timer.periodic(const Duration(milliseconds: 400), (t) {
 lib/wapp/wapp_page.dart :: no-sub-minute-poll :: Timer.periodic(const Duration(milliseconds: 600), (t) {
 lib/wapp/wapp_page.dart :: no-sub-minute-poll :: _tickTimer = Timer.periodic(Duration(milliseconds: interval), (_) {
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: (_wappName == 'social' && _socialFeedFilter == 'nomadnet')
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: bool get _isAppCreator => _wappName == 'app-creator';
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: curatedAll: _wappName == 'social',
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: final hydrated = _wappName == 'social' && name == 'follows_list'
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: final loadingLabel = _wappName == 'social'
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: if (_wappName != 'install') {
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: if (_wappName != 'social') {
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: if (_wappName == 'install' && !_engine.hasKvKey('source')) {
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: if (_wappName == 'social' && _socialFeedFilter != f) {
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: if (_wappName == 'social' && _socialFeedFilter == 'nomadnet') {
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: if (_wappName == 'social' && name == 'follows_list') {
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: if (_wappName == 'social') {
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: if (wapp.name == 'install') {
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: onEdit: _wappName == 'social' ? _editActivityPost : null,
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: onHistory: _wappName == 'social' ? _activityHistory : null,
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: onLoadOlder: _wappName == 'social' ? _loadOlderSocialPosts : null,
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: onRepost: _wappName == 'social' ? null : _repostPost,
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: onUnsend: _wappName == 'social' ? _unsendActivityPost : null,
-lib/wapp/wapp_page.dart :: no-wapp-special-case-in-host :: onVote: _wappName == 'social'
 lib/wapp/wapp_page.dart :: no-whole-file-read :: final bytes = await file.readAsBytes();
