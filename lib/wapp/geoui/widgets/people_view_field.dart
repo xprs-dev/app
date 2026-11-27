@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../util/media_ref.dart';
+import '../../../services/media/media_fetch.dart' show MediaEvent, MediaFetch, MediaState;
 import '../../shared_media_fetch.dart' show resolveSharedMedia;
 import '../geoui_renderer.dart' show geoUiResolveIcon;
 import '../avatar_image.dart' show bannerImage;
@@ -651,7 +652,7 @@ class _TokenAvatar extends StatefulWidget {
 
 class _TokenAvatarState extends State<_TokenAvatar> {
   Uint8List? _bytes;
-  Timer? _poll;
+  StreamSubscription<MediaEvent>? _arrival;
 
   @override
   void initState() {
@@ -664,15 +665,15 @@ class _TokenAvatarState extends State<_TokenAvatar> {
     super.didUpdateWidget(old);
     if (old.token != widget.token) {
       _bytes = null;
-      _poll?.cancel();
-      _poll = null;
+      _arrival?.cancel();
+      _arrival = null;
       _load();
     }
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
+    _arrival?.cancel();
     super.dispose();
   }
 
@@ -686,20 +687,19 @@ class _TokenAvatarState extends State<_TokenAvatar> {
       setState(() => _bytes = b);
       return;
     }
-    // Not held yet — pull it (icons are tiny) and poll briefly for arrival.
+    // Not held yet — pull it (icons are tiny) and show it when it lands, by
+    // whichever lane: every one ends in the archive, which tells MediaFetch.
+    _arrival = MediaFetch.instance.events
+        .where((e) => e.sha == ref.sha256 && e.state == MediaState.ready)
+        .listen((_) {
+      final bb = sharedMediaArchive()?.get(ref.sha256);
+      if (!mounted || bb == null || bb.isEmpty) return;
+      _arrival?.cancel();
+      _arrival = null;
+      setState(() => _bytes = bb);
+    });
     // ignore: discarded_futures
     resolveSharedMedia(ref.sha256, ref.ext);
-    _poll = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) {
-        t.cancel();
-        return;
-      }
-      final bb = sharedMediaArchive()?.get(ref.sha256);
-      if (bb != null && bb.isNotEmpty) {
-        t.cancel();
-        setState(() => _bytes = bb);
-      }
-    });
   }
 
   @override
