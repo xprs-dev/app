@@ -158,7 +158,7 @@
   "geoui.convo.reticulum_only": "Nur Reticulum",
   "geoui.convo.select": "Unterhaltung wählen",
   "geoui.media.looking": "Suche einen Peer…",
-  "geoui.media.no_holder": "noch niemand hat es · noch {s} s",
+  "geoui.media.no_holder": "noch niemand hat es",
   "geoui.media.downloading": "Lade herunter…",
   "geoui.media.downloading_pct": "Lade herunter {pct}%",
   "geoui.media.unreachable": "Erreichbare Peers haben diese Datei nicht",

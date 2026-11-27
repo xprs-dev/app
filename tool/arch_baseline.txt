@@ -111,7 +111,6 @@ lib/wapp/functionality_registry.dart :: hal-budget :: EndpointDef('hal_relay_res
 lib/wapp/functionality_registry.dart :: hal-budget :: EndpointDef('hal_relay_resolve_recv',
 lib/wapp/functionality_registry.dart :: hal-budget :: EndpointDef('hal_rns_broadcast', 'Broadcast a datagram to peers running this wapp', [
 lib/wapp/geoui/tile_cache_io.dart :: no-whole-file-read :: final bytes = await file.readAsBytes();
-lib/wapp/geoui/widgets/media_view.dart :: no-sub-minute-poll :: _poll = Timer.periodic(const Duration(seconds: 1), (t) {
 lib/wapp/native/hw_video_player.dart :: no-sub-minute-poll :: _posPoll ??= Timer.periodic(const Duration(milliseconds: 250), (_) async {
 lib/wapp/native/native_process_video_player.dart :: no-native-import-outside-io-file :: import 'dart:io';
 lib/wapp/native/wasm_video_player.dart :: no-native-import-outside-io-file :: import 'dart:io';

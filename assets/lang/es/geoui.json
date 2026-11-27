@@ -158,7 +158,7 @@
   "geoui.convo.reticulum_only": "Solo Reticulum",
   "geoui.convo.select": "Elige una conversación",
   "geoui.media.looking": "Buscando un par…",
-  "geoui.media.no_holder": "nadie lo tiene aún · quedan {s} s",
+  "geoui.media.no_holder": "nadie lo tiene aún",
   "geoui.media.downloading": "Descargando…",
   "geoui.media.downloading_pct": "Descargando {pct}%",
   "geoui.media.unreachable": "Los pares accesibles no tienen este archivo",

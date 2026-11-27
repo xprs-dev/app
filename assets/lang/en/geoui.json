@@ -158,7 +158,7 @@
   "geoui.convo.reticulum_only": "Reticulum only",
   "geoui.convo.select": "Select a conversation",
   "geoui.media.looking": "Looking for a peer…",
-  "geoui.media.no_holder": "no holder yet · {s}s left",
+  "geoui.media.no_holder": "no holder yet",
   "geoui.media.downloading": "Downloading…",
   "geoui.media.downloading_pct": "Downloading {pct}%",
   "geoui.media.unreachable": "Reachable peers don't have this file",

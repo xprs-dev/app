@@ -116,7 +116,13 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
   int _lastByteMs = 0;
 
   MediaRef get ref => widget.ref;
-  Timer? _poll;
+  /// Watching an attempt: the file's MediaFetch events (arrival, and bytes
+  /// moving on any lane) and the moments a new holder may be reachable.
+  final List<StreamSubscription<Object?>> _watch = [];
+
+  /// One-shot: the peer-find deadline, then the stall deadline.
+  Timer? _giveUp;
+  bool get _watching => _watch.isNotEmpty;
   bool _requested = false; // a tap-to-download was triggered
   bool _playing = false; // video tapped → playing embedded in the stream
   // An explicit Play tap on a clip that wasn't local yet: start playback the
@@ -230,8 +236,7 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
       _playing = false;
       _playWhenReady = false;
       _requested = false;
-      _poll?.cancel();
-      _poll = null;
+      _stopWatch();
       final a = sharedMediaArchive();
       final have = a != null && a.getMeta(ref.sha256) != null;
       if (!have && !_tooLargeForAuto && !_tapOnly) _maybeBeginWindow();
@@ -246,13 +251,13 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     if (start == null || _nowMs - start >= _cooldownMs) {
       _beginWindow(); // never tried, or last try was over a day ago
     } else if (_nowMs - start < _windowSec * 1000) {
-      _startPoll(); // a window is still active → resume polling (no re-fetch)
+      _startWatch(); // a window is still active → resume watching (no re-fetch)
     }
     // else: window finished and still within the day cooldown → stay idle and
     // show the static "not available" card with its retry button (no spinner).
   }
 
-  /// Start a fresh attempt: actively trigger a fetch and poll for arrival for
+  /// Start a fresh attempt: actively trigger a fetch and watch for arrival for
   /// the next 5 minutes. The spinner is shown during this window only.
   void _beginWindow() {
     _windowStartMs[ref.sha256] = _nowMs;
@@ -262,53 +267,89 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     // ignore: discarded_futures
     MediaFetch.instance.want(ref,
         from: widget.from, size: _size, userTapped: _requested);
-    _startPoll();
+    _startWatch();
   }
 
-  void _startPoll() {
-    _poll?.cancel();
-    _poll = Timer.periodic(const Duration(seconds: 1), (t) {
-      final arch = sharedMediaArchive();
-      if (arch != null && arch.getMeta(ref.sha256) != null) {
-        t.cancel(); // complete — the bytes are local now
-        if (_playWhenReady) {
-          _playWhenReady = false;
-          _playing = true; // explicit Play tap → start playback on arrival
-        }
-        if (mounted) setState(() {});
-        return;
+  void _startWatch() {
+    _stopWatch();
+    final sha = ref.sha256;
+    _watch.add(MediaFetch.instance.events
+        .where((e) => e.sha == sha)
+        .listen((_) => _onMediaMoved()));
+    // While no holder has answered, ask again when one may have become
+    // reachable (the resolve is content-addressed and guarded, so a repeat
+    // is harmless) — not on a clock.
+    void rewant(void _) {
+      if ((_progress()?.received ?? 0) > 0) return;
+      // ignore: discarded_futures
+      MediaFetch.instance.want(ref,
+          from: widget.from, size: _size, userTapped: _requested);
+    }
+
+    _watch
+      ..add(RnsService.instance.uplinkUps.listen(rewant))
+      ..add(RnsService.instance.relayPeerFound.listen(rewant));
+    _armGiveUp();
+  }
+
+  void _stopWatch() {
+    for (final s in _watch) {
+      unawaited(s.cancel());
+    }
+    _watch.clear();
+    _giveUp?.cancel();
+    _giveUp = null;
+  }
+
+  /// Arms the one-shot deadline: a minute from the window's start while no
+  /// byte has come (peer-find phase), else five minutes after the last byte.
+  void _armGiveUp() {
+    _giveUp?.cancel();
+    final start = _windowStartMs[ref.sha256] ?? _nowMs;
+    final dueMs = _lastReceived <= 0
+        ? start + _findSec * 1000
+        : _lastByteMs + _windowSec * 1000;
+    _giveUp = Timer(Duration(milliseconds: (dueMs - _nowMs).clamp(0, 1 << 31)),
+        _onGiveUp);
+  }
+
+  void _onGiveUp() {
+    // Bytes may have come in since the deadline was armed, without an event.
+    final received = _progress()?.received ?? 0;
+    if (received > _lastReceived) {
+      _lastReceived = received;
+      _lastByteMs = _nowMs;
+      _armGiveUp();
+      return;
+    }
+    // Peer-find phase over with no holder answering, or a transfer stalled
+    // with no new bytes for 5 minutes: stop, and show the retry card.
+    _stopWatch();
+    _findFailed = true;
+    if (mounted) setState(() {});
+  }
+
+  /// The file's fetch moved: it arrived, or bytes landed on some lane.
+  void _onMediaMoved() {
+    if (!mounted) return _stopWatch();
+    final arch = sharedMediaArchive();
+    if (arch != null && arch.getMeta(ref.sha256) != null) {
+      _stopWatch(); // complete — the bytes are local now
+      if (_playWhenReady) {
+        _playWhenReady = false;
+        _playing = true; // explicit Play tap → start playback on arrival
       }
-      final received = _progress()?.received ?? 0;
-      if (received > _lastReceived) {
-        _lastReceived = received;
-        _lastByteMs = _nowMs; // bytes are still flowing
-      }
-      final start = _windowStartMs[ref.sha256] ?? _nowMs;
-      if (received <= 0) {
-        // Peer-find phase: no holder has answered yet. Give up after 1 minute so
-        // the user isn't left watching an endless spinner; they can tap retry.
-        if (_nowMs - start >= _findSec * 1000) {
-          t.cancel();
-          _findFailed = true;
-          if (mounted) setState(() {});
-          return;
-        }
-        // Re-attempt discovery periodically — a holder may come online (the
-        // resolve is content-addressed + guarded, so repeats are harmless).
-        if (t.tick % 20 == 0) {
-          // ignore: discarded_futures
-          MediaFetch.instance.want(ref,
-              from: widget.from, size: _size, userTapped: _requested);
-        }
-      } else if (_nowMs - _lastByteMs >= _windowSec * 1000) {
-        // Transfer started but stalled (no new bytes for 5 min) — abandon.
-        t.cancel();
-        _findFailed = true;
-        if (mounted) setState(() {});
-        return;
-      }
-      if (mounted) setState(() {});
-    });
+      setState(() {});
+      return;
+    }
+    final received = _progress()?.received ?? 0;
+    if (received > _lastReceived) {
+      final wasFinding = _lastReceived <= 0;
+      _lastReceived = received;
+      _lastByteMs = _nowMs; // bytes are still flowing
+      if (wasFinding) _armGiveUp(); // now the stall deadline applies
+    }
+    setState(() {});
   }
 
   /// Current download progress (received bytes; total from the live transfer or,
@@ -346,36 +387,24 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
 
   @override
   void dispose() {
-    _poll?.cancel();
+    _stopWatch();
     super.dispose();
   }
 
   String? get _sizeLabel =>
       _size == null ? null : formatBytes(_size!);
 
-  /// The 32-byte file hash (ref.sha256 is base64url), for the progress lookup.
-  Uint8List? _shaBytes() {
-    try {
-      final b = base64Url.decode('${ref.sha256}=');
-      return b.length == 32 ? b : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
   /// A terse "received/total (pct)" label while the bytes stream in over
   /// Reticulum, or null when no transfer progress is available yet.
   // Two lines: a title (phase) + a subtitle (detail). While no bytes have
-  // arrived we're still finding a holder (with a 1-min countdown); once bytes
+  // arrived we're still finding a holder (for up to a minute); once bytes
   // flow we show a live percentage + received/total.
   (String, String) _statusLines() {
     final p = _progress();
     final received = p?.received ?? 0;
     final total = p?.total ?? 0;
     if (received <= 0) {
-      final start = _windowStartMs[ref.sha256] ?? _nowMs;
-      final left = (_findSec - (_nowMs - start) ~/ 1000).clamp(0, _findSec);
-      return (tr('geoui.media.looking'), tr('geoui.media.no_holder', {'s': left}));
+      return (tr('geoui.media.looking'), tr('geoui.media.no_holder'));
     }
     if (total > 0) {
       final pct = ((received / total) * 100).clamp(0, 100).round();
@@ -512,7 +541,7 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
   /// isn't local. A download badge (or live progress when fetching) overlays it;
   /// tapping fetches the full-resolution media.
   Widget _inlinePreview(ColorScheme cs) {
-    final fetching = _poll?.isActive ?? false;
+    final fetching = _watching;
     final (title, sub) = fetching ? _statusLines() : ('', '');
     final isClip =
         ref.kind == MediaKind.video || ref.kind == MediaKind.audio;
@@ -620,7 +649,7 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     // media posts have a picture even before the full file is fetched.
     if (archive == null || meta == null) {
       if (widget.inlineThumb != null) return _inlinePreview(cs);
-      if (_poll?.isActive ?? false) return _lookingChip(cs);
+      if (_watching) return _lookingChip(cs);
       if ((_tooLargeForAuto || _tapOnly) && !_requested) {
         return _downloadChip(cs);
       }
@@ -1066,7 +1095,7 @@ class GalleryMediaTile extends StatefulWidget {
 class _GalleryMediaTileState extends State<GalleryMediaTile> {
   Uint8List? _preview; // decoded image bytes or a video poster
   bool _fetching = false;
-  Timer? _poll;
+  StreamSubscription<MediaEvent>? _moved;
 
   MediaRef get ref => widget.ref;
 
@@ -1081,8 +1110,8 @@ class _GalleryMediaTileState extends State<GalleryMediaTile> {
     super.didUpdateWidget(old);
     if (old.ref.sha256 != ref.sha256) {
       _preview = null;
-      _poll?.cancel();
-      _poll = null;
+      _moved?.cancel();
+      _moved = null;
       _fetching = false;
       _load();
     }
@@ -1090,7 +1119,7 @@ class _GalleryMediaTileState extends State<GalleryMediaTile> {
 
   @override
   void dispose() {
-    _poll?.cancel();
+    _moved?.cancel();
     super.dispose();
   }
 
@@ -1136,15 +1165,15 @@ class _GalleryMediaTileState extends State<GalleryMediaTile> {
   void _fetch() {
     if (_fetching) return;
     setState(() => _fetching = true);
-    // ignore: discarded_futures
-    resolveSharedMedia(ref.sha256, ref.ext);
-    _poll = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) {
-        t.cancel();
-        return;
-      }
+    // Redrawn when the file moves (bytes on any lane, or arrival), not on a
+    // clock; MediaFetch coalesces the events.
+    _moved = MediaFetch.instance.events
+        .where((e) => e.sha == ref.sha256)
+        .listen((_) {
+      if (!mounted) return;
       if (_local) {
-        t.cancel();
+        _moved?.cancel();
+        _moved = null;
         setState(() {
           _fetching = false;
           _load();
@@ -1152,6 +1181,15 @@ class _GalleryMediaTileState extends State<GalleryMediaTile> {
         return;
       }
       setState(() {}); // refresh the percentage
+    });
+    // ignore: discarded_futures
+    resolveSharedMedia(ref.sha256, ref.ext).then((ok) {
+      // Every lane gave up: stop the spinner (the tile can be tapped again).
+      if (!ok && mounted && !_local) {
+        _moved?.cancel();
+        _moved = null;
+        setState(() => _fetching = false);
+      }
     });
   }
 

@@ -1863,3 +1863,11 @@ listener source reports (`_activityRev.addListener`,
 cancelled on dispose. Use it instead of a `Timer.periodic` that retries a
 lookup (`no-sub-minute-poll`). Lift it to a shared helper when a second page
 needs it.
+
+## Show a download without polling
+
+`MediaThumbnail` and `GalleryMediaTile` (`lib/wapp/geoui/widgets/media_view.dart`)
+and the people avatar listen to the core's `MediaFetch.instance.events` for
+their sha (see core `docs/reusable.md`, "A file's fetch, moving"), re-ask on
+`RnsService.uplinkUps` / `relayPeerFound` while no holder has answered, and
+give up on a one-shot `Timer` deadline. Copy that shape for any new download UI.
