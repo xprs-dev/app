@@ -26,6 +26,8 @@ class Rule {
     this.exempt = const [],
     this.message,
     this.window = 1,
+    this.namedDuration = false,
+    this.loopWithin = 0,
   });
 
   /// Stable id — appears in the baseline, in `// arch-ignore:` and in docs.
@@ -54,6 +56,96 @@ class Rule {
   /// guard. With a window > 1 the lines are joined with a space, and a hit
   /// counts only if it STARTS on the current line, so it is reported once.
   final int window;
+
+  /// [pattern] captures, as group 1, the NAME a duration is passed by
+  /// (`Timer.periodic(_every, ...)`), and the hit counts only when that name
+  /// is defined in the same file as a sub-minute `Duration(...)`. A literal is
+  /// caught by the call-site pattern; a name used to walk straight past it
+  /// (the status bar's 5 s `_every`, the web file system's 500 ms
+  /// `_scanEvery`). A definition the interval-constant rule already reports
+  /// is not reported a second time at the call.
+  final bool namedDuration;
+
+  /// When > 0, the hit counts only inside a loop: a `while (`, `for (` or
+  /// `do {` within this many lines above it. A sleep in a loop is a poll
+  /// written without a Timer (mesh_custody waited for a session by sleeping
+  /// 200 ms and re-reading its state).
+  final int loopWithin;
+}
+
+/// One violation in one file: the 0-based line and the rule.
+typedef Hit = ({int line, String rule});
+
+final _loopHeader = RegExp(r'\b(?:while|for)\s*\(|\bdo\s*\{');
+
+/// A sub-minute `Duration(...)` given to [name] in [lines] (by `name =`),
+/// as its 0-based line, or null.
+int? _subMinuteDefinition(List<String> lines, String name) {
+  final def = RegExp('\\b${RegExp.escape(name)}\\s*=\\s*(?:const\\s+)?'
+      'Duration\\(\\s*(milliseconds|seconds)\\s*:\\s*(\\d+)\\s*\\)');
+  for (var i = 0; i < lines.length; i++) {
+    final m = def.firstMatch(lines[i]);
+    if (m == null) continue;
+    final v = int.parse(m.group(2)!);
+    final ms = m.group(1) == 'seconds' ? v * 1000 : v;
+    return ms < 60000 ? i : null;
+  }
+  return null;
+}
+
+/// What [rs] find in one file's [lines], [globRel] being the path the rules'
+/// globs are matched against. The whole check, minus the file system: the
+/// guard runs it on every file and test/arch_guard_test.dart on samples.
+List<Hit> checkLines(String globRel, List<String> lines, List<Rule> rs) {
+  final out = <Hit>[];
+  Rule? intervalRule;
+  for (final r in rs) {
+    if (r.id == 'no-sub-minute-interval-constant') intervalRule = r;
+  }
+  for (final r in rs) {
+    if (!_matchesAny(globRel, r.appliesTo)) continue;
+    if (_matchesAny(globRel, r.exempt)) continue;
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      if (line.trimLeft().startsWith('//') ||
+          line.trimLeft().startsWith('*') ||
+          line.trimLeft().startsWith('/*')) {
+        continue; // a rule name inside prose is not a violation
+      }
+      RegExpMatch? m;
+      if (r.window <= 1) {
+        m = _re(r.pattern).firstMatch(line);
+        if (m == null) continue;
+      } else {
+        final end = (i + r.window) < lines.length ? i + r.window : lines.length;
+        final joined = lines.sublist(i, end).join(' ');
+        m = _re(r.pattern).firstMatch(joined);
+        if (m == null || m.start >= line.length) continue;
+      }
+      if (r.namedDuration) {
+        final name = (m.group(1) ?? '').split('.').last;
+        if (name.isEmpty) continue;
+        final at = _subMinuteDefinition(lines, name);
+        if (at == null) continue;
+        final ir = intervalRule;
+        if (ir != null &&
+            _matchesAny(globRel, ir.appliesTo) &&
+            !_matchesAny(globRel, ir.exempt) &&
+            _re(ir.pattern).hasMatch(lines[at])) {
+          continue; // reported where it is defined
+        }
+      }
+      if (r.loopWithin > 0) {
+        final from = i - r.loopWithin < 0 ? 0 : i - r.loopWithin;
+        if (!_loopHeader.hasMatch(lines.sublist(from, i + 1).join(' '))) {
+          continue;
+        }
+      }
+      if (_ignored(lines, i, r.id)) continue;
+      out.add((line: i, rule: r.id));
+    }
+  }
+  return out;
 }
 
 // ── the web build ───────────────────────────────────────────────────────────
@@ -331,10 +423,38 @@ const rules = <Rule>[
     // Across 3 lines: `Timer.periodic(\n  const Duration(seconds: 5),` is
     // the formatter's own output and slipped past the one-line version.
     window: 3,
-    pattern: r'Timer\.periodic\(\s*(?:const\s+)?Duration\('
+    pattern: r'(?:Timer|Stream)\.periodic\(\s*(?:const\s+)?Duration\('
         r'\s*(?:milliseconds|seconds)\s*:',
-    message: 'If it must be this fast, say what it costs per hour with the '
-        'screen off, and gate it on something being awake to read it.',
+    message: _pollFix,
+  ),
+  Rule(
+    id: 'no-sub-minute-poll',
+    why: 'The same poll with its interval passed by name: '
+        '`Timer.periodic(_every, ...)` where `_every = Duration(seconds: 5)` '
+        'sits higher up the file. The call-site pattern never saw a literal, '
+        'so the launcher status bar (5 s), the hero carousel (6 s) and the web '
+        "file system's write-behind (500 ms) ran for months unreported "
+        '(docs/performance.md 6.5, 8.5).',
+    appliesTo: ['lib/**'],
+    window: 3,
+    namedDuration: true,
+    pattern: r'(?:Timer|Stream)\.periodic\(\s*([A-Za-z_][\w.]*)\s*[,)]',
+    message: _pollFix,
+  ),
+  Rule(
+    id: 'no-sleep-loop-poll',
+    why: 'A loop that sleeps and looks again is a Timer.periodic written by '
+        'hand, and the poll rules never see it: mesh_custody waited for a '
+        'Bluetooth session by sleeping 200 ms and re-reading its state, up '
+        'to 60 times a wait. Await the thing that says it happened (a '
+        'Completer, a stream, a listener) with a timeout '
+        '(docs/performance.md 6.5, 8.5).',
+    appliesTo: ['lib/**'],
+    loopWithin: 12,
+    pattern: r'await\s+Future\.delayed\(\s*(?:const\s+)?Duration\('
+        r'\s*(?:milliseconds|seconds)\s*:',
+    message: 'await future.timeout(...) on the event instead; a bounded retry '
+        'with backoff belongs in the core, behind the lane that retries.',
   ),
   Rule(
     id: 'no-sub-minute-interval-constant',
@@ -480,10 +600,18 @@ const wappRules = <Rule>[
 
 const baselinePath = 'tool/arch_baseline.txt';
 
-void main(List<String> args) {
-  final list = args.contains('--list');
-  final rewrite = args.contains('--baseline');
+/// What to do instead of a poll — the same advice for every shape of one.
+const _pollFix = 'Listen for the change instead (a stream, a listener, a '
+    'Completer; MediaFetch.events, RnsService.uplinkUps / relayPeerFound, a '
+    'ValueNotifier) and keep a timer only as a one-shot deadline or a '
+    'minute-or-slower ageing pass. If it must be this fast, say what it '
+    'costs per hour with the screen off, and gate it on something being '
+    'awake to read it (docs/performance.md 6.5, 8.5).';
 
+/// Every violation in the tree (this repo, the core, reticulum-dart and the
+/// wapps), as baseline keys, sorted, with a `path:line  code` for each.
+/// Run from the app repo's root.
+({List<String> keys, Map<String, String> detail}) scanTree() {
   final root = Directory.current;
   final found = <String>[];
   final detail = <String, String>{};
@@ -518,35 +646,16 @@ void main(List<String> args) {
         continue;
       }
       final globRel = globAs == null ? rel : '$globAs$rel';
-      for (final r in rs) {
-        if (!_matchesAny(globRel, r.appliesTo)) continue;
-        if (_matchesAny(globRel, r.exempt)) continue;
-        for (var i = 0; i < lines.length; i++) {
-          final line = lines[i];
-          if (line.trimLeft().startsWith('//') ||
-              line.trimLeft().startsWith('*') ||
-              line.trimLeft().startsWith('/*')) {
-            continue; // a rule name inside prose is not a violation
-          }
-          if (r.window <= 1) {
-            if (!_re(r.pattern).hasMatch(line)) continue;
-          } else {
-            final end = (i + r.window) < lines.length ? i + r.window : lines.length;
-            final joined = lines.sublist(i, end).join(' ');
-            final m = _re(r.pattern).firstMatch(joined);
-            if (m == null || m.start >= line.length) continue;
-          }
-          if (_ignored(lines, i, r.id)) continue;
-          // Keyed on the offending LINE, not on file+rule: a baseline that
-          // forgives a whole file also forgives the next violation added to
-          // it, which is how a guard quietly stops guarding. Not keyed on the
-          // line NUMBER either — those churn with every edit above them.
-          var code = line.trim();
-          if (code.length > 120) code = '${code.substring(0, 117)}...';
-          final key = '$prefix$rel :: ${r.id} :: $code';
-          found.add(key);
-          detail[key] = '$prefix$rel:${i + 1}  $code';
-        }
+      for (final h in checkLines(globRel, lines, rs)) {
+        // Keyed on the offending LINE, not on file+rule: a baseline that
+        // forgives a whole file also forgives the next violation added to
+        // it, which is how a guard quietly stops guarding. Not keyed on the
+        // line NUMBER either — those churn with every edit above them.
+        var code = lines[h.line].trim();
+        if (code.length > 120) code = '${code.substring(0, 117)}...';
+        final key = '$prefix$rel :: ${h.rule} :: $code';
+        found.add(key);
+        detail[key] = '$prefix$rel:${h.line + 1}  $code';
       }
     }
   }
@@ -566,7 +675,23 @@ void main(List<String> args) {
   final wapps = Directory('../apps');
   if (wapps.existsSync()) scan(wapps, wappRules, '../apps/', inner: true);
 
-  final uniq = found.toSet().toList()..sort();
+  return (keys: found.toSet().toList()..sort(), detail: detail);
+}
+
+/// The keys recorded in the baseline file.
+Set<String> readBaseline() => File(baselinePath).existsSync()
+    ? File(baselinePath)
+        .readAsLinesSync()
+        .where((l) => l.isNotEmpty && !l.startsWith('#'))
+        .toSet()
+    : <String>{};
+
+void main(List<String> args) {
+  final list = args.contains('--list');
+  final rewrite = args.contains('--baseline');
+  final tree = scanTree();
+  final uniq = tree.keys;
+  final detail = tree.detail;
 
   if (rewrite) {
     File(baselinePath).writeAsStringSync(
@@ -578,12 +703,7 @@ void main(List<String> args) {
     return;
   }
 
-  final baseline = File(baselinePath).existsSync()
-      ? File(baselinePath)
-          .readAsLinesSync()
-          .where((l) => l.isNotEmpty && !l.startsWith('#'))
-          .toSet()
-      : <String>{};
+  final baseline = readBaseline();
 
   final fresh = uniq.where((k) => !baseline.contains(k)).toList();
   final byId = <String, Rule>{

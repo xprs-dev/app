@@ -572,7 +572,9 @@ Two things make the slow interval free of any UX cost, and both are the point:
    a blank hero for 10 minutes on first launch.
 
 The general rule, before adding any periodic work: **what does this cost per hour
-with the screen off, and who is awake to see the result?**
+with the screen off, and who is awake to see the result?** And before that one:
+**is there an event that already says when it happened?** There nearly always
+is, and then there is no interval to choose (§8.31).
 
 ---
 
@@ -796,6 +798,9 @@ does its work in `module_tick`, and reacts to host events by subscribing to
 - Recurring? → subclass `BackgroundService` for TaskMonitor + governor, don't hand-roll.
 - It's a wapp? → cadence via `module_tick_interval_ms`, work in `module_tick`, host
   events via `system.*` topics — the host calls it, it installs nothing.
+- Waiting for something (bytes, a post, a session, a peer)? → listen to the event
+  that says it happened, with a one-shot deadline; never re-check on a clock or
+  sleep in a loop (§8.31). No event yet? → add it in the layer that knows.
 - Poll interval chosen? → justify it as cost-per-hour-screen-off, fire-once-then-settle.
 - Network transfer? → resumable by checkpoint + hash, close idle links, sweep liveness
   on a tick — assume it breaks mid-flight (§8.6).
@@ -924,7 +929,8 @@ commit instead of being remembered:
 | rule | what it refuses |
 |---|---|
 | `no-page-fetch-to-count` | `.query(…).length` / `.isEmpty` — counting by materialising rows |
-| `no-sub-minute-poll` | `Timer.periodic` under a minute — §6.5's battery setting, matched across three lines since 2026-11-04 (the formatter splits the call, and the one-line version missed it) |
+| `no-sub-minute-poll` | `Timer.periodic` or `Stream.periodic` under a minute — §6.5's battery setting, matched across three lines since 2026-11-04 (the formatter splits the call, and the one-line version missed it), and since 2026-11-27 also when the interval is passed by a name defined in the same file (§8.31) |
+| `no-sleep-loop-poll` | `await Future.delayed(...)` inside a `while` / `for` / `do`: a poll written without a timer (§8.31) |
 | `no-sub-minute-interval-constant` | an interval under a minute held in a named constant (`_rvReannounceEvery`, `_tick`) and handed to a timer elsewhere — core layers only |
 | `no-content-in-log` | a person's words (`contentString`, `.content`) in the log ring (§8.10, and `/api/log` is served) |
 | `no-store-work-in-ui-layer` | raw SQL in `lib/ui`, `lib/launcher`, `lib/wapp/geoui` (modules named `*_db`/`*_store`/`*_archive` are exempt — they own the store) |
@@ -942,6 +948,9 @@ the point of the baseline, not a failure of it: each is now a recorded decision
 rather than something nobody has looked at. Two are worth someone's time —
 `disk_folder.dart:219` serves a whole file to a whole-file fetcher, and
 `rns_service.dart:9804/9983` read a disk file straight into `putBytes`.
+
+`test/arch_guard_test.dart` tests the guard itself and runs it over the tree,
+so the app's test suite fails on a new violation too, not only the hook and CI.
 
 Same contract as the architecture rules: baseline in `tool/arch_baseline.txt`
 so only NEW violations fail, `// arch-ignore: <rule-id> <reason>` for a
@@ -2105,3 +2114,84 @@ are in flight, the second only for a station that shares a file to read by
 range. Measured from a browser through the Pi's gateway, the old server
 still behind it: zoom 10 settles in 5 s and zoom 12 in 3 s; the first view
 after opening took 56 s, all of it the history asks above.
+
+### 8.31 Events, not timers: what replacing eleven polls taught (2026-11-27)
+
+The arch-baseline work removed eleven polls from the app and the core. None
+was needed: in every case something already knew when the thing being polled
+for had happened, and the poll was asking it again on a clock. Four of them
+had never been reported, because the guard only knew one way to write a poll.
+
+**The replacement, by what the poll was waiting for:**
+
+| The poll was waiting for | It now listens to | Was |
+|---|---|---|
+| a post to land before opening it | `_activityRev` (a `ValueNotifier`) and `RnsService.addNostrListener`, via `_openWhenFound` | 400 / 600 ms |
+| a file's bytes to arrive | `MediaFetch.instance.events` (`ready`: the archive's `onPut`) | 1 s |
+| a download's progress bar to move | `MediaFetch.events` (`fetching`): every lane calls `MediaFetch.noteBytes`, coalesced to one event per file per 250 ms | 1 s |
+| a holder of a file to become reachable | `RnsService.uplinkUps` and `relayPeerFound`; re-ask on those, not every 20 s | 20 s |
+| a dialled Bluetooth session to come up | `MeshSession.settled` (a `Completer`) and the custody's new-session stream | 200 ms sleep loop |
+| peers to answer a feed backfill | `FeedBackfill`: a 3 min cadence, plus `uplinkUps` / `relayPeerFound` until the first answer | 15 s |
+| the web file tree to change | the `MemoryFileSystem`'s own `opHandle`, debounced to one commit per burst | 500 ms |
+| the launcher's numbers to change | uplink, relay peer, follow and NOSTR events; a 1 min pass for what changes only by ageing | 5 s |
+| the hero to rotate | one-shot, armed by each page change while the launcher is on screen | 6 s periodic |
+
+**The shapes, so the next one is written right the first time:**
+
+1. **Waiting for something to land: listen to its arrival, with a one-shot
+   deadline.** Check once, subscribe, cancel on arrival or at the deadline, and
+   cancel on dispose. `_openWhenFound` in `wapp_page.dart` is the template.
+2. **A progress bar: the lane says when bytes move.** A screen may read
+   `MediaFetch.progress` as often as it redraws (it is local state), but it
+   redraws when told to, not every second. A new lane calls
+   `MediaFetch.instance.noteBytes(sha)` where its bytes land; the coalescing
+   (250 ms per file) is in one place.
+3. **"Maybe somebody has it now": retry on reachability, not on a clock.** A
+   holder appears when an uplink comes up or a relay peer is heard; both are
+   streams on `RnsService`. Retrying every 20 s finds nobody new 4,320 times a
+   day.
+4. **Things that change only by time passing (a node ageing out of reach):
+   a minute-or-slower pass, and only while somebody is looking** (gate it on
+   `LauncherVisibility`, the lifecycle, or the screen being open). Events cover
+   everything else.
+5. **Write-behind: the store tells you it changed.** Hook the store's own
+   change callback (`opHandle`, `onPut`) and debounce one commit per burst;
+   keep a slow sweep only for what cannot report (bytes through an open
+   handle) and flush on `pagehide` / lifecycle pause.
+6. **A sleep in a loop is a poll.** `while (...) { await Future.delayed(...) }`
+   is `Timer.periodic` without the word; await a `Completer`, a stream's
+   `first`, or a listener with `.timeout(...)`.
+7. **A one-shot timer that re-arms itself is a poll** unless it stops when
+   there is nothing left to do. `StationVisits._closeIdle` (re-arms only while
+   a visit is open) and `MeshCourier._keyGraceUp` (only while a message waits
+   for a key) are fine; re-arming unconditionally is not.
+8. **An interval kept in a name is still an interval.** `_every`,
+   `_scanEvery`, `_advanceEvery`: the guard resolves names now, so a
+   sub-minute value anywhere in the file is reported at the call.
+9. **A screen-only animation is still a timer.** The hero carousel costs the
+   same as before (one advance per 6 s on screen); what changed is that it is
+   armed by the page change and stops when the launcher is hidden. Before
+   adding one, ask whether the motion is worth a wake-up per period while the
+   screen is on.
+
+**Where a missing event belongs: the layer that knows.** When the thing that
+would say "it happened" did not exist, it was added where the knowledge is,
+not polled from above: `FileTransferNode.onFetchProgress` (reticulum-dart),
+`XprsInlineAsm.onBytes` and `MeshBulkSpool.onInboundBytes` (core),
+`MeshSession.settled` (core). Each is a nullable callback or a `Completer`,
+costs nothing when nobody listens, and is wired once by the owner
+(`MeshService`).
+
+**What the guard learned** (§8.8): `no-sub-minute-poll` now also matches
+`Stream.periodic` and an interval passed by name whose sub-minute definition
+is in the same file; `no-sleep-loop-poll` matches `await Future.delayed(...)`
+inside a `while` / `for` / `do`. `test/arch_guard_test.dart` runs every rule on
+a sample of what it was written for, each poll shape above (and the
+non-polls next to them), and the whole tree against the baseline, so the app's
+test suite fails on a new violation and on a baseline entry that has been
+fixed but not removed.
+
+Still to do: reticulum-dart is checked only for the web, SQLite and zx rules.
+The poll rules find 7 polls there (the relay hub's watchdog, profile, curate
+and sweep timers; two file-fetch retries; the transport engine's 10 s tick).
+They come under the guard when they are fixed.

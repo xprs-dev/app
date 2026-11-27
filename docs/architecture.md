@@ -18,6 +18,40 @@ It exists because two mistakes recur:
 Neither is visible in review, because the feature works in both cases. Both are
 now checked mechanically: see section 5.
 
+### Before and after writing code
+
+This applies to every change in the app, the core, reticulum-dart and the
+wapps, whoever writes it (a person or an AI session).
+
+**Before** writing a plan or a line of code: read this document and
+[performance.md](performance.md) §8 (at least §8.5 and §8.31), and say where
+each piece goes by §3 (core, wapp or screen). Then answer for each piece:
+
+- Does it wait for something (bytes, a post, a session, a peer, a change)?
+  Then it listens to the event that says so, with a one-shot deadline, and
+  if no such event exists it is added in the layer that knows (§3,
+  "Change arrives as an event"). No `Timer.periodic` under a minute, no
+  `Stream.periodic`, no sleep in a loop.
+- Does the host need to treat one wapp differently? Then the wapp declares
+  it (manifest key, UI declaration) and every wapp gets the capability; the
+  host never compares a wapp's name.
+- Does it count, scan or read a whole file? COUNT, keyed lookup, LIMIT,
+  streaming (performance.md §8.7, §8.9).
+- Does it run on the UI isolate? Nothing blocking, nothing heavy (§2).
+
+**After** writing it, before committing:
+
+1. `dart tool/arch_guard.dart` must say `clean` with the known count not
+   higher than before. A new violation is fixed, never annotated with
+   `arch-ignore` and never baselined (§5, "Exceptions").
+2. `test/arch_guard_test.dart` must pass (it runs the guard over the tree).
+3. Re-read the diff against the list above. The guard matches spellings; a
+   shape it does not know yet is still a violation, and the rule is widened
+   the same day (§5, "A clean guard is a floor").
+4. Shrink the baseline when a baselined line was fixed
+   (`dart tool/arch_guard.dart --baseline`, then check the diff only removes
+   lines).
+
 ---
 
 ## 1. Layers
@@ -180,6 +214,38 @@ A core service does not know that any particular wapp exists. A special case for
 chat in `lib/` indicates the wrong shape: the core should provide a generic
 capability that the wapp uses. `MeshCourier` therefore carries payloads, not
 chat messages.
+
+The same holds in the host: the launcher and the wapp page never compare a
+wapp's name. A wapp that needs different treatment declares it, in its
+manifest (`"launcher": false`, `"layout": "editor"`, `"kind": "system"`) or in
+its UI declarations (a feed's `reactions`, `edit`, `votes`; a screen's
+`"tail": false`), and the host reads the declaration. `docs/reusable.md`,
+"What a wapp declares instead of the host naming it", lists them.
+
+### Change arrives as an event (2026-11-27)
+
+A screen or a service that needs to know when something happened listens to
+whoever knows it; it does not ask again on a clock. The sources that exist:
+
+| What happened | Listen to |
+|---|---|
+| a file's bytes arrived, or moved on any lane | `MediaFetch.instance.events` (`ready`, `fetching`) |
+| an internet uplink came up | `RnsService.instance.uplinkUps` |
+| a new relay peer was heard | `RnsService.instance.relayPeerFound` |
+| the follow list changed | `RnsService.instance.followChanges` |
+| NOSTR state changed (a post, a reaction) | `RnsService.instance.addNostrListener` |
+| a profile changed | `RnsService.instance.addProfileListener` |
+| a dialled Bluetooth session came up or closed | `MeshSession.settled` |
+| the Activity archive changed (in a wapp page) | `_activityRev` (a `ValueNotifier`) |
+| the launcher is on screen | `LauncherVisibility.instance.visible` |
+
+When the event a feature needs does not exist, it is added in the layer that
+holds the knowledge (a nullable callback or a broadcast stream, wired by the
+owner), as `FileTransferNode.onFetchProgress`, `XprsInlineAsm.onBytes` and
+`MeshBulkSpool.onInboundBytes` were. A timer remains for two things only: a
+one-shot deadline ("give up after a minute") and a minute-or-slower pass over
+what changes only by time passing, run while somebody is looking.
+performance.md §8.31 has the shapes and what each replaced.
 
 ---
 
@@ -951,7 +1017,13 @@ anywhere, and no native library to ship.
 ## 5. Enforcement
 
 `tool/arch_guard.dart` checks the rules above on every push, via
-`.github/workflows/arch.yml`, and on every commit once the hook is installed.
+`.github/workflows/arch.yml`, on every commit once the hook is installed, and
+in the app's test suite: `test/arch_guard_test.dart` runs each rule on a
+sample of the shape it was written for (and each poll shape on record, next
+to look-alikes that are not polls), then scans the tree and fails on a
+violation the baseline does not list and on a baseline entry that was fixed
+but not removed. A rule added to the guard gets its sample in that test the
+same day.
 
 ```sh
 dart tool/arch_guard.dart            # check; exit 1 on a new violation
@@ -1028,6 +1100,8 @@ Rules enforced:
 | `core-imports-ui` | a core-layer file (`lib/services`, `connections`, `profile`, `platform`, `util`, `models`, and `../core`) importing `lib/wapp`, `launcher`, `ui` or `editor` (§2a) |
 | `no-wapp-special-case-in-host` | the host branching on one wapp's name (`_wappName == 'social'`) instead of offering every wapp the capability |
 | `no-core-calls-from-screen` | a screen (`wapp_page.dart`, `geoui`, launcher, ui) calling a core singleton to publish, relay, fetch, follow, send or judge reachability |
+| `no-sub-minute-poll` | `Timer.periodic` or `Stream.periodic` under a minute, with the interval written in the call or passed by a name defined in the same file ([performance.md](performance.md) 6.5, 8.31) |
+| `no-sleep-loop-poll` | `await Future.delayed(...)` inside a `while` / `for` / `do`: a poll without a timer ([performance.md](performance.md) 8.31) |
 | `no-sub-minute-interval-constant` | an interval under a minute held in a named constant in a core layer ([performance.md](performance.md) 6.5) |
 | `no-content-in-log` | a person's words (`contentString`, `.content`) written to the log ring `/api/log` serves |
 | `no-native-import-outside-io-file` | an unconditional `dart:io`, `dart:ffi` or `dart:isolate` import outside a `*_io.dart` file, in `lib/` and in the reticulum-dart sibling: the web build compiles `lib/` to WebAssembly (and a JavaScript fallback), where FFI is a compile error and the rest throw at runtime ([web.md](web.md)) |
@@ -1049,6 +1123,12 @@ An inline annotation, which requires a stated reason:
 
 Or re-recording the baseline with `--baseline`, with the reason given in the
 commit message.
+
+Neither is used for new code. A violation in code being written or changed is
+fixed, even when it sits outside the task at hand; `arch-ignore` and a growing
+baseline are what the guard was before it was enforced. The one legitimate
+re-baseline is code that moved (the same rule and line under a new path), and
+the commit says so.
 
 Deleting a rule is not an accepted response to it firing. Each rule encodes a
 defect that has already occurred.

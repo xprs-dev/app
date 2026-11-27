@@ -15,10 +15,37 @@ machine-checked by `tool/arch_guard.dart` (pre-commit + CI):
 
 Run `dart tool/arch_guard.dart` before committing (or `./tool/install-hooks.sh`
 once). It fails only on NEW violations; `docs/architecture.md` §5 explains the
-baseline and the `// arch-ignore: <rule> <reason>` escape.
+baseline. New code never uses the `// arch-ignore:` escape or a re-baseline:
+a violation is fixed (rule 4 below).
 
 Transport specifics: `docs/ble5.md` (how bytes leave the device, every byte
 budget on the path) and `docs/store-and-forward.md` (delivery to absent peers).
+
+## MUST: architecture.md and performance.md, before AND after writing code
+
+These are standing rules for every session in the xprs tree, every time:
+
+1. **Before** planning or writing any code, read `docs/architecture.md` (in full, including
+   "Before and after writing code" at its top) and `docs/performance.md` §8 (at least §8.5
+   and §8.31). In the plan, name the architecture.md §3 layer of every piece
+   (core, wapp, screen) and how it learns of changes (which event it listens
+   to). Do not start coding before this read, even for a small fix.
+2. **While** writing: no `Timer.periodic` / `Stream.periodic` under a minute
+   (also when the interval is passed by a name), no sleep in a loop, no
+   one-shot timer re-arming itself while there is nothing pending. Wait for
+   the event that says it happened, with a one-shot deadline; if the event
+   does not exist, add it in the layer that knows (architecture.md §3,
+   "Change arrives as an event"). The host never compares a wapp's name;
+   the wapp declares what it needs.
+3. **After** writing, before committing: run the guard
+   (`xbuild $HOME/flutter/bin/dart tool/arch_guard.dart`) and
+   `test/arch_guard_test.dart` in the app; both must pass with no new
+   violation. Then re-read the diff against architecture.md's checklist: the
+   guard matches spellings, and a shape it misses is still a violation (widen
+   the rule and add its sample to `test/arch_guard_test.dart` the same day).
+4. A violation is fixed, never `arch-ignore`d and never baselined, even when
+   it is outside the current task. When a baselined line is fixed, shrink the
+   baseline (`--baseline`) and check the diff only removes lines.
 
 ## Sibling repositories
 

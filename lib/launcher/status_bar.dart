@@ -22,9 +22,15 @@ class _StatusBar extends StatefulWidget {
 }
 
 class _StatusBarState extends State<_StatusBar> {
-  static const Duration _every = Duration(seconds: 5);
+  /// What changes without an event (nodes ageing out of reach) is re-read
+  /// this often while the launcher is on screen.
+  static const Duration _ageEvery = Duration(minutes: 1);
 
   Timer? _timer;
+
+  /// What does say when it changes: an uplink, a relay peer, a follow, a post.
+  final List<StreamSubscription<void>> _subs = [];
+  void _onNostr() => _sample();
   _NetStats _stats = const _NetStats();
 
   @override
@@ -37,24 +43,38 @@ class _StatusBarState extends State<_StatusBar> {
   @override
   void dispose() {
     _timer?.cancel();
+    for (final s in _subs) {
+      unawaited(s.cancel());
+    }
+    RnsService.instance.removeNostrListener(_onNostr);
     LauncherVisibility.instance.visible.removeListener(_onVisibility);
     super.dispose();
   }
 
   void _onVisibility() {
+    final rns = RnsService.instance;
     if (!LauncherVisibility.instance.visible.value) {
       _timer?.cancel();
       _timer = null;
+      for (final s in _subs) {
+        unawaited(s.cancel());
+      }
+      _subs.clear();
+      rns.removeNostrListener(_onNostr);
       return;
     }
     if (_timer != null) return;
     _sample();
-    _timer = Timer.periodic(_every, (_) => _sample());
+    _timer = Timer.periodic(_ageEvery, (_) => _sample());
+    for (final s in [rns.uplinkUps, rns.relayPeerFound, rns.followChanges]) {
+      _subs.add(s.listen((_) => _sample()));
+    }
+    rns.addNostrListener(_onNostr);
   }
 
   /// Everything here is an in-memory read except the two post counts, which are
   /// indexed COUNTs on a store this isolate already owns. Cheap enough
-  /// for a 5-second tick; anything heavier belongs behind a tap, not on the
+  /// to run on every event that may move them; anything heavier belongs behind a tap, not on the
   /// home screen.
   void _sample() {
     final rns = RnsService.instance;

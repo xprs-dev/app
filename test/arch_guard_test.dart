@@ -1,0 +1,234 @@
+// The architecture guard, tested: every rule still catches the shape it was
+// written for, the poll rules catch each way a poll has been written here
+// (and not the ways that are not polls), and the tree holds no violation the
+// baseline does not already list, nor a baseline entry that has been fixed.
+//
+// This is what makes `flutter test` fail on a new violation, not only the
+// pre-commit hook and CI's arch job: a session that never commits through the
+// hook still runs the tests.
+import 'package:flutter_test/flutter_test.dart';
+
+import '../tool/arch_guard.dart' as guard;
+
+const _all = [...guard.rules, ...guard.siblingRules, ...guard.wappRules];
+
+/// The rule ids [src] violates when it sits at [path].
+List<String> _hits(String path, String src) => guard
+    .checkLines(path, src.split('\n'), _all)
+    .map((h) => h.rule)
+    .toSet()
+    .toList();
+
+void main() {
+  group('every rule catches the shape it was written for', () {
+    // One known violation per rule id, at a path the rule applies to.
+    const samples = <String, (String, String)>{
+      'no-native-import-outside-io-file': (
+        'lib/services/x.dart',
+        "import 'dart:io';",
+      ),
+      'no-sqlite': ('lib/services/x.dart', "import 'package:sqlite3/sqlite3.dart';"),
+      'no-zx-internals': ('lib/services/x.dart', "import 'package:zx/src/db.dart';"),
+      'no-blocking-io-on-ui': ('lib/ui/x.dart', 'final s = f.readAsStringSync();'),
+      'one-receive-door': ('lib/services/x.dart', 'XprsIngest.heard(p);'),
+      'no-platform-channel-off-main': (
+        'lib/services/x.dart',
+        'BackgroundIsolateBinaryMessenger.ensureInitialized(t);',
+      ),
+      'no-transport-in-wapp-layer': (
+        'lib/wapp/x.dart',
+        "import '../services/mesh/mesh_courier.dart';",
+      ),
+      'no-app-logic-in-core': ('lib/services/x.dart', "if (wappId == 'social') {}"),
+      'core-imports-ui': ('lib/services/x.dart', "import '../wapp/wapp_page.dart';"),
+      'no-wapp-special-case-in-host': (
+        'lib/wapp/x.dart',
+        "if (_wappName == 'social') {}",
+      ),
+      'no-core-calls-from-screen': (
+        'lib/ui/x.dart',
+        'RnsService.instance.publishNote(t);',
+      ),
+      'hal-budget': (
+        'lib/wapp/functionality_registry.dart',
+        "EndpointDef('hal_rns_has_path', 1),",
+      ),
+      'no-page-fetch-to-count': (
+        'lib/services/x.dart',
+        "final n = db.select('SELECT 1 FROM t').length;",
+      ),
+      'no-whole-file-read': ('lib/services/x.dart', 'final b = f.readAsBytesSync();'),
+      'no-sub-minute-poll': (
+        'lib/services/x.dart',
+        'Timer.periodic(const Duration(seconds: 5), (_) => tick());',
+      ),
+      'no-sub-minute-interval-constant': (
+        'lib/services/x.dart',
+        'static const Duration _pollEvery = Duration(seconds: 5);',
+      ),
+      'no-sleep-loop-poll': (
+        'lib/services/x.dart',
+        'while (true) {\n  await Future.delayed(const Duration(milliseconds: 200));\n}',
+      ),
+      'no-content-in-log': (
+        'lib/services/x.dart',
+        'LogService.instance.add(ev.content);',
+      ),
+      'no-store-work-in-ui-layer': (
+        'lib/ui/x.dart',
+        "db.execute('DELETE FROM t WHERE k = ?', [k]);",
+      ),
+      'no-scan-for-one-row': (
+        'lib/services/x.dart',
+        'for (final r in archive.recent(limit: 500)) {}',
+      ),
+      'no-unbounded-select': (
+        'lib/services/x.dart',
+        "final rows = db.select('SELECT * FROM t');",
+      ),
+      'no-raw-ui-string': ('lib/launcher/x.dart', "Text('Hello there')"),
+      'no-transport-logic-in-wapps-repo': ('chat/main.c', 'bh_arm(peer);'),
+    };
+
+    test('a sample exists for every rule', () {
+      expect(samples.keys.toSet(), _all.map((r) => r.id).toSet());
+    });
+
+    for (final e in samples.entries) {
+      test(e.key, () {
+        expect(_hits(e.value.$1, e.value.$2), contains(e.key));
+      });
+    }
+  });
+
+  group('a poll is caught however it is written', () {
+    const path = 'lib/launcher/x.dart';
+    const polls = <String, String>{
+      'a literal, the formatter splitting it over lines': '''
+_t = Timer.periodic(
+  const Duration(
+    seconds: 5,
+  ), (_) => _sample());''',
+      'milliseconds': 'Timer.periodic(Duration(milliseconds: 400), (t) {});',
+      'a variable interval': 'Timer.periodic(Duration(milliseconds: ms), (_) {});',
+      'Stream.periodic': 'Stream.periodic(const Duration(seconds: 1)).listen(f);',
+      'the interval passed by name': '''
+static const Duration _every = Duration(seconds: 5);
+void start() {
+  _timer = Timer.periodic(_every, (_) => _sample());
+}''',
+      'the name split from the call by the formatter': '''
+const Duration _scanEvery = Duration(milliseconds: 500);
+void init() {
+  _scan ??= Timer.periodic(
+      _scanEvery, (_) => _kick());
+}''',
+      'a sleep in a while loop': '''
+Future<void> wait() async {
+  while (DateTime.now().difference(t0) < wait) {
+    await Future.delayed(const Duration(milliseconds: 200));
+    if (done) return;
+  }
+}''',
+      'a sleep in a for loop': '''
+for (var i = 0; i < 20; i++) {
+  if (ready) break;
+  await Future.delayed(const Duration(seconds: 1));
+}''',
+      'a sleep in a do loop': '''
+do {
+  await Future.delayed(const Duration(milliseconds: 600));
+} while (!found());''',
+      'a lookup retried until it lands': '''
+var tries = 0;
+Timer.periodic(const Duration(milliseconds: 600), (t) {
+  final row = archive.byMid(mid);
+  if (row != null || ++tries >= 20) t.cancel();
+});''',
+    };
+    for (final e in polls.entries) {
+      test(e.key, () {
+        final hits = _hits(path, e.value);
+        expect(
+            hits.any((r) => r == 'no-sub-minute-poll' || r == 'no-sleep-loop-poll'),
+            isTrue,
+            reason: 'got $hits');
+      });
+    }
+  });
+
+  group('what is not a poll is left alone', () {
+    const path = 'lib/launcher/x.dart';
+    const fine = <String, String>{
+      'a minute or slower': 'Timer.periodic(const Duration(minutes: 1), (_) {});',
+      'a named interval of minutes': '''
+static const Duration _ageEvery = Duration(minutes: 1);
+void start() => _timer = Timer.periodic(_ageEvery, (_) => _sample());''',
+      'a one-shot debounce': 'Timer(const Duration(milliseconds: 350), _emit);',
+      'a one-shot deadline': '_giveUp = Timer(Duration(seconds: 12), stop);',
+      'a single delay outside a loop': '''
+Future<void> settle() async {
+  await Future.delayed(const Duration(milliseconds: 300));
+  apply();
+}''',
+      'a listener': 'MediaFetch.instance.events.where((e) => e.sha == s).listen(f);',
+      'a poll in prose': '// Timer.periodic(const Duration(seconds: 1), ...) was here',
+      'an interval named elsewhere, defined as minutes': '''
+const Duration cadence = Duration(minutes: 3);
+void start() => _timer = Timer.periodic(cadence, (_) => sweep());''',
+    };
+    for (final e in fine.entries) {
+      test(e.key, () {
+        final hits = _hits(path, e.value);
+        expect(hits.where((r) => r.contains('poll')), isEmpty, reason: 'got $hits');
+      });
+    }
+  });
+
+  test('a named interval is reported once, where it is defined, in the core',
+      () {
+    const src = '''
+static const Duration _tick = Duration(seconds: 3);
+void start() => _timer ??= Timer.periodic(_tick, (_) => _drain());''';
+    final hits = guard.checkLines('lib/services/x.dart', src.split('\n'), _all);
+    expect(hits.map((h) => (h.line, h.rule)),
+        [(0, 'no-sub-minute-interval-constant')]);
+  });
+
+  test('an arch-ignore with a reason silences one line, without a reason not',
+      () {
+    const silenced = '''
+// arch-ignore: no-sub-minute-poll a frame clock for an on-screen video
+Timer.periodic(const Duration(milliseconds: 16), (_) => frame());''';
+    const bare = '''
+// arch-ignore: no-sub-minute-poll
+Timer.periodic(const Duration(milliseconds: 16), (_) => frame());''';
+    expect(_hits('lib/wapp/x.dart', silenced), isNot(contains('no-sub-minute-poll')));
+    expect(_hits('lib/wapp/x.dart', bare), contains('no-sub-minute-poll'));
+  });
+
+  group('the tree', () {
+    // Reads every Dart file in this repo, the core, reticulum-dart and the
+    // wapps once: a regex pass, a few seconds.
+    final tree = guard.scanTree();
+    final baseline = guard.readBaseline();
+
+    test('holds no violation the baseline does not list', () {
+      final fresh = [
+        for (final k in tree.keys)
+          if (!baseline.contains(k)) tree.detail[k] ?? k,
+      ];
+      expect(fresh, isEmpty,
+          reason: 'New architecture violations (docs/architecture.md §5, '
+              'docs/performance.md §8). Fix them; do not baseline them.');
+    });
+
+    test('lists nothing in the baseline that has been fixed', () {
+      final found = tree.keys.toSet();
+      final stale = [for (final k in baseline) if (!found.contains(k)) k];
+      expect(stale, isEmpty,
+          reason: 'Fixed, so shrink the baseline: '
+              'dart tool/arch_guard.dart --baseline (it may only shrink).');
+    });
+  });
+}

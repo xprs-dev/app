@@ -56,11 +56,14 @@ class _HeroCarouselState extends State<_HeroCarousel> {
     }
   }
 
-  /// Rotate the hero on its own. Restarted whenever the user swipes, so a
-  /// deliberate swipe is never yanked out from under them mid-read.
+  /// Rotate the hero on its own: each page, once landed on (by a swipe or by
+  /// the last rotation), is shown for [_advanceEvery] before the next. Armed
+  /// by the page change, not by a clock, and only while the launcher is on
+  /// screen, so a deliberate swipe is never yanked out from under them.
   void _startAdvance() {
     _advance?.cancel();
-    _advance = Timer.periodic(_advanceEvery, (_) {
+    _advance = Timer(_advanceEvery, () {
+      _advance = null;
       if (!mounted || _count < 2 || !_controller.hasClients) return;
       // Raw page index — the page space is endless and wraps via modulo.
       _controller.animateToPage(
@@ -78,6 +81,13 @@ class _HeroCarouselState extends State<_HeroCarousel> {
       builder: (context, items, _) {
         if (items.isEmpty) return const _HeroEmpty();
         _count = items.length;
+        // A second item arriving is what makes rotation possible: start it
+        // then (each page change keeps it going).
+        if (_count >= 2 &&
+            _advance == null &&
+            LauncherVisibility.instance.visible.value) {
+          _startAdvance();
+        }
         final activePage = (_page % items.length).abs();
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -94,7 +104,12 @@ class _HeroCarouselState extends State<_HeroCarousel> {
                   controller: _controller,
                   // No itemCount: virtually endless, so swiping left on the
                   // first slide wraps to the last (and vice versa).
-                  onPageChanged: (value) => setState(() => _page = value),
+                  onPageChanged: (value) {
+                    setState(() => _page = value);
+                    if (LauncherVisibility.instance.visible.value) {
+                      _startAdvance();
+                    }
+                  },
                   itemBuilder: (context, index) {
                     final item = items[index % items.length];
                     return _HeroCard(
