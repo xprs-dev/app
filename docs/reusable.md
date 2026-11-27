@@ -1871,3 +1871,18 @@ and the people avatar listen to the core's `MediaFetch.instance.events` for
 their sha (see core `docs/reusable.md`, "A file's fetch, moving"), re-ask on
 `RnsService.uplinkUps` / `relayPeerFound` while no holder has answered, and
 give up on a one-shot `Timer` deadline. Copy that shape for any new download UI.
+
+## A field that refuses a character says so (`CallsignAlphabetFormatter`)
+
+`lib/profile/callsign_picker.dart`. Wraps `FilteringTextInputFormatter.allow`
+and calls `onRefused("B, O")` with the characters it just dropped (`""` when
+none), so the field can show an `errorText` instead of a key that silently
+does nothing. Copy the shape for any filtered field.
+
+## A settings page with no Save button (`ProfileEditPage`)
+
+`lib/profile/profile_edit_page.dart`: a choice (tap, toggle, radio) calls
+`_persist()` at once; a text field's `onChanged` arms a one-shot 1.2 s timer
+(one write per typing burst); `dispose` sets `_closing` and writes what is
+pending. `_persist` compares a JSON signature with the last write, so an
+unchanged page writes nothing, and chains writes so two never overlap.
