@@ -180,7 +180,35 @@ extension _WappEditor on _WappPageState {
   ///    — this is the "change title, change UI, keep the wasm" path.
   ///    Fails cleanly if neither a fresh compile nor an existing
   ///    install is available.
-  Future<void> _handleInstall(Map<String, dynamic> data) async {
+  /// An edit in the App Creator: install it once editing pauses. A burst of
+  /// typing is one install, not one per letter; leaving installs the rest.
+  void _editorEdited() {
+    if (!_isAppCreator || !_editorMode) return;
+    _editorSaveDue?.cancel();
+    _editorSaveDue = Timer(const Duration(seconds: 2), _editorAutoSave);
+  }
+
+  /// The pause after an edit: install what is in the editor, quietly. Not
+  /// while the UI JSON does not parse (it would install a broken screen);
+  /// the next edit that fixes it installs.
+  Future<void> _editorAutoSave() async {
+    _editorSaveDue?.cancel();
+    _editorSaveDue = null;
+    final id = (_fieldValues['wapp_id'] as String?) ?? '';
+    if (id.isEmpty) return;
+    final ui = (_fieldValues['source_ui'] as String?) ?? '';
+    if (ui.trim().isNotEmpty) {
+      try {
+        jsonDecode(ui);
+      } catch (_) {
+        return;
+      }
+    }
+    await _settingsSaveToDisk(quiet: true);
+  }
+
+  Future<void> _handleInstall(Map<String, dynamic> data,
+      {bool quiet = false}) async {
     final wappData = _wappData;
     if (wappData == null) {
       _logLine('(install) internal error: wapp data storage not ready');
@@ -289,7 +317,7 @@ extension _WappEditor on _WappPageState {
     _loadedWasmBytes = null;
 
     _logLine('install ok: $id');
-    NotificationService.instance.show(
+    if (!quiet) NotificationService.instance.show(
       XprsNotification(
         level: NotificationLevel.success,
         title: tr('editor.install.ok'),
@@ -600,6 +628,8 @@ extension _WappEditor on _WappPageState {
   /// opened to edit a single wapp (the per-wapp "Edit" menu), there is
   /// no Projects panel to return to, so leave the page entirely.
   void _exitEditorMode() {
+    // Edits not yet installed go in now, before the editor closes.
+    if (_editorSaveDue != null) unawaited(_editorAutoSave());
     if (_singleTargetEdit) {
       if (mounted) Navigator.of(context).maybePop();
       return;
@@ -1151,12 +1181,6 @@ extension _WappEditor on _WappPageState {
                       icon: const Icon(Icons.build, size: 18),
                       label: Text(tr('editor.compile')),
                     ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    onPressed: _settingsSaveToDisk,
-                    icon: const Icon(Icons.save, size: 18),
-                    label: Text(tr('common.save')),
-                  ),
                 ],
               ),
             ),
@@ -1171,7 +1195,10 @@ extension _WappEditor on _WappPageState {
                 initialValue: content,
                 readOnly: readOnly,
                 expand: true,
-                onChanged: (v) => _fieldValues[active.field] = v,
+                onChanged: (v) {
+                  _fieldValues[active.field] = v;
+                  _editorEdited();
+                },
               ),
             ),
           ),
@@ -1342,11 +1369,6 @@ extension _WappEditor on _WappPageState {
             icon: const Icon(Icons.auto_awesome),
             onPressed: _openEditAi,
           ),
-          IconButton(
-            tooltip: tr('common.save'),
-            icon: const Icon(Icons.save_outlined),
-            onPressed: _settingsSaveToDisk,
-          ),
         ],
       ),
       body: TabBarView(
@@ -1473,6 +1495,7 @@ extension _WappEditor on _WappPageState {
           initialValue: raw,
           onChanged: (v) {
             _fieldValues['source_ui'] = v;
+            _editorEdited();
             // Reset the visual selection so switching back to the
             // tree view doesn't point at a stale path.
             if (mounted) setState(() => _uiSelectedPath = null);
@@ -1524,6 +1547,7 @@ extension _WappEditor on _WappPageState {
   void _uiPersist(List<Map<String, dynamic>> screens) {
     const encoder = JsonEncoder.withIndent('  ');
     _fieldValues['source_ui'] = encoder.convert(screens);
+    _editorEdited();
   }
 
   Widget _buildUiEditorError(String message) {
@@ -2623,13 +2647,6 @@ extension _WappEditor on _WappPageState {
               icon: const Icon(Icons.add, size: 16),
               label: Text(tr('editor.translations.add_key')),
             ),
-            // A phone saves from the top bar; a desktop has room here.
-            if (!narrow)
-              FilledButton.icon(
-                onPressed: _translationsSaveToDisk,
-                icon: const Icon(Icons.save, size: 16),
-                label: Text(tr('common.save')),
-              ),
           ],
         ),
         const SizedBox(height: 14),
@@ -2730,6 +2747,7 @@ extension _WappEditor on _WappPageState {
     final map = _translationsMap();
     final inner = map.putIfAbsent(locale, () => <String, String>{});
     inner[key] = value;
+    _editorEdited();
     // No setState — the text field is controlled by its own
     // controller; we only need the mutation to land in the
     // bindings so Install picks it up.
@@ -2738,6 +2756,7 @@ extension _WappEditor on _WappPageState {
   void _translationsRemoveLocale(String locale) {
     final map = _translationsMap();
     map.remove(locale);
+    _editorEdited();
     setState(() {
       if (_translationsLocale == locale) {
         _translationsLocale = map.keys.isEmpty ? null : map.keys.first;
@@ -2752,6 +2771,7 @@ extension _WappEditor on _WappPageState {
     for (final loc in map.keys) {
       map[loc]?.remove(key);
     }
+    _editorEdited();
     setState(() {});
   }
 
@@ -2780,6 +2800,7 @@ extension _WappEditor on _WappPageState {
         if (loc != locale) map[loc]!.putIfAbsent(key, () => '');
       }
     }
+    _editorEdited();
     setState(() {});
   }
 
@@ -2906,7 +2927,7 @@ extension _WappEditor on _WappPageState {
     final narrow = _editorNarrow(context);
     return Column(
       children: [
-        // ── Save banner ── (a phone saves from the top bar)
+        // ── What the settings are (kept as edited: no Save button) ──
         if (!narrow)
           Container(
             padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
@@ -2929,12 +2950,6 @@ extension _WappEditor on _WappPageState {
                       height: 1.35,
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: _settingsSaveToDisk,
-                  icon: const Icon(Icons.save, size: 16),
-                  label: Text(tr('common.save')),
                 ),
               ],
             ),
@@ -3001,6 +3016,7 @@ extension _WappEditor on _WappPageState {
                           onSelected: (on) {
                             if (on) {
                               setState(() => _fieldValues['wapp_kind'] = e.key);
+                              _editorEdited();
                             }
                           },
                         );
@@ -3023,7 +3039,10 @@ extension _WappEditor on _WappPageState {
                     ),
                   ),
                   keyboardType: TextInputType.number,
-                  onChanged: (v) => _fieldValues['wapp_tick_interval'] = v,
+                  onChanged: (v) {
+                    _fieldValues['wapp_tick_interval'] = v;
+                    _editorEdited();
+                  },
                 ),
               ),
               const SizedBox(height: 20),
@@ -3071,6 +3090,7 @@ extension _WappEditor on _WappPageState {
                           }
                           _fieldValues['wapp_hal_requires'] = halList;
                         });
+                        _editorEdited();
                       },
                     );
                   }).toList(),
@@ -3114,6 +3134,7 @@ extension _WappEditor on _WappPageState {
                             _fieldValues['wapp_provides_functionalities'] =
                                 provides;
                           });
+                          _editorEdited();
                         },
                       ),
                     ActionChip(
@@ -3279,7 +3300,7 @@ extension _WappEditor on _WappPageState {
   /// UI, translations) to the installed-apps folder. Follows the same
   /// pattern as [_translationsSaveToDisk] — delegates to
   /// [_handleInstall] which writes the full wapp package.
-  Future<void> _settingsSaveToDisk() async {
+  Future<void> _settingsSaveToDisk({bool quiet = false}) async {
     final id = (_fieldValues['wapp_id'] as String?) ?? '';
     if (id.isEmpty) {
       NotificationService.instance.show(
@@ -3298,7 +3319,7 @@ extension _WappEditor on _WappPageState {
       'name': (_fieldValues['wapp_name'] as String?) ?? '',
       'description': (_fieldValues['wapp_description'] as String?) ?? '',
       'source_ui': (_fieldValues['source_ui'] as String?) ?? '',
-    });
+    }, quiet: quiet);
   }
 
   /// Confirm-and-delete a project. Pops a dialog; on confirm,
@@ -3517,35 +3538,6 @@ extension _WappEditor on _WappPageState {
     return widgets;
   }
 
-  /// Shortcut used by the Translations tab's Save button. Fires the
-  /// same `_handleInstall` path the Code tab's Install action uses,
-  /// so every `lang/<locale>.json` sidecar lands on disk without the
-  /// author having to switch tabs. The payload fields are drawn
-  /// directly from the current bindings (title, id, name,
-  /// description, source_ui) so the installer's downstream logic
-  /// sees exactly the same inputs.
-  Future<void> _translationsSaveToDisk() async {
-    final id = (_fieldValues['wapp_id'] as String?) ?? '';
-    if (id.isEmpty) {
-      NotificationService.instance.show(
-        XprsNotification(
-          level: NotificationLevel.error,
-          title: tr('editor.translations.cannot_save'),
-          body: tr('editor.save.no_project.body'),
-          source: 'host:app-creator',
-        ),
-      );
-      return;
-    }
-    await _handleInstall(<String, dynamic>{
-      'id': id,
-      'title': (_fieldValues['wapp_title'] as String?) ?? '',
-      'name': (_fieldValues['wapp_name'] as String?) ?? '',
-      'description': (_fieldValues['wapp_description'] as String?) ?? '',
-      'source_ui': (_fieldValues['source_ui'] as String?) ?? '',
-    });
-  }
-
   /// Access (or lazily create) the nested translations map inside
   /// `_fieldValues`. Returns a live reference so mutations persist
   /// without a manual writeback.
@@ -3624,6 +3616,7 @@ extension _WappEditor on _WappPageState {
       }
     }
     map[locale] = fresh;
+    _editorEdited();
     setState(() => _translationsLocale = locale);
   }
 
@@ -3670,6 +3663,7 @@ extension _WappEditor on _WappPageState {
     }
     // Seed into the active locale too if the map was empty.
     map.putIfAbsent(locale, () => <String, String>{})[key] ??= '';
+    _editorEdited();
     setState(() {});
   }
 
@@ -3771,6 +3765,7 @@ class _TestsPanelState extends State<_TestsPanel> {
 
   @override
   void dispose() {
+    if (_fileDue != null) unawaited(_saveFile());
     _logScroll.dispose();
     super.dispose();
   }
@@ -3829,6 +3824,7 @@ class _TestsPanelState extends State<_TestsPanel> {
   }
 
   Future<void> _loadFile(String rel) async {
+    if (_fileDue != null) await _saveFile(); // the file being left
     final text = await _pkg.readString(rel) ?? '';
     if (!mounted) return;
     setState(() {
@@ -3837,7 +3833,12 @@ class _TestsPanelState extends State<_TestsPanel> {
     });
   }
 
+  /// One-shot, armed by each keystroke in the test file being edited.
+  Timer? _fileDue;
+
   Future<void> _saveFile() async {
+    _fileDue?.cancel();
+    _fileDue = null;
     final rel = _selectedFile;
     if (rel == null) return;
     await _pkg.writeString(rel, _editorText);
@@ -4264,11 +4265,6 @@ class _TestsPanelState extends State<_TestsPanel> {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
-              FilledButton.icon(
-                onPressed: _selectedFile == null ? null : _saveFile,
-                icon: const Icon(Icons.save, size: 18),
-                label: Text(tr('common.save')),
-              ),
             ],
           ),
         ),
@@ -4284,7 +4280,13 @@ class _TestsPanelState extends State<_TestsPanel> {
                     languageId: 'c',
                     initialValue: _editorText,
                     expand: true,
-                    onChanged: (v) => _editorText = v,
+                    onChanged: (v) {
+                      _editorText = v;
+                      // Kept as typed: written once typing pauses.
+                      _fileDue?.cancel();
+                      _fileDue = Timer(
+                          const Duration(milliseconds: 1500), _saveFile);
+                    },
                   ),
           ),
         ),

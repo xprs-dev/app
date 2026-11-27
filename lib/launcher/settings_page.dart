@@ -48,80 +48,6 @@ class _IwiSettingsPageState extends State<IwiSettingsPage> {
     }
   }
 
-  /// Prompt for a single text value (used for the Reticulum sharing-folder
-  /// addresses). Returns the trimmed input, or null if cancelled.
-  Future<String?> _editTextPref({
-    required String title,
-    required String help,
-    required String hint,
-    required String initial,
-  }) async {
-    final controller = TextEditingController(text: initial);
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              help,
-              style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: hint,
-                filled: true,
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-              onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(tr('common.save')),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _folderSubtitle(String v) =>
-      v.trim().isEmpty ? tr('settings.folders.unset') : v.trim();
-
-  Future<void> _editUpdateFolder({required bool beta}) async {
-    final r = await _editTextPref(
-      title: tr(beta ? 'settings.folders.beta' : 'settings.folders.stable'),
-      help: tr('settings.folders.edit_help', {
-        'channel': tr(beta
-            ? 'settings.folders.channel.beta'
-            : 'settings.folders.channel.stable')
-      }),
-      hint: 'npub1…',
-      initial: beta ? _upd.betaFolder : _upd.stableFolder,
-    );
-    if (r == null) return;
-    if (beta) {
-      await _upd.setBetaFolder(r);
-    } else {
-      await _upd.setStableFolder(r);
-    }
-    if (mounted) setState(() {});
-  }
-
   Future<void> _refreshWappData() async {
     final dataDir = _dataDir;
     if (dataDir == null) return;
@@ -250,63 +176,16 @@ class _IwiSettingsPageState extends State<IwiSettingsPage> {
     if (mounted) setState(() {}); // refresh the subtitle count on return
   }
 
-  Future<void> _pickDirectory() async {
-    final defaultPath =
-        _prefs == null ? '' : wappsDataStorage(_prefs!).basePath;
-    final controller = TextEditingController(text: _dataDir);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('settings.storage.dir')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tr('settings.storage.dir.help'),
-              style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              decoration: InputDecoration(
-                labelText: tr('settings.storage.dir.path'),
-                filled: true,
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.folder_open),
-                  tooltip: tr('settings.storage.dir.reset'),
-                  onPressed: () => controller.text = defaultPath,
-                ),
-              ),
-              autofocus: true,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(tr('common.save')),
-          ),
-        ],
-      ),
-    );
-
-    if (result != null && result.isNotEmpty && _prefs != null) {
-      // Create the directory through the abstraction so the same code path
-      // will work later with encrypted/IndexedDB backends.
-      await makeFilesystemStorage(result).createDirectory('');
-      _prefs!.wappDataDir = result;
-      if (mounted) setState(() => _dataDir = result);
-      await _refreshWappData();
-    }
+  /// Move per-wapp data to [path] (typed in the field; kept when the field
+  /// is left, not per keystroke, since the folder is created here).
+  Future<void> _setDataDir(String path) async {
+    if (path.isEmpty || _prefs == null) return;
+    // Create the directory through the abstraction so the same code path
+    // will work later with encrypted/IndexedDB backends.
+    await makeFilesystemStorage(path).createDirectory('');
+    _prefs!.wappDataDir = path;
+    if (mounted) setState(() => _dataDir = path);
+    await _refreshWappData();
   }
 
   Future<void> _openDataDir() async {
@@ -734,31 +613,35 @@ class _IwiSettingsPageState extends State<IwiSettingsPage> {
         color: cs.surfaceContainerLow,
         child: Column(
           children: [
-            ListTile(
-              leading: const Icon(Icons.system_update_alt),
-              title: Text(tr('settings.folders.stable')),
-              subtitle: Text(
-                _folderSubtitle(_upd.stableFolder),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: cs.onSurfaceVariant),
+            for (final beta in const [false, true])
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                // Kept as it is typed: there is no Save to press.
+                child: AutoSaveField(
+                  initial: beta ? _upd.betaFolder : _upd.stableFolder,
+                  autocorrect: false,
+                  onSave: (v) => beta
+                      ? _upd.setBetaFolder(v)
+                      : _upd.setStableFolder(v),
+                  decoration: InputDecoration(
+                    prefixIcon: Icon(beta
+                        ? Icons.science_outlined
+                        : Icons.system_update_alt),
+                    labelText: tr(beta
+                        ? 'settings.folders.beta'
+                        : 'settings.folders.stable'),
+                    hintText: 'npub1…',
+                    helperText: tr('settings.folders.edit_help', {
+                      'channel': tr(beta
+                          ? 'settings.folders.channel.beta'
+                          : 'settings.folders.channel.stable')
+                    }),
+                    helperMaxLines: 4,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
               ),
-              trailing: const Icon(Icons.edit),
-              onTap: () => _editUpdateFolder(beta: false),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.science_outlined),
-              title: Text(tr('settings.folders.beta')),
-              subtitle: Text(
-                _folderSubtitle(_upd.betaFolder),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: cs.onSurfaceVariant),
-              ),
-              trailing: const Icon(Icons.edit),
-              onTap: () => _editUpdateFolder(beta: true),
-            ),
+            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -809,12 +692,40 @@ class _IwiSettingsPageState extends State<IwiSettingsPage> {
               // Moving the folder is a desktop matter. On a phone the app's
               // own folder is the only one it may write to, and a path to
               // type there made no sense (review of 2026-11-22).
-              if (_dataDirMovable) const Icon(Icons.edit),
             ],
           ),
-          onTap: _dataDirMovable ? _pickDirectory : null,
         ),
       ),
+      // Moving the folder is a desktop matter. On a phone the app's own
+      // folder is the only one it may write to (review of 2026-11-22).
+      if (_dataDirMovable && _dataDir != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: AutoSaveField(
+            // A new key when the folder moves, so a reset shows at once.
+            key: ValueKey('datadir-$_dataDir'),
+            initial: _dataDir!,
+            // The folder is created when the path is kept: not per letter.
+            whileTyping: false,
+            autocorrect: false,
+            onSave: _setDataDir,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+            decoration: InputDecoration(
+              labelText: tr('settings.storage.dir.path'),
+              helperText: tr('settings.storage.dir.help'),
+              helperMaxLines: 4,
+              border: const OutlineInputBorder(),
+              suffixIcon: _prefs == null
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.folder_open),
+                      tooltip: tr('settings.storage.dir.reset'),
+                      onPressed: () =>
+                          _setDataDir(wappsDataStorage(_prefs!).basePath),
+                    ),
+            ),
+          ),
+        ),
       const SizedBox(height: 24),
       ];
 
@@ -971,6 +882,17 @@ class _RnsServersPageState extends State<RnsServersPage> {
   PreferencesService? _prefs;
   List<String> _servers = [];
 
+  /// A stable key per row, so a row being typed into keeps its fields (and
+  /// the keyboard) when its text, and so the entry, changes.
+  final List<int> _ids = [];
+  int _nextId = 0;
+
+  void _renumber() {
+    _ids
+      ..clear()
+      ..addAll([for (var i = 0; i < _servers.length; i++) _nextId++]);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -983,90 +905,51 @@ class _RnsServersPageState extends State<RnsServersPage> {
     setState(() {
       _prefs = p;
       _servers = List<String>.from(p.rnsBootstrapServers);
+      _renumber();
     });
   }
 
+  /// Kept on every change; a row whose host is still empty is not a server.
   void _save() {
-    _prefs?.rnsBootstrapServers = _servers;
+    _prefs?.rnsBootstrapServers = [
+      for (final e in _servers)
+        if (_split(e).$1.isNotEmpty) e,
+    ];
+  }
+
+  /// One half of row [i] was typed: keep the row.
+  void _setPart(int i, {String? host, String? port}) {
+    if (i >= _servers.length) return;
+    final hp = _split(_servers[i]);
+    final h = host ?? hp.$1;
+    final pt = int.tryParse(port ?? hp.$2) ?? 4242;
+    setState(() => _servers[i] = '$h:$pt');
+    _save();
+  }
+
+  /// A new empty row at the end, typed into in place.
+  void _add() {
+    setState(() {
+      _servers.add(':4242');
+      _ids.add(_nextId++);
+    });
   }
 
   /// Split "host:port" into (host, port-string). Port defaults to "4242".
   (String, String) _split(String entry) {
     final s = entry.trim();
     final i = s.lastIndexOf(':');
-    if (i <= 0 || i == s.length - 1) return (s, '4242');
+    // ":4242" is a row just added, its host not typed yet.
+    if (i == 0) return ('', s.length > 1 ? s.substring(1) : '4242');
+    if (i < 0 || i == s.length - 1) return (s, '4242');
     return (s.substring(0, i), s.substring(i + 1));
   }
 
-  Future<void> _addOrEdit({int? index}) async {
-    final initial = index == null ? ('', '4242') : _split(_servers[index]);
-    final hostCtl = TextEditingController(text: initial.$1);
-    final portCtl = TextEditingController(text: initial.$2);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          title: Text(tr(index == null ? 'settings.servers.add' : 'settings.servers.edit')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: hostCtl,
-                autofocus: true,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: tr('settings.servers.host'),
-                  hintText: 'rns.example.net',
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: portCtl,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: tr('settings.servers.port'),
-                  hintText: '4242',
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(tr('common.cancel')),
-            ),
-            FilledButton(
-              onPressed: () {
-                final host = hostCtl.text.trim();
-                if (host.isEmpty) {
-                  Navigator.pop(ctx);
-                  return;
-                }
-                final port = int.tryParse(portCtl.text.trim()) ?? 4242;
-                Navigator.pop(ctx, '$host:$port');
-              },
-              child: Text(tr('common.save')),
-            ),
-          ],
-        );
-      },
-    );
-    if (result == null) return;
-    setState(() {
-      if (index == null) {
-        _servers.add(result);
-      } else {
-        _servers[index] = result;
-      }
-    });
-    _save();
-  }
-
   void _remove(int index) {
-    setState(() => _servers.removeAt(index));
+    setState(() {
+      _servers.removeAt(index);
+      _ids.removeAt(index);
+    });
     _save();
   }
 
@@ -1074,6 +957,7 @@ class _RnsServersPageState extends State<RnsServersPage> {
     setState(() {
       _prefs?.rnsBootstrapServers = <String>[]; // clears → getter returns defaults
       _servers = List<String>.from(_prefs?.rnsBootstrapServers ?? const []);
+      _renumber();
     });
   }
 
@@ -1092,7 +976,7 @@ class _RnsServersPageState extends State<RnsServersPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _addOrEdit(),
+        onPressed: _add,
         icon: const Icon(Icons.add),
         label: Text(tr('settings.servers.add')),
       ),
@@ -1121,14 +1005,14 @@ class _RnsServersPageState extends State<RnsServersPage> {
                         if (newI > oldI) newI -= 1;
                         final item = _servers.removeAt(oldI);
                         _servers.insert(newI, item);
+                        _ids.insert(newI, _ids.removeAt(oldI));
                       });
                       _save();
                     },
                     itemBuilder: (context, i) {
-                      final entry = _servers[i];
-                      final hp = _split(entry);
+                      final hp = _split(_servers[i]);
                       return Card(
-                        key: ValueKey('rns-srv-$i-$entry'),
+                        key: ValueKey('rns-srv-${_ids[i]}'),
                         elevation: 0,
                         margin: const EdgeInsets.symmetric(vertical: 4),
                         shape: RoundedRectangleBorder(
@@ -1146,18 +1030,47 @@ class _RnsServersPageState extends State<RnsServersPage> {
                                     fontSize: 12,
                                     color: cs.onPrimaryContainer)),
                           ),
-                          title: Text(hp.$1,
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(tr('settings.servers.port_n', {'port': hp.$2}),
-                              style: TextStyle(color: cs.onSurfaceVariant)),
+                          // Typed in place and kept as typed: no Save.
+                          title: Row(
+                            children: [
+                              Expanded(
+                                child: AutoSaveField(
+                                  initial: hp.$1,
+                                  keyboardType: TextInputType.url,
+                                  autocorrect: false,
+                                  onSave: (v) => _setPart(i, host: v),
+                                  decoration: InputDecoration(
+                                    labelText: tr('settings.servers.host'),
+                                    hintText: 'rns.example.net',
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              SizedBox(
+                                width: 72,
+                                child: AutoSaveField(
+                                  initial: hp.$2,
+                                  keyboardType: TextInputType.number,
+                                  validate: (v) {
+                                    final n = int.tryParse(v) ?? 0;
+                                    return v.isEmpty || (n > 0 && n < 65536)
+                                        ? null
+                                        : '1–65535';
+                                  },
+                                  onSave: (v) => _setPart(i, port: v),
+                                  decoration: InputDecoration(
+                                    labelText: tr('settings.servers.port'),
+                                    hintText: '4242',
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              IconButton(
-                                icon: const Icon(Icons.edit),
-                                tooltip: tr('common.edit'),
-                                onPressed: () => _addOrEdit(index: i),
-                              ),
                               IconButton(
                                 icon: const Icon(Icons.delete_outline),
                                 tooltip: tr('common.remove'),

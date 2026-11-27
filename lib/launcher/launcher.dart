@@ -45,6 +45,7 @@ import '../services/social/note_text.dart';
 import '../services/mesh/mesh_service.dart';
 import '../services/xprs/xprs_climate.dart';
 import '../services/preferences_service.dart';
+import 'auto_save_field.dart';
 import 'device_identity_card.dart';
 import 'position_share_card.dart';
 import 'coverage_card.dart';

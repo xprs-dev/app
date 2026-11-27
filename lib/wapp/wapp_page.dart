@@ -285,6 +285,10 @@ class _WappPageState extends State<WappPage>
   /// only; true = show Code/UI/Settings tabs with a back arrow.
   bool _editorMode = false;
 
+  /// App Creator: one-shot, armed by each edit; when it runs the edits are
+  /// installed (there is no Save button). See [_editorEdited].
+  Timer? _editorSaveDue;
+
   /// True when this App Creator page was opened to edit one specific
   /// wapp (via [WappPage.editWappDir] / the per-wapp "Edit" menu). In
   /// that mode the Projects list is never shown and Back leaves the
@@ -5095,6 +5099,12 @@ class _WappPageState extends State<WappPage>
     for (final stop in List.of(_pendingOpens)) {
       stop();
     }
+    // App Creator edits not yet installed are installed on the way out.
+    if (_editorSaveDue != null) {
+      _editorSaveDue!.cancel();
+      _editorSaveDue = null;
+      unawaited(_editorAutoSave());
+    }
     NotificationService.instance.leftView('wapp:$_wappName');
     WidgetsBinding.instance.removeObserver(this);
     RnsService.instance.removeProfileListener(_onProfilesChanged);
@@ -8565,6 +8575,7 @@ class _WappPageState extends State<WappPage>
     final token = await _attachImageOnly();
     if (token == null) return;
     _fieldValues[field] = token;
+    _editorEdited();
     if (mounted) setState(() {});
     _sendCommand(action);
   }
@@ -12411,7 +12422,10 @@ class _WappPageState extends State<WappPage>
       bindings: _WappFieldBindings(
         _engine,
         _fieldValues,
-        () => setState(() {}),
+        () {
+          setState(() {});
+          _editorEdited();
+        },
         _secretFields,
       ),
       i18n: _i18n,
@@ -12517,6 +12531,7 @@ class _WappPageState extends State<WappPage>
       setState(() {
         provides.add(name);
         _fieldValues['wapp_provides_functionalities'] = provides;
+        _editorEdited();
       });
     }
   }
