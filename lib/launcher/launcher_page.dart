@@ -763,8 +763,10 @@ class _ProfileSwitcherState extends State<_ProfileSwitcher> {
       onSelected: (value) async {
         if (value == '__add__') {
           await _addProfileFlow();
-        } else if (value == '__edit__') {
-          if (active != null) await _editProfileFlow(active);
+        } else if (active != null && value == active.id) {
+          // The profile in use is edited by tapping it: there is no separate
+          // "Edit profile" entry to find.
+          await _editProfileFlow(active);
         } else {
           await service.switchTo(value);
         }
@@ -811,23 +813,15 @@ class _ProfileSwitcherState extends State<_ProfileSwitcher> {
                       color: cs.onSurfaceVariant,
                     ),
                   ),
-                if (p.id == active?.id)
+                if (p.id == active?.id) ...[
                   Icon(Icons.check, size: 18, color: cs.primary),
+                  const SizedBox(width: 6),
+                  Icon(Icons.edit_outlined, size: 18, color: cs.primary),
+                ],
               ],
             ),
           ),
         const PopupMenuDivider(),
-        if (active != null)
-          PopupMenuItem<String>(
-            value: '__edit__',
-            child: Row(
-              children: [
-                const Icon(Icons.edit, size: 18),
-                const SizedBox(width: 8),
-                Text(tr('launcher.profile.edit')),
-              ],
-            ),
-          ),
         PopupMenuItem<String>(
           value: '__add__',
           child: Row(

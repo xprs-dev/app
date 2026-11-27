@@ -48,6 +48,7 @@
   "onboarding.vanity.intro": "Tapez quelques lettres que vous voulez dans votre indicatif — vos initiales, un mot, n'importe quoi. Des identités aléatoires sont générées jusqu'à ce que l'une les contienne.",
   "onboarding.vanity.rarity": "Chaque caractère de plus le rend bien plus rare : 1 ou 2 lettres se trouvent en quelques secondes, 4 peuvent prendre de longues minutes.",
   "onboarding.vanity.alphabet": "Les indicatifs ne peuvent pas contenir B, I, O ni 1 — ces caractères n'existent pas dans l'alphabet dont un indicatif est formé, ils ne sont donc pas acceptés ici.",
+  "onboarding.vanity.bad_char": "« {chars} » ne peut pas figurer dans un indicatif. Utilisez seulement les chiffres 0 et 2–9 et les lettres A–Z sauf B, I et O.",
   "onboarding.vanity.length": "Longueur de l'indicatif",
   "onboarding.vanity.length_exist": "Il existe {count} indicatifs de cette longueur.",
   "onboarding.vanity.length_default": "C'est la valeur par défaut.",

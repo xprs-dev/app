@@ -48,6 +48,7 @@
   "onboarding.vanity.intro": "Tippe ein paar Buchstaben, die in deinem Rufzeichen vorkommen sollen — deine Initialen, ein Wort, was du willst. Es werden zufällige Identitäten erzeugt, bis eine sie enthält.",
   "onboarding.vanity.rarity": "Jedes zusätzliche Zeichen macht es viel seltener: 1–2 Buchstaben finden sich in Sekunden, 4 können viele Minuten dauern.",
   "onboarding.vanity.alphabet": "Rufzeichen können kein B, I, O oder 1 enthalten — diese Zeichen gibt es im Alphabet, aus dem ein Rufzeichen gebildet wird, nicht, daher werden sie hier nicht angenommen.",
+  "onboarding.vanity.bad_char": "„{chars}“ kann nicht in einem Rufzeichen stehen. Erlaubt sind nur die Ziffern 0 und 2–9 und die Buchstaben A–Z außer B, I und O.",
   "onboarding.vanity.length": "Länge des Rufzeichens",
   "onboarding.vanity.length_exist": "Es gibt {count} Rufzeichen dieser Länge.",
   "onboarding.vanity.length_default": "Das ist der Standard.",

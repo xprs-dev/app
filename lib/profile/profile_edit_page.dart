@@ -8,6 +8,8 @@
  * but adapted to XPRS's [IwiProfile] + [ProfileService].
  */
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -61,7 +63,25 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   /// Which one is on the air by default; '' = the derived X1.
   late String _active;
   bool _revealKey = false;
+
+  /// Every change is kept as it is made: there is no Save button. A choice
+  /// (picture, colour, callsign) is written at once; typing is written once
+  /// the person pauses ([_typingPause]), so a word is one write and one
+  /// broadcast of the profile, not one per letter. Leaving the page writes
+  /// whatever is still pending.
+  static const Duration _typingPause = Duration(milliseconds: 1200);
+  Timer? _typingDone;
   bool _saving = false;
+
+  /// What was last written, so an unchanged page writes nothing.
+  late String _written;
+
+  /// Writes go one after another, never two at once.
+  Future<void> _writes = Future<void>.value();
+
+  /// Set in [dispose]: the last write runs with no page left to redraw.
+  bool _closing = false;
+  bool get _live => mounted && !_closing;
 
   // Survives-uninstall identity backup status.
   String? _backupPath;
@@ -79,6 +99,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     _licences = List<String>.of(_p.heldLicences);
     _identities = List<StatedIdentities>.of(_p.identities);
     _active = _p.licenceCallsign.trim().toUpperCase();
+    _written = jsonEncode(_edited().toJson());
     _refreshBackupStatus();
     _refreshEncStatus();
   }
@@ -182,6 +203,16 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
 
   @override
   void dispose() {
+    // Leaving keeps what was typed: a callsign typed but not added is added
+    // if it is a valid one, and anything not yet written is written.
+    _closing = true;
+    _typingDone?.cancel();
+    final typed = xprsNormaliseCallsign(_licence.text);
+    if (typed.isNotEmpty && _refusal(typed) == null) {
+      _licences.add(typed);
+      if (_active.isEmpty && _licences.length == 1) _active = typed;
+    }
+    _persist();
     _nickname.dispose();
     _description.dispose();
     _licence.dispose();
@@ -208,9 +239,25 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       return;
     }
     setState(() => _p = _p.copyWith(avatar: token));
+    _persist();
   }
 
-  void _removeAvatar() => setState(() => _p = _p.copyWith(avatar: ''));
+  void _removeAvatar() {
+    setState(() => _p = _p.copyWith(avatar: ''));
+    _persist();
+  }
+
+  /// Pick a colour (`''` = automatic) and keep it.
+  void _setColor(String name) {
+    setState(() => _p = _p.copyWith(color: name));
+    _persist();
+  }
+
+  /// Choose which callsign goes on the air and keep it.
+  void _setActive(String? v) {
+    setState(() => _active = v ?? '');
+    _persist();
+  }
 
   /// Re-check the typed callsign on every keystroke, so the reason shows up
   /// where it was typed rather than when Save is pressed.
@@ -245,6 +292,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       _licence.clear();
       _licenceError = null;
     });
+    _persist();
   }
 
   /// Conversations that keep a callsign other than the one chosen here.
@@ -263,33 +311,49 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       _licences.remove(c);
       if (_active == c) _active = _licences.isEmpty ? '' : _licences.first;
     });
+    _persist();
   }
 
-  Future<void> _save() async {
-    // A refused callsign is never written: the Save button is disabled while
-    // one is showing, and this is the second door in case it is not.
-    // A callsign typed but not yet added is added now: pressing Save with it
-    // in the field means "keep this", and losing it silently is worse.
-    if (_licence.text.trim().isNotEmpty) {
-      _addLicence();
-      if (_licenceError != null) return;
+  /// The profile as the page shows it now.
+  IwiProfile _edited() => _p.copyWith(
+        nickname: _nickname.text.trim(),
+        description: _description.text.trim(),
+        licenceCallsigns: List<String>.of(_licences),
+        licenceCallsign: _licences.contains(_active) ? _active : '',
+        identities: List<StatedIdentities>.of(_identities),
+      );
+
+  /// A keystroke in the name or the description: write once typing pauses.
+  void _typed(String _) {
+    final first = _typingDone == null;
+    _typingDone?.cancel();
+    _typingDone = Timer(_typingPause, _persist);
+    if (first) setState(() {});
+  }
+
+  /// Write the profile if it differs from what was last written. Safe to
+  /// call after dispose (it touches no context then).
+  Future<void> _persist() {
+    final wasTyping = _typingDone != null;
+    _typingDone?.cancel();
+    _typingDone = null;
+    final edited = _edited();
+    final sig = jsonEncode(edited.toJson());
+    if (sig == _written) {
+      if (wasTyping && _live) setState(() {});
+      return _writes;
     }
-    setState(() => _saving = true);
-    final edited = _p.copyWith(
-      nickname: _nickname.text.trim(),
-      description: _description.text.trim(),
-      licenceCallsigns: List<String>.of(_licences),
-      licenceCallsign: _licences.contains(_active) ? _active : '',
-      identities: List<StatedIdentities>.of(_identities),
-    );
-    await ProfileService.instance.update(edited);
-    if (!mounted) return;
-    setState(() => _saving = false);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(tr('profile.saved'))));
-    Navigator.of(context).pop(true);
+    _written = sig;
+    if (_live) setState(() => _saving = true);
+    return _writes = _writes.then((_) async {
+      try {
+        await ProfileService.instance.update(edited);
+      } catch (_) {
+        // The profile was deleted meanwhile; nothing to keep it in.
+      }
+      if (_live && sig == _written) setState(() => _saving = false);
+    });
   }
-
 
   void _copy(String label, String value) {
     Clipboard.setData(ClipboardData(text: value));
@@ -527,18 +591,19 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       appBar: AppBar(
         title: Text(tr('profile.edit.title')),
         actions: [
-          IconButton(
-            tooltip: tr('common.save'),
-            icon: _saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.save),
-            // Off while a typed callsign is refused: the reason is already
-            // next to the field, and a disabled Save is how the screen says
-            // "not that one" without a second dialog.
-            onPressed: (_saving || _licenceError != null) ? null : _save,
+          // No Save button: every change is kept as it is made. This only
+          // says whether the last change is written yet.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Tooltip(
+              message: tr('profile.saved'),
+              child: _saving || _typingDone != null
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.cloud_done_outlined),
+            ),
           ),
         ],
       ),
@@ -580,6 +645,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               helperText: tr('profile.nickname.help'),
               border: const OutlineInputBorder(),
             ),
+            onChanged: _typed,
           ),
           const SizedBox(height: 16),
           TextField(
@@ -591,6 +657,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               hintText: tr('profile.about.hint'),
               border: const OutlineInputBorder(),
             ),
+            onChanged: _typed,
           ),
           const SizedBox(height: 8),
           Text(tr('profile.avatar.colour'),
@@ -604,13 +671,13 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 _ColorDot(
                   color: profileColor(_p.copyWith(color: name)),
                   selected: _p.color == name,
-                  onTap: () => setState(() => _p = _p.copyWith(color: name)),
+                  onTap: () => _setColor(name),
                 ),
               _ColorDot(
                 color: profileColor(_p.copyWith(color: '')),
                 selected: _p.color.isEmpty,
                 label: tr('profile.avatar.colour.auto'),
-                onTap: () => setState(() => _p = _p.copyWith(color: '')),
+                onTap: () => _setColor(''),
               ),
             ],
           ),
@@ -635,7 +702,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           RadioListTile<String>(
             value: '',
             groupValue: _active,
-            onChanged: (v) => setState(() => _active = v ?? ''),
+            onChanged: _setActive,
             contentPadding: EdgeInsets.zero,
             title: Text(_p.callsign,
                 style: const TextStyle(fontFamily: 'monospace')),
@@ -645,7 +712,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             RadioListTile<String>(
               value: c,
               groupValue: _active,
-              onChanged: (v) => setState(() => _active = v ?? ''),
+              onChanged: _setActive,
               contentPadding: EdgeInsets.zero,
               title: Text(c, style: const TextStyle(fontFamily: 'monospace')),
               subtitle: _active == c
@@ -720,7 +787,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           const SizedBox(height: 12),
           OtherIdentitiesEditor(
             identities: _identities,
-            onChanged: (list) => setState(() => _identities = list),
+            onChanged: (list) {
+              setState(() => _identities = list);
+              _persist();
+            },
           ),
           const SizedBox(height: 12),
           _IdentityRow(

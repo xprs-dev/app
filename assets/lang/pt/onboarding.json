@@ -48,6 +48,7 @@
   "onboarding.vanity.intro": "Escreva algumas letras que quer no seu indicativo — as suas iniciais, uma palavra, o que quiser. São geradas identidades aleatórias até uma as conter.",
   "onboarding.vanity.rarity": "Cada carácter extra torna-o muito mais raro: 1–2 letras aparecem em segundos, 4 podem demorar muitos minutos.",
   "onboarding.vanity.alphabet": "Os indicativos não podem conter B, I, O nem 1 — esses caracteres não existem no alfabeto de que um indicativo é feito, por isso não são aceites aqui.",
+  "onboarding.vanity.bad_char": "“{chars}” não pode estar num indicativo. Use apenas os algarismos 0 e 2–9 e as letras A–Z exceto B, I e O.",
   "onboarding.vanity.length": "Comprimento do indicativo",
   "onboarding.vanity.length_exist": "Existem {count} indicativos com este comprimento.",
   "onboarding.vanity.length_default": "Este é o predefinido.",

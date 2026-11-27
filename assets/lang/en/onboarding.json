@@ -48,6 +48,7 @@
   "onboarding.vanity.intro": "Type a few letters you want in your callsign — your initials, a word, anything. Random identities are generated until one contains them.",
   "onboarding.vanity.rarity": "Every extra character makes it far rarer: 1–2 letters land in seconds, 4 can take many minutes.",
   "onboarding.vanity.alphabet": "Callsigns cannot contain B, I, O or 1 — those characters do not exist in the alphabet a callsign is built from, so they are not accepted here.",
+  "onboarding.vanity.bad_char": "“{chars}” cannot be in a callsign. Use only the digits 0 and 2–9 and the letters A–Z except B, I and O.",
   "onboarding.vanity.length": "Callsign length",
   "onboarding.vanity.length_exist": "{count} callsigns of this length exist.",
   "onboarding.vanity.length_default": "This is the default.",

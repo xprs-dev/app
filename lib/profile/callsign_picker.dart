@@ -135,6 +135,15 @@ class _CallsignPickerPageState extends State<CallsignPickerPage> {
 
   String get _prefix => widget.source.prefix;
 
+  /// The characters the last keystroke tried to type that no callsign can
+  /// hold (`"B, O"`), or null. Cleared by the next keystroke that is fine.
+  String? _badChars;
+
+  void _refused(String chars) {
+    final next = chars.isEmpty ? null : chars;
+    if (next != _badChars && mounted) setState(() => _badChars = next);
+  }
+
   @override
   void dispose() {
     _stop();
@@ -347,11 +356,10 @@ class _CallsignPickerPageState extends State<CallsignPickerPage> {
                       maxLength: _length,
                       // Only characters a callsign can actually contain — a
                       // pattern with a B in it would never, ever match.
+                      // A refused character is said, not swallowed: a key
+                      // that does nothing reads as a broken keyboard.
                       inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                          RegExp('[$kCallsignAlphabet'
-                              '${kCallsignAlphabet.toLowerCase()}]'),
-                        ),
+                        CallsignAlphabetFormatter(onRefused: _refused),
                         _UpperCaseFormatter(),
                       ],
                       style: const TextStyle(
@@ -362,6 +370,11 @@ class _CallsignPickerPageState extends State<CallsignPickerPage> {
                         hintText: tr('onboarding.vanity.pattern_hint'),
                         border: const OutlineInputBorder(),
                         counterText: '',
+                        errorText: _badChars == null
+                            ? null
+                            : tr('onboarding.vanity.bad_char',
+                                {'chars': _badChars}),
+                        errorMaxLines: 3,
                       ),
                       onChanged: (_) => setState(() {}),
                       onSubmitted: (_) {
@@ -471,6 +484,38 @@ class _CallsignPickerPageState extends State<CallsignPickerPage> {
 /// field doubles or drops letters (the profile screen's callsign field had
 /// exactly this, 2026-10-24). The field also asks for a keyboard that does
 /// not compose, so this almost never has to wait.
+/// Keeps only [kCallsignAlphabet] (either case) and tells [onRefused] which
+/// typed characters were dropped, `""` when none were, so the field can say
+/// why a key did nothing.
+class CallsignAlphabetFormatter extends TextInputFormatter {
+  final void Function(String refused) onRefused;
+  CallsignAlphabetFormatter({required this.onRefused});
+
+  static final RegExp _allowed = RegExp(
+      '[$kCallsignAlphabet${kCallsignAlphabet.toLowerCase()}]');
+  final TextInputFormatter _filter =
+      FilteringTextInputFormatter.allow(_allowed);
+
+  /// The refused characters of [text], upper-cased, each once, in order.
+  static String refusedIn(String text) {
+    final seen = <String>[];
+    for (final ch in text.split('')) {
+      if (_allowed.hasMatch(ch)) continue;
+      final c = ch.trim().isEmpty ? '␣' : ch.toUpperCase();
+      if (!seen.contains(c)) seen.add(c);
+    }
+    return seen.join(', ');
+  }
+
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    // The old text already passed, so whatever is refused now was just typed.
+    onRefused(refusedIn(newValue.text));
+    return _filter.formatEditUpdate(oldValue, newValue);
+  }
+}
+
 class _UpperCaseFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
