@@ -452,14 +452,21 @@ Two GeoUI field types any wapp can use, set with `ui.field.set`:
   "subtitle"}]}`. A grid of pictures or a list of named files; every tile is
   a `MediaThumbnail`, so fetching, progress and the viewer are the shared ones.
 
-### Settings save as they are typed — `"apply"` on a text field
+### Settings save as they are typed — `"apply"` on a field
 
 **Files:** `lib/wapp/geoui/geoui_renderer.dart` (`_applyLater`, `_applyNow`),
 `lib/launcher/position_share_card.dart` (`_fixedChanged`, `_saveFixed`)
 
-No Save button. A GeoUI string field with `"apply": "<command>"` sends that
-command 800 ms after the typing pauses, on Enter, and when the screen closes
-with a change pending (bool and enum fields already applied at once). A host
+No Save button. A GeoUI string, int/float, secret or icon field with
+`"apply": "<command>"` sends that command 800 ms after the typing pauses, on
+Enter, and when the screen closes with a change pending; bool and enum fields
+apply at once, a slider when the thumb is let go. The wapp's handler then
+must not toast "Saved", close the screen, or create a second item: a form
+that creates (a Circles role or folder) remembers what it created on the
+first save and edits it after (circles `g_role`, `g_edit`), and skips
+silently while a required name is still empty. Wapps using it: torrents,
+files, ai, circles; terminal's settings need no command (the host mirrors
+every field into the wapp's KV). A host
 settings field does the same with a `Timer` cancelled and restarted in
 `onChanged`, flushed in `dispose`; an invalid value is pointed out and not
 stored.
@@ -1886,3 +1893,13 @@ does nothing. Copy the shape for any filtered field.
 (one write per typing burst); `dispose` sets `_closing` and writes what is
 pending. `_persist` compares a JSON signature with the last write, so an
 unchanged page writes nothing, and chains writes so two never overlap.
+
+## Host settings without Save: `AutoSaveField` and the App Creator
+
+`lib/launcher/auto_save_field.dart`: a text setting kept once typing pauses,
+on Enter, on focus loss and on dispose; `validate` blocks a bad value with
+the reason under the field; `whileTyping: false` for a value whose save has a
+side effect (the data folder, which gets created). Settings' update folders,
+data folder and Reticulum servers use it. The App Creator installs 2 s after
+any edit (`_editorEdited` / `_editorAutoSave` in `lib/editor/wapp_editor.dart`),
+quietly, and not while the UI JSON fails to parse.

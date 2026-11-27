@@ -1189,7 +1189,11 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       label: label,
       tip: tip,
       initialValue: current,
-      onChanged: (v) => widget.bindings.setValue(name, v),
+      onChanged: (v) {
+        widget.bindings.setValue(name, v);
+        final apply = field.getString('apply');
+        if (apply != null && apply.isNotEmpty) _applyLater(name, apply);
+      },
     );
   }
 
@@ -1274,9 +1278,14 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       ),
       keyboardType: TextInputType.number,
       controller: _controllerFor('__num_$name', numVal.toString()),
+      onSubmitted: (_) => _applyNow(name),
       onChanged: (v) {
         final parsed = isInt ? int.tryParse(v) : double.tryParse(v);
-        if (parsed != null) widget.bindings.setValue(name, parsed);
+        if (parsed == null) return;
+        widget.bindings.setValue(name, parsed);
+        // `"apply"`: kept as typed, like a string field's.
+        final apply = block.getString('apply');
+        if (apply != null && apply.isNotEmpty) _applyLater(name, apply);
       },
     );
   }
@@ -1359,6 +1368,13 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
               onChanged: (v) {
                 widget.bindings.setValue(fieldName, isInt ? v.round() : v);
                 setState(() {});
+              },
+              // `"apply"`: kept when the thumb is let go, not per pixel.
+              onChangeEnd: (_) {
+                final apply = block.getString('apply');
+                if (apply != null && apply.isNotEmpty) {
+                  widget.onAction?.call(apply);
+                }
               },
             ),
           ),
@@ -1630,7 +1646,14 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       keyboardType: TextInputType.visiblePassword,
       maxLines: 1,
       controller: _controllerFor(name, val),
-      onChanged: (v) => widget.bindings.setValue(name, v),
+      onSubmitted: (_) => _applyNow(name),
+      onChanged: (v) {
+        widget.bindings.setValue(name, v);
+        // `"apply"`: kept as typed (handed to the wapp with the command,
+        // never stored by the host), like a string field's.
+        final apply = field.getString('apply');
+        if (apply != null && apply.isNotEmpty) _applyLater(name, apply);
+      },
     );
   }
 

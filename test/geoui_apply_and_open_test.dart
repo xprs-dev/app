@@ -68,4 +68,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent, ['share_location']);
   });
+
+  testWidgets('number and secret fields with apply are kept as typed too',
+      (tester) async {
+    const screen = '''
+[{"\$":"screen","name":"S","children":[
+  {"\$":"field","name":"port","\$type":"int","label":"Port",
+   "apply":"save_port"},
+  {"\$":"field","name":"key","\$type":"secret","label":"Key",
+   "apply":"save_key"}
+]}]''';
+    final sent = <String>[];
+    final b = _Bindings();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: GeoUiScreenRenderer(
+          screen: GeoUiParser(screen).parse().firstScreen!,
+          bindings: b,
+          onAction: sent.add,
+        ),
+      ),
+    ));
+    await tester.enterText(find.byType(TextField).at(0), '4242');
+    await tester.enterText(find.byType(TextField).at(1), 'sk-test');
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(sent.toSet(), {'save_port', 'save_key'});
+    expect(b.values['port'], 4242);
+    expect(b.values['key'], 'sk-test');
+  });
 }
