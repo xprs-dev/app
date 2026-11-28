@@ -59,4 +59,29 @@ void main() {
     // The wrong passphrase leaves the bars standing (the "->" sentinel).
     expect(XprsCrypto.restore(w, p['xr']!, 'wrong'), isNull);
   });
+
+  test('a reply names its parent in r:, never in the words', () {
+    final w = XprsRedaction.redactedWire(
+        self: 'X1AAAA',
+        convo: '#GLOBAL',
+        ts: '2026-11-28_16:14:00',
+        xr: 'abc',
+        barred: 'things like \u2588\u2588',
+        parent: '432195');
+    final p = XprsPacket.parse(w)!;
+    expect(p['r'], '432195');
+    expect(p['m'], 'things like \u2588\u2588');
+    expect(w.indexOf(' r:') < w.indexOf(' xr:'), isTrue);
+    // Not an identifier: left out rather than aired.
+    expect(
+        XprsPacket.parse(XprsRedaction.redactedWire(
+                self: 'X1AAAA',
+                convo: 'X1BBBB',
+                ts: '2026-11-28_16:14:00',
+                xr: 'abc',
+                barred: 'x',
+                parent: 'not-an-id'))!
+            .has('r'),
+        isFalse);
+  });
 }

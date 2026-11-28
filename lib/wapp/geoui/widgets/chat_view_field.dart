@@ -1507,9 +1507,10 @@ class _ChatViewFieldState extends State<ChatViewField> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(bars,
-              style: TextStyle(
-                  color: ChatPalette.text, fontSize: ChatPalette.bodySize)),
+          // The words around the bars are a message like any other: bold,
+          // links and line breaks are drawn before it is opened too, not
+          // only after (it used to show `**bold**` until revealed).
+          _bodyText(bars),
           Padding(
             padding: const EdgeInsets.only(top: 3),
             child: Row(mainAxisSize: MainAxisSize.min, children: [

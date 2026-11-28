@@ -660,4 +660,33 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
   });
+
+  group('a message with hidden text (XPRS.md 6.2.1)', () {
+    testWidgets('its other words are formatted before it is opened',
+        (tester) async {
+      await pump(tester, [
+        {
+          ...msg('things like **markdown** or \u2588\u2588\u2588\u2588 messages',
+              mid: 'c3d4e5', dir: 'out'),
+          'obfuscated': true,
+          'tip': 'Tap to reveal hidden text',
+        },
+      ]);
+      expect(find.textContaining('**markdown**'), findsNothing,
+          reason: 'the marks are formatting, not words');
+      final rich = tester.widgetList<RichText>(find.byType(RichText)).firstWhere(
+          (w) => w.text.toPlainText().contains('markdown'));
+      var bold = false;
+      rich.text.visitChildren((span) {
+        if (span is TextSpan &&
+            span.text == 'markdown' &&
+            span.style?.fontWeight == FontWeight.w700) {
+          bold = true;
+        }
+        return true;
+      });
+      expect(bold, isTrue);
+      expect(find.text('Tap to reveal hidden text'), findsOneWidget);
+    });
+  });
 }
