@@ -3957,9 +3957,9 @@ class WappEngine {
       results: [ValueTy.i32],
     );
     // hal_bots: the bots THIS wapp made (XPRS.md 3.3). One verb, a JSON
-    // request: {"op":"list"} writes [{call,nick,about,on,allow,perHour}];
-    // {"op":"create","nick":..}, {"op":"update","call":..,"nick","about",
-    // "on","allow","perHour"} and {"op":"remove","call":..} return 0 and the
+    // request: {"op":"list"} writes [{call,nick,about,on,allow,talk,reach,
+    // perHour}]; {"op":"create","nick":..}, {"op":"update","call":..,"nick",
+    // "about","on","allow","talk","reach","perHour"} and {"op":"remove","call":..} return 0 and the
     // list changes on `core.bots`. The key never leaves the core, and a
     // wapp cannot name a bot another wapp made (-2).
     final halBots = WasmFunction(
@@ -3985,6 +3985,8 @@ class WappEngine {
                   'about': b.about,
                   'on': b.on,
                   'allow': b.allow,
+                  'talk': b.talk,
+                  'reach': b.reach,
                   'perHour': b.perHour,
                 },
           ]));
@@ -4008,6 +4010,8 @@ class WappEngine {
               about: req['about'] as String?,
               on: req['on'] as bool?,
               allow: req['allow'] as String?,
+              talk: req['talk'] as String?,
+              reach: req['reach'] as String?,
               perHour: (req['perHour'] as num?)?.toInt()));
           return 0;
         }
