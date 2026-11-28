@@ -189,6 +189,78 @@ const noZxInternalsRule = Rule(
   pattern: r'''^\s*(import|export)\s+'package:zx/src/''',
 );
 
+/// The poll rules, checked in this repo, the core and reticulum-dart alike:
+/// a timer in the library wakes the phone exactly as one in the app does.
+const pollRules = <Rule>[
+  Rule(
+    id: 'no-sub-minute-poll',
+    why: 'A poll interval is a battery setting, not a freshness setting: the '
+        'phone spends its life with the screen off and nobody reading. A '
+        'sub-minute Timer.periodic runs 1,440+ times a day for a result no one '
+        'is awake to see. Justify it as cost-per-hour-screen-off, and fire '
+        'once immediately then settle (docs/performance.md 6.5, 8.5).',
+    appliesTo: ['lib/**'],
+    // Across 3 lines: `Timer.periodic(\n  const Duration(seconds: 5),` is
+    // the formatter's own output and slipped past the one-line version.
+    window: 3,
+    pattern: r'(?:Timer|Stream)\.periodic\(\s*(?:const\s+)?Duration\('
+        r'\s*(?:milliseconds|seconds)\s*:',
+    message: _pollFix,
+  ),
+  Rule(
+    id: 'no-sub-minute-poll',
+    why: 'The same poll with its interval passed by name: '
+        '`Timer.periodic(_every, ...)` where `_every = Duration(seconds: 5)` '
+        'sits higher up the file. The call-site pattern never saw a literal, '
+        'so the launcher status bar (5 s), the hero carousel (6 s) and the web '
+        "file system's write-behind (500 ms) ran for months unreported "
+        '(docs/performance.md 6.5, 8.5).',
+    appliesTo: ['lib/**'],
+    window: 3,
+    namedDuration: true,
+    pattern: r'(?:Timer|Stream)\.periodic\(\s*([A-Za-z_][\w.]*)\s*[,)]',
+    message: _pollFix,
+  ),
+  Rule(
+    id: 'no-sleep-loop-poll',
+    why: 'A loop that sleeps and looks again is a Timer.periodic written by '
+        'hand, and the poll rules never see it: mesh_custody waited for a '
+        'Bluetooth session by sleeping 200 ms and re-reading its state, up '
+        'to 60 times a wait. Await the thing that says it happened (a '
+        'Completer, a stream, a listener) with a timeout '
+        '(docs/performance.md 6.5, 8.5).',
+    appliesTo: ['lib/**'],
+    loopWithin: 12,
+    pattern: r'await\s+Future\.delayed\(\s*(?:const\s+)?Duration\('
+        r'\s*(?:milliseconds|seconds)\s*:',
+    message: 'await future.timeout(...) on the event instead; a bounded retry '
+        'with backoff belongs in the core, behind the lane that retries.',
+  ),
+  Rule(
+    id: 'no-sub-minute-interval-constant',
+    why: 'The same battery rule as no-sub-minute-poll, for an interval kept '
+        'in a named constant and handed to Timer.periodic elsewhere. The '
+        'Circles rendezvous re-announced every 8 s (signing three announces '
+        'per tick) through `_rvReannounceEvery`, invisible to the call-site '
+        'rule (docs/performance.md 6.5, audit 2026-11-04). Core layers only: '
+        'a launcher animation that runs while its widget is on screen is not '
+        'a poll.',
+    appliesTo: [
+      'lib/services/**',
+      'lib/connections/**',
+      'lib/profile/**',
+      // reticulum-dart, scanned with its own root (its lib/src/services).
+      'lib/src/services/**',
+    ],
+    pattern: r'''\b(?:static\s+)?(?:const|final)\s+(?:Duration\s+)?_?\w*'''
+        r'''(?:[Ee]very|[Ii]nterval|[Tt]ick|[Pp]oll|[Pp]eriod|[Cc]adence)\w*'''
+        r'''\s*=\s*(?:const\s+)?Duration\(\s*(?:milliseconds\s*:\s*\d+|'''
+        r'''seconds\s*:\s*[1-5]?\d)\s*\)''',
+    message: 'Ride the native heartbeat (BackgroundService), fire once then '
+        'settle, or justify the cost per hour with the screen off.',
+  ),
+];
+
 const rules = <Rule>[
   // ── isolates ──────────────────────────────────────────────────────────────
   Rule(
@@ -320,7 +392,7 @@ const rules = <Rule>[
         "not publish on a named wapp's behalf\").",
     appliesTo: ['lib/wapp/**', 'lib/launcher/**', 'lib/ui/**'],
     pattern: r'''\b(?:_?wappName|wappId|wapp\.name|entry\.name)\s*[!=]=\s*'''
-        r'''['"](alerts|app-creator|archiver|atm|chat|circles|files|firmwares|forum|install|mail|maps|mediapack|mesh|movies|mp4player|social|tasks|terminal|tester|things|torrents|wallet|xprs)['"]''',
+        r'''['"](alerts|app-creator|archiver|atm|chat|circles|devices|files|firmwares|forum|install|mail|maps|mediapack|mesh|movies|mp4player|social|tasks|terminal|tester|things|torrents|wallet|xprs)['"]''',
     message: 'Give every wapp the capability (a manifest flag, a HAL verb, a '
         'field type) and let this wapp use it.',
   ),
@@ -412,67 +484,7 @@ const rules = <Rule>[
     pattern: r'\.readAsBytes(Sync)?\(\s*\)',
     message: 'Stream it in chunks, or move the file instead of reading it.',
   ),
-  Rule(
-    id: 'no-sub-minute-poll',
-    why: 'A poll interval is a battery setting, not a freshness setting: the '
-        'phone spends its life with the screen off and nobody reading. A '
-        'sub-minute Timer.periodic runs 1,440+ times a day for a result no one '
-        'is awake to see. Justify it as cost-per-hour-screen-off, and fire '
-        'once immediately then settle (docs/performance.md 6.5, 8.5).',
-    appliesTo: ['lib/**'],
-    // Across 3 lines: `Timer.periodic(\n  const Duration(seconds: 5),` is
-    // the formatter's own output and slipped past the one-line version.
-    window: 3,
-    pattern: r'(?:Timer|Stream)\.periodic\(\s*(?:const\s+)?Duration\('
-        r'\s*(?:milliseconds|seconds)\s*:',
-    message: _pollFix,
-  ),
-  Rule(
-    id: 'no-sub-minute-poll',
-    why: 'The same poll with its interval passed by name: '
-        '`Timer.periodic(_every, ...)` where `_every = Duration(seconds: 5)` '
-        'sits higher up the file. The call-site pattern never saw a literal, '
-        'so the launcher status bar (5 s), the hero carousel (6 s) and the web '
-        "file system's write-behind (500 ms) ran for months unreported "
-        '(docs/performance.md 6.5, 8.5).',
-    appliesTo: ['lib/**'],
-    window: 3,
-    namedDuration: true,
-    pattern: r'(?:Timer|Stream)\.periodic\(\s*([A-Za-z_][\w.]*)\s*[,)]',
-    message: _pollFix,
-  ),
-  Rule(
-    id: 'no-sleep-loop-poll',
-    why: 'A loop that sleeps and looks again is a Timer.periodic written by '
-        'hand, and the poll rules never see it: mesh_custody waited for a '
-        'Bluetooth session by sleeping 200 ms and re-reading its state, up '
-        'to 60 times a wait. Await the thing that says it happened (a '
-        'Completer, a stream, a listener) with a timeout '
-        '(docs/performance.md 6.5, 8.5).',
-    appliesTo: ['lib/**'],
-    loopWithin: 12,
-    pattern: r'await\s+Future\.delayed\(\s*(?:const\s+)?Duration\('
-        r'\s*(?:milliseconds|seconds)\s*:',
-    message: 'await future.timeout(...) on the event instead; a bounded retry '
-        'with backoff belongs in the core, behind the lane that retries.',
-  ),
-  Rule(
-    id: 'no-sub-minute-interval-constant',
-    why: 'The same battery rule as no-sub-minute-poll, for an interval kept '
-        'in a named constant and handed to Timer.periodic elsewhere. The '
-        'Circles rendezvous re-announced every 8 s (signing three announces '
-        'per tick) through `_rvReannounceEvery`, invisible to the call-site '
-        'rule (docs/performance.md 6.5, audit 2026-11-04). Core layers only: '
-        'a launcher animation that runs while its widget is on screen is not '
-        'a poll.',
-    appliesTo: ['lib/services/**', 'lib/connections/**', 'lib/profile/**'],
-    pattern: r'''\b(?:static\s+)?(?:const|final)\s+(?:Duration\s+)?_?\w*'''
-        r'''(?:[Ee]very|[Ii]nterval|[Tt]ick|[Pp]oll|[Pp]eriod|[Cc]adence)\w*'''
-        r'''\s*=\s*(?:const\s+)?Duration\(\s*(?:milliseconds\s*:\s*\d+|'''
-        r'''seconds\s*:\s*[1-5]?\d)\s*\)''',
-    message: 'Ride the native heartbeat (BackgroundService), fire once then '
-        'settle, or justify the cost per hour with the screen off.',
-  ),
+  ...pollRules,
   Rule(
     id: 'no-content-in-log',
     why: "The log ring is served by /api/log. A message's words in it are a "
@@ -574,8 +586,9 @@ const rules = <Rule>[
 
 /// Rules also checked in the reticulum-dart sibling (scanned with its own
 /// lib/ as the root, so the same globs apply). The app cannot build for web
-/// unless the library does.
+/// unless the library does, and the library's timers run on the same phone.
 const siblingRules = <Rule>[
+  ...pollRules,
   webBuildRule,
   noSqliteRule,
   noZxInternalsRule,
