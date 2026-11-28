@@ -10,7 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../tool/arch_guard.dart' as guard;
 
-const _all = [...guard.rules, ...guard.siblingRules, ...guard.wappRules];
+// A set: the sibling list repeats rules of the app's own (the poll rules, the
+// web build), and a rule listed twice would report every sample twice.
+final _all = <guard.Rule>{
+  ...guard.rules,
+  ...guard.siblingRules,
+  ...guard.wappRules,
+}.toList();
 
 /// The rule ids [src] violates when it sits at [path].
 List<String> _hits(String path, String src) => guard

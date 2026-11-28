@@ -2191,7 +2191,29 @@ non-polls next to them), and the whole tree against the baseline, so the app's
 test suite fails on a new violation and on a baseline entry that has been
 fixed but not removed.
 
-Still to do: reticulum-dart is checked only for the web, SQLite and zx rules.
-The poll rules find 7 polls there (the relay hub's watchdog, profile, curate
-and sweep timers; two file-fetch retries; the transport engine's 10 s tick).
-They come under the guard when they are fixed.
+reticulum-dart is under the poll rules too (2026-11-28; `pollRules` in the
+guard, checked in the app, the core and the library). Its seven polls went the
+same way, and an eighth that the interval-constant rule found once it covered
+the library (the NOSTR engine's tick, its interval passed through a second
+name):
+
+| The poll | Now |
+|---|---|
+| the firehose watchdog, every 30 s | a silence deadline (`StallWatch`, 60 s) pushed back by each new event, started with the REQ, stopped when it closes |
+| profile batches for held authors, every 10 s | one batch 10 s after an author is queued, again only while one is still to ask or a one-shot REQ to reap |
+| the edition check, every 30 s | one timer at the next edition (`_armEdition`); the host's heartbeat still calls `backgroundTick` |
+| the held-post sweep, every 15 s | one timer at the oldest hold's expiry (`FirehoseFilter.nextRipeAtMs`), 15 s for posts the size cap pushed out |
+| a whole-file fetch's stall tick, every 4 s | a handshake deadline, then a `StallWatch` that only counts a window with no new bytes |
+| a piece peer's re-request, every 4 s, also while bytes flowed | a `StallWatch` per request, pushed back by each packet |
+| the NOSTR engine's drain, every 400 ms with relay traffic, 5 s without | one pass 400 ms after `NostrRelayHub.onActivity` (a frame, a buffered event, a relay status) or a stored event; another only while a capped drain left work; the relay health line on a minute pass |
+| the transport isolate's path and stats sweep, every 10 s | `RnsTransport.onPathChanged` marks a path; one post 10 s after the first change of a burst; stats with it and on a once-a-minute pass |
+
+`StallWatch` (reticulum-dart `lib/src/util/stall_watch.dart`) is the shape
+for anything in flight that must notice silence: `start` with the request,
+`progress` on each arrival (a flag, no timer work), `stop` when it settles.
+
+Still to do: the sleep-loop rule matches `Future.delayed` but not
+`Future<void>.delayed`, which is how most of these loops are written (48 calls
+across the three trees, many of them pacing or `Duration.zero` yields rather
+than polls; `RnsLink.ensurePath` and `NostrRelayHub.refreshBurst` are polls).
+Widening it means reading each one.

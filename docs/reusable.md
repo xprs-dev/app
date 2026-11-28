@@ -281,6 +281,16 @@ publish — host observers can subscribe to that directly.
 
 ---
 
+### Noticing silence in something in flight: `StallWatch`
+
+reticulum-dart `lib/src/util/stall_watch.dart`. `StallWatch(quiet, onStall)`:
+`start()` with the request, `progress()` on each arrival (sets a flag, no
+timer work), `stop()` when it settles. `onStall(n)` runs after each `quiet`
+window with no progress, `n` counting silences in a row. Stopped, it arms
+nothing. Used for a file fetch's stall recovery, a piece peer's re-requests
+and the NOSTR firehose's silence watchdog (performance.md 8.31). Reach for it
+instead of a `Timer.periodic` that checks "did anything move?".
+
 ## Notifications
 
 ### NotificationService — unified notification surface
