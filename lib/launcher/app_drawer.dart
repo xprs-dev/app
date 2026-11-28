@@ -74,6 +74,12 @@ class _AppDrawer extends StatelessWidget {
               title: Text(tr('launcher.drawer.archiver')),
               onTap: () => _open(context, const ArchiverPage()),
             ),
+            // The people the owner wrote something down about.
+            ListTile(
+              leading: const Icon(Icons.contacts_outlined),
+              title: Text(tr('people.title')),
+              onTap: () => _open(context, const PeoplePage()),
+            ),
             if (UpdateService.selfUpdateEnabled)
               ValueListenableBuilder<UpdateNotice>(
                 valueListenable: UpdateService.instance.notice,

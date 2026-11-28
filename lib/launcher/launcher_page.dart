@@ -763,8 +763,6 @@ class _ProfileSwitcherState extends State<_ProfileSwitcher> {
       onSelected: (value) async {
         if (value == '__add__') {
           await _addProfileFlow();
-        } else if (value == '__people__') {
-          if (mounted) await PeoplePage.open(context);
         } else if (active != null && value == active.id) {
           // The profile in use is edited by tapping it: there is no separate
           // "Edit profile" entry to find.
@@ -824,17 +822,6 @@ class _ProfileSwitcherState extends State<_ProfileSwitcher> {
             ),
           ),
         const PopupMenuDivider(),
-        // People I know: nicknames, notes, tags and places, on this phone.
-        PopupMenuItem<String>(
-          value: '__people__',
-          child: Row(
-            children: [
-              const Icon(Icons.contacts_outlined, size: 18),
-              const SizedBox(width: 8),
-              Text(tr('people.title')),
-            ],
-          ),
-        ),
         PopupMenuItem<String>(
           value: '__add__',
           child: Row(

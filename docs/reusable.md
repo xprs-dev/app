@@ -1303,7 +1303,7 @@ repeater) has a handle; the IDs they are met under (callsigns, `MT…`,
   what they get (never the key).
 
 Screens: `PersonPage.open(context, anyId)` (any name tapped anywhere),
-`PeoplePage.open(context)` (the list, from the profile menu), and
+`PeoplePage.open(context)` (the list, from the side menu behind the top-left icon, next to Settings), and
 `MarkPlacePage.open(...)`, which is the app's `SlippyMap` with its coverage
 circle (long-press, drag, resize), not a map of its own.
 core `test/people_book_test.dart`, `test/person_page_test.dart`, `test/hal_permissions_test.dart`.
