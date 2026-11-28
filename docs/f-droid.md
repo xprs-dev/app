@@ -235,6 +235,15 @@ the alternatives if F-Droid objects). Keep the define on every store build.
   (https://gitlab.com/fdroid/fdroiddata/-/merge_requests/58325), rebuilt on
   master after the squash made the stacked branch conflict: **a follow-up MR
   is based on master after the previous one merges, not stacked on it.**
+* **2026-11-28: only stable tags.** From 1.15.0 the app's versions are
+  numbers only (releases.md section 4): `X.Y.0` is stable, `X.Y.Z` with Z
+  above 0 a beta. The recipe followed every `vX.Y.Z` tag, which the
+  `-beta.N` label used to keep betas out of; `UpdateCheckMode` became
+  `Tags ^v\d+\.\d+\.0$` in the template and, as one line, in fdroiddata
+  !59576 (https://gitlab.com/fdroid/fdroiddata/-/merge_requests/59576,
+  branch `xprs-stable-tags` on the fork, commits API). It has to be merged
+  before the first beta, 1.15.1, or F-Droid ships that beta. v1.14.3 does not
+  match the new pattern and is left out; F-Droid goes from 1.14.1 to 1.15.0.
 
 ## 3. Following the review
 
