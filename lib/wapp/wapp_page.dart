@@ -5580,6 +5580,7 @@ class _WappPageState extends State<WappPage>
             ),
             title: Text(_panelTitle ?? _i18n.resolve(_panelName)),
             actions: [
+              ..._titleBarActions(_panelScreen),
               if (panelActions.isNotEmpty)
                 PopupMenuButton<String>(
                   icon: const Icon(Icons.settings_outlined),
@@ -5830,6 +5831,8 @@ class _WappPageState extends State<WappPage>
               ? _roomsBarActions()
               : [
                   ..._channelIndicators(),
+                  // The screen's own title-bar icons ("appbar": true).
+                  ..._titleBarActions(_tabScreens[idx]),
                   // A menu screen that asks for it ("appbar": true) also gets a
                   // direct icon here, left of the ☰. Search is the case this is
                   // for: burying it in a menu makes people not use it, and a
@@ -6003,6 +6006,60 @@ class _WappPageState extends State<WappPage>
   /// also says `"popup": true`, in which case its actions ARE the button: a
   /// popup menu that fires them directly. A "+" that costs one tap to reach
   /// "Open a link" / "Share a folder" should not open a page to do it.
+  /// A screen's `$type:"header-actions"` group that says `"appbar": true`,
+  /// drawn in the title bar (wapp-interfaces.md 14.2): its actions as icons,
+  /// a nested `$type:"menu"` group as a popup. The screen does not draw it
+  /// again (GeoUiScreenRenderer skips it). An action the wapp hid
+  /// (`<name>__hidden`) is left out, so the icons follow the state shown.
+  List<Widget> _titleBarActions(GeoUiBlock? screen) {
+    if (screen == null) return const [];
+    bool hidden(String n) => _fieldValues['${n}__hidden'] == true;
+    Widget button(GeoUiBlock a) => IconButton(
+          icon: Icon(geoUiResolveIcon(a.getString('icon') ?? 'settings')),
+          tooltip: _i18n.resolve(a.getString('tip') ??
+              a.getString('label') ??
+              a.name!),
+          onPressed: () => _sendCommand(a.name!),
+        );
+    final out = <Widget>[];
+    for (final g in screen.children) {
+      if (g.keyword != 'group' ||
+          g.type != 'header-actions' ||
+          g.getBool('appbar') != true) {
+        continue;
+      }
+      for (final c in g.children) {
+        if (c.keyword == 'action' && (c.name ?? '').isNotEmpty) {
+          if (!hidden(c.name!)) out.add(button(c));
+        } else if (c.keyword == 'group' && c.type == 'menu') {
+          final items = c
+              .childrenOf('action')
+              .where((a) => (a.name ?? '').isNotEmpty && !hidden(a.name!))
+              .toList();
+          if (items.isEmpty) continue;
+          out.add(PopupMenuButton<String>(
+            icon: Icon(geoUiResolveIcon(c.getString('icon') ?? 'more_vert')),
+            tooltip: _i18n.resolve(c.getString('tip') ?? 'More'),
+            onSelected: _sendCommand,
+            itemBuilder: (_) => [
+              for (final a in items)
+                PopupMenuItem<String>(
+                  value: a.name!,
+                  child: Row(children: [
+                    Icon(geoUiResolveIcon(a.getString('icon') ?? 'settings'),
+                        size: 20),
+                    const SizedBox(width: 10),
+                    Text(_i18n.resolve(a.getString('label') ?? a.name!)),
+                  ]),
+                ),
+            ],
+          ));
+        }
+      }
+    }
+    return out;
+  }
+
   List<Widget> _appBarPanelButtons() {
     final out = <Widget>[];
     for (var i = 0; i < _menuScreens.length; i++) {

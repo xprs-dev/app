@@ -256,7 +256,11 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     // Spec §14.2 — a `<group $type="header-actions">`. The canonical
     // home is the host AppBar; the app renders them inline as a compact
     // action row (keeps them visible without an AppBar round-trip).
-    if (group.type == 'header-actions') return _renderHeaderActions(group);
+    if (group.type == 'header-actions') {
+      // Drawn in the title bar by the page (WappPage._titleBarActions).
+      if (group.getBool('appbar') == true) return const SizedBox.shrink();
+      return _renderHeaderActions(group);
+    }
 
     final cs = Theme.of(context).colorScheme;
     final tip = _t(group.getString('tip'));
