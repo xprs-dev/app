@@ -62,7 +62,11 @@ void main() {
 
     final engine = WappEngine(headless: true)
       ..setAppId('bots')
-      ..grantedPermissions = const {HalPermission.bots};
+      ..grantedPermissions = const {
+        HalPermission.bots,
+        HalPermission.people,
+        HalPermission.spool,
+      };
     addTearDown(engine.dispose);
     await engine.load(wasm.readAsBytesSync());
     engine.init();
