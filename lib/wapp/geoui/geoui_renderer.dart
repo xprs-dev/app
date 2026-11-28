@@ -2067,6 +2067,23 @@ IconData geoUiResolveIcon(String name) {
       return Icons.code;
     case 'build':
       return Icons.build_outlined;
+    // Score-card glyphs (a stats tile's `icon`).
+    case 'send':
+      return Icons.send_rounded;
+    case 'help_outline':
+      return Icons.help_outline;
+    case 'psychology':
+      return Icons.psychology_outlined;
+    case 'error':
+      return Icons.error_outline;
+    case 'timer':
+      return Icons.timer_outlined;
+    case 'bolt':
+      return Icons.bolt;
+    case 'restart_alt':
+      return Icons.restart_alt;
+    case 'forum':
+      return Icons.forum_outlined;
     case 'stop':
       return Icons.stop;
     case 'open':

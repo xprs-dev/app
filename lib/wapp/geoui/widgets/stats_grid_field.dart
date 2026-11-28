@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../geoui_renderer.dart' show geoUiResolveIcon;
+
 /// `$type:"stats"` — a native dashboard grid, because statistics are not a
 /// form (docs/NOSTR.md, the Archiver UI).
 ///
@@ -13,7 +15,10 @@ import 'package:flutter/material.dart';
 ///
 /// Fed by `ui.stats.set {field, tiles:[...]}`; each tile:
 ///   {id, label, value, unit?, hint?, spark?: [numbers], progress?: 0..1,
-///    alert?: bool, tap?: bool}
+///    alert?: bool, tap?: bool, icon?: name, color?: "#RRGGBB"}
+///
+/// With `icon` and `color` a tile is a score card: the glyph in a tinted
+/// badge, the card washed with the colour, its sparkline and bar in it.
 ///
 /// A tile with `tap:true` fires `<field>_tap` with `<field>_id` = its id, the
 /// same contract the people rows use.
@@ -104,15 +109,41 @@ class _StatTile extends StatelessWidget {
     final tappable = tile['tap'] == true && onTap != null;
 
     final valueColor = alert ? cs.error : cs.onSurface;
+    final accent = alert ? cs.error : (_colorOf(tile['color']) ?? cs.primary);
+    final tinted = tile['color'] is String || tile['icon'] is String;
+    final iconName = tile['icon'] is String ? tile['icon'] as String : '';
+    final heading = Text(
+      label.toUpperCase(),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 11,
+        letterSpacing: 0.6,
+        fontWeight: FontWeight.w600,
+        color: tinted ? accent.withAlpha(235) : cs.onSurfaceVariant,
+      ),
+    );
 
     final body = Container(
       decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
+        color: tinted ? null : cs.surfaceContainerLow,
+        gradient: tinted
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.alphaBlend(accent.withAlpha(46), cs.surfaceContainerLow),
+                  cs.surfaceContainerLow,
+                ],
+              )
+            : null,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: alert
               ? cs.error.withAlpha(120)
-              : cs.outlineVariant.withAlpha(80),
+              : tinted
+                  ? accent.withAlpha(90)
+                  : cs.outlineVariant.withAlpha(80),
         ),
       ),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -120,17 +151,22 @@ class _StatTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label.toUpperCase(),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              letterSpacing: 0.6,
-              fontWeight: FontWeight.w600,
-              color: cs.onSurfaceVariant,
-            ),
-          ),
+          if (iconName.isNotEmpty)
+            Row(children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: accent.withAlpha(48),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(geoUiResolveIcon(iconName), size: 18, color: accent),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: heading),
+            ])
+          else
+            heading,
           const SizedBox(height: 4),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -179,8 +215,8 @@ class _StatTile extends StatelessWidget {
               child: CustomPaint(
                 painter: _SparklinePainter(
                   points: spark,
-                  color: alert ? cs.error : cs.primary,
-                  fill: (alert ? cs.error : cs.primary).withAlpha(28),
+                  color: accent,
+                  fill: accent.withAlpha(tinted ? 40 : 28),
                 ),
               ),
             ),
@@ -193,7 +229,7 @@ class _StatTile extends StatelessWidget {
                 value: progress.toDouble().clamp(0.0, 1.0),
                 minHeight: 5,
                 backgroundColor: cs.surfaceContainerHighest,
-                color: alert ? cs.error : cs.primary,
+                color: accent,
               ),
             ),
           ],
@@ -277,4 +313,15 @@ class _SparklinePainter extends CustomPainter {
   @override
   bool shouldRepaint(_SparklinePainter old) =>
       old.points != points || old.color != color;
+}
+
+/// "#RRGGBB" (or "#AARRGGBB") as a colour, null for anything else.
+Color? _colorOf(Object? v) {
+  if (v is! String) return null;
+  var h = v.trim();
+  if (h.startsWith('#')) h = h.substring(1);
+  if (h.length == 6) h = 'FF$h';
+  if (h.length != 8) return null;
+  final n = int.tryParse(h, radix: 16);
+  return n == null ? null : Color(n);
 }
