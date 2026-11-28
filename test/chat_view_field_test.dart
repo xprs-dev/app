@@ -7,6 +7,7 @@
 import 'package:xprs/wapp/geoui/conversation_store.dart';
 import 'package:xprs/wapp/geoui/widgets/chat_view_field.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -600,6 +601,63 @@ void main() {
       await tester.tap(find.text('Info'));
       await tester.pumpAndSettle();
       expect(find.text('Edit history'), findsNothing);
+    });
+  });
+
+  group('talking to a bot (XPRS.md 3.3)', () {
+    testWidgets('a slash word in a bot\'s message sends itself when tapped',
+        (tester) async {
+      await pump(tester, [
+        msg('I know: /forecast /open', from: 'X2WX7K', mid: 'b1'),
+      ]);
+      final rich = tester.widget<RichText>(find.byWidgetPredicate((w) =>
+          w is RichText && w.text.toPlainText() == 'I know: /forecast /open'));
+      TapGestureRecognizer? tap;
+      rich.text.visitChildren((span) {
+        if (span is TextSpan && span.text == '/forecast') {
+          tap = span.recognizer as TapGestureRecognizer?;
+          return false;
+        }
+        return true;
+      });
+      expect(tap, isNotNull, reason: 'the word is a button');
+      tap!.onTap!();
+      expect(sent, ['/forecast']);
+    });
+
+    testWidgets('a person\'s slash word is only words', (tester) async {
+      await pump(tester, [msg('see /etc/hosts or /help', from: 'X1A33T')]);
+      expect(find.text('see /etc/hosts or /help'), findsOneWidget);
+    });
+
+    testWidgets('a slash typed first offers the words the bot named',
+        (tester) async {
+      await pump(tester, [
+        msg('I know: /forecast /open', from: 'X2WX7K', mid: 'b1'),
+      ]);
+      expect(find.byType(ActionChip), findsNothing);
+      await tester.enterText(find.byType(TextField), '/');
+      await tester.pump();
+      expect(find.widgetWithText(ActionChip, '/forecast'), findsOneWidget);
+      expect(find.widgetWithText(ActionChip, '/open'), findsOneWidget);
+      expect(find.widgetWithText(ActionChip, '/help'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '/f');
+      await tester.pump();
+      expect(find.widgetWithText(ActionChip, '/open'), findsNothing);
+      await tester.tap(find.widgetWithText(ActionChip, '/forecast'));
+      await tester.pump();
+      expect(sent, ['/forecast']);
+      expect(find.byType(ActionChip), findsNothing, reason: 'the box is empty');
+      // Let the link-card pause run out.
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('no bot here, no offer', (tester) async {
+      await pump(tester, [msg('hello', from: 'X1A33T')]);
+      await tester.enterText(find.byType(TextField), '/');
+      await tester.pump();
+      expect(find.byType(ActionChip), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
     });
   });
 }

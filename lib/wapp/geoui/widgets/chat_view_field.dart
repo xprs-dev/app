@@ -17,6 +17,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
@@ -25,6 +26,7 @@ import '../../../util/xprs_md.dart';
 import '../../link_cards.dart';
 import '../../shared_media_fetch.dart';
 import '../../../services/i18n/core_i18n.dart';
+import '../../../services/xprs/xprs_presence.dart';
 import '../conversation_store.dart';
 import 'chat_palette.dart';
 import 'media_view.dart';
@@ -377,10 +379,107 @@ class _ChatViewFieldState extends State<ChatViewField> {
     _input.addListener(_onTyped);
   }
 
+  // ── Talking to a bot (XPRS.md 3.3) ────────────────────────────────────
+  //
+  // A bot says which words it takes by writing them with a slash (`/help`
+  // answers with the list). In what a bot wrote, such a word is a button
+  // that sends it; and a slash typed first in the box offers the words the
+  // bots of this conversation have named so far. Nothing is asked of the
+  // network for this: it is read off the messages already here.
+
+  static final RegExp _commandWord =
+      RegExp(r'(?<![\w/])/[A-Za-z0-9][A-Za-z0-9_-]{0,30}');
+
+  static bool _isBot(String from) => xprsKindOf(from) == XprsKind.bot;
+
+  /// A slash is being typed as the first thing in the box, and what of it.
+  bool _slash = false;
+  String _slashTyped = '';
+
+  void _noteSlash() {
+    final t = _input.text;
+    final on = _editing == null &&
+        t.startsWith('/') &&
+        !t.contains(' ') &&
+        !t.contains('\n');
+    if (on == _slash && (!on || t == _slashTyped)) return;
+    setState(() {
+      _slash = on;
+      _slashTyped = t;
+    });
+  }
+
+  /// The words the bots here have named, newest first, `/help` always
+  /// among them. Empty when no bot has written in this conversation.
+  List<String> _botCommands() {
+    final out = <String>[];
+    var any = false, looked = 0;
+    for (var i = widget.messages.length - 1; i >= 0 && looked < 300; i--) {
+      final m = widget.messages[i];
+      if (!_isBot((m['from'] ?? '').toString())) continue;
+      any = true;
+      looked++;
+      for (final w in _commandWord.allMatches((m['text'] ?? '').toString())) {
+        final c = w.group(0)!.toLowerCase();
+        if (!out.contains(c) && out.length < 24) out.add(c);
+      }
+    }
+    if (any && !out.contains('/help')) out.add('/help');
+    return out;
+  }
+
+  void _sendCommand(String word) {
+    widget.onSend(word);
+    if (_slash) _input.clear();
+  }
+
+  /// The strip over the message box while a slash is being typed.
+  Widget? _commandStrip() {
+    if (!_slash) return null;
+    final typed = _slashTyped.toLowerCase();
+    final words = [
+      for (final c in _botCommands())
+        if (c.startsWith(typed)) c,
+    ];
+    if (words.isEmpty) return null;
+    return Container(
+      width: double.infinity,
+      color: ChatPalette.windowBg,
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (final c in words)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ActionChip(
+                label: Text(c),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _sendCommand(c),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  /// A message's words; in a bot's message its slash words send themselves.
+  Widget _body(String t, String from) {
+    if (!_isBot(from) || xprsMdHasMarkup(t) || !_commandWord.hasMatch(t)) {
+      return _bodyText(t);
+    }
+    return _CommandText(t,
+        pattern: _commandWord,
+        style: _bodyStyle,
+        wordColor: ChatPalette.link,
+        onWord: _sendCommand);
+  }
+
   /// The words changed: look for a link once the typing pauses. Nothing is
   /// asked while a message is being corrected (a correction carries words
   /// only, XPRS.md 7.8.1).
   void _onTyped() {
+    _noteSlash();
     _cardWait?.cancel();
     _cardWait = Timer(const Duration(milliseconds: 700), () {
       if (!mounted) return;
@@ -1602,10 +1701,10 @@ class _ChatViewFieldState extends State<ChatViewField> {
           if (mediaRefs.isEmpty)
             (locked
                 ? _lockedText(revealMid, text, revealTip, outgoing)
-                : _bodyText(shownText))
+                : _body(shownText, from))
           else ...[
             if (_textWithoutTokens(shownText).isNotEmpty)
-              _bodyText(_textWithoutTokens(shownText)),
+              _body(_textWithoutTokens(shownText), from),
             Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 2),
               child: Wrap(
@@ -2129,6 +2228,12 @@ class _ChatViewFieldState extends State<ChatViewField> {
         _composeRow(cs),
       ]);
     }
+    final commands = _commandStrip();
+    if (commands != null) {
+      return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [commands, _composeRow(cs)]);
+    }
     return _composeRow(cs);
   }
 
@@ -2519,4 +2624,63 @@ class _TailPainter extends CustomPainter {
   @override
   bool shouldRepaint(_TailPainter old) =>
       old.color != color || old.outgoing != outgoing;
+}
+
+/// Words in which every match of [pattern] is a button: a bot's message,
+/// whose slash words send themselves when tapped.
+class _CommandText extends StatefulWidget {
+  const _CommandText(this.text,
+      {required this.pattern,
+      required this.style,
+      required this.wordColor,
+      required this.onWord});
+
+  final String text;
+  final RegExp pattern;
+  final TextStyle style;
+  final Color wordColor;
+  final void Function(String word) onWord;
+
+  @override
+  State<_CommandText> createState() => _CommandTextState();
+}
+
+class _CommandTextState extends State<_CommandText> {
+  final List<TapGestureRecognizer> _taps = [];
+
+  void _dropTaps() {
+    for (final t in _taps) {
+      t.dispose();
+    }
+    _taps.clear();
+  }
+
+  @override
+  void dispose() {
+    _dropTaps();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _dropTaps();
+    final spans = <InlineSpan>[];
+    final link = widget.style
+        .copyWith(color: widget.wordColor, fontWeight: FontWeight.w600);
+    var at = 0;
+    for (final m in widget.pattern.allMatches(widget.text)) {
+      if (m.start > at) {
+        spans.add(TextSpan(text: widget.text.substring(at, m.start)));
+      }
+      final word = m.group(0)!;
+      final tap = TapGestureRecognizer()..onTap = () => widget.onWord(word);
+      _taps.add(tap);
+      spans.add(TextSpan(text: word, style: link, recognizer: tap));
+      at = m.end;
+    }
+    if (at < widget.text.length) {
+      spans.add(TextSpan(text: widget.text.substring(at)));
+    }
+    return Text.rich(TextSpan(style: widget.style, children: spans));
+  }
 }
