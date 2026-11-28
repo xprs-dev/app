@@ -400,8 +400,9 @@ class FunctionalityRegistry {
           'hal_bots',
           'The bots this wapp made (XPRS \u00a73.3): X2 callsigns whose keys '
           'the core holds. JSON request: {"op":"list"} writes '
-          '[{call,nick,about,on,allow,perHour}]; create (nick), update (call '
-          'and any of nick, about, on, allow = owner|all|callsigns, perHour) '
+          '[{call,nick,about,on,allow,talk,reach,perHour}]; create (nick), '
+          'update (call and any of nick, about, on, allow and talk = '
+          'owner|all|callsigns, reach = global|regional|local, perHour) '
           'and remove (call) return 0 and the list changes on core.bots. '
           'What is addressed to a running bot arrives on xprs.bot, gated by '
           '\u00a711.4. Needs the bots.run permission.',
