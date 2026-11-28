@@ -64,6 +64,16 @@ void main() {
       expect(halImportAllowed('xprs_history', onlyRns), isFalse);
     });
 
+    test('the owner\'s notes on people are read only with people.read', () {
+      const none = <String>{};
+      expect(halImportAllowed('people_get', none), isFalse);
+      expect(halImportAllowed('people_find', none), isFalse);
+      const people = {HalPermission.people};
+      expect(halImportAllowed('people_get', people), isTrue);
+      expect(halImportAllowed('people_find', people), isTrue);
+      expect(halImportAllowed('xprs_history', people), isFalse);
+    });
+
     // THE DOORS THAT NO PERMISSION CAN OPEN, because they do not exist.
     //
     // A permission is the wrong answer to a door that should not be there.

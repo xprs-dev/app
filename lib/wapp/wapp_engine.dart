@@ -38,6 +38,7 @@ import '../services/xprs/xprs_group_keys.dart';
 import '../services/xprs/xprs_group_read.dart';
 import '../services/xprs/xprs_group_ops.dart';
 import 'package:xprs_core/src/profile/device_identity.dart';
+import 'package:xprs_core/src/services/people/people_book.dart';
 import 'package:xprs_core/src/services/xprs/xprs_owned_stations.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_rank_rows.dart';
 import 'package:xprs_core/src/services/xprs/xprs_public_mod_ops.dart';
@@ -814,6 +815,47 @@ class WappEngine {
         return _writeBytes(ptr, cap, Uint8List.fromList(bytes));
       },
       params: [ValueTy.i32, ValueTy.i32], results: [ValueTy.i32],
+    );
+    // People I know (PeopleBook): what the owner calls somebody, their note,
+    // tags and probable place, for a wapp that shows names (Alerts, Check-in,
+    // Mesh). Read only: the app's People screens edit them. 0 when the ID is
+    // nobody in the book, -2 when out_cap is too small.
+    final halPeopleGet = WasmFunction(
+      (int idPtr, int idLen, int out, int cap) {
+        final p = PeopleBook.instance.of(_readStr(idPtr, idLen));
+        if (p == null) return 0;
+        final bytes = utf8.encode(jsonEncode(PeopleBook.forWapp(p)));
+        if (bytes.length > cap) return -2;
+        return _writeBytes(out, cap, Uint8List.fromList(bytes));
+      },
+      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
+      results: [ValueTy.i32],
+    );
+    // Everybody carrying a tag and/or matching a query, newest change first,
+    // as many as fit out_cap (a JSON array). 0 for nobody.
+    final halPeopleFind = WasmFunction(
+      (int tagPtr, int tagLen, int qPtr, int qLen, int out, int cap) {
+        final rows = PeopleBook.instance.people(
+            tag: _readStr(tagPtr, tagLen), query: _readStr(qPtr, qLen));
+        if (rows.isEmpty) return 0;
+        final buf = BytesBuilder(copy: false)..addByte(0x5b);
+        var first = true;
+        for (final p in rows) {
+          final one = utf8.encode(jsonEncode(PeopleBook.forWapp(p)));
+          if (buf.length + one.length + 2 > cap) break;
+          if (!first) buf.addByte(0x2c);
+          buf.add(one);
+          first = false;
+        }
+        if (first) return -2;
+        buf.addByte(0x5d);
+        return _writeBytes(out, cap, buf.takeBytes());
+      },
+      params: [
+        ValueTy.i32, ValueTy.i32, ValueTy.i32,
+        ValueTy.i32, ValueTy.i32, ValueTy.i32,
+      ],
+      results: [ValueTy.i32],
     );
     // The active profile's Nostr public key as base64url (no padding) of the
     // raw 32 bytes — 43 chars, compact enough for one APRS message / a BLE
@@ -5289,6 +5331,8 @@ class WappEngine {
       WasmImport('hal', 'identity', halIdentity),
       WasmImport('hal', 'identity_device', halIdentityDevice),
       WasmImport('hal', 'xprs_owned', halXprsOwned),
+      WasmImport('hal', 'people_get', halPeopleGet),
+      WasmImport('hal', 'people_find', halPeopleFind),
       WasmImport('hal', 'identity_pubkey', halIdentityPubkey),
       WasmImport('hal', 'identity_sign', halIdentitySign),
       WasmImport('hal', 'verify', halVerify),

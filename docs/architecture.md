@@ -801,9 +801,10 @@ or `X1NRRD`. They want to write down who that is: a nickname, a note, tags
 to filter by later, and where they think that person is (heard on a
 repeater in the next village: a circle there, not a GPS fix).
 
-That is the owner's memory, not a fact about the network, so it is an app
-screen and an app store, and the core does not know it exists
-(`lib/people/`, `reusable.md` "PeopleBook"):
+That is the owner's memory, not a fact about the network. The store is the
+core's (`services/people/people_book.dart`, beside `XprsPeople`: a key and a
+database, §3 rule 2), the screens are the app's (`lib/people/`), and wapps
+read it through one gated pair of verbs (`reusable.md` "PeopleBook"):
 
 - **Never told on.** Nothing in the book is aired, stated (6.3.3),
   deposited or served by the station API. `XprsPeople` keeps what the
@@ -818,8 +819,13 @@ screen and an app store, and the core does not know it exists
 - **Told, not asked.** `PeopleBook.revision` redraws the chat's names; the
   chat asks `nickFor` per bubble, which is two map lookups.
 
-Still to come: a wapp verb to read a person (so Alerts, Check-in and Mesh
-can show the same names and filter by tag), and nicknames on the Mesh map.
+- **Wapps read, the app edits.** `hal_people_get(id)` and
+  `hal_people_find(tag, query)`, gated by the `people.read` permission
+  (`hal_permissions.dart`), never return the key behind our X1; `core.people`
+  says something changed.
+
+Still to come: Alerts, Check-in and Mesh using those verbs (names, tag
+filters, probable places on the Mesh map).
 
 ### A cable is a lane too (2026-09-12)
 

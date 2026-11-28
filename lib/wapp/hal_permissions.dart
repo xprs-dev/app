@@ -56,7 +56,12 @@ class HalPermission {
   /// Talk to a board over USB serial and write its flash.
   static const flash = 'device.flash';
 
-  static const all = [rnsRaw, socket, nostr, spool, flash];
+  /// What the owner wrote down about people (PeopleBook): nicknames, notes,
+  /// tags, the places they think people are. Private to this phone, so a
+  /// wapp that shows those names says so.
+  static const people = 'people.read';
+
+  static const all = [rnsRaw, socket, nostr, spool, flash, people];
 }
 
 /// Every gated import, by the name the wasm imports it under, mapped to the
@@ -122,6 +127,10 @@ const Map<String, String> kGatedImports = {
   'flash_write': HalPermission.flash,
   'flash_cancel': HalPermission.flash,
   'flash_state': HalPermission.flash,
+
+  // The owner's notes on people.
+  'people_get': HalPermission.people,
+  'people_find': HalPermission.people,
 };
 
 /// Whether [importName] may be bound for a wapp holding [granted].
