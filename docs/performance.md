@@ -2206,7 +2206,7 @@ name):
 | a whole-file fetch's stall tick, every 4 s | a handshake deadline, then a `StallWatch` that only counts a window with no new bytes |
 | a piece peer's re-request, every 4 s, also while bytes flowed | a `StallWatch` per request, pushed back by each packet |
 | the NOSTR engine's drain, every 400 ms with relay traffic, 5 s without | one pass 400 ms after `NostrRelayHub.onActivity` (a frame, a buffered event, a relay status) or a stored event; another only while a capped drain left work; the relay health line on a minute pass |
-| the transport isolate's path and stats sweep, every 10 s | `RnsTransport.onPathChanged` marks a path; one post 10 s after the first change of a burst; stats with it and on a once-a-minute pass |
+| the transport isolate's path and stats sweep, every 10 s | `RnsTransport.onPathChanged` marks a path; one post 250 ms after the first change of a burst, at most one per 2 s under a flood (a flat 10 s made repointed paths later than the old sweep: measured on the three-station bench); stats with it and on a once-a-minute pass |
 
 `StallWatch` (reticulum-dart `lib/src/util/stall_watch.dart`) is the shape
 for anything in flight that must notice silence: `start` with the request,
