@@ -6176,7 +6176,9 @@ class _WappPageState extends State<WappPage>
     // show inline action buttons, so their actions surface in the options menu.
     final fullBleed = s.children.any(
       (c) =>
-          (c.keyword == 'field' && (c.type == 'people' || c.type == 'chat')) ||
+          (c.keyword == 'field' &&
+              ((c.type == 'people' && c.getBool('inline') != true) ||
+                  c.type == 'chat')) ||
           (c.keyword == 'group' && c.type == 'map'),
     );
     if (!fullBleed) return const [];
@@ -6662,8 +6664,14 @@ class _WappPageState extends State<WappPage>
         .where((c) => c.keyword == 'field' && c.type == 'members')
         .firstOrNull;
     if (membersField != null) return _buildMembersScreen(membersField);
+    // `"inline": true` keeps a people list inside an ordinary screen, among
+    // its other fields and buttons (Devices' "Reaches" on a station's page):
+    // the full-height list would swallow everything else on it.
     final peopleField = screen.children
-        .where((c) => c.keyword == 'field' && c.type == 'people')
+        .where((c) =>
+            c.keyword == 'field' &&
+            c.type == 'people' &&
+            c.getBool('inline') != true)
         .firstOrNull;
     if (peopleField != null) return _buildPeopleScreen(screen, peopleField);
 

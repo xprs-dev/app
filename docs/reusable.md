@@ -405,6 +405,16 @@ center. See `docs/notifications.md`.
   code or from services; always go through `NotificationService` so
   the behaviour stays uniform.
 
+### A people list inside an ordinary screen — `"inline": true`
+
+**File:** `lib/wapp/wapp_page.dart` (screen switch), `geoui_renderer.dart`
+(`_renderPeopleField`)
+
+A screen with a `$type:"people"` field becomes a full-height list and drops
+every other field and button on it. Mark the field `"inline": true` to keep
+it among the screen's fields (Devices' "Reaches" on a station's page); taps
+still arrive as `<field>_tap` with `<field>_id`.
+
 ### One wapp opening another on a view — `wapp.open`
 
 **File:** `lib/wapp/wapp_page.dart` (handler), `lib/wapp/wapp_open.dart`
