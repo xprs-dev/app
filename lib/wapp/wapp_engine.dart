@@ -42,6 +42,9 @@ import 'package:xprs_core/src/services/people/people_book.dart';
 import 'package:xprs_core/src/services/xprs/xprs_owned_stations.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_rank_rows.dart';
+import 'package:xprs_core/src/services/xprs/xprs_group_index.dart'
+    show xprsIsOpenGroupName;
+import 'package:xprs_core/src/services/xprs/xprs_open_group_mods.dart';
 import 'package:xprs_core/src/services/xprs/xprs_public_mod_ops.dart';
 import 'package:xprs_core/src/services/xprs/xprs_public_moderators.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_act.dart'
@@ -4686,6 +4689,19 @@ class WappEngine {
         if (outCap <= 0) return 0;
         final g = _readStr(gPtr, gLen).trim().replaceFirst('#', '').toUpperCase();
         if (g.isEmpty) return 0;
+        if (xprsIsOpenGroupName(g)) {
+          // An open group (XPRS.md 10.10.4) has no members, only the
+          // moderators its record names, each with who appointed them
+          // (`*` for a moderator of the public rooms): what a dismissal
+          // takes with it is read from `by`.
+          final rows = [
+            for (final e in XprsOpenGroupMods.instance.rosterOf(g).mods.entries)
+              {'call': e.key, 'role': 'mod', 'state': 'member', 'by': e.value},
+          ];
+          final b = utf8.encode(jsonEncode(rows));
+          if (b.length > outCap) return -b.length;
+          return _writeBytes(outPtr, outCap, Uint8List.fromList(b));
+        }
         final me = MeshService.instance.tableCallsign.trim().toUpperCase();
         final haveKey = XprsGroups.instance.keyResolver?.call(g) != null;
         final r = XprsGroups.instance.rosterOf(g, haveKey: haveKey);
@@ -4881,6 +4897,25 @@ class WappEngine {
         final g =
             _readStr(gPtr, gLen).trim().replaceFirst('#', '').toUpperCase();
         final c = _readStr(cPtr, cLen).trim().toUpperCase();
+        if (g.isNotEmpty && c.isNotEmpty && xprsIsOpenGroupName(g)) {
+          // An open group: any of its moderators names another, and
+          // dismisses one of their own line (10.10.4). The core signs with
+          // the profile's key and refuses who may not; -2 says so.
+          try {
+            final why = on != 0
+                ? XprsOpenGroupOps.appoint(g, c)
+                : XprsOpenGroupOps.dismiss(g, c);
+            if (why == null) return 0;
+            return why.startsWith('not a moderator') ||
+                    why.startsWith('only who appointed')
+                ? -2
+                : -1;
+          } catch (e) {
+            LogService.instance
+                .add('xprs: open group appoint failed (${e.runtimeType})');
+            return -1;
+          }
+        }
         if (g.isEmpty || c.isEmpty || !XprsGroupKeys.instance.holdsKey(g)) {
           return -1;
         }
@@ -4944,6 +4979,20 @@ class WappEngine {
         final g =
             _readStr(gPtr, gLen).trim().replaceFirst('#', '').toUpperCase();
         if (g.isEmpty) return 0;
+        if (xprsIsOpenGroupName(g)) {
+          // An open group (10.10.4): what its moderators removed, as the
+          // core's replay of its record has it. Removal only.
+          final ids = XprsOpenGroupMods.instance.rosterOf(g).removed.toList();
+          final from = ids.length > 150 ? ids.length - 150 : 0;
+          final rows = [
+            for (final t in ids.sublist(from))
+              {'id': '*$t', 'kind': 'remove', 'target': t, 'signer': '',
+               'srole': 'mod', 'ts': 0, 'text': ''},
+          ];
+          final b = utf8.encode(jsonEncode(rows));
+          if (b.length > outCap) return -b.length;
+          return _writeBytes(outPtr, outCap, Uint8List.fromList(b));
+        }
         if (g == '*') {
           // The public rooms (XPRS.md 10.10.3): what the listed moderators
           // removed, newest last, as the core judged it. Removal only, so
@@ -4990,6 +5039,17 @@ class WappEngine {
             _readStr(gPtr, gLen).trim().replaceFirst('#', '').toUpperCase();
         final c = _readStr(cPtr, cLen).trim().toUpperCase();
         if (g.isEmpty || c.isEmpty) return 0;
+        if (xprsIsOpenGroupName(g)) {
+          // An open group (10.10.4): 4 for our own person when its key is
+          // published as a moderator, 3 for a moderator the group's record
+          // names, 0 otherwise.
+          final me = XprsArchive.instance.selfCallsign.trim().toUpperCase();
+          if (me.isNotEmpty &&
+              NostrCrypto.bareCallsign(c) == NostrCrypto.bareCallsign(me)) {
+            return XprsOpenGroupOps.roleOf(g);
+          }
+          return XprsOpenGroupMods.instance.isMod(g, c) ? 3 : 0;
+        }
         if (g == '*') {
           // The public rooms' authority is a key on the published list, and
           // the only key this station can speak for is its own profile's.
@@ -5024,6 +5084,19 @@ class WappEngine {
         final text = xLen > 0 ? _readStr(xPtr, xLen) : '';
         if (g.isEmpty || target.isEmpty || (kind != 1 && kind != 2)) return -1;
         if (kind == 1 && text.trim().isEmpty) return -1;
+        if (xprsIsOpenGroupName(g)) {
+          // An open group: removal only, by one of its moderators (10.10.4).
+          if (kind != 2) return -1;
+          try {
+            final why = XprsOpenGroupOps.remove(g, target);
+            if (why == null) return 0;
+            return why.startsWith('not a moderator') ? -2 : -1;
+          } catch (e) {
+            LogService.instance
+                .add('xprs: open group removal failed (${e.runtimeType})');
+            return -1;
+          }
+        }
         if (g == '*') {
           // The public rooms: removal only, by a listed key (10.10.3). The
           // core signs with the profile's key and refuses any other.
