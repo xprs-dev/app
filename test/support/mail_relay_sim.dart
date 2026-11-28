@@ -93,8 +93,17 @@ class SimAir {
 
   int directed = 0, dropped = 0, broadcasts = 0;
 
+  /// A second name answered at a station's address: a bot it runs
+  /// (XPRS.md 3.3), reached where its host is.
+  final Map<String, String> hostedAt = {};
+
+  SimStation? _at(String call) {
+    final c = call.trim().toUpperCase();
+    return stations[hostedAt[c] ?? c];
+  }
+
   bool sendTo(String call, String wire) {
-    final s = stations[call.trim().toUpperCase()];
+    final s = _at(call);
     if (s == null || !s.online || !s.internet) {
       dropped++;
       return false;
@@ -138,7 +147,7 @@ class SimAir {
   /// question. A BLE-only station is never reachable this way, however
   /// online it is; that is what makes its mail travel by gateway.
   bool reachable(String call) {
-    final s = stations[call.trim().toUpperCase()];
+    final s = _at(call);
     return s != null && s.online && s.internet;
   }
 }
@@ -175,9 +184,12 @@ class MailRelaySim {
   /// The x-only key of a bench station, for whoever verifies a signature.
   Uint8List? keyOf(String call) => _keyOf(call);
 
+  /// Keys of names that are not bench stations (a hosted bot).
+  final Map<String, Uint8List> extraKeys = {};
+
   Uint8List? _keyOf(String call) {
     final s = stations[call.trim().toUpperCase()];
-    if (s == null) return null;
+    if (s == null) return extraKeys[call.trim().toUpperCase()];
     return Uint8List.fromList(HEX.decode(s.pubHex));
   }
 
