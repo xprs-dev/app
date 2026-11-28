@@ -4270,7 +4270,21 @@ class WappEngine {
         final text = _readStr(tPtr, tLen);
         final pass = _readStr(pPtr, pLen);
         if (convo.isEmpty || text.isEmpty) return 0;
-        unawaited(XprsRedaction.instance.hide(convo, text, pass));
+        // A reply in a room by range: the chat box writes its target as
+        // "+<id> " in front of the words (ChatViewField._send). Here it
+        // becomes the packet's `r:` (7.4), as hal_xprs_broadcast's parent
+        // does for a message with nothing hidden; left in the words it was
+        // aired and shown as "+432195 ..." to everybody.
+        final reply = RegExp(r'^\+([0-9a-f]{6}) ').firstMatch(text);
+        final room = const {'#LOCAL', '#REGIONAL', '#GLOBAL'}
+            .contains(convo.toUpperCase());
+        if (reply != null && room) {
+          unawaited(XprsRedaction.instance.hide(
+              convo, text.substring(reply.end), pass,
+              parent: reply.group(1)!));
+        } else {
+          unawaited(XprsRedaction.instance.hide(convo, text, pass));
+        }
         return 0;
       },
       params: [
