@@ -358,17 +358,26 @@ void main() {
     final types = a.query().map((r) => r['type']).toList();
     expect(types, containsAll(['mailbox', 'info', 'message']));
 
-    // Nothing on this lane is a SIGHTING (the air's list), but since 0c57aee a
-    // station that reached us over Reticulum IS listed, apart from the air,
-    // under "On Reticulum" -- so the monitor does move, and the old "revision
-    // unchanged" assertion had been failing on main for two days. Assert the
-    // behaviour that commit chose: remote, not local.
+    // Nothing on this lane is a SIGHTING (the air's list). And none of the
+    // three was said TO this station: a broadcast, a declaration and somebody
+    // else's mail say what their authors did, not that they are in reach of
+    // us (core "A person is here only when they speak to this station").
+    expect(XprsMonitor.instance.remote.keys, isNot(contains('X1AAA')));
+    expect(XprsMonitor.instance.remote.keys, isNot(contains('X1ZZZ')));
+    expect(jsonEncode(XprsMonitor.instance.stationsJson()),
+        isNot(contains('On Reticulum')));
+
+    // Speaking to us is what lists a person, apart from the air, under
+    // "On Reticulum" (0c57aee): remote, not local.
+    XprsIngest.reticulum('aa11',
+        wire('t:message f:X1AAA d:X1SELF ts:${at(0)} m:to this station'));
     expect(XprsMonitor.instance.revision, greaterThan(rev));
-    expect(XprsMonitor.instance.remote.keys, containsAll(['X1AAA', 'X1ZZZ']));
+    expect(XprsMonitor.instance.remote.keys, contains('X1AAA'));
+    expect(XprsMonitor.instance.remote.keys, isNot(contains('X1ZZZ')));
     final sections = jsonEncode(XprsMonitor.instance.stationsJson());
     expect(sections, contains('Heard over the air (0)'),
         reason: 'a hub arrival is never an in-earshot sighting');
-    expect(sections, contains('On Reticulum (2)'));
+    expect(sections, contains('On Reticulum (1)'));
   });
 
   test('reticulum lane records the bearer it actually travelled on', () {
