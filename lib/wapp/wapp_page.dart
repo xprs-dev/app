@@ -93,6 +93,8 @@ import '../services/hero/hero_inbox.dart';
 import '../profile/profile_service.dart';
 import '../profile/station_avatar.dart';
 import '../services/xprs/xprs_profiles.dart';
+import '../people/people_book.dart';
+import '../people/person_page.dart';
 import '../profile/profile_storage.dart';
 import 'coin/coin_host_bridge.dart';
 import 'coin/atm_host_bridge.dart';
@@ -1071,8 +1073,11 @@ class _WappPageState extends State<WappPage>
   @override
   void initState() {
     super.initState();
-    // A bubble names its sender as they named themselves (t:identity).
-    ChatViewField.nameOf ??= (c) => XprsProfiles.instance.nickFor(c);
+    // A bubble names its sender by the nickname the owner gave them
+    // (lib/people), else as they named themselves (t:identity).
+    ChatViewField.nameOf ??= (c) =>
+        PeopleBook.instance.nickFor(c) ?? XprsProfiles.instance.nickFor(c);
+    PeopleBook.instance.revision.addListener(_peopleChanged);
     WidgetsBinding.instance.addObserver(this);
     // Restore the selected feed tab SYNCHRONOUSLY, before the first build, so
     // ActivityFeed seeds its filter from the right value. If we waited for the
@@ -4382,8 +4387,10 @@ class _WappPageState extends State<WappPage>
         _fieldValues['${field}_convo'] = _roomsOpenId ?? '';
         _sendCommand('${field}_members');
       },
-      // No onSenderTap: a sender's name opens the bubble's own menu (Info,
-      // Message directly, Block, ...), the one the ⋮ opens.
+      // A sender's name opens what the owner knows of them (lib/people):
+      // their nickname, note, tags and where they probably are. The bubble's
+      // ⋮ still holds Info, Message directly and Block.
+      onSenderTap: (from) => PersonPage.open(context, from),
       onReveal: (mid) {
         // Redacted bubble tapped (9.2.1): ask the wapp to open it by id. The
         // wapp tries remembered passphrases, prompts if none fit, and sends
@@ -5094,8 +5101,14 @@ class _WappPageState extends State<WappPage>
     ).then(closed);
   }
 
+  /// A nickname, a note or a tag changed: names on screen are redrawn.
+  void _peopleChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    PeopleBook.instance.revision.removeListener(_peopleChanged);
     for (final stop in List.of(_pendingOpens)) {
       stop();
     }

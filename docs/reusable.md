@@ -1280,6 +1280,30 @@ callsign field untypeable on Android. Pair it with
 with `xprsNormaliseCallsign` when the value is used.
 `test/callsign_input_test.dart` drives a field with composing updates.
 
+### `PeopleBook` — what the owner calls somebody, and where they think they are
+
+`lib/people/people_book.dart`. The owner's private notes on other people,
+the way a phone's contact list is: a nickname, a note, up to eight tags and a
+probable place (a point and a radius in km), kept in `people_book.zx` in the
+profile's wapps data folder and never aired, stated or served. Every person
+gets an X1 from a key generated here (`NostrKeyGenerator`, as a profile's),
+so somebody who never runs XPRS (a Meshtastic node, a neighbour heard on a
+repeater) has a handle; the IDs they are met under (callsigns, `MT…`,
+`MC…`) are attached, and attaching one another record holds merges the two.
+
+- `nickFor(anyId)` — two map lookups, cheap enough per bubble. The chat's
+  `ChatViewField.nameOf` asks it first, then the name the sender signed.
+- `people(tag:, query:)`, `tags()` — filtering and the tag suggestions.
+- `create(knownAs:)`, `save`, `attach`, `merge`, `remove`.
+- `revision` (a `ValueNotifier`) — redraw names when it moves; never re-read
+  on a clock.
+
+Screens: `PersonPage.open(context, anyId)` (any name tapped anywhere),
+`PeoplePage.open(context)` (the list, from the profile menu), and
+`MarkPlacePage.open(...)`, which is the app's `SlippyMap` with its coverage
+circle (long-press, drag, resize), not a map of its own.
+`test/people_book_test.dart`, `test/person_page_test.dart`.
+
 ## Routing
 
 ### Injected sends — `XprsMailbox`, `XprsForwarder` (and the simulation that runs them)

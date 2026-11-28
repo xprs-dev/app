@@ -446,11 +446,17 @@ class _RoomsFieldState extends State<RoomsField> {
     final fullName = '${r['name'] ?? id}';
     // Inside a group a folder goes by its own name: the bar above already
     // says where this is.
-    final name = general
+    var name = general
         ? tr('geoui.rooms.general')
         : browse && widget.browseId != null
             ? roomsLeaf(fullName)
             : fullName;
+    // A conversation with one person reads by the name the owner gave them
+    // (or they gave themselves), with the callsign beside it.
+    if (!id.startsWith('#')) {
+      final n = ChatViewField.nameOf?.call(id);
+      if (n != null && n.isNotEmpty && !name.contains(n)) name = '$n ($id)';
+    }
     final depth = browse ? 0 : (r['depth'] as num?)?.toInt() ?? 0;
     // The wapp rarely knows the unread count — the conversation store does
     // (it tracks arrivals against the open room). Fall back to it, so a room

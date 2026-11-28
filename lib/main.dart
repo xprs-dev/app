@@ -47,6 +47,7 @@ import 'launcher/position_share_card.dart'
 import 'launcher/update_page.dart';
 import 'wapp/wapp_open.dart';
 import 'boot/core_host_app.dart';
+import 'people/people_book.dart';
 
 /// Entry point.
 ///
@@ -487,6 +488,17 @@ Future<void> _boot() async {
   // Remote-control API: start after runApp so the root navigator is live
   // (it backs /api/launch). Gated by a setting (default off); see Settings.
   final prefs = await PreferencesService.instance();
+  // People I know (lib/people): the book of the profile in use, opened on
+  // first read and closed when the profile changes.
+  PeopleBook.instance.pathOf = () {
+    try {
+      return wappsDataStorage(prefs).getAbsolutePath('people_book.zx');
+    } catch (_) {
+      return null;
+    }
+  };
+  ProfileService.instance.activeProfileNotifier
+      .addListener(PeopleBook.instance.reset);
   if (prefs.remoteApiEnabled) {
     await RemoteApiService.instance.start(
       port: prefs.remoteApiPort,

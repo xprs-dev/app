@@ -794,6 +794,33 @@ accumulate under that key, in one place, `XprsPeople` (core
   answering** for half an hour (`noteAddress`): a phone's Bluetooth address
   rotates and never gets there, so nothing guesses the kind from its bits.
 
+### People I know: the owner's own notes, on this phone (2026-11-28)
+
+A person tapped in a chat reads, to the owner of the phone, as `MT1A2B3C4D`
+or `X1NRRD`. They want to write down who that is: a nickname, a note, tags
+to filter by later, and where they think that person is (heard on a
+repeater in the next village: a circle there, not a GPS fix).
+
+That is the owner's memory, not a fact about the network, so it is an app
+screen and an app store, and the core does not know it exists
+(`lib/people/`, `reusable.md` "PeopleBook"):
+
+- **Never told on.** Nothing in the book is aired, stated (6.3.3),
+  deposited or served by the station API. `XprsPeople` keeps what the
+  network says about a person; the book keeps what the owner says.
+- **Everybody has an X1.** A key is generated for each person, as for a
+  profile, so a Meshtastic node or somebody who never runs XPRS has a
+  handle. The IDs they are met under are attached; one that another record
+  already holds merges the two, so a node noted down before its owner came
+  to XPRS becomes the same person.
+- **One map.** The place is marked on the app's `SlippyMap` with its
+  coverage circle; the person page shows it with `PlaceMapField`.
+- **Told, not asked.** `PeopleBook.revision` redraws the chat's names; the
+  chat asks `nickFor` per bubble, which is two map lookups.
+
+Still to come: a wapp verb to read a person (so Alerts, Check-in and Mesh
+can show the same names and filter by tag), and nicknames on the Mesh map.
+
 ### A cable is a lane too (2026-09-12)
 
 The Firmwares wapp writes an image to a board on a USB cable. Everything
