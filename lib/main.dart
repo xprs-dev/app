@@ -384,6 +384,17 @@ Future<void> _boot() async {
     init: migrateFirmwaresAndThingsToDevices,
   );
   BootOrchestrator.instance.register(
+    id: 'retire-unshipped-wapps',
+    name: 'Retire wapps that no longer ship',
+    description:
+        'One-time removal of Torrents, Share, Tester, Functionality Demo, '
+        'Task Monitor and Functionalities from profiles that have them, '
+        'with their data and autostart. Idempotent; keeps a user-modified '
+        'copy.',
+    mode: BootStart.sequential,
+    init: retireUnshippedWapps,
+  );
+  BootOrchestrator.instance.register(
     id: 'seed-default-wapps',
     name: 'Seed default wapps',
     description:

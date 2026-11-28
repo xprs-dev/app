@@ -16,7 +16,6 @@ const _kDefaultSeedNames = {
   'mesh',
   'social',
   'xprs',
-  'torrents',
   // Installs XPRS on a board and sets up the station you just flashed
   // (XPRS.md 11.10): the one way a person without a serial cable gets a new
   // board onto their network. Also lists and administers every station and
@@ -228,6 +227,26 @@ Future<void> migrateFirmwaresAndThingsToDevices() async {
     debugPrint('migrate things -> devices: $e');
   }
   await _retireWapp('things');
+}
+
+/// Wapps that no longer ship (2026-11-28): Torrents, Share (files), the
+/// Tester, the Functionality Demo, the Task Monitor and the Functionalities
+/// list. Not used by anybody, and each one a package on every phone and,
+/// for Torrents, an engine started at every boot. Removed from profiles
+/// that have them; a user-edited copy is kept (_retireWapp).
+const kRetiredWapps = [
+  'torrents',
+  'files',
+  'tester',
+  'widget_demo',
+  'tasks',
+  'functionalities',
+];
+
+Future<void> retireUnshippedWapps() async {
+  for (final name in kRetiredWapps) {
+    await _retireWapp(name);
+  }
 }
 
 /// First-run bootstrap, run as a boot task BEFORE the UI so the launcher
