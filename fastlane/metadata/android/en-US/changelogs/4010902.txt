@@ -1,0 +1,6 @@
+Bundle Devices 1.1.2
+A wapp that says no to another raises no Error notification: a link with nothing to preview is shown in the chat box, not the bell
+Hidden-text messages are drawn formatted before they are opened, and a reply in a room keeps its reply; bots are a known capability
+hal_bots: talk and reach; Bots 0.2.0 bundled
+hal_bots, hal_bot_say and the bundled Bots wapp
+...and 48 more changes.
