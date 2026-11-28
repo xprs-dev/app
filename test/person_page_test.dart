@@ -80,5 +80,10 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Ana'), findsNothing);
     expect(find.text('Carlos'), findsOneWidget);
+    // Opened by the ID they were met under, not the X1 the book made.
+    await t.tap(find.text('Carlos'));
+    await t.pumpAndSettle();
+    expect(find.text('MT00000002'), findsWidgets);
+    expect(find.text(c.id), findsNothing);
   });
 }

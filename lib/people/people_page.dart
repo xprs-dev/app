@@ -127,7 +127,7 @@ class _PeoplePageState extends State<PeoplePage> {
                                   ? Icon(Icons.place_outlined,
                                       size: 18, color: cs.onSurfaceVariant)
                                   : null,
-                              onTap: () => _open(p.id),
+                              onTap: () => _open(p.mainId),
                             );
                           },
                         ),
