@@ -1186,7 +1186,7 @@ Rules enforced:
 | `no-wapp-special-case-in-host` | the host branching on one wapp's name (`_wappName == 'social'`) instead of offering every wapp the capability |
 | `no-core-calls-from-screen` | a screen (`wapp_page.dart`, `geoui`, launcher, ui) calling a core singleton to publish, relay, fetch, follow, send or judge reachability |
 | `no-sub-minute-poll` | `Timer.periodic` or `Stream.periodic` under a minute, with the interval written in the call or passed by a name defined in the same file ([performance.md](performance.md) 6.5, 8.31) |
-| `no-sleep-loop-poll` | `await Future.delayed(...)` inside a `while` / `for` / `do`: a poll without a timer ([performance.md](performance.md) 8.31) |
+| `no-sleep-loop-poll` | `await Future.delayed(...)` or `Future<T>.delayed(...)` in the body of a `while`, `do` or condition `for` of its own function: a poll without a timer. A retry in a `catch`, a closure, and pacing in a loop over items are not; waits with no event are listed in the rule with their reasons ([performance.md](performance.md) 8.31) |
 | `no-sub-minute-interval-constant` | an interval under a minute held in a named constant in a core layer ([performance.md](performance.md) 6.5) |
 | `no-content-in-log` | a person's words (`contentString`, `.content`) written to the log ring `/api/log` serves |
 | `no-native-import-outside-io-file` | an unconditional `dart:io`, `dart:ffi` or `dart:isolate` import outside a `*_io.dart` file, in `lib/` and in the reticulum-dart sibling: the web build compiles `lib/` to WebAssembly (and a JavaScript fallback), where FFI is a compile error and the rest throw at runtime ([web.md](web.md)) |

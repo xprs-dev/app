@@ -281,6 +281,17 @@ publish — host observers can subscribe to that directly.
 
 ---
 
+### Waiting for a path: `RnsTransportClient.awaitPath`
+
+reticulum-dart `rns_transport_engine.dart`. `awaitPath(dest, within,
+until: (e) => ...)` completes true as soon as the path mirror holds a path to
+`dest` that satisfies `until` (any path when null), false after `within`. It
+does not ask: call `requestPath` first. In core it is `RnsService._awaitPathFor`,
+handed to every link-opening node as `awaitPathForDest` (FileTransferNode,
+RelayNode, NomadNode, RnsRequestClient, LxmfRouter) and used by
+`RnsLink.ensurePath(pathWait:)`. `RnsService.awaitPathOffBle` is the same for
+"the path left Bluetooth". Never loop on `hasPath` with a sleep.
+
 ### Noticing silence in something in flight: `StallWatch`
 
 reticulum-dart `lib/src/util/stall_watch.dart`. `StallWatch(quiet, onStall)`:

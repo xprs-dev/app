@@ -1344,12 +1344,18 @@ class BleService {
     return true;
   }
 
+  /// Up to 3 s for the radio to report itself on, woken by the plugin's own
+  /// state change rather than a look every 150 ms.
   Future<void> _awaitPoweredOn() async {
     final c = _central;
     if (c == null) return;
-    for (var i = 0; i < 20; i++) {
-      if (c.state == BluetoothLowEnergyState.poweredOn) return;
-      await Future<void>.delayed(const Duration(milliseconds: 150));
+    if (c.state == BluetoothLowEnergyState.poweredOn) return;
+    try {
+      await c.stateChanged
+          .firstWhere((e) => e.state == BluetoothLowEnergyState.poweredOn)
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // Timed out (or the stream closed): go on, as the old loop did.
     }
   }
 

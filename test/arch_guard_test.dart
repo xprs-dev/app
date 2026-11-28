@@ -145,6 +145,34 @@ for (var i = 0; i < 20; i++) {
 do {
   await Future.delayed(const Duration(milliseconds: 600));
 } while (!found());''',
+      'Future<void>.delayed with the interval by name': '''
+for (var i = 0; i < maxPolls && !have; i++) {
+  await Future<void>.delayed(pollInterval);
+  have = hasPathForDest?.call(destHash) ?? false;
+}''',
+      'a sleep nested in an if inside the loop': '''
+while (DateTime.now().isBefore(deadline)) {
+  if (!t.hasPath(dest)) {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+  }
+}''',
+      'a sleep far down a long loop body': '''
+while (running) {
+  a();
+  b();
+  c();
+  d();
+  e();
+  f();
+  g();
+  h();
+  i();
+  j();
+  k();
+  l();
+  m();
+  await Future<void>.delayed(const Duration(milliseconds: 20));
+}''',
       'a lookup retried until it lands': '''
 var tries = 0;
 Timer.periodic(const Duration(milliseconds: 600), (t) {
@@ -178,6 +206,37 @@ Future<void> settle() async {
   apply();
 }''',
       'a listener': 'MediaFetch.instance.events.where((e) => e.sha == s).listen(f);',
+      'pacing between the items of a list': '''
+for (final w in job.wires) {
+  await publish(w);
+  await Future<void>.delayed(gap);
+}''',
+      'a retry after a failure, in its catch': '''
+for (var attempt = 0; attempt < 8; attempt++) {
+  try {
+    await s.bind();
+    return true;
+  } catch (e) {
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+  }
+}''',
+      'a pause in a closure built inside a loop': '''
+for (var i = 0; i < n; i++) {
+  hooks.add((wire) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    send(wire);
+  });
+}''',
+      'a yield in a work loop': '''
+while (pending.isNotEmpty) {
+  work();
+  await Future<void>.delayed(Duration.zero);
+}''',
+      'a single collection window after a loop over clients': '''
+for (final c in clients) {
+  c.subscribe('p', f);
+}
+await Future<void>.delayed(_collect2);''',
       'a poll in prose': '// Timer.periodic(const Duration(seconds: 1), ...) was here',
       'an interval named elsewhere, defined as minutes': '''
 const Duration cadence = Duration(minutes: 3);

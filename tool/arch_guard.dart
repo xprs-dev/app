@@ -24,10 +24,11 @@ class Rule {
     required this.appliesTo,
     required this.pattern,
     this.exempt = const [],
+    this.exemptAt = const [],
     this.message,
     this.window = 1,
     this.namedDuration = false,
-    this.loopWithin = 0,
+    this.inLoop = false,
   });
 
   /// Stable id — appears in the baseline, in `// arch-ignore:` and in docs.
@@ -46,6 +47,12 @@ class Rule {
 
   /// Paths inside [appliesTo] that are allowed to match.
   final List<String> exempt;
+
+  /// Single lines allowed to match, as (path glob, the trimmed line): for one
+  /// exception in a file too big to exempt whole, where an exempt file would
+  /// also forgive the next violation added to it. Each carries its reason in
+  /// a comment where it is listed.
+  final List<(String, String)> exemptAt;
 
   /// Extra guidance for this specific hit.
   final String? message;
@@ -66,17 +73,100 @@ class Rule {
   /// is not reported a second time at the call.
   final bool namedDuration;
 
-  /// When > 0, the hit counts only inside a loop: a `while (`, `for (` or
-  /// `do {` within this many lines above it. A sleep in a loop is a poll
-  /// written without a Timer (mesh_custody waited for a session by sleeping
-  /// 200 ms and re-reading its state).
-  final int loopWithin;
+  /// The hit counts only inside a loop body: one of the blocks around it, up
+  /// to the function it is in, is a `while`, `for` or `do`. A sleep in a loop
+  /// is a poll written without a Timer (mesh_custody waited for a session by
+  /// sleeping 200 ms and re-reading its state).
+  ///
+  /// Read by block structure, not by distance: a `catch` block ends the walk
+  /// (a retry after a failure is not a poll), and so does the function or
+  /// closure the sleep is in (a closure handed out from inside a loop is not
+  /// that loop's body), and so does a loop over items (`for (x in xs)`), which
+  /// spaces out its sends and waits for nothing. The first version looked
+  /// for a loop header within 12
+  /// lines above, which reported a pause after a sibling `for` over clients
+  /// and missed a sleep 13 lines into its loop.
+  final bool inLoop;
 }
 
 /// One violation in one file: the 0-based line and the rule.
 typedef Hit = ({int line, String rule});
 
-final _loopHeader = RegExp(r'\b(?:while|for)\s*\(|\bdo\s*\{');
+final _loopHead = RegExp(r'^(?:await\s+)?(?:while|for)\b|^do$');
+// A loop over items (`for (final x in xs)`, `for (i = 0; i < xs.length; ...)`)
+// that pauses between them is pacing, not a poll: it waits for nothing.
+final _itemLoop = RegExp(
+    r'^(?:await\s+)?for\s*\(\s*(?:(?:final|var|const)\s+)?[\w<>?, ]*?\b\w+\s+in\s'
+    r'|^for\s*\([^;]*;[^;]*\.length\b');
+final _goOn = RegExp(r'^(?:if\b|else\b|try$|finally$|switch\b)|:$');
+final _strings = RegExp(r'''r?'(?:[^'\\]|\\.)*'|r?"(?:[^"\\]|\\.)*"''');
+
+/// Whether line [i] (0-based) sits in the body of a loop of its own function
+/// (see [Rule.inLoop]): walks the enclosing blocks outward from the start of
+/// the line, ignoring strings and line comments.
+bool _inLoop(List<String> lines, int i) {
+  String clean(String l) {
+    final noStr = l.replaceAll(_strings, "''");
+    final c = noStr.indexOf('//');
+    return c < 0 ? noStr : noStr.substring(0, c);
+  }
+
+  var depth = 0; // braces closed between here and the start
+  var row = i;
+  var col = 0; // scan the text BEFORE this column of [row]
+  var text = clean(lines[row]);
+  while (true) {
+    col--;
+    while (col < 0) {
+      row--;
+      if (row < 0) return false;
+      text = clean(lines[row]);
+      col = text.length - 1;
+    }
+    final ch = text[col];
+    if (ch == '}') {
+      depth++;
+    } else if (ch == '{') {
+      if (depth > 0) {
+        depth--;
+        continue;
+      }
+      // An enclosing block opens here: what statement owns it?
+      final head = _headBefore(lines, row, col, clean).trim();
+      if (_itemLoop.hasMatch(head)) return false;
+      if (_loopHead.hasMatch(head)) return true;
+      if (!_goOn.hasMatch(head)) return false; // function, closure, catch...
+    }
+  }
+}
+
+/// The text of the statement head in front of the `{` at [row]/[col]: back to
+/// the previous `;`, `{` or `}` outside parentheses.
+String _headBefore(List<String> lines, int row, int col,
+    String Function(String) clean) {
+  var parens = 0;
+  var r = row;
+  var c = col;
+  var text = clean(lines[r]);
+  final out = <String>[];
+  while (true) {
+    c--;
+    while (c < 0) {
+      r--;
+      if (r < 0 || row - r > 8) return out.reversed.join();
+      text = clean(lines[r]);
+      c = text.length - 1;
+      out.add(' ');
+    }
+    final ch = text[c];
+    if (ch == ')') parens++;
+    if (ch == '(') parens--;
+    if (parens == 0 && (ch == ';' || ch == '{' || ch == '}')) {
+      return out.reversed.join();
+    }
+    out.add(ch);
+  }
+}
 
 /// A sub-minute `Duration(...)` given to [name] in [lines] (by `name =`),
 /// as its 0-based line, or null.
@@ -135,11 +225,10 @@ List<Hit> checkLines(String globRel, List<String> lines, List<Rule> rs) {
           continue; // reported where it is defined
         }
       }
-      if (r.loopWithin > 0) {
-        final from = i - r.loopWithin < 0 ? 0 : i - r.loopWithin;
-        if (!_loopHeader.hasMatch(lines.sublist(from, i + 1).join(' '))) {
-          continue;
-        }
+      if (r.inLoop && !_inLoop(lines, i)) continue;
+      if (r.exemptAt.any((e) =>
+          _matchesAny(globRel, [e.$1]) && line.trim() == e.$2)) {
+        continue;
       }
       if (_ignored(lines, i, r.id)) continue;
       out.add((line: i, rule: r.id));
@@ -230,9 +319,41 @@ const pollRules = <Rule>[
         'Completer, a stream, a listener) with a timeout '
         '(docs/performance.md 6.5, 8.5).',
     appliesTo: ['lib/**'],
-    loopWithin: 12,
-    pattern: r'await\s+Future\.delayed\(\s*(?:const\s+)?Duration\('
-        r'\s*(?:milliseconds|seconds)\s*:',
+    // Sleeps in a loop that wait on something with no event to listen to,
+    // each read (2026-11-28, docs/performance.md 8.31):
+    exempt: [
+      // ACME (RFC 8555 7.5.1): the CA has no push; the client polls the
+      // order and authorization, bounded at 40 tries.
+      'lib/connections/internet/public_name/acme_io.dart',
+      // A non-blocking tty: EAGAIN on write and TIOCOUTQ while draining have
+      // no Dart event; only while a board is being flashed, bounded.
+      'lib/services/flash/serial/serial_linux_io.dart',
+      // FINDPROV rounds over lossy i2p tunnels: each 8 s is a collection
+      // window for every provider that answers, re-sent only if none did.
+      'lib/services/i2p/i2p_node.dart',
+      // Android DownloadManager reports progress only when asked; an event
+      // needs a native broadcast receiver. Only while a download runs: every
+      // 5 s for a mirror; 1 s on screen and 30 s off it for the update bar.
+      'lib/services/update_mirror_service.dart',
+      'lib/services/update_service.dart',
+    ],
+    exemptAt: [
+      // The archive writes its backlog in slices and leaves the isolate
+      // 40 ms between them so a frame can render (performance.md 8.26); it
+      // waits for nothing, and stops when the backlog is empty.
+      (
+        'lib/services/xprs/xprs_archive.dart',
+        'await Future<void>.delayed(const Duration(milliseconds: 40));',
+      ),
+    ],
+    inLoop: true,
+    // Any `Future.delayed` / `Future<T>.delayed`, with the duration written
+    // or named: `Future<void>.delayed(pollInterval)` is how most of them were
+    // spelled, and the first version matched neither. A yield
+    // (`Duration.zero`) and a sleep of a minute or more are not polls here.
+    pattern: r'await\s+Future(?:<[^>]*>)?\.delayed\('
+        r'(?!\s*Duration\.zero)'
+        r'(?!\s*(?:const\s+)?Duration\(\s*(?:minutes|hours|days)\s*:)',
     message: 'await future.timeout(...) on the event instead; a bounded retry '
         'with backoff belongs in the core, behind the lane that retries.',
   ),

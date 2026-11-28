@@ -139,13 +139,10 @@ class WifiDirectCoordinator {
       _cooldownUntil[peerHex] = _now + _cooldownMs;
       return false;
     }
-    // Give RNS a moment to hear the peer's announce over wfd and upgrade the
-    // path (the server re-announces on connect).
-    for (var i = 0; i < 16; i++) {
-      if (!rns.isBlePath(destHex)) return true;
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-    }
-    return !rns.isBlePath(destHex);
+    // Give RNS up to 8 s to hear the peer's announce over wfd and upgrade the
+    // path (the server re-announces on connect): woken by the path update,
+    // not a look every 500 ms.
+    return rns.awaitPathOffBle(destHex, const Duration(seconds: 8));
   }
 
   // The peer identity-hash for a dest we route to (the dest hash's owner).

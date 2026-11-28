@@ -2212,8 +2212,30 @@ name):
 for anything in flight that must notice silence: `start` with the request,
 `progress` on each arrival (a flag, no timer work), `stop` when it settles.
 
-Still to do: the sleep-loop rule matches `Future.delayed` but not
-`Future<void>.delayed`, which is how most of these loops are written (48 calls
-across the three trees, many of them pacing or `Duration.zero` yields rather
-than polls; `RnsLink.ensurePath` and `NostrRelayHub.refreshBurst` are polls).
-Widening it means reading each one.
+**The sleep loops written `Future<void>.delayed` (2026-11-28).** The
+sleep-loop rule matched `Future.delayed` only, and only with a written
+duration, and it decided "in a loop" by a loop header within 12 lines above.
+Most loops here are spelled `Future<void>.delayed(name)`, so none of them was
+seen. Of 46 such calls, 25 sat in a loop; reading each one found eleven polls:
+
+| The poll | Now |
+|---|---|
+| six "request a path, then look again every 150–600 ms" waits: the LXMF send self-heal (3 s), the rendezvous join (12 s), `RnsLink.ensurePath` (file, relay, Nomad and request links), the LXMF router twice (12 s), Wi-Fi Direct waiting for the path to leave Bluetooth (8 s) | `RnsTransportClient.awaitPath(dest, within, until:)`, completed by the engine's path post. Same budgets |
+| the rendezvous lookup: a path request every 600 ms for 40 s (66 per window) | one request per 8 s (the owner's re-announce interval) left unanswered, woken by `awaitPath(until: appData)` |
+| a new hub connection waiting for its first announce (every 200 ms) | a `Completer` completed by the announce handler, failed when the node goes down |
+| Bluetooth switching on (every 150 ms, 3 s) | `CentralManager.stateChanged` (a broadcast stream on every platform) |
+| a pull-to-refresh waiting for the feed to re-subscribe (every 100 ms, 5 s) | a `Completer` completed by the subscribe |
+| the piece swarm's scheduler (every 20 ms, 50 ms with every peer busy, for a whole download) | re-plans when a piece request settles |
+| a LAN sweep send on a full socket buffer (500 ms) | `RawSocketEvent.write` (writeEventsEnabled), at most 500 ms |
+| the packet-lane sender's 2 s retry, slept inside its drain | a one-shot that re-queues the refused chunks; other peers' chunks go on meanwhile |
+
+The rule now matches any `Future.delayed` / `Future<T>.delayed` (named or
+written, not `Duration.zero`, not minutes or more) and reads block structure:
+it reports a sleep when a block around it, within its own function, is a
+`while`, a `do` or a condition `for`. A `catch` (a retry after a failure), a
+closure, and a loop over items (`for (x in xs)`, a `for` over `.length`:
+pacing between sends) end the walk. Waits with no event to listen to are
+listed in the rule's `exempt` and `exemptAt` with their reasons: ACME's
+polling (the protocol has no push), a tty's EAGAIN and drain while flashing,
+i2p's per-round collection windows, Android DownloadManager progress, and the
+archive's 40 ms between write slices.
