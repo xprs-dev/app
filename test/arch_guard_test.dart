@@ -6,6 +6,8 @@
 // This is what makes `flutter test` fail on a new violation, not only the
 // pre-commit hook and CI's arch job: a session that never commits through the
 // hook still runs the tests.
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../tool/arch_guard.dart' as guard;
@@ -290,7 +292,20 @@ Timer.periodic(const Duration(milliseconds: 16), (_) => frame());''';
 
     test('lists nothing in the baseline that has been fixed', () {
       final found = tree.keys.toSet();
-      final stale = [for (final k in baseline) if (!found.contains(k)) k];
+      // An entry of a sibling repository that is not checked out here (CI's
+      // test job fetches the core and reticulum-dart, not the wapps) is not
+      // fixed, it is unseen.
+      bool seen(String k) {
+        final file = k.split(' :: ').first;
+        if (!file.startsWith('../')) return true;
+        final repo = file.split('/').take(2).join('/');
+        return Directory(repo).existsSync();
+      }
+
+      final stale = [
+        for (final k in baseline)
+          if (!found.contains(k) && seen(k)) k
+      ];
       expect(stale, isEmpty,
           reason: 'Fixed, so shrink the baseline: '
               'dart tool/arch_guard.dart --baseline (it may only shrink).');

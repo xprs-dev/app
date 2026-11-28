@@ -20,6 +20,7 @@ import 'package:xprs/services/xprs/xprs_ingest.dart';
 import 'package:xprs/services/xprs/xprs_packet.dart';
 import 'package:xprs/services/xprs/xprs_sig.dart';
 import 'package:xprs_core/src/profile/device_identity.dart';
+import 'package:xprs_core/src/services/xprs/xprs_device_admin.dart';
 
 final BigInt _person =
     BigInt.parse('1234567890abcdef1234567890abcdef', radix: 16);
@@ -54,6 +55,9 @@ void main() {
     srv.reset();
     srv.signingKey = () => _person;
     srv.serveClaim = () => 'archive';
+    // The policy answer is the device admin's own (11.9), so it is told
+    // what the station serves the same way MeshService tells both.
+    XprsDeviceAdmin.instance.serveClaim = () => 'archive';
     aired = [];
     srv.txOverride = (key, bytes, ttl) async {
       aired.add((key, utf8.decode(bytes)));
@@ -73,6 +77,7 @@ void main() {
     XprsIngest.onCommand = null;
     srv.txOverride = null;
     srv.serveClaim = null;
+    XprsDeviceAdmin.instance.serveClaim = null;
     a
       ..selfAlsoKnownAs = const {}
       ..close();
