@@ -325,8 +325,8 @@ class _WelcomePageState extends State<WelcomePage> {
   Future<void> _importNsec() async {
     final controller = TextEditingController();
     // Both halves of a callsign are the holder's own choice (spec section 3):
-    // the prefix says what kind of holder this is -- X1 a person, X2 a movable
-    // station, X3 a fixed one -- and the length is "the holder's own choice,
+    // the prefix says what kind of holder this is -- X1 a person, X3 a
+    // station (a bot's X2 is made by the Bots wapp, not imported here) -- and the length is "the holder's own choice,
     // and four is the default". Fixed once, at import, because the callsign is
     // how everyone who hears this device addresses and stores it.
     var kind = CallsignKind.person;
@@ -369,10 +369,6 @@ class _WelcomePageState extends State<WelcomePage> {
                         DropdownMenuItem(
                           value: CallsignKind.person,
                           child: Text(tr('onboarding.import.kind_person')),
-                        ),
-                        DropdownMenuItem(
-                          value: CallsignKind.mobile,
-                          child: Text(tr('onboarding.import.kind_mobile')),
                         ),
                         DropdownMenuItem(
                           value: CallsignKind.station,
