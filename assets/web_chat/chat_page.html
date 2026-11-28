@@ -6716,6 +6716,10 @@ var MAP_KINDS=[['all','All'],['archive','Archivers'],['people','People'],['other
 var MAP_SHOW='xprs.in.mapshow';
 var mapShowKind=(function(){try{var v=localStorage.getItem(MAP_SHOW);
   return /^(all|archive|people|other)$/.test(v||'')?v:'all';}catch(e){return 'all';}})();
+/* What the map, its counts and the list show: who was heard of in the last
+   day, how alive the network is now. A search reaches everybody known. */
+var MAP_FRESH_S=86400;
+function mapFresh(s){return Date.now()/1000-s.last<MAP_FRESH_S;}
 function mapKind(s){return (s.serve||[]).indexOf('archive')>=0?'archive':/^X1/.test(s.call)?'people':'other';}
 function mapShows(s){return mapShowKind==='all'||mapKind(s)===mapShowKind;}
 function mapShowSet(k){
@@ -6727,7 +6731,7 @@ function mapShowSet(k){
 function mapShowDraw(){
   var box=el('mapshow');if(!box)return;
   var n={all:0,archive:0,people:0,other:0};
-  mapAll.forEach(function(s){if(s.pos){n.all++;n[mapKind(s)]++;}});
+  mapAll.forEach(function(s){if(s.pos&&mapFresh(s)){n.all++;n[mapKind(s)]++;}});
   box.innerHTML=MAP_KINDS.map(function(k){
     return '<button class="'+(mapShowKind===k[0]?'on':'')+'" onclick="mapShowSet(\''+k[0]+'\')">'+
       esc(k[1])+' <span>'+n[k[0]]+'</span></button>';}).join('');
@@ -6741,7 +6745,7 @@ function mapRender(){
   var z=mapObj.getZoom(),proj=function(ll){return mapObj.project(ll,z);};
   var arch=[],rest=[],bounds=L.latLngBounds([]);
   mapAll.forEach(function(s){
-    if(!s.pos)return;
+    if(!s.pos||!mapFresh(s))return;
     bounds.extend(s.pos.box||[s.pos.lat,s.pos.lon]);
     if(!mapShows(s))return;
     (mapKind(s)==='archive'?arch:rest).push({call:s.call,ll:[s.pos.lat,s.pos.lon]});
@@ -6870,6 +6874,7 @@ function mapTagsOf(s){
 function mapMatch(s){
   var q=mapFilter.q;
   if(q&&s.call.toLowerCase().indexOf(q)<0&&s.nick.toLowerCase().indexOf(q)<0)return false;
+  if(!q&&!mapFresh(s))return false;
   if(!mapShows(s))return false;
   if(mapFilter.area&&mapFilter.area.indexOf(s.call)<0)return false;
   for(var t in mapFilter.tags){
@@ -6883,6 +6888,7 @@ function mapChips(){
   var box=el('mapchips');if(!box)return;
   var count={};
   mapAll.forEach(function(s){
+    if(!mapFresh(s))return;
     mapTagsOf(s).forEach(function(t){count[t]=(count[t]||0)+1;});
     if(s.pos)count.placed=(count.placed||0)+1;
     if(s.key)count.key=(count.key||0)+1;
@@ -6905,8 +6911,9 @@ function mapArea(k){
 }
 function mapList(){
   var box=el('maplist');if(!box)return;
-  var hits=mapAll.filter(mapMatch);
-  var h='<div class="mapfound dim">'+(hits.length===mapAll.length?'':hits.length+' of '+mapAll.length+' stations')+'</div>';
+  var hits=mapAll.filter(mapMatch),base=mapFilter.q?mapAll:mapAll.filter(mapFresh);
+  var h='<div class="mapfound dim">'+(hits.length===base.length?base.length:hits.length+' of '+base.length)+
+    ' stations'+(mapFilter.q?'':' in the last 24 h')+'</div>';
   hits.slice(0,mapShown).forEach(function(s){
     h+='<div class="maprow"'+(mapui?' onclick="mapFocus(\''+esc(s.call)+'\')"':'')+'>'+
       (mapui?'<b>'+esc(s.call)+'</b>':mapName(s))+'<span class="dim">'+esc(s.nick)+'</span>'+
