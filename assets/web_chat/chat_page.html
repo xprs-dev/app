@@ -4447,6 +4447,7 @@ function showStation(call){
   var was=stationCall;
   stationCall=String(call).toUpperCase();
   el('stcall').textContent='('+call+')';
+  if(mapWorldWait){var w=mapWorldWait;mapWorldWait=null;w();}
   if(was!==stationCall&&mapRows&&canSwitch())mapShow(mapRows);
 }
 // ---- where the station is: the app's own choice (XPRS.md 15.1, 6.2.1) ----
@@ -4484,6 +4485,8 @@ function applyPos(place){
     '<span>'+(stationPos.acc>10?'~'+rangeText(stationPos.acc):'map')+'</span>';
 }
 function applyServices(sv){
+  /* The maps it shares, before its name wakes the map up (mapWorld). */
+  if(sv&&sv.maps)mapServed=sv.maps;
   if(sv&&sv.station)showStation(sv.station);
   else getJSON('/api/status',function(d){if(d)showStation(d.callsign);});
   /* Files by reference (API-HTTP.md /api/xprs/file): a station that
@@ -6396,8 +6399,19 @@ function mapLoadLeaflet(cb){
   document.head.appendChild(css);
   var s=document.createElement('script');
   s.src=LIB?LIB+'leaflet.min.js':'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
-  s.onload=function(){cb(true);};s.onerror=function(){cb(false);};
+  s.onload=function(){mapLibs(function(){});cb(true);};s.onerror=function(){cb(false);};
   document.head.appendChild(s);
+}
+/* The tile libraries (pmtiles, protomaps-leaflet), fetched once, as soon as
+   Leaflet is in: they come while the station is asked which map it shares,
+   not after. [cb](ok) when they are in. */
+var mapLibsWait=null;
+function mapLibs(cb){
+  if(window.protomapsL&&window.pmtiles)return cb(true);
+  if(mapLibsWait){mapLibsWait.push(cb);return;}
+  mapLibsWait=[cb];
+  mapScripts(MAP_LIBS,function(ok){var w=mapLibsWait;mapLibsWait=null;
+    w.forEach(function(f){f(ok!==false&&!!window.protomapsL&&!!window.pmtiles);});});
 }
 function mapMake(){
   el('v-map').innerHTML='<div class="mapbar"><input id="mapgo" type="search" placeholder="Search callsign or name" '+
@@ -6433,22 +6447,64 @@ function mapScripts(urls,cb){
   s.onload=function(){mapScripts(urls.slice(1),cb);};s.onerror=function(){cb(false);};
   document.head.appendChild(s);
 }
-/* The newest, most detailed world map the station shares, as {ref,z}. */
-function mapWorld(cb,waited){
-  /* The map can open before the page knows its station: wait for it. */
-  if(!stationCall)return (waited|0)>=60?cb(null):setTimeout(function(){mapWorld(cb,(waited|0)+1);},1000);
-  var said=false;
-  feedRead('map-world','/api/xprs/history?kind=file&call='+encodeURIComponent(stationCall),100,function(d){
-    if(said)return;      /* asked once: the first answer (what is held, when something is) */
-    said=true;
-    var best=null;
-    ((d&&d.rows)||[]).forEach(function(r){
-      var w=r.wire||'',m=/^world-z(\d{1,2})-\d+\.pmtiles$/.exec(mapField(w,'name')||''),f=mapField(w,'file');
-      if(!m||!f)return;var z=+m[1];
-      if(z<=14&&(!best||z>best.z||(z===best.z&&(r.ts||0)>best.ts)))best={ref:f,z:z,ts:r.ts||0};
-    });
-    cb(best);
-  },{ms:30000,full:86400000});  /* a history query takes seconds on a big archiver, more over a link */
+/* The newest, most detailed world map the station shares, as {ref,z}.
+   Its t:file is announced once, and a station re-announces its folders
+   every few minutes, so the map is soon hundreds of file rows deep: read
+   back a page at a time (history's until) until one is found, and keep
+   what was found for the next visit, which draws at once (a reference
+   names its bytes, so a kept one is never wrong, only perhaps not the
+   newest: the station is still asked, and a better one replaces it). */
+var MAP_WORLD='xprs.in.mapworld',MAP_WORLD_PAGES=10;
+function mapWorldPick(rows,best){
+  (rows||[]).forEach(function(r){
+    var w=r.wire||'',m=/^world-z(\d{1,2})-\d+\.pmtiles$/.exec(mapField(w,'name')||''),f=mapField(w,'file');
+    if(!m||!f)return;var z=+m[1];
+    if(z<=14&&(!best||z>best.z||(z===best.z&&(r.ts||0)>best.ts)))best={ref:f,z:z,ts:r.ts||0};
+  });
+  return best;
+}
+var mapWorldWait=null,mapServed=null;
+/* The best world map among /api/services' `maps` ({ref,name,size}). */
+function mapServedPick(maps){
+  var best=null;
+  (maps||[]).forEach(function(m){
+    var k=/^world-z(\d{1,2})-(\d+)\.pmtiles$/.exec(m.name||'');
+    if(!k||!m.ref)return;var z=+k[1],d=+k[2];
+    if(z<=14&&(!best||z>best.z||(z===best.z&&d>best.ts)))best={ref:m.ref,z:z,ts:d};
+  });
+  return best;
+}
+function mapWorld(cb){
+  /* The map can open before the page knows its station: asked again when
+     it does (showStation), however late that is. */
+  if(!stationCall){mapWorldWait=function(){mapWorld(cb);};return;}
+  /* A station that says which maps it shares (/api/services `maps`): that
+     answer, at once. Its announcements are looked for only on one that
+     does not say. */
+  var served=mapServedPick(mapServed);
+  if(served){cb(served);return;}
+  var kept=null,said=false;
+  try{kept=JSON.parse(localStorage.getItem(MAP_WORLD)||'null');}catch(e){}
+  if(kept&&kept.call===stationCall&&kept.ref){said=true;cb(kept);}
+  /* Over a link a known map is enough: only the newest page is asked, for
+     a newer one; the walk back is for a page that knows none. */
+  var pages=said&&THRIFTY?1:MAP_WORLD_PAGES;
+  var base='/api/xprs/history?kind=file&limit=200&call='+encodeURIComponent(stationCall);
+  function page(until,left,best){
+    getJSON(base+(until?'&until='+until:''),function(d){
+      var rows=(d&&d.rows)||[];
+      best=mapWorldPick(rows,best);
+      var oldest=rows.reduce(function(m,r){return r.ts&&r.ts<m?r.ts:m;},Infinity);
+      /* The newest map is announced with its siblings: one found, the
+         rest of its page holds them, no need to read further back. */
+      if(!best&&rows.length>=200&&left>1&&isFinite(oldest))return page(oldest-1,left-1,null);
+      if(!best){if(!said)cb(null);return;}
+      try{localStorage.setItem(MAP_WORLD,JSON.stringify({call:stationCall,ref:best.ref,z:best.z,ts:best.ts}));}catch(e){}
+      if(!said)cb(best);
+      else if(best.ref!==kept.ref)cb(best);
+    },30000);  /* a history query takes seconds on a big archiver, more over a link */
+  }
+  page(0,pages,null);
 }
 /* What was read of a map stays in the browser (IndexedDB), by the file's
    reference and the range: a reference names its bytes, so a kept part is
@@ -6555,17 +6611,26 @@ function mapBase(){
      never a third-party tile server. Its land colour until tiles come. */
   mapObj.getContainer().style.background='#2b2b2b';
   mapLoading(1);  /* asking the station which map it shares */
+  var asking=true,shown='',layer=null;
+  /* A station that never says its name or whose map never draws does not
+     hold the older pages back for long. */
+  setTimeout(mapBaseIn,15000);
   mapWorld(function(w){
-    mapLoading(-1);
-    if(!w)return;
-    mapScripts(window.protomapsL&&window.pmtiles?[]:MAP_LIBS,function(ok){
-      if(!ok||!window.protomapsL||!window.pmtiles)return;
+    if(asking){asking=false;mapLoading(-1);}
+    if(!w)mapBaseIn();
+    /* Called again only when a newer map than the one kept turned up. */
+    if(!w||w.ref===shown)return;
+    shown=w.ref;
+    mapLibs(function(ok){
+      if(!ok||shown!==w.ref)return;
       try{
-        var pl=protomapsL.leafletLayer({url:new pmtiles.PMTiles(mapRanges(w.ref)),flavor:'black',lang:'en',
+        if(layer)mapObj.removeLayer(layer);
+        var pl=layer=protomapsL.leafletLayer({url:new pmtiles.PMTiles(mapRanges(w.ref)),flavor:'black',lang:'en',
           maxDataZoom:w.z,maxZoom:18,attribution:'<a href="https://protomaps.com">Protomaps</a> '+
           '&copy; <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>'});
+        pl.once('load',mapBaseIn);
         pl.addTo(mapObj);
-      }catch(e){}
+      }catch(e){mapBaseIn();}
     });
   });
 }
@@ -6637,13 +6702,24 @@ function loadMap(){
       if(!rows.length)return;
       var m=mapMerge(rows);
       mapShow(m);mapSave();
-      if(!THRIFTY&&!mapBackDone&&a&&a.rows&&a.rows.length>=200){mapBackDone=true;mapBack(a.rows,14);}
+      if(!THRIFTY&&!mapBackDone&&a&&a.rows&&a.rows.length>=200){mapBackDone=true;mapAfterBase(function(){mapBack(a.rows,14);});}
     },{ms:45000,cap:400,full:86400000,grow:true});
   },{ms:45000,cap:MAP_KEEP,full:86400000,grow:true});
 }
 /* Older identities and announcements, a page at a time (history's `until`),
    once per visit: where hundreds of stations share an area, the newest 200
    packets name only some of them. */
+/* The base map first: the station answers one request at a time and a
+   browser holds six, so the older pages of who is where (mapBack, fifteen
+   requests) wait until its first tiles are drawn, or until it is clear
+   there is none. */
+var mapBaseDone=false,mapBaseLater=[];
+function mapBaseIn(){
+  if(mapBaseDone)return;
+  mapBaseDone=true;
+  var l=mapBaseLater;mapBaseLater=[];l.forEach(function(f){f();});
+}
+function mapAfterBase(f){if(mapBaseDone||!mapObj)f();else mapBaseLater.push(f);}
 function mapBack(page,left){
   var oldest=page.reduce(function(m,r){return r.ts&&r.ts<m?r.ts:m;},Infinity);
   if(!left||!isFinite(oldest))return;
