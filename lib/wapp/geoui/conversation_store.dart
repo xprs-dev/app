@@ -305,9 +305,13 @@ class ConversationStore {
       // Replace rather than merge: every message was written through on the
       // way in, so the database is the complete copy and anything appended in
       // memory before this point is already in those rows.
+      // A withdrawn or removed message is not drawn at all: the wapp now
+      // takes its bubble away (`ui.convo.remove`), and rows stored before
+      // that, flagged `deleted`, would otherwise come back as a column of
+      // "This message was deleted" lines.
       it.messages
         ..clear()
-        ..addAll(rows);
+        ..addAll(rows.where((m) => m['deleted'] != true));
     } catch (_) {
       // Unreadable tail: show the thread empty rather than failing the screen,
       // and do not retry per frame.
