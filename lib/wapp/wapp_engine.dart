@@ -40,6 +40,7 @@ import '../services/xprs/xprs_group_ops.dart';
 import 'package:xprs_core/src/profile/device_identity.dart';
 import 'package:xprs_core/src/services/people/people_book.dart';
 import 'package:xprs_core/src/services/xprs/xprs_owned_stations.dart';
+import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_rank_rows.dart';
 import 'package:xprs_core/src/services/xprs/xprs_public_mod_ops.dart';
 import 'package:xprs_core/src/services/xprs/xprs_public_moderators.dart';
@@ -3955,6 +3956,84 @@ class WappEngine {
       params: [ValueTy.i32, ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],
     );
+    // hal_bots: the bots THIS wapp made (XPRS.md 3.3). One verb, a JSON
+    // request: {"op":"list"} writes [{call,nick,about,on,allow,perHour}];
+    // {"op":"create","nick":..}, {"op":"update","call":..,"nick","about",
+    // "on","allow","perHour"} and {"op":"remove","call":..} return 0 and the
+    // list changes on `core.bots`. The key never leaves the core, and a
+    // wapp cannot name a bot another wapp made (-2).
+    final halBots = WasmFunction(
+      (int reqPtr, int reqLen, int outPtr, int outCap) {
+        final me = _appId ?? '';
+        if (me.isEmpty) return -1;
+        Map<String, dynamic> req;
+        try {
+          req = Map<String, dynamic>.from(
+              jsonDecode(_readStr(reqPtr, reqLen)) as Map);
+        } catch (_) {
+          return -1;
+        }
+        final bots = XprsBots.instance;
+        final op = (req['op'] ?? '').toString();
+        if (op == 'list') {
+          final bytes = utf8.encode(jsonEncode([
+            for (final b in bots.all)
+              if (b.runner == me)
+                {
+                  'call': b.callsign,
+                  'nick': b.nick,
+                  'about': b.about,
+                  'on': b.on,
+                  'allow': b.allow,
+                  'perHour': b.perHour,
+                },
+          ]));
+          if (bytes.length > outCap) return -bytes.length;
+          return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
+        }
+        if (op == 'create') {
+          unawaited(bots.create(
+              nick: (req['nick'] ?? '').toString(), runner: me));
+          return 0;
+        }
+        final call = (req['call'] ?? '').toString();
+        if (bots.bot(call)?.runner != me) return -2;
+        if (op == 'remove') {
+          unawaited(bots.remove(call));
+          return 0;
+        }
+        if (op == 'update') {
+          unawaited(bots.update(call,
+              nick: req['nick'] as String?,
+              about: req['about'] as String?,
+              on: req['on'] as bool?,
+              allow: req['allow'] as String?,
+              perHour: (req['perHour'] as num?)?.toInt()));
+          return 0;
+        }
+        return -1;
+      },
+      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
+      results: [ValueTy.i32],
+    );
+    // hal_bot_say: one wire a bot of this wapp says. `f:` names the bot;
+    // the core signs it with the bot's key and chooses how it travels. 0
+    // queued, -1 does not parse, -2 not a running bot of this wapp, -3 not
+    // a bot's to say (a key binding, or a wire that brings a signature),
+    // -4 the answer to a sealed message could not be sealed.
+    final halBotSay = WasmFunction(
+      (int ptr, int len) {
+        final wire = _readStr(ptr, len).trim();
+        final p = XprsPacket.parse(wire);
+        if (p == null) return -1;
+        if (XprsBots.instance.bot(p['f'] ?? '')?.runner != (_appId ?? '')) {
+          return -2;
+        }
+        return XprsBots.instance.say(wire);
+      },
+      params: [ValueTy.i32, ValueTy.i32],
+      results: [ValueTy.i32],
+    );
     final halXprsFollowed = WasmFunction(
       (int outPtr, int outCap) {
         if (outCap <= 0) return 0;
@@ -5579,6 +5658,8 @@ class WappEngine {
       WasmImport('hal', 'xprs_follow', halXprsFollow),
       WasmImport('hal', 'xprs_follow_kind', halXprsFollowKind),
       WasmImport('hal', 'xprs_followed', halXprsFollowed),
+      WasmImport('hal', 'bots', halBots),
+      WasmImport('hal', 'bot_say', halBotSay),
       WasmImport('hal', 'xprs_discover', halXprsDiscover),
       WasmImport('hal', 'flash_scan', halFlashScan),
       WasmImport('hal', 'flash_probe', halFlashProbe),

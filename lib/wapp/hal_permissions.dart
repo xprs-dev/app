@@ -61,7 +61,11 @@ class HalPermission {
   /// wapp that shows those names says so.
   static const people = 'people.read';
 
-  static const all = [rnsRaw, socket, nostr, spool, flash, people];
+  /// Make and run bots (XPRS.md 3.3): a callsign of its own that the wapp
+  /// speaks as. A wapp reaches only the bots it made.
+  static const bots = 'bots.run';
+
+  static const all = [rnsRaw, socket, nostr, spool, flash, people, bots];
 }
 
 /// Every gated import, by the name the wasm imports it under, mapped to the
@@ -127,6 +131,10 @@ const Map<String, String> kGatedImports = {
   'flash_write': HalPermission.flash,
   'flash_cancel': HalPermission.flash,
   'flash_state': HalPermission.flash,
+
+  // Bots: a second callsign to speak as.
+  'bots': HalPermission.bots,
+  'bot_say': HalPermission.bots,
 
   // The owner's notes on people.
   'people_get': HalPermission.people,

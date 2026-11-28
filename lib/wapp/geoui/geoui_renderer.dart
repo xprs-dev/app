@@ -2055,6 +2055,9 @@ IconData geoUiResolveIcon(String name) {
       return Icons.play_arrow;
     case 'pause':
       return Icons.pause;
+    // A program rather than a person or a machine (an X2 bot).
+    case 'smart_toy':
+      return Icons.smart_toy_outlined;
     case 'stop':
       return Icons.stop;
     case 'open':

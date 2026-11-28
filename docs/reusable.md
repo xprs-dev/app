@@ -1962,3 +1962,14 @@ side effect (the data folder, which gets created). Settings' update folders,
 data folder and Reticulum servers use it. The App Creator installs 2 s after
 any edit (`_editorEdited` / `_editorAutoSave` in `lib/editor/wapp_editor.dart`),
 quietly, and not while the UI JSON fails to parse.
+
+## Bots (XPRS.md 3.3)
+
+- `hal_bots` and `hal_bot_say` in `lib/wapp/wapp_engine.dart` (permission
+  `bots.run`, `lib/wapp/hal_permissions.dart`): a wapp creates and runs
+  `X2` bots through the core's `XprsBots`, and reaches only the bots it
+  created (`runner` is its app id). A wapp that should speak under a
+  callsign of its own uses these two verbs; do not add a signing verb.
+- `geoUiResolveIcon('smart_toy')`: the icon for a program (a bot).
+- The Bots wapp ships in `assets/wapps/bots.wapp`, built from `../apps/bots`.
+
