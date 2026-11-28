@@ -117,7 +117,7 @@ class _PeoplePageState extends State<PeoplePage> {
                               if (p.tags.isNotEmpty) p.tags.join(' · '),
                             ].join('   ');
                             return ListTile(
-                              leading: GeneratedAvatar(seed: p.id, size: 40),
+                              leading: GeneratedAvatar(seed: p.mainId, size: 40),
                               title: Text(
                                   p.nick.isNotEmpty ? p.nick : p.mainId,
                                   overflow: TextOverflow.ellipsis),

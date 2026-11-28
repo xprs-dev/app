@@ -280,7 +280,7 @@ class _PersonPageState extends State<PersonPage> {
         children: [
           Row(
             children: [
-              GeneratedAvatar(seed: _p?.id ?? main, size: 52),
+              GeneratedAvatar(seed: main.isNotEmpty ? main : (_p?.id ?? ""), size: 52),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
