@@ -241,9 +241,12 @@ the alternatives if F-Droid objects). Keep the define on every store build.
   `-beta.N` label used to keep betas out of; `UpdateCheckMode` became
   `Tags ^v\d+\.\d+\.0$` in the template and, as one line, in fdroiddata
   !59576 (https://gitlab.com/fdroid/fdroiddata/-/merge_requests/59576,
-  branch `xprs-stable-tags` on the fork, commits API). It has to be merged
-  before the first beta, 1.15.1, or F-Droid ships that beta. v1.14.3 does not
-  match the new pattern and is left out; F-Droid goes from 1.14.1 to 1.15.0.
+  branch `xprs-stable-tags` on the fork, commits API). `linsui` merged it
+  the same day (5e0e8c4f), so betas from 1.15.1 on stay out of F-Droid. The
+  `checkupdates` job of the merge request went red only because it found
+  1.15.0 waiting; every other job passed. Before the merge the bot had
+  already taken v1.14.3 under the old pattern, so F-Droid goes from 1.14.3
+  to 1.15.0.
 
 ## 3. Following the review
 
