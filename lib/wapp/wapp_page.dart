@@ -2830,6 +2830,18 @@ class _WappPageState extends State<WappPage>
           // Share a folder (or one file) from this phone as its own station:
           // the person picks, the core files it in the room of that kind.
           unawaited(_handleStationShare(data));
+        } else if (type == 'wapp.open') {
+          // One wapp sends the person to another, on one of its views:
+          // Devices opens Check-in on the station being looked at
+          // (`station:<call>`). The same door as a notification tap, so the
+          // opened wapp gets the view as `view.open` like any other.
+          final folder = '${data['wapp'] ?? ''}';
+          final view = '${data['view'] ?? ''}';
+          if (folder.isNotEmpty && mounted) {
+            unawaited(openWappByFolder(folder,
+                view: view.isEmpty ? null : view,
+                navigator: Navigator.maybeOf(context)));
+          }
         } else if (type == 'station.manage') {
           // The owner changes a room of this phone: who sees it, a person
           // added or removed, or the share ended. The core does it and says

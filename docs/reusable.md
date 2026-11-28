@@ -405,6 +405,16 @@ center. See `docs/notifications.md`.
   code or from services; always go through `NotificationService` so
   the behaviour stays uniform.
 
+### One wapp opening another on a view — `wapp.open`
+
+**File:** `lib/wapp/wapp_page.dart` (handler), `lib/wapp/wapp_open.dart`
+
+A wapp sends `{"type":"wapp.open","wapp":"<folder>","view":"<view>"}` and the
+host opens that wapp through `openWappByFolder`, which hands the view to it as
+`view.open` on start. Devices opens Check-in on one station this way
+(`station:<call>`). Use it instead of a static `"open"` link whenever the view
+depends on what the page is showing.
+
 ### A host notification that opens a page — `hostNotificationPages` / `openNotificationTarget`
 
 **File:** `lib/wapp/wapp_open.dart`
