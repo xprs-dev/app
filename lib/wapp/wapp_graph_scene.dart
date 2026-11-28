@@ -127,7 +127,7 @@ class RnsGraphNode {
       : {for (final b in bearers) ifaceForBearer(b)};
 
   /// What the CORE decided this is: `user` (X1, a person), `station`
-  /// (X2 movable / X3 fixed), `device` (X4 equipment), or empty for a hub and
+  /// (X3), `bot` (X2), `device` (X4 equipment), or empty for a hub and
   /// for anything that is not one of ours. Read, never derived — the screen
   /// used to guess it from the first two characters of a label.
   final String cls;

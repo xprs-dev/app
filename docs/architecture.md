@@ -339,7 +339,7 @@ believe** — heard as an XPRS wire (evidence by construction: only a parsed
 packet with `f:` reaches `XprsMonitor`), paired in a beacon, verified against
 the key that announced it, or derived from that key. Services are a property of
 a device already identified; they never identify one. Callsign decides class:
-`X1` a person, `X2`/`X3` a station, `X4` equipment, `X5` an address and not a
+`X1` a person, `X2` a bot, `X3` a station, `X4` equipment, `X5` an address and not a
 device at all.
 
 `RnsService.xprsPresence()` applies it to live state, merging announces with
