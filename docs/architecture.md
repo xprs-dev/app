@@ -758,6 +758,19 @@ itself, so `XprsCommandCourier.toSelf` hands the command to
 `WappDelivery` like a heard one. The wapp learns which station is the
 device it runs on from `hal_identity_device`, a fact every wapp may read.
 
+**What a station gives, the station gives (2026-11-28).** The Check-in
+wapp used to BE the check-in point: its copy on a phone answered
+`cmd:checkin` as the person, so a server or a board could never be one and
+an owner could not set one up from afar. A check-in point is now a station
+setting (XPRS.md 11.9.1), set with the same owner's `cmd:set` and the same
+gate as `serve:` and `room:`, and given by the station itself: the core's
+`XprsCheckinPoint` on a phone, a desktop or a server, the firmware's
+`xprs_checkin` on a board, both with the wapp's own `ci.c` rule and words.
+The wapp is the chaser and the settings editor for any station the person
+owns (Devices opens it on one with `wapp.open`). The test for the next
+feature like it: if a station must keep doing it with no wapp running and
+nobody holding it, it is the station's, not a wapp's.
+
 ### A person is a key; everything else is an identity under it (2026-11-21)
 
 The one thing that identifies a person is their `npub`. The callsign their
