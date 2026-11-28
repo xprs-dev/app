@@ -4400,7 +4400,7 @@ class _WappPageState extends State<WappPage>
         _sendCommand('${field}_members');
       },
       // A sender's name opens what the owner knows of them (lib/people):
-      // their nickname, note, tags and where they probably are. The bubble's
+      // their nickname, note, tags and supposed location. The bubble's
       // ⋮ still holds Info, Message directly and Block.
       onSenderTap: (from) => PersonPage.open(context, from),
       onReveal: (mid) {
