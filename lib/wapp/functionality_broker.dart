@@ -272,11 +272,15 @@ class FunctionalityBroker {
     if (p == null) return; // already answered, or timed out
     p.timer.cancel();
     final monitor = TaskMonitorService.instance;
-    if (error == null) {
-      monitor.reportSuccess(p.taskId);
-    } else {
-      monitor.reportFailure(p.taskId, error);
-    }
+    // A provider that says no (a page with nothing to preview, an AI that is
+    // not set up, a request that ran out of time) has ANSWERED: the caller
+    // is handed the reason below and shows it where it belongs, the chat box
+    // for a link card. It is not the app failing, so it raises no "Error"
+    // notification: TaskMonitorService.reportFailure fires one for every
+    // failure, and a person typing a link got one per address they paused
+    // on ("refused: not a public http(s) address", 2026-11-28). The log line
+    // below keeps the record.
+    if (error == null) monitor.reportSuccess(p.taskId);
     monitor.unregister(p.taskId);
     // A page engine's own log never reaches /api/log, so the exchange is
     // recorded here: who asked for what, who answered, how long it took.
