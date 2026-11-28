@@ -41,6 +41,7 @@ import 'package:xprs_core/src/profile/device_identity.dart';
 import 'package:xprs_core/src/services/people/people_book.dart';
 import 'package:xprs_core/src/services/xprs/xprs_owned_stations.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
+import 'bot_runner.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_rank_rows.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_index.dart'
     show xprsIsOpenGroupName;
@@ -3963,7 +3964,10 @@ class WappEngine {
     // request: {"op":"list"} writes [{call,nick,about,on,allow,talk,reach,
     // perHour}]; {"op":"create","nick":..}, {"op":"update","call":..,"nick",
     // "about","on","allow","talk","reach","perHour"} and {"op":"remove","call":..} return 0 and the
-    // list changes on `core.bots`. The key never leaves the core, and a
+    // list changes on `core.bots`. {"op":"build","call","source"} compiles a
+    // script (BotRunner; the answer comes on core.bots), {"op":"usage",
+    // "call"} writes the runner's figures, {"op":"unscript","call"} drops
+    // the script. The key never leaves the core, and a
     // wapp cannot name a bot another wapp made (-2).
     final halBots = WasmFunction(
       (int reqPtr, int reqLen, int outPtr, int outCap) {
@@ -3991,6 +3995,7 @@ class WappEngine {
                   'talk': b.talk,
                   'reach': b.reach,
                   'perHour': b.perHour,
+                  'script': BotRunner.instance.hasScript(b.callsign),
                 },
           ]));
           if (bytes.length > outCap) return -bytes.length;
@@ -4003,7 +4008,25 @@ class WappEngine {
         }
         final call = (req['call'] ?? '').toString();
         if (bots.bot(call)?.runner != me) return -2;
+        if (op == 'build') {
+          // Compiled on the device by the bundled compiler; the answer
+          // comes on core.bots ({"build":call,"ok",...}).
+          unawaited(BotRunner.instance
+              .build(call, (req['source'] ?? '').toString()));
+          return 0;
+        }
+        if (op == 'usage') {
+          final bytes =
+              utf8.encode(jsonEncode(BotRunner.instance.usageOf(call)));
+          if (bytes.length > outCap) return -bytes.length;
+          return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
+        }
+        if (op == 'unscript') {
+          unawaited(BotRunner.instance.dropScript(call));
+          return 0;
+        }
         if (op == 'remove') {
+          unawaited(BotRunner.instance.dropScript(call));
           unawaited(bots.remove(call));
           return 0;
         }
@@ -4036,7 +4059,9 @@ class WappEngine {
         if (XprsBots.instance.bot(p['f'] ?? '')?.runner != (_appId ?? '')) {
           return -2;
         }
-        return XprsBots.instance.say(wire);
+        final said = XprsBots.instance.say(wire);
+        if (said == 0) BotRunner.instance.noteSaid(p['f'] ?? '');
+        return said;
       },
       params: [ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],

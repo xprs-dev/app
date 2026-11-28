@@ -2062,6 +2062,11 @@ IconData geoUiResolveIcon(String name) {
     // A program rather than a person or a machine (an X2 bot).
     case 'smart_toy':
       return Icons.smart_toy_outlined;
+    // A script: its source, and building it.
+    case 'code':
+      return Icons.code;
+    case 'build':
+      return Icons.build_outlined;
     case 'stop':
       return Icons.stop;
     case 'open':

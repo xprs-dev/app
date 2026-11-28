@@ -1,0 +1,129 @@
+/*
+ * A bot's script, end to end in one process: the template script
+ * (apps/bots/template.c, including apps/sdk/bot.h) compiled by the BUNDLED
+ * compiler as a phone compiles it, run by BotRunner in its own engine
+ * against the real core (XprsBots), with its own database. Only the air is
+ * a list.
+ *
+ * Needs the WASM runtime's native library and the apps checkout, so it is
+ * skipped without them:
+ *
+ *   WASM_RUN_DART_DYNAMIC_LIBRARY=build/linux/arm64/release/bundle/lib/libwasm_run_dart.so \
+ *   flutter test test/bot_script_test.dart
+ */
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hex/hex.dart';
+import 'package:xprs/editor/wapp_compiler_backend_io.dart';
+import 'package:xprs/services/xprs/xprs_packet.dart';
+import 'package:xprs/services/xprs/xprs_sig.dart';
+import 'package:xprs/services/xprs/xprs_vocab.dart';
+import 'package:xprs/util/nostr_crypto.dart';
+import 'package:xprs/wapp/bot_runner.dart';
+import 'package:xprs_core/src/profile/storage_paths.dart'
+    show wappPackageStorage;
+import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final template = File('../apps/bots/template.c');
+  final ready =
+      Platform.environment['WASM_RUN_DART_DYNAMIC_LIBRARY'] != null &&
+          template.existsSync();
+  const skip = 'needs WASM_RUN_DART_DYNAMIC_LIBRARY and ../apps';
+
+  test('the template builds on the device and answers as the bot', () async {
+    final root = await Directory.systemTemp.createTemp('bot-script-');
+    addTearDown(() => root.delete(recursive: true));
+    final bots = XprsBots.instance;
+    final runner = BotRunner.instance;
+    final aired = <XprsPacket>[];
+    final me = NostrCrypto.generateKeyPair();
+    var myKey = BigInt.zero;
+    for (final b in HEX.decode(me.privateKeyHex)) {
+      myKey = (myKey << 8) | BigInt.from(b);
+    }
+    final myPub = Uint8List.fromList(
+        HEX.decode(NostrCrypto.derivePublicKey(me.privateKeyHex)));
+    Map<String, dynamic>? stored;
+    bots
+      ..resetForTest()
+      ..read = (() async => stored)
+      ..write = ((d) async => stored = jsonDecode(jsonEncode(d)))
+      ..air = ((w) async => aired.add(XprsPacket.parse(w)!))
+      ..keyOf = ((c) => c == 'X1OWNR' ? myPub : null)
+      ..owners = (() => ['X1OWNR'])
+      ..holds = null
+      ..handTo = null
+      ..receiptHolders = null
+      ..bind = null
+      ..lx = null;
+    runner
+      ..dirOf = ((c) => wappPackageStorage('${root.path}/$c'))
+      ..compile = ((src, dir) => const BundledCompilerBackend()
+          .compile(source: src, pkg: dir, workStorage: dir));
+    addTearDown(() async {
+      await runner.stopAll();
+      bots.resetForTest();
+    });
+
+    Future<void> settle([int n = 10]) async {
+      for (var i = 0; i < n; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    }
+
+    final bot = (await bots.create(nick: 'Script', runner: 'bots'))!;
+    await bots.update(bot.callsign, on: true);
+    await runner.start();
+    aired.clear();
+
+    // Build the template, as the Script screen's hammer does.
+    await runner.build(bot.callsign, template.readAsStringSync());
+    await settle();
+    final use = runner.usageOf(bot.callsign);
+    expect(use['script'], isTrue, reason: '${use['lastBuild']} ${use['log']}');
+    expect(use['running'], isTrue);
+    expect((use['log'] as List).join('\n'), contains('started'),
+        reason: 'setup() ran and logged');
+
+    XprsPacket from(String wire) => xprsSign(XprsPacket.parse(wire)!, myKey);
+    final ts = xprsNowTs();
+
+    bots.offer(from('t:message f:X1OWNR d:${bot.callsign} ts:$ts m:hello'),
+        bearer: 'lan');
+    await settle();
+    final first = aired.lastWhere((p) => p.type == 'message');
+    expect(first['m'], 'hello world, nice to meet you');
+    expect(first['f'], bot.callsign);
+
+    bots.offer(from('t:message f:X1OWNR d:${bot.callsign} ts:$ts m:again'),
+        bearer: 'lan');
+    await settle();
+    expect(aired.lastWhere((p) => p.type == 'message')['m'],
+        'hello world, you again',
+        reason: "the bot's own database counted the first message");
+
+    bots.offer(
+        from('t:command f:X1OWNR d:${bot.callsign} ts:$ts cmd:hello'),
+        bearer: 'lan');
+    await settle();
+    final res = aired.lastWhere((p) => p.type == 'result');
+    expect(res['code'], '200');
+    expect(res['m'], 'hello world');
+
+    final after = runner.usageOf(bot.callsign);
+    expect(after['in'], 3);
+    expect(after['out'], 3);
+    expect(after['errors'], 0);
+
+    // A script that does not build says why, and the bot keeps its old one.
+    await runner.build(bot.callsign, 'void setup(void) { nope }');
+    await settle();
+    expect(runner.usageOf(bot.callsign)['lastBuild'], 'failed');
+    expect(runner.usageOf(bot.callsign)['running'], isTrue);
+  }, skip: ready ? false : skip, timeout: const Timeout(Duration(minutes: 4)));
+}

@@ -9,6 +9,7 @@ import '../connections/bluetooth/ble_service.dart';
 import '../services/reticulum/rns_autostart.dart';
 import 'xprs/xprs_identity_adopt.dart';
 import '../wapp/background_wapp_manager.dart';
+import '../wapp/bot_runner.dart';
 import 'android_permissions_service.dart';
 import 'permission_state.dart';
 import 'preferences_service.dart';
@@ -127,6 +128,8 @@ class PermissionGate {
     }
     _started = true;
     unawaited(BackgroundWappManager.instance.startAutostart());
+    // Bots that run a script of their own, one engine each.
+    unawaited(BotRunner.instance.start());
     // This phone as a station, when its owner switched that on.
     unawaited(ShareAppService.instance.hostBoot());
   }

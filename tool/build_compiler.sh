@@ -71,7 +71,8 @@ git -C "$APPS" archive "$(cat "$ROOT/.wapps-commit")" hal sdk | tar x -C "$WORK/
 cp "$WORK"/apps/hal/*.h "$U/xprs/"
 cp "$WORK"/apps/sdk/wapp_test.c "$WORK"/apps/sdk/wapp_test.h \
     "$WORK"/apps/sdk/wapp_i18n.h "$WORK"/apps/sdk/wapp_ai.h \
-    "$WORK"/apps/sdk/wapp_json.h "$WORK"/apps/sdk/wapp_page_meta.h "$U/xprs/sdk/"
+    "$WORK"/apps/sdk/wapp_json.h "$WORK"/apps/sdk/wapp_page_meta.h \
+    "$WORK"/apps/sdk/bot.h "$U/xprs/sdk/"
 
 mkdir -p "$OUT"
 cp "$B/cc.wasm" "$OUT/cc.wasm"
