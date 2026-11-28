@@ -1838,3 +1838,13 @@ pure for tests. It reads the store (one query plus one per archiver), so a
 loop that runs every minute keeps a copy and re-reads it every ten minutes
 (`MeshService._knownArchivers`); a page reads it on refresh.
 
+## Bots (XPRS.md 3.3)
+
+- `hal_bots` and `hal_bot_say` in `lib/wapp/wapp_engine.dart` (permission
+  `bots.run`, `lib/wapp/hal_permissions.dart`): a wapp creates and runs
+  `X2` bots through the core's `XprsBots`, and reaches only the bots it
+  created (`runner` is its app id). A wapp that should speak under a
+  callsign of its own uses these two verbs; do not add a signing verb.
+- `geoUiResolveIcon('smart_toy')`: the icon for a program (a bot).
+- The Bots wapp ships in `assets/wapps/bots.wapp`, built from `../apps/bots`.
+

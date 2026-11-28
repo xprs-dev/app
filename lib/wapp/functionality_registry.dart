@@ -397,6 +397,30 @@ class FunctionalityRegistry {
           ],
           ReturnDef('int', '0 ok, -1 empty, malformed or a group')),
       EndpointDef(
+          'hal_bots',
+          'The bots this wapp made (XPRS \u00a73.3): X2 callsigns whose keys '
+          'the core holds. JSON request: {"op":"list"} writes '
+          '[{call,nick,about,on,allow,perHour}]; create (nick), update (call '
+          'and any of nick, about, on, allow = owner|all|callsigns, perHour) '
+          'and remove (call) return 0 and the list changes on core.bots. '
+          'What is addressed to a running bot arrives on xprs.bot, gated by '
+          '\u00a711.4. Needs the bots.run permission.',
+          [
+            ParamDef('req', 'string', 'the JSON request'),
+            ParamDef('out', 'buffer', 'the list, for op list'),
+          ],
+          ReturnDef('int',
+              'bytes written, 0 queued, -1 malformed, -2 not this wapp\'s bot')),
+      EndpointDef(
+          'hal_bot_say',
+          'Air one XPRS wire as a running bot of this wapp: f: names the '
+          'bot, the core signs with its key and delivers. A t:result is '
+          'remembered and said again if its command is repeated.',
+          [ParamDef('wire', 'string', 'the packet, unsigned')],
+          ReturnDef('int',
+              '0 queued, -1 does not parse, -2 not a running bot of this '
+              'wapp, -3 not a bot\'s to say')),
+      EndpointDef(
           'hal_xprs_follow_kind',
           'Follow (on=1) or stop following (on=0) a packet TYPE by its t: '
           'word: its undirected publications are kept from anyone, heard here '
