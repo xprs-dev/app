@@ -16,6 +16,7 @@ import 'package:xprs/launcher/launcher.dart' show WappManifest;
 import 'package:xprs/wapp/functionality_broker.dart';
 import 'package:xprs/wapp/functionality_registry.dart';
 import 'package:xprs/wapp/wapp_engine.dart';
+import 'package:xprs_core/src/services/event_bus.dart';
 
 void main() {
   final broker = FunctionalityBroker.instance;
@@ -194,6 +195,32 @@ void main() {
       async.flushMicrotasks();
       expect(failed, isA<FunctionalityError>());
       expect('$failed', contains('no provider'));
+    });
+  });
+
+  test('a provider saying no raises no error notification', () {
+    fakeAsync((async) {
+      final errors = <ErrorEvent>[];
+      final sub = EventBus().on<ErrorEvent>(errors.add);
+      ask('one', 'r1');
+      async.flushMicrotasks();
+      final req = last(provider);
+      provider.debugEmit(jsonEncode({
+        'type': 'widget.response',
+        'req_id': req['req_id'],
+        'error': 'refused: not a public http(s) address',
+      }));
+      async.flushMicrotasks();
+      expect(last(caller)['error'], 'refused: not a public http(s) address',
+          reason: 'the caller still hears why');
+      // And one that never answers.
+      ask('two', 'r2', what: 'quick.answer');
+      async.flushMicrotasks();
+      async.elapse(FunctionalityBroker.defaultTimeout);
+      expect(last(caller)['error'], isNotNull);
+      async.flushMicrotasks();
+      expect(errors, isEmpty);
+      sub.cancel();
     });
   });
 }
