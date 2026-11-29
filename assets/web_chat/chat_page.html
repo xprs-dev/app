@@ -297,6 +297,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 #shutbar.on{display:flex}
 #shutbar span{flex:1;min-width:0}
 #shutbar.on+.input-area{display:none}
+.rtab{display:grid;gap:8px;margin-top:10px}
+.askrow{flex-wrap:wrap;row-gap:8px}
+.askrow .askbtn{display:flex;gap:8px;margin-left:auto}
+.rtab .rhead,.rtab .rrow{display:grid;grid-template-columns:90px 1fr 1fr;gap:8px;align-items:center}
+.rtab .rhead span{font-size:12px;color:var(--dim)}
+.rtab select{min-width:0;width:100%}
+@media(max-width:480px){.rtab .rhead,.rtab .rrow{grid-template-columns:1fr 1fr}
+  .rtab .rhead span:first-child{display:none}.rtab .rrow b{grid-column:1/-1;margin-top:6px}}
 .messages .roomnote+.msg{margin-top:auto}
 #content{flex:1;display:flex;min-height:0}
 #side{width:150px;border-right:1px solid var(--border);overflow-y:auto;
@@ -1839,7 +1847,7 @@ function ensureSession(tries){
           end();sess=j.session;chatLoaded=false;chatDeep=false;load();
           onSession(j);
           if(tab==='admin')loadAdmin();
-          if(canModerate)loadMyRole();
+          if(canModerate||roomAccess)loadMyRole();
           if(canRooms)loadRooms();
         }
         else if(x.status===409){
@@ -2088,9 +2096,10 @@ function sendOut(wire,text,sealed,peer){
   /* On the screen immediately -- the archive round trip (index writer +
    * the next poll) takes seconds, and a sender should not wait on it.
    * The wire is archived verbatim, so marking it seen dedups the echo. */
-  var mine=render({from:mycall,ts:Math.floor(Date.now()/1000),sig:'verified',
+  var row={from:mycall,ts:Math.floor(Date.now()/1000),sig:'verified',
           to:peer||(curRoom.slice(0,2)==='g:'||curRoom.slice(0,2)==='o:'?curRoom.slice(2):''),
-          wire:wire,plain:text,sealed:sealed});
+          wire:wire,plain:text,sealed:sealed};
+  var mine=render(row);
   postWire(wire,function(ok,why){
     if(ok){quiet=0;if(THRIFTY)setTimeout(tick,4000);return;}
     /* Said on the bubble, where it stays, and not only in a snackbar that
@@ -2100,15 +2109,21 @@ function sendOut(wire,text,sealed,peer){
     var text=/^refused: use:/.test(why||'')?
       'Not sent: this station only carries messages for people its owner listed':
       'Not sent'+(why?' ('+why+')':'');
-    if(mine){
-      mine.className+=' failed';
-      var b=mine.querySelector('.badge');
-      if(b){b.className='badge bad';b.textContent='not sent';}
-      var w=document.createElement('div');
-      w.className='why';w.textContent=text;
-      mine.appendChild(w);
-    }
-    snack(text);});
+    /* Kept on the row: a room drawn again later still says so. */
+    row.notSent=text;
+    notSent(mine,text);
+    snack(text);
+    /* Refused for the room's rules: the room says what to do instead. */
+    if(/ask to write|read-only|network|closed/.test(why||''))loadMyRole();});
+}
+function notSent(d,text){
+  if(!d||d.className.indexOf(' failed')>=0)return;
+  d.className+=' failed';
+  var b=d.querySelector('.badge');
+  if(b){b.className='badge bad';b.textContent='not sent';}
+  var w=document.createElement('div');
+  w.className='why';w.textContent=text;
+  d.appendChild(w);
 }
 
 // ---- receiving ----
@@ -2818,8 +2833,9 @@ function switchRoom(r){
       note+=roomActions(hr);
     }
   }
+  if(ROOM_NAMES[r]){var rb=roomBar(r);if(rb){canPost=false;shutBar(rb);}}
   el('txt').disabled=!canPost;
-  document.getElementById('msgs').innerHTML=roomPrivate[r]?
+  document.getElementById('msgs').innerHTML=roomPrivate[r]&&r==='local'?
     '<div class="roomnote">This station keeps its Local room private to its '+
     'own network: join its WiFi or LAN to read it.</div>':note;
   renderSide();
@@ -3134,6 +3150,7 @@ function render(row){
   var stick=box.scrollTop+box.clientHeight>=box.scrollHeight-40;
   lookDone();
   box.insertBefore(d,at);
+  if(row.notSent)notSent(d,row.notSent);
   daysSoon();
   if(down){if(own)box.scrollTop=0;}
   else if(stick||own)box.scrollTop=box.scrollHeight;
@@ -4599,6 +4616,8 @@ function drawAdmin(d){
       return '<label class="opt"><input type="radio" name="'+name+'" value="'+v+'"'+
         (cur===v?' checked':'')+' onchange="'+fn+'"><span>'+label+
         (sub?'<small>'+sub+'</small>':'')+'</span></label>';};
+    if('room_local_read' in s)h+=roomRules(d,s);
+    else{
     h+='<h3>Privacy</h3><div class="card">'+
       '<label class="opt"><input type="checkbox" id="ad-lp"'+(s.local_private?' checked':'')+
       ' onchange="adminSet({local_private:this.checked})"><span>Keep the Local room private'+
@@ -4608,6 +4627,7 @@ function drawAdmin(d){
       radio('ad-who','everyone',who,'Everyone who opens it','',"adminSet({who_may_post:'everyone'})")+
       radio('ad-who','local',who,'Only people on this station&rsquo;s network','',"adminSet({who_may_post:'local'})")+
       radio('ad-who','nobody',who,'Nobody','The page is read-only.',"adminSet({who_may_post:'nobody'})")+'</div>';
+    }
     h+='<h3>Alerts</h3><div class="card">'+
       radio('ad-alert','moderators',wa,'Only moderators and the administrator post alerts','',"adminSet({who_may_alert:'moderators'})")+
       radio('ad-alert','everyone',wa,'Anyone may post an alert',
@@ -4705,6 +4725,79 @@ function drawAdmin(d){
 }
 /* Moderators, invitations and people sent away (XPRS.md 10.10). The
    administrator appoints, dismisses and lifts; a moderator sees the lists. */
+/* ---- who reads and who writes each chat room ------------------------------
+   What a visitor writes in Local, Regional or Global goes out on this
+   station's radios. Its administrator says, per room, who reads it (anyone,
+   people on the station's own network, nobody) and who writes (anyone,
+   people let in one by one, the network, nobody). A visitor who may not
+   write asks from the room; the asks wait here. The administrator and the
+   moderators always read and write. */
+var ROOM_NAMES={local:'Local',regional:'Regional',global:'Global'};
+var ROOM_READ=[['everyone','Everyone'],['local','People on this station\u2019s network'],['nobody','Nobody']];
+var ROOM_WRITE=[['asked','People you let in'],['everyone','Everyone'],['local','People on this station\u2019s network'],['nobody','Nobody']];
+function roomRules(d,s){
+  var pick=function(id,opts,cur){
+    return '<select id="'+id+'" onchange="var o={};o[\''+id+'\']=this.value;adminSet(o)">'+
+      opts.map(function(o){return '<option value="'+o[0]+'"'+(cur===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+
+      '</select>';};
+  var h='<h3>Rooms</h3><div class="card"><p class="lead">What visitors write in a room goes out on '+
+    'this station&rsquo;s radios. Say who reads each room and who writes in it; you and the moderators always do.</p>'+
+    '<div class="rtab"><div class="rhead"><span></span><span>Who reads</span><span>Who writes</span></div>';
+  for(var r in ROOM_NAMES)h+='<div class="rrow" id="rr-'+r+'"><b>'+ROOM_NAMES[r]+'</b>'+
+    pick('room_'+r+'_read',ROOM_READ,s['room_'+r+'_read'])+
+    pick('room_'+r+'_write',ROOM_WRITE,s['room_'+r+'_write'])+'</div>';
+  h+='</div></div>';
+  var asks=d.asks||[];
+  h+='<h3>Asking to write'+(asks.length?' <span class="pill on">'+asks.length+'</span>':'')+'</h3><div class="card" id="ad-asks">';
+  if(!asks.length)h+='<div class="empty">Nobody is waiting.</div>';
+  else{h+='<div class="roster">';
+    asks.forEach(function(a){
+      var q='{call:\''+esc(a.call)+'\',room:\''+esc(a.room)+'\'}';
+      var t=new Date(a.at),when=isNaN(t)?'':t.toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+      h+='<div class="row askrow">'+callLink(a.call)+'<span class="pill">'+esc(ROOM_NAMES[a.room]||a.room)+'</span>'+
+        (a.local?'<span class="pill">on this network</span>':'')+
+        '<span class="dim" style="font-size:12px">'+esc(when)+'</span>'+
+        '<span class="askbtn"><button class="act quiet" onclick="adminDo(\'refuse\','+q+')">Decline</button>'+
+        '<button class="act primary" onclick="adminDo(\'allow\','+q+')">Allow</button></span></div>';});
+    h+='</div>';}
+  h+='</div>';
+  var w=d.writers||{},any=false;
+  h+='<h3>Let in to write</h3><div class="card">';
+  for(var k in ROOM_NAMES){
+    var list=w[k]||[];if(!list.length)continue;any=true;
+    h+='<div class="lead" style="margin-top:6px">'+ROOM_NAMES[k]+'</div><div class="roster">'+
+      list.map(function(c){return '<div class="row">'+callLink(c)+'<span class="sp"></span>'+
+        '<button class="act quiet" onclick="adminDo(\'revoke\',{call:\''+esc(c)+'\',room:\''+k+'\'})">Remove</button></div>';}).join('')+'</div>';
+  }
+  if(!any)h+='<div class="empty">Nobody yet.</div>';
+  return h+'</div>';
+}
+/* What this visitor may do in each chat room, as the station said
+   (/api/admin rooms); null on a station that does not say. */
+var roomAccess=null,asksSaid=-1;
+function roomBar(r){
+  var a=roomAccess&&roomAccess[r];
+  if(!a||a.may_write)return '';
+  var n=ROOM_NAMES[r];
+  if(!a.may_read)return '<span>'+n+' is closed on this station.</span>';
+  if(a.write==='asked')return a.asked?
+    '<span>You asked to write in '+n+'. The administrator has not answered yet.</span>':
+    '<span>'+n+' is read-only for you: what is written here goes out on this station&rsquo;s radios.</span>'+
+    '<button class="act primary" onclick="askToWrite(\''+r+'\')">Ask to write</button>';
+  if(a.write==='local')return '<span>Only people on this station&rsquo;s own network write in '+n+'.</span>';
+  return '<span>'+n+' is read-only on this station.</span>';
+}
+function askToWrite(r){
+  if(!sess){snack('Proving your identity to the station\u2026');ensureSession(0);return;}
+  var x=new XMLHttpRequest();
+  x.open('POST','/api/admin',true);x.timeout=6000;
+  x.onload=function(){var j=null;try{j=JSON.parse(x.responseText);}catch(e){}
+    if(x.status===200&&j&&j.ok){roomAccess=j.rooms||roomAccess;
+      snack('Asked. The administrator will see it.');if(curRoom===r)shutBar(roomBar(r));}
+    else snack(j&&j.error||('HTTP '+x.status));};
+  x.onerror=x.ontimeout=function(){snack('The station did not answer');};
+  x.send(JSON.stringify({action:'ask',session:sess,room:r}));
+}
 function drawModeration(d,isAdmin){
   if(d.role===undefined)return '';
   stationCall=d.station||stationCall;
@@ -5757,7 +5850,11 @@ function adminDo(action,extra){
             action==='appoint'?'Asked '+extra.call+' to moderate':
             action==='dismiss'?extra.call+' no longer moderates':
             action==='lift'?extra.call+' may post again':
-            action==='locate'?'Asking your phone where it is\u2026':'Saved');
+            action==='locate'?'Asking your phone where it is\u2026':
+            action==='allow'?extra.call+' may write in '+ROOM_NAMES[extra.room]:
+            action==='refuse'?'Declined':
+            action==='revoke'?extra.call+' no longer writes in '+ROOM_NAMES[extra.room]:'Saved');
+      if(j.asks)asksSaid=j.asks.length;
       /* The administrator moderates too: accept the role the station offered. */
       if((action==='claim'||(action==='appoint'&&extra.call===baseCall(mycall)))&&
          j.role==='invited'&&j.offer){myOffer=j.offer;acceptModerator();}
@@ -5821,6 +5918,14 @@ function loadMyRole(){
     if(d.station)stationCall=d.station;
     myStationRole=d.role||'none';
     var was=isStationAdmin;isStationAdmin=!!d.you;stationHasAdmin=!!d.admin;
+    if(d.rooms){roomAccess=d.rooms;if(ROOM_NAMES[curRoom]&&tab==='chat')shutBar(roomBar(curRoom));}
+    if(d.you&&d.asks&&d.asks.length!==asksSaid){
+      if(d.asks.length>Math.max(asksSaid,0))
+        snack(d.asks.length===1?d.asks[0].call+' asks to write: see Administration':
+          d.asks.length+' people ask to write: see Administration');
+      asksSaid=d.asks.length;
+      /* Administration open: the asks appear there at once. */
+      if(tab==='admin'&&!adminDirty)drawAdmin(d);}
     if(isStationAdmin&&!was&&canRooms)loadRooms();
     if(curRoom==='forum')fabSet(isStationAdmin?'category':null);
     if(curRoom==='alerts')fabSet(canAlert()?'alert':null);
@@ -5853,7 +5958,10 @@ function modHere(){
    own key is one signs the removal here, addressed to nobody. */
 var pubMods=[];
 function loadPubMods(){
-  getJSON('/api/admin',function(d){if(d&&d.public_moderators)pubMods=d.public_moderators;});}
+  getJSON('/api/admin',function(d){if(d&&d.public_moderators)pubMods=d.public_moderators;
+    /* Before a session: what anybody may do in the rooms, so a room this
+       visitor cannot write in says so before they type. */
+    if(d&&d.rooms&&!roomAccess){roomAccess=d.rooms;if(ROOM_NAMES[curRoom]&&tab==='chat')shutBar(roomBar(curRoom));}});}
 function pubModHere(){
   return !!npub&&pubMods.indexOf(npub)>=0&&canSign()&&(curRoom==='regional'||curRoom==='global');}
 /* ---- an open group's moderators (XPRS.md 10.10.4) ----
@@ -7237,6 +7345,8 @@ function sheetRoom(r){sheetOpen('more',function(){if(tab!=='chat')showTab('chat'
      thirty seconds (one small request; an alert read late is worth less). */
   pollAlerts();loadBlogFeed();
   alertTimer=setInterval(function(){if(THRIFTY&&document.hidden)return;pollAlerts();loadBlogFeed();},THRIFTY?600000:30000);
+  /* A visitor let in to write, and an administrator asked: told within a minute. */
+  setInterval(function(){if(!document.hidden&&sess&&roomAccess)loadMyRole();},THRIFTY?300000:60000);
   /* An extension injects `window.nostr` a moment after the page starts:
      look for it for 3 s. Chosen before: use it. Declined before: the page's
      key. Never asked: ask. No extension: the page's key, made now if new. */

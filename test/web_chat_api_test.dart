@@ -1,10 +1,12 @@
 // The station API a visitor's browser gets from this phone: public rows out,
 // a visitor's own signed wire in, and the rules that keep the phone's owner
 // out of it (XPRS.md 4, 5, 6.1; spec/API-HTTP.md).
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pointycastle/ecc/curves/secp256k1.dart';
+import 'package:xprs_core/src/platform/key_value_store.dart';
 import 'package:xprs/services/web_chat_api.dart';
 import 'package:xprs/services/xprs/xprs_packet.dart';
 import 'package:xprs/services/xprs/xprs_sig.dart';
@@ -28,7 +30,17 @@ void main() {
   Uint8List? known;
   var allow = true;
 
-  WebChatApi make() => WebChatApi(
+  // What a visitor sends is the subject here, not who may write: every
+  // room open (web_chat_admin_test in core tests the rooms' rules).
+  MemoryKeyValueStore openRooms() => MemoryKeyValueStore()
+    ..setString(WebChatApi.settingsKey, jsonEncode({
+      for (final r in WebChatApi.chatRooms) ...{
+        'room_${r}_read': 'everyone',
+        'room_${r}_write': 'everyone',
+      },
+    }));
+
+  WebChatApi make({bool open = true}) => WebChatApi(
         publicRows: ({sinceMs, untilMs, required types, from, visitor, room, required limit}) {
           asked.add({'types': types, 'from': from, 'limit': limit, 'since': sinceMs, 'visitor': visitor, 'room': room});
           return [
@@ -43,6 +55,7 @@ void main() {
         keyOf: (c) => known,
         appPath: () => '/app',
         now: () => clock,
+        store: open ? openRooms() : null,
       );
 
   setUp(() {
@@ -69,7 +82,7 @@ void main() {
     });
 
     test('the Local room is not asked for a visitor from the internet', () async {
-      final a = make();
+      final a = make(open: false);
       final r = await a.handle('GET', '/api/xprs/history',
           {'kind': 'message', 'room': 'local'}, '', peer: '203.0.113.7');
       expect(asked, isEmpty);
