@@ -9,7 +9,6 @@ import '../services/xprs/xprs_monitor.dart';
 import '../services/xprs/xprs_profiles.dart';
 import '../wapp/geoui/widgets/generated_avatar.dart';
 import '../wapp/geoui/widgets/place_map_field.dart';
-import '../wapp/geoui/widgets/slippy_map.dart' show formatRadiusKm;
 import 'mark_place_page.dart';
 import 'people_book.dart';
 
@@ -373,7 +372,7 @@ class _PersonPageState extends State<PersonPage> {
                 lat: _place!.lat,
                 lon: _place!.lon,
                 label: tr('people.place.about',
-                    {'km': formatRadiusKm(_place!.radiusKm)}),
+                    {'km': '${MarkPlacePage.radiusKm.round()} km'}),
                 zoom: 12,
                 height: 160,
                 tileUrl: kDefaultTileUrl,

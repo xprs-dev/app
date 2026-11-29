@@ -889,14 +889,12 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   (so pins and buttons keep instant taps), and `_easeTo` to settle on a whole
   zoom. `slippyMapForTest` builds it bare for widget tests
   (`test/wapp_map_gestures_test.dart` drives a two-finger pinch).
-  **Marking an area** (`drawCircle: true`): one finger draws a circle (centre
-  where it went down, edge under the finger, the radius shown while it is
-  drawn), moves it from inside, resizes it from its edge; a tap puts it
-  there; two fingers, the wheel and a right or middle mouse drag move the
-  map. A second finger joining a circle drag gives the circle back and pans.
-  With it: `controlsTop` (zoom and locate at the top right, clear of a
-  bottom bar), `showCoords: false`, `minRadiusKm`. `formatRadiusKm` /
-  `roundRadiusKm` write and keep a radius as people read it ("1.8 km").
+  **Placing a circle** (`placeOnTap: true`): the map pans and zooms as
+  every other map (one finger, two fingers, the wheel) and a tap puts the
+  circle's centre there; the circle is never grabbed, moved or resized by a
+  drag, so its size is the page's to fix (People: 5 km). With it:
+  `controlsTop` (zoom and locate at the top right, clear of a bottom bar),
+  `showCoords: false`.
   `MarkPlacePage` is the example; `test/mark_place_page_test.dart` drives
   every gesture.
   Markers are grouped as Leaflet.markercluster's map does, by
@@ -1334,9 +1332,10 @@ repeater) has a handle; the IDs they are met under (callsigns, `MT…`,
 
 Screens: `PersonPage.open(context, anyId)` (any name tapped anywhere),
 `PeoplePage.open(context)` (the list, from the side menu behind the top-left icon, next to Settings), and
-`MarkPlacePage.open(...)`, the app's `SlippyMap` in its drawing mode
-(`drawCircle`), opened already marked at the likeliest place, kept on back
-with no Save; not a map of its own.
+`MarkPlacePage.open(...)`, the app's `SlippyMap` with `placeOnTap`: a
+normal map, a fixed 5 km circle (`MarkPlacePage.radiusKm`) put by a tap,
+opened already marked at the likeliest place at zoom 12, kept on back with
+no Save; not a map of its own.
 core `test/people_book_test.dart`, `test/person_page_test.dart`, `test/hal_permissions_test.dart`.
 
 ## Routing

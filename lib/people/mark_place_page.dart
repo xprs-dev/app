@@ -1,10 +1,9 @@
-// Mark where somebody probably is: the app's map (SlippyMap) in its drawing
-// mode. The page opens already marked at the likeliest place (the place
-// marked before, the last position they sent, or where this phone is), so
-// often there is nothing to do but look and go back. One finger draws a new
-// circle, moves this one or resizes it by its edge; a tap moves it there; two
-// fingers (or the wheel, or a right-button drag) move the map. Every change is
-// kept: going back hands the circle to the person page, with no Save.
+// Mark where somebody probably is: the app's map (SlippyMap), a normal map
+// that pans and zooms, with a circle of a fixed 5 km. The page opens already
+// marked at the likeliest place (the place marked before, the last position
+// they sent, or where this phone is), close enough to see the circle whole,
+// so often there is nothing to do but look and go back. A tap puts the circle
+// there. Going back hands it to the person page, with no Save.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -42,8 +41,9 @@ class MarkPlacePage extends StatefulWidget {
   /// The tiles (tests draw none).
   final String tileUrl;
 
-  /// The radius a circle gets when it is placed rather than drawn.
-  static const double defaultRadiusKm = 2;
+  /// How far around the marked place they probably are: always 5 km, there
+  /// is nothing to set (we already know roughly where they are).
+  static const double radiusKm = 5;
 
   /// Opens the map; the marked place, or null when nothing was marked.
   static Future<PersonPlace?> open(BuildContext context,
@@ -67,7 +67,7 @@ class MarkPlacePage extends StatefulWidget {
 
 class _MarkPlacePageState extends State<MarkPlacePage> {
   double? _lat, _lon;
-  double _radiusKm = MarkPlacePage.defaultRadiusKm;
+  static const double _radiusKm = MarkPlacePage.radiusKm;
 
   /// Where the map looks. It starts on the world only when there is nothing
   /// better, and moves (without being rebuilt) when this device's position
@@ -83,48 +83,36 @@ class _MarkPlacePageState extends State<MarkPlacePage> {
     super.initState();
     final p = widget.place;
     if (p != null) {
-      _put(p.lat, p.lon, p.radiusKm);
+      _put(p.lat, p.lon);
     } else if (widget.heardLat != null && widget.heardLon != null) {
-      _put(widget.heardLat!, widget.heardLon!, MarkPlacePage.defaultRadiusKm);
+      _put(widget.heardLat!, widget.heardLon!);
     } else {
       _startHere();
     }
   }
 
-  /// Mark [lat]/[lon] and look at it, at a zoom that shows the circle whole.
-  void _put(double lat, double lon, double km) {
+  /// Zoom 12 shows the 5 km circle whole on a phone in portrait.
+  static const int _markedZoom = 12;
+
+  /// Mark [lat]/[lon] and look at it, close enough to see the circle whole.
+  void _put(double lat, double lon) {
     _lat = lat;
     _lon = lon;
-    _radiusKm = km;
     _viewLat = lat;
     _viewLon = lon;
-    _zoom = _zoomFor(km);
-  }
-
-  /// About 13 for 2 km: one level out for each doubling of the radius.
-  static int _zoomFor(double km) {
-    var z = 13, r = 2.0;
-    while (km > r * 1.5 && z > 3) {
-      r *= 2;
-      z--;
-    }
-    while (km < r / 1.5 && z < 17) {
-      r /= 2;
-      z++;
-    }
-    return z;
+    _zoom = _markedZoom;
   }
 
   Future<void> _startHere() async {
     final me = await _whereAmI();
     if (!mounted || me == null || _lat != null) return;
-    setState(() => _put(me.lat, me.lon, MarkPlacePage.defaultRadiusKm));
+    setState(() => _put(me.lat, me.lon));
   }
 
   Future<bool> _locateButton() async {
     final me = await _whereAmI();
     if (!mounted || me == null) return false;
-    setState(() => _put(me.lat, me.lon, _radiusKm));
+    setState(() => _put(me.lat, me.lon));
     return true;
   }
 
@@ -166,10 +154,9 @@ class _MarkPlacePageState extends State<MarkPlacePage> {
               tileStyle: 'dark',
               showSearch: false,
               embedChat: false,
-              drawCircle: true,
+              placeOnTap: true,
               controlsTop: true,
               showCoords: false,
-              minRadiusKm: 0.1,
               onViewportChanged: (_, _, _) {},
               onUseMyLocation: _locateButton,
               markers: [
@@ -189,7 +176,6 @@ class _MarkPlacePageState extends State<MarkPlacePage> {
                 _lat = lat;
                 _lon = lon;
               }),
-              onRadiusChanged: (km) => setState(() => _radiusKm = km),
             ),
             Positioned(
               left: 12,
@@ -210,7 +196,7 @@ class _MarkPlacePageState extends State<MarkPlacePage> {
                       if (marked)
                         Text(
                           tr('people.place.around',
-                              {'km': formatRadiusKm(_radiusKm)}),
+                              {'km': '${_radiusKm.round()} km'}),
                           style: TextStyle(
                               color: cs.onSurface,
                               fontWeight: FontWeight.w600),

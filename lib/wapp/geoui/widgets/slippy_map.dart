@@ -44,15 +44,6 @@ ColorFilter? _tileFilter(String style) {
 }
 
 /// Paints the coverage/filter radius circle on the map.
-/// A circle's radius as people read it: "0.4 km", "1.8 km", "12 km".
-String formatRadiusKm(double km) =>
-    km < 10 ? '${km.toStringAsFixed(1)} km' : '${km.round()} km';
-
-/// A drawn radius kept as it would be read: tenths below 10 km, whole
-/// kilometres above.
-double roundRadiusKm(double km) =>
-    km < 10 ? (km * 10).roundToDouble() / 10 : km.roundToDouble();
-
 class _RadiusCirclePainter extends CustomPainter {
   final double cx, cy, radiusPx;
   _RadiusCirclePainter(
@@ -236,12 +227,10 @@ class SlippyMap extends StatefulWidget {
   /// the "my location" button.
   final Future<bool> Function()? onUseMyLocation;
 
-  /// A map for marking an area: one finger DRAWS the circle (press where its
-  /// centre goes, drag out to its edge), moves it when it starts inside, and
-  /// resizes it when it starts on the edge; a tap puts it there. Two fingers
-  /// move and zoom the map, as do the wheel and a right or middle mouse
-  /// drag. Off: one finger pans, as on every other map.
-  final bool drawCircle;
+  /// A map for marking a place: the map pans and zooms as every other map
+  /// (one finger, two fingers, the wheel) and a tap puts the circle's centre
+  /// there. The circle is not moved or resized by dragging it.
+  final bool placeOnTap;
 
   /// The zoom and locate buttons in a column at the top right, clear of
   /// whatever the page puts along the bottom.
@@ -249,9 +238,6 @@ class SlippyMap extends StatefulWidget {
 
   /// The coordinates and zoom in the bottom-left corner.
   final bool showCoords;
-
-  /// Smallest radius a drag may give the circle.
-  final double minRadiusKm;
 
   const SlippyMap({
     super.key,
@@ -296,10 +282,9 @@ class SlippyMap extends StatefulWidget {
     this.onExpand,
     this.isFullscreen = false,
     this.onUseMyLocation,
-    this.drawCircle = false,
+    this.placeOnTap = false,
     this.controlsTop = false,
     this.showCoords = true,
-    this.minRadiusKm = 1,
   });
 
   @override
@@ -338,14 +323,6 @@ class _SlippyMapState extends State<SlippyMap>
   String? _circleDrag;
   double? _dragCenterLat, _dragCenterLon, _dragRadiusKm;
   Offset? _circleC0; // circle centre (screen px) captured when a move begins
-  // A right or middle mouse button is down: that drag pans (drawCircle).
-  bool _mousePan = false;
-  bool _mousePanned = false;
-  // Where the last finger went down: a drawn circle is centred there, and a
-  // press on the edge resizes. The scale recogniser reports where the drag
-  // was RECOGNISED, a slop further on, which put the centre off by that much
-  // and missed the edge.
-  Offset? _pressAt;
 
   // Id of the marker whose info popup is open (null = none).
   String? _popupId;
@@ -399,9 +376,6 @@ class _SlippyMapState extends State<SlippyMap>
   /// Current circle centre in screen pixels (honouring an in-progress
   /// move drag), or null when there's no circle.
   Offset? _circleCenterPx() {
-    if (_circleDrag == 'draw') {
-      return Offset(_sx(_dragCenterLon!), _sy(_dragCenterLat!));
-    }
     if (widget.centerLat == null || widget.radiusKm == null) return null;
     final lat = _dragCenterLat ?? widget.centerLat!;
     final lon = _dragCenterLon ?? widget.centerLon!;
@@ -424,7 +398,7 @@ class _SlippyMapState extends State<SlippyMap>
   bool _circleEngulfsView(double w, double h) {
     final c = _circleCenterPx();
     if (c == null) return false;
-    final rPx = _radiusPx(_dragRadiusKm ?? widget.radiusKm ?? 0);
+    final rPx = _radiusPx(_dragRadiusKm ?? widget.radiusKm!);
     var far = 0.0;
     for (final p in [
       const Offset(0, 0),
@@ -1698,44 +1672,14 @@ class _SlippyMapState extends State<SlippyMap>
     _popupId = null; // any drag dismisses an open marker popup
     _circleDrag = null;
     if (d.pointerCount >= 2) _gPinched = true;
-    if (widget.drawCircle && d.pointerCount == 1 && !_mousePan) {
-      final at = _pressAt ?? d.localFocalPoint;
-      final c = _circleCenterPx();
-      final dist = c == null ? double.infinity : (at - c).distance;
-      final rPx = c == null ? 0.0 : _radiusPx(widget.radiusKm!);
-      final visible = c != null && !_circleEngulfsView(w, h);
-      if (visible && (dist - rPx).abs() <= 20) {
-        _circleDrag = 'resize';
-        _dragRadiusKm = widget.radiusKm;
-        return;
-      }
-      if (visible && dist < rPx) {
-        _circleDrag = 'move';
-        _circleC0 = c;
-        _dragStart = at;
-        _dragCenterLat = widget.centerLat;
-        _dragCenterLon = widget.centerLon;
-        return;
-      }
-      // Anywhere else: a new circle, centred where the finger went down.
-      setState(() {
-        _circleDrag = 'draw';
-        _dragStart = at;
-        _dragCenterLat = _latAt(at.dy);
-        _dragCenterLon = _lonAt(at.dx);
-        _dragRadiusKm = widget.minRadiusKm;
-      });
-      return;
-    }
-    if (widget.drawCircle && _mousePan) {
-      _circleDrag = null;
-      return;
-    }
     // One finger on the coverage circle: the edge band resizes it, anywhere
     // else inside moves it (relative to the grab, so it doesn't jump). When
     // the circle engulfs the whole view it's not manipulable, so the drag
     // pans the map.
-    final c = d.pointerCount == 1 && !_circleEngulfsView(w, h)
+    // A map for placing (placeOnTap) has no circle to grab: one finger pans.
+    final c = !widget.placeOnTap &&
+            d.pointerCount == 1 &&
+            !_circleEngulfsView(w, h)
         ? _circleCenterPx()
         : null;
     if (c != null) {
@@ -1761,13 +1705,6 @@ class _SlippyMapState extends State<SlippyMap>
   }
 
   void _onScaleUpdate(ScaleUpdateDetails d) {
-    if (widget.drawCircle && _mousePan) return;
-    if (_circleDrag == 'draw') {
-      final dist = (d.localFocalPoint - _dragStart!).distance;
-      setState(() => _dragRadiusKm =
-          max(widget.minRadiusKm, _pxToKm(dist)).clamp(0.0, 1000.0));
-      return;
-    }
     if (_circleDrag == 'move') {
       // Move the centre by the same delta as the pointer (relative).
       final np = _circleC0! + (d.localFocalPoint - _dragStart!);
@@ -1784,7 +1721,7 @@ class _SlippyMapState extends State<SlippyMap>
       final groundRes = cos(lat * pi / 180) * 2 * pi * 6378137 /
           (_tileSize * pow(2, _zoom) * _fs);
       final km = (dist * groundRes) / 1000.0;
-      setState(() => _dragRadiusKm = km.clamp(widget.minRadiusKm, 1000.0));
+      setState(() => _dragRadiusKm = km.clamp(1.0, 1000.0));
       return;
     }
     _gFocal = d.localFocalPoint;
@@ -1793,41 +1730,7 @@ class _SlippyMapState extends State<SlippyMap>
         _gFocal.dx, _gFocal.dy, z, widget.minZoom, widget.maxZoom)));
   }
 
-  /// Screen pixels to kilometres on the ground, at the circle's latitude.
-  double _pxToKm(double px) {
-    final lat = _dragCenterLat ?? widget.centerLat ?? widget.lat;
-    final groundRes = cos(lat * pi / 180) * 2 * pi * 6378137 /
-        (_tileSize * pow(2, _zoom) * _fs);
-    return px * groundRes / 1000.0;
-  }
-
   void _onScaleEnd(ScaleEndDetails d) {
-    // A second finger joined a one-finger drag of the circle: the fingers
-    // meant to move the map, so the circle goes back to where it was and the
-    // gesture starts again as a pan and pinch (the recogniser calls start).
-    if (widget.drawCircle && _circleDrag != null && d.pointerCount > 0) {
-      setState(() {
-        _circleDrag = null;
-        _dragCenterLat = null;
-        _dragCenterLon = null;
-        _dragRadiusKm = null;
-      });
-      return;
-    }
-    if (_circleDrag == 'draw') {
-      final la = _dragCenterLat, lo = _dragCenterLon, km = _dragRadiusKm;
-      setState(() {
-        _circleDrag = null;
-        _dragCenterLat = null;
-        _dragCenterLon = null;
-        _dragRadiusKm = null;
-      });
-      if (la != null && lo != null && km != null) {
-        widget.onCenterChanged?.call(la, lo);
-        widget.onRadiusChanged?.call(roundRadiusKm(km));
-      }
-      return;
-    }
     if (_circleDrag == 'move') {
       final la = _dragCenterLat, lo = _dragCenterLon;
       _circleDrag = null;
@@ -1842,10 +1745,7 @@ class _SlippyMapState extends State<SlippyMap>
       final km = _dragRadiusKm;
       _circleDrag = null;
       setState(() => _dragRadiusKm = null);
-      if (km != null) {
-        widget.onRadiusChanged
-            ?.call(widget.drawCircle ? roundRadiusKm(km) : km.roundToDouble());
-      }
+      if (km != null) widget.onRadiusChanged?.call(km.roundToDouble());
       return;
     }
     // A finger lifted with another still down. The recogniser reports no
@@ -2009,16 +1909,17 @@ class _SlippyMapState extends State<SlippyMap>
       final centerLon = _lonAt(w / 2);
 
       final mapStack = GestureDetector(
-        // Long-press anywhere on the map to recentre the coverage circle on
-        // that spot (an easier alternative to dragging the centre handle,
-        // especially on a phone). Only active when there IS a circle.
-        onTapUp: widget.drawCircle && widget.onCenterChanged != null
+        // A map for placing: a tap puts the circle there. On the others a
+        // long press anywhere recentres the coverage circle on that spot (an
+        // easier alternative to dragging the centre handle, especially on a
+        // phone). Only active when there IS a circle.
+        onTapUp: widget.placeOnTap && widget.onCenterChanged != null
             ? (d) {
                 widget.onCenterChanged!
                     .call(_latAt(d.localPosition.dy), _lonAt(d.localPosition.dx));
               }
             : null,
-        onLongPressStart: widget.drawCircle ? null : (d) {
+        onLongPressStart: widget.placeOnTap ? null : (d) {
           if (widget.onCenterChanged == null || widget.radiusKm == null) return;
           final lat = _latAt(d.localPosition.dy);
           final lon = _lonAt(d.localPosition.dx);
@@ -2046,32 +1947,11 @@ class _SlippyMapState extends State<SlippyMap>
         child: Listener(
           // A touch on an empty map starts a fresh gesture: whether the last
           // one was a pinch no longer matters.
-          onPointerDown: (e) {
+          onPointerDown: (_) {
             if (_down++ == 0) _gPinched = false;
-            _pressAt = e.localPosition;
-            _mousePan = widget.drawCircle &&
-                e.kind == PointerDeviceKind.mouse &&
-                (e.buttons & (kSecondaryMouseButton | kMiddleMouseButton)) != 0;
-            _mousePanned = false;
           },
-          onPointerMove: (e) {
-            if (!_mousePan) return;
-            final from = e.localPosition - e.delta;
-            final pt = tiles.viewPoint(_view, from.dx, from.dy);
-            _mousePanned = true;
-            setState(() => _setView(tiles.viewAt(pt.$1, pt.$2,
-                e.localPosition.dx, e.localPosition.dy,
-                tiles.viewZoom(_view), widget.minZoom, widget.maxZoom)));
-          },
-          onPointerUp: (_) {
-            _down = max(0, _down - 1);
-            if (_mousePan && _mousePanned) _syncViewport();
-            _mousePan = false;
-          },
-          onPointerCancel: (_) {
-            _down = max(0, _down - 1);
-            _mousePan = false;
-          },
+          onPointerUp: (_) => _down = max(0, _down - 1),
+          onPointerCancel: (_) => _down = max(0, _down - 1),
           onPointerSignal: (event) {
             if (event is PointerScrollEvent) {
               final delta = event.scrollDelta.dy < 0 ? 1 : -1;
@@ -2087,8 +1967,8 @@ class _SlippyMapState extends State<SlippyMap>
               // Hidden when it engulfs the whole view (zoomed in past its
               // edge) so the map stays clear and pannable. Drawing only:
               // its drags are worked out from the touch position.
-              if (((widget.radiusKm != null && widget.centerLat != null) ||
-                      _circleDrag == 'draw') &&
+              if (widget.radiusKm != null &&
+                  widget.centerLat != null &&
                   !_circleEngulfsView(w, h))
                 Positioned.fill(
                   child: IgnorePointer(
@@ -2097,34 +1977,6 @@ class _SlippyMapState extends State<SlippyMap>
                         cx: _sx(_dragCenterLon ?? widget.centerLon!),
                         cy: _sy(_dragCenterLat ?? widget.centerLat!),
                         radiusPx: _radiusPx(_dragRadiusKm ?? widget.radiusKm!),
-                      ),
-                    ),
-                  ),
-                ),
-              // The radius while it is drawn or resized, over the centre.
-              if (widget.drawCircle &&
-                  (_circleDrag == 'draw' || _circleDrag == 'resize') &&
-                  _dragRadiusKm != null)
-                Positioned(
-                  left: _circleCenterPx()!.dx - 60,
-                  top: _circleCenterPx()!.dy - 40,
-                  width: 120,
-                  child: IgnorePointer(
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xE0161b22),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          formatRadiusKm(_dragRadiusKm!),
-                          style: const TextStyle(
-                              color: Color(0xFFE6EDF3),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600),
-                        ),
                       ),
                     ),
                   ),
