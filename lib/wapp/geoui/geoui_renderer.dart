@@ -1241,6 +1241,11 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       initialValue: current,
       readOnly: readOnly,
       onChanged: (v) => widget.bindings.setValue(name, v),
+      // `<name>__snippets`: the wapp's examples for the Insert button.
+      snippets: switch (widget.bindings.getValue('${name}__snippets')) {
+        final Map m => m.cast<String, dynamic>(),
+        _ => null,
+      },
     );
   }
 
@@ -1605,7 +1610,8 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     final val = widget.bindings.getValue(name)?.toString() ?? '';
     return TextField(
       decoration: InputDecoration(
-        labelText: label,
+        // An empty label would hide the hint until the field is focused.
+        labelText: label.isEmpty ? null : label,
         helperText: tip,
         helperMaxLines: 3,
         hintText: hint,

@@ -170,4 +170,20 @@ void main() {
       }[t], reason: t);
     }
   }, skip: ready ? false : skip, timeout: const Timeout(Duration(minutes: 4)));
+
+  // The Script screen's Insert examples, all of them in the functions they
+  // are meant for, next to the template's own names: what a person drops in
+  // builds with the compiler on the phone (gcc passed what this one did not:
+  // a helper bot.h had only in the apps checkout).
+  test('every Insert example builds with the on-device compiler', () async {
+    final root = await Directory.systemTemp.createTemp('bot-snippets-');
+    addTearDown(() => root.delete(recursive: true));
+    final src = File('../apps/bots/tests/native/snippets_all.c')
+        .readAsStringSync()
+        .replaceFirst('#include "../../../sdk/bot.h"', '#include "../sdk/bot.h"');
+    final dir = wappPackageStorage('${root.path}/snippets');
+    final res = await const BundledCompilerBackend()
+        .compile(source: src, pkg: dir, workStorage: dir);
+    expect(res.ok, isTrue, reason: '${res.error}\n${res.stderr}');
+  }, skip: ready ? false : skip, timeout: const Timeout(Duration(minutes: 4)));
 }

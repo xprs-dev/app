@@ -47,6 +47,13 @@ class CodeEditorField extends StatefulWidget {
   /// Expanded), and the label/tip are dropped to maximise editor area.
   final bool expand;
 
+  /// Examples a person drops in at the cursor, from the wapp
+  /// (`<field>__snippets`, wapp-interfaces.md 14.0.5):
+  /// `{"button","title","where","nowhere","groups":[{"name","items":[
+  /// {"label","about","code","top"?}]}]}`. `top` goes after the last
+  /// `#include` (a callback the code names), once. Null: no Insert button.
+  final Map<String, dynamic>? snippets;
+
   const CodeEditorField({
     super.key,
     required this.fieldName,
@@ -57,6 +64,7 @@ class CodeEditorField extends StatefulWidget {
     this.tip,
     this.readOnly = false,
     this.expand = false,
+    this.snippets,
   });
 
   @override
@@ -112,7 +120,165 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
   void dispose() {
     _controller.removeListener(_onTextChanged);
     _controller.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  // ── Insert: examples dropped in at the cursor ──────────────────────
+
+  final FocusNode _focus = FocusNode();
+
+  List<Map<String, dynamic>> get _groups {
+    final g = widget.snippets?['groups'];
+    if (g is! List) return const [];
+    return g.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList();
+  }
+
+  String _say(String key, String fallback) {
+    final v = widget.snippets?[key];
+    return v is String && v.isNotEmpty ? v : fallback;
+  }
+
+  /// The line the cursor is on (1-based), or null before it was put anywhere.
+  int? get _cursorLine {
+    final sel = _controller.selection;
+    if (!sel.isValid) return null;
+    // Where an insert goes: after a selection, so its last line.
+    final at = (sel.isCollapsed ? sel.start : sel.end)
+        .clamp(0, _controller.text.length);
+    return '\n'.allMatches(_controller.text.substring(0, at)).length + 1;
+  }
+
+  Widget _insertBar(ColorScheme cs) {
+    final line = _cursorLine;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          FilledButton.tonalIcon(
+            onPressed: _openSnippets,
+            icon: const Icon(Icons.add_circle_outline, size: 20),
+            label: Text(_say('button', 'Insert')),
+          ),
+          const SizedBox(width: 12),
+          if (line != null)
+            Text(
+              'Line $line',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: cs.onSurfaceVariant),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openSnippets() async {
+    final line = _cursorLine;
+    final where = line != null
+        ? '${_say('where', 'It goes where your cursor is: line ')}$line'
+        : _say('nowhere', 'Tap a line first; for now it goes at the end.');
+    final picked = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 760),
+      builder: (_) => _SnippetSheet(
+        title: _say('title', 'Insert'),
+        where: where,
+        groups: _groups,
+        languageId: widget.languageId,
+      ),
+    );
+    if (picked != null && mounted) _insert(picked);
+  }
+
+  /// Puts [s] in on its own lines at the cursor, indented like the code
+  /// around it; its `top` part (once) after the last #include. The inserted
+  /// code is left selected, so the person sees where it went.
+  void _insert(Map<String, dynamic> s) {
+    var text = _controller.text;
+    final code = (s['code'] as String?) ?? '';
+    final top = s['top'] as String?;
+    final sel = _controller.selection;
+    // After a selection (the example just inserted is left selected), not
+    // inside it: a second example follows the first.
+    var at = !sel.isValid
+        ? text.length
+        : (sel.isCollapsed ? sel.start : sel.end).clamp(0, text.length);
+
+    final ls = at == 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1;
+    var le = text.indexOf('\n', at);
+    if (le < 0) le = text.length;
+    final current = text.substring(ls, le);
+    String indentOf(String l) => l.substring(0, l.length - l.trimLeft().length);
+    String indent;
+    int start, end;
+    String before = '', after = '';
+    final emptyBody = RegExp(r'\{\s*\}\s*$').firstMatch(current);
+    if (emptyBody != null) {
+      // `void setup(void) { }`: opened up, the code inside the braces (after
+      // the line it would be outside the function).
+      indent = '${indentOf(current)}    ';
+      start = ls + emptyBody.start + 1;
+      end = le;
+      before = '\n';
+      after = '\n${indentOf(current)}}';
+    } else if (current.trim().isEmpty) {
+      // A blank line: the code takes its place, indented like the line
+      // above (one step more after an opening brace).
+      var prev = '';
+      for (var p = ls - 1; p > 0;) {
+        final s0 = text.lastIndexOf('\n', p - 1) + 1;
+        final l = text.substring(s0, p);
+        if (l.trim().isNotEmpty) {
+          prev = l;
+          break;
+        }
+        p = s0 - 1;
+      }
+      indent = indentOf(prev) + (prev.trimRight().endsWith('{') ? '    ' : '');
+      start = ls;
+      end = le;
+    } else {
+      // Mid-code: on a new line after this one.
+      indent = indentOf(current) +
+          (current.trimRight().endsWith('{') ? '    ' : '');
+      start = le;
+      end = le;
+      before = '\n';
+    }
+    final block = code
+        .split('\n')
+        .map((l) => l.isEmpty ? l : '$indent$l')
+        .join('\n');
+    text = text.replaceRange(start, end, '$before$block$after');
+    var selStart = start + before.length;
+    var selEnd = selStart + block.length;
+
+    if (top != null && top.isNotEmpty) {
+      final firstLine = top.split('\n').firstWhere(
+          (l) => l.trim().isNotEmpty && !l.trimLeft().startsWith('/*'),
+          orElse: () => top);
+      if (!text.contains(firstLine)) {
+        final inc = RegExp(r'^#include.*$', multiLine: true);
+        final last = inc.allMatches(text).lastOrNull;
+        final pos = last?.end ?? 0;
+        final add = last != null ? '\n\n$top\n' : '$top\n\n';
+        text = text.replaceRange(pos, pos, add);
+        if (pos <= selStart) {
+          selStart += add.length;
+          selEnd += add.length;
+        }
+      }
+    }
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection(baseOffset: selStart, extentOffset: selEnd),
+    );
+    _focus.requestFocus();
   }
 
   int get _lineCount {
@@ -146,6 +312,7 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
                 ),
               ),
             ),
+          if (_groups.isNotEmpty && !widget.readOnly) _insertBar(cs),
           _editorBox(cs, fill: false),
           if (widget.tip != null && widget.tip!.isNotEmpty)
             Padding(
@@ -313,6 +480,7 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
                             ),
                             child: TextField(
                               controller: _controller,
+                              focusNode: _focus,
                               maxLines: null,
                               minLines: 10,
                               readOnly: widget.readOnly,
@@ -346,6 +514,189 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
         ),
       );
     });
+  }
+}
+
+/// The Insert sheet: a chip per group, then each example with what it does
+/// and its code, coloured as it will be in the editor. A tap picks it.
+class _SnippetSheet extends StatefulWidget {
+  const _SnippetSheet({
+    required this.title,
+    required this.where,
+    required this.groups,
+    required this.languageId,
+  });
+
+  final String title;
+  final String where;
+  final List<Map<String, dynamic>> groups;
+  final String languageId;
+
+  @override
+  State<_SnippetSheet> createState() => _SnippetSheetState();
+}
+
+class _SnippetSheetState extends State<_SnippetSheet> {
+  int _group = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final g = widget.groups[_group.clamp(0, widget.groups.length - 1)];
+    final items = (g['items'] is List ? g['items'] as List : const [])
+        .whereType<Map>()
+        .map((m) => m.cast<String, dynamic>())
+        .toList();
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.8,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Text(widget.title, style: theme.textTheme.titleLarge),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: Row(children: [
+              Icon(Icons.my_location, size: 16, color: cs.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(widget.where,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: cs.onSurfaceVariant)),
+              ),
+            ]),
+          ),
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (var i = 0; i < widget.groups.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text('${widget.groups[i]['name'] ?? ''}'),
+                      selected: i == _group,
+                      onSelected: (_) => setState(() => _group = i),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, i) {
+                final it = items[i];
+                final top = it['top'] as String?;
+                return Material(
+                  color: cs.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(14),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.of(context).pop(it),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(children: [
+                            Expanded(
+                              child: Text('${it['label'] ?? ''}',
+                                  style: theme.textTheme.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w600)),
+                            ),
+                            Icon(Icons.add, size: 20, color: cs.primary),
+                          ]),
+                          if ('${it['about'] ?? ''}'.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text('${it['about']}',
+                                  style: theme.textTheme.bodySmall
+                                      ?.copyWith(color: cs.onSurfaceVariant)),
+                            ),
+                          const SizedBox(height: 10),
+                          _CodePreview(
+                              code: '${it['code'] ?? ''}',
+                              languageId: widget.languageId),
+                          if (top != null && top.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            _CodePreview(
+                                code: top, languageId: widget.languageId),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A few lines of code, coloured like the editor, scrolled sideways if long.
+class _CodePreview extends StatefulWidget {
+  const _CodePreview({required this.code, required this.languageId});
+  final String code;
+  final String languageId;
+
+  @override
+  State<_CodePreview> createState() => _CodePreviewState();
+}
+
+class _CodePreviewState extends State<_CodePreview> {
+  late final SyntaxHighlightController _c =
+      SyntaxHighlightController(languageId: widget.languageId, text: widget.code);
+
+  @override
+  void didUpdateWidget(_CodePreview old) {
+    super.didUpdateWidget(old);
+    // The list keeps this state for the same row when another group is
+    // chosen: show the new example's code, not the last one's.
+    if (old.code != widget.code) _c.text = widget.code;
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E1E1E),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: RichText(
+          text: _c.buildTextSpan(
+            context: context,
+            withComposing: false,
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 12.5,
+              height: 1.4,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -602,6 +602,13 @@ class BotRunner {
     if (ok) {
       await dir.writeBytes('script.wasm', res.wasmBytes!);
       await dir.writeJson('uses.json', {'uses': botUses(res.wasmBytes!, source)});
+      // What it uses and whether that is approved, before "built" is said:
+      // the wapp asks at once (hal_bots usage) whether to ask its owner, and
+      // the figures sync() would refresh after it were the last script's
+      // (a script that newly used the database was taken as approved, and
+      // the message written to it waited, held, with nobody asked).
+      _usesCache[c] = await _usesOf(dir);
+      _approvedCache[c] = await _approved(dir);
       _scripted.add(c);
       _note(c, 'built (${res.wasmBytes!.length} bytes)');
       if (_running.containsKey(c)) await _stop(c);

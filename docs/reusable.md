@@ -2052,3 +2052,19 @@ screen on the world map. `fixForPeer` is the headless one (never prompts).
 - `BotRunner._ownTurn()`: before driving a WASM engine from code a host call
   can reach, wait for a turn of your own.
 
+## Insert examples in a code field; a line that is sent (2026-11-29)
+
+- `CodeEditorField(snippets: …)` (wapp: `<field>__snippets`): an Insert
+  button and a sheet of examples by group; `_insert` puts one in at the
+  cursor on its own lines, indented like its neighbours, opening an empty
+  `{ }`, with a `top` part after the last `#include` once. Any editor that
+  should teach its language by example (App Creator, the wapp editor) can
+  hand it a list.
+- `_CodePreview`: a few lines coloured by `SyntaxHighlightController`,
+  read-only, for code shown outside an editor.
+- A string field with `"submit": "<command>"`: Enter or a send icon fires the
+  command. Use it for any one-line query or test whose answer shows under it.
+- apps `bots/tools/snippets.py`: examples kept as JSON, turned into a C
+  string for the wapp and into a whole C file the tests compile (gcc and the
+  phone's compiler). Reuse the pattern for any shipped code example.
+

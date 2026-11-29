@@ -48,4 +48,136 @@ void main() {
         .toSet();
     expect(rows.length, 3, reason: 'the long line stays on one row');
   });
+
+  testWidgets('Insert puts an example at the cursor, indented, its callback '
+      'at the top once', (tester) async {
+    var latest = '';
+    const source = '#include "../sdk/bot.h"\n'
+        '\n'
+        'void on_message(msg_t *m)\n'
+        '{\n'
+        '}\n';
+    final snippets = {
+      'button': 'Insert',
+      'title': 'Insert into the script',
+      'groups': [
+        {
+          'name': 'Answer',
+          'items': [
+            {'label': 'Answer a message', 'about': 'Says it back.',
+             'code': 'reply(m, "Hello!");'},
+          ],
+        },
+        {
+          'name': 'Web',
+          'items': [
+            {'label': 'Fetch a page', 'about': 'Asks a web address.',
+             'top': 'static void got_page(int s, const char *b, int l, void *c)\n{\n}',
+             'code': 'http_get("https://example.com/", got_page, 0);'},
+          ],
+        },
+      ],
+    };
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: CodeEditorField(
+            fieldName: 's_code',
+            label: '',
+            languageId: 'c',
+            initialValue: source,
+            onChanged: (v) => latest = v,
+            snippets: snippets,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    // The cursor after the opening brace of on_message (line 4).
+    final field = tester.widget<TextField>(find.byType(TextField));
+    final brace = source.indexOf('{\n') + 1;
+    field.controller!.selection = TextSelection.collapsed(offset: brace);
+    await tester.pump();
+    expect(find.text('Line 4'), findsOneWidget);
+
+    await tester.tap(find.text('Insert'));
+    await tester.pumpAndSettle();
+    expect(find.text('Insert into the script'), findsOneWidget);
+    await tester.tap(find.text('Answer a message'));
+    await tester.pumpAndSettle();
+    expect(latest, contains('{\n    reply(m, "Hello!");\n}'),
+        reason: 'on its own line inside the braces, one step in');
+
+    // The web example: the call at the cursor, its callback after #include.
+    await tester.tap(find.text('Insert'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Web'));
+    await tester.pumpAndSettle();
+    // The previews are the chosen group's (a row's state is reused).
+    Finder preview(String s) => find.byWidgetPredicate(
+        (w) => w is RichText && w.text.toPlainText().contains(s));
+    expect(preview('http_get('), findsOneWidget);
+    expect(preview('reply(m, "Hello!");'), findsNothing);
+    await tester.tap(find.text('Fetch a page'));
+    await tester.pumpAndSettle();
+    expect(latest, startsWith('#include "../sdk/bot.h"\n\nstatic void got_page('));
+    expect(latest, contains('    reply(m, "Hello!");\n    http_get('));
+    // Again: the callback is not added twice.
+    await tester.tap(find.text('Insert'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Web'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fetch a page'));
+    await tester.pumpAndSettle();
+    expect('static void got_page('.allMatches(latest).length, 1);
+    expect('http_get('.allMatches(latest).length, 2);
+  });
+
+  testWidgets('Insert on a one-line empty function goes inside its braces',
+      (tester) async {
+    var latest = '';
+    const source = 'void setup(void) { }\nvoid on_stop(void) { }\n';
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: CodeEditorField(
+            fieldName: 's_code',
+            label: '',
+            languageId: 'c',
+            initialValue: source,
+            onChanged: (v) => latest = v,
+            snippets: const {
+              'groups': [
+                {
+                  'name': 'Database',
+                  'items': [
+                    {'label': 'Make a table', 'code': 'db_exec("CREATE", 0);'},
+                  ],
+                },
+              ],
+            },
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    tester.widget<TextField>(find.byType(TextField)).controller!.selection =
+        const TextSelection.collapsed(offset: 3);
+    await tester.pump();
+    await tester.tap(find.text('Insert'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make a table'));
+    await tester.pumpAndSettle();
+    expect(latest,
+        'void setup(void) {\n    db_exec("CREATE", 0);\n}\nvoid on_stop(void) { }\n');
+    // Again, with the first still selected: it follows the first, whole.
+    await tester.tap(find.text('Insert'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make a table'));
+    await tester.pumpAndSettle();
+    expect(latest,
+        'void setup(void) {\n    db_exec("CREATE", 0);\n    db_exec("CREATE", 0);\n}\n'
+        'void on_stop(void) { }\n');
+  });
 }
