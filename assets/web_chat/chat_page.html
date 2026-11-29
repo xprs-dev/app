@@ -6617,13 +6617,25 @@ function mapWorld(cb){
       /* The newest map is announced with its siblings: one found, the
          rest of its page holds them, no need to read further back. */
       if(!best&&rows.length>=200&&left>1&&isFinite(oldest))return page(oldest-1,left-1,null);
-      if(!best){if(!said)cb(null);return;}
+      if(!best){if(!said){cb(null);mapServedLater(cb,3);}return;}
       try{localStorage.setItem(MAP_WORLD,JSON.stringify({call:stationCall,ref:best.ref,z:best.z,ts:best.ts}));}catch(e){}
       if(!said)cb(best);
       else if(best.ref!==kept.ref)cb(best);
     },30000);  /* a history query takes seconds on a big archiver, more over a link */
   }
   page(0,pages,null);
+}
+/* A station that shares no map of its own borrows one from an archiver it
+   reaches (API-HTTP.md `maps` "from"); just after it starts it may not have
+   found one yet. Asked again a few times, half a minute apart. */
+function mapServedLater(cb,left){
+  if(left<=0)return;
+  setTimeout(function(){
+    getJSON('/api/services',function(sv){
+      var w=mapServedPick(sv&&sv.maps);
+      if(w){mapServed=sv.maps;cb(w);}else mapServedLater(cb,left-1);
+    },30000);
+  },30000);
 }
 /* What was read of a map stays in the browser (IndexedDB), by the file's
    reference and the range: a reference names its bytes, so a kept part is

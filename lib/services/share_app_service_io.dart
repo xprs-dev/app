@@ -386,7 +386,8 @@ class ShareAppService {
     }
     final reply = await _api!.handle(req.method, req.uri.path,
         req.uri.queryParameters, body,
-        peer: req.connectionInfo?.remoteAddress.address ?? '', raw: raw);
+        peer: req.connectionInfo?.remoteAddress.address ?? '', raw: raw,
+        range: req.headers.value(HttpHeaders.rangeHeader));
     if (reply.bytes != null) {
       res.statusCode = reply.status;
       res.headers.set(HttpHeaders.contentTypeHeader, reply.contentType!);
