@@ -6645,6 +6645,11 @@ function mapBase(){
     });
   });
 }
+function mapFloor(){
+  var h=mapObj.getSize().y;if(!h)return;
+  var z=Math.max(0,Math.ceil(Math.log(h/256)/Math.LN2));
+  mapObj.setMinZoom(z);if(mapObj.getZoom()<z)mapObj.setZoom(z);
+}
 /* The map in [box]: the view's own box, or the whole page (mapuiOn). */
 function mapInit(box){
     /* Drawn on a canvas: thousands of markers are one element, not thousands. */
@@ -6652,6 +6657,11 @@ function mapInit(box){
     mapObj=L.map(box,{worldCopyJump:true,preferCanvas:true,zoomControl:!('ontouchstart' in window)})
       .setView(kept?[kept.lat,kept.lon]:[30,0],kept?kept.z:2);
     if(kept)mapFitted=true;
+    /* The world fills the map top to bottom, whatever its shape: in portrait
+       the smallest zoom is the one whose world is as tall as the box, and the
+       view stops at the poles, never a grey band above or below. */
+    mapObj.setMaxBounds([[-85.05,-1e5],[85.05,1e5]]);mapObj.options.maxBoundsViscosity=1;
+    mapFloor();mapObj.on('resize',mapFloor);
     mapLayer=L.layerGroup().addTo(mapObj);
     mapObj.attributionControl.setPrefix(false);
     var Load=L.Control.extend({onAdd:function(){var d=L.DomUtil.create('div','mapload');d.id='mapload';
