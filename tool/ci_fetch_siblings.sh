@@ -6,6 +6,8 @@
 #   ../reticulum-dart, ../core       (xprs-dev)
 #   ../../x1watt/zx                  (zx, the stores' database; core and
 #                                     reticulum-dart reach it as ../../x1watt/zx)
+#   ../apps                          (xprs-dev, the wapps: fixtures the app's
+#                                     tests read)
 #
 # Default: the branches named in tool/ci_siblings.env (main once the branches
 # this app branch needs are merged). --pinned: the commits a release pinned
@@ -33,3 +35,7 @@ fetch https://github.com/xprs-dev/reticulum-dart.git ../reticulum-dart \
 fetch https://github.com/xprs-dev/core.git ../core "$CORE_REF" .core-commit
 mkdir -p ../../x1watt
 fetch https://github.com/x1watt/zx.git ../../x1watt/zx "$ZX_REF" .zx-commit
+# The wapps (../apps): app tests read what the wapps' own native suites
+# write, e.g. test/chat_bubbles_render_test.dart reads every bubble the chat
+# wapp emits (apps/chat/tests/native/bubbles.json). Pinned: .wapps-commit.
+fetch https://github.com/xprs-dev/apps.git ../apps "${APPS_REF:-main}" .wapps-commit
