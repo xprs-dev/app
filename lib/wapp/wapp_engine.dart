@@ -302,6 +302,16 @@ class WappEngine {
   /// not exist.
   void Function()? onOutbox;
 
+  /// Called when the module writes a log line (hal_log), for a host that
+  /// shows them as they come (a bot's Output) rather than at its next tick.
+  void Function()? onLog;
+
+  /// Instructions one call into the module may run (wasmtime fuel), or null
+  /// for no limit. Set before [load]. A module that runs past it is stopped
+  /// with a trap that names fuel, instead of holding the isolate forever (a
+  /// person's own script with a loop that never ends: BotRunner).
+  int? fuelPerCall;
+
   // hal_process_* state. Handles are positive ints; 0 is reserved so
   // callers can use 0 as an "absent" sentinel.
   final Map<int, _WappProcState> _procs = {};
@@ -781,8 +791,9 @@ class WappEngine {
     final module = precompiled ??
         await compileWasmModule(
           wasmBytes,
-          config: const ModuleConfig(
-            wasmtime: ModuleConfigWasmtime(
+          config: ModuleConfig(
+            consumeFuel: fuelPerCall != null ? true : null,
+            wasmtime: const ModuleConfigWasmtime(
                 wasmSimd: true, parallelCompilation: true),
           ),
         );
@@ -1957,6 +1968,7 @@ class WappEngine {
     final halLog = WasmFunction.voidReturn(
       (int level, int ptr, int len) {
         logs.add(WappLogEntry(level, _readStr(ptr, len)));
+        onLog?.call();
       },
       params: [ValueTy.i32, ValueTy.i32, ValueTy.i32],
     );
@@ -5963,6 +5975,7 @@ class WappEngine {
   void _timedCall(String export) {
     final f = _instance?.getFunction(export);
     if (f == null) return;
+    _refuel();
     final sw = Stopwatch()..start();
     f.call([]);
     if (sw.elapsedMilliseconds >= _slowMs) {
@@ -5971,10 +5984,27 @@ class WappEngine {
     }
   }
 
+  /// Tops the module's fuel up to [fuelPerCall] before a call into it: each
+  /// call gets the whole budget, whatever the last one left.
+  void _refuel() {
+    final budget = fuelPerCall;
+    if (budget == null) return;
+    final fuel = _instance?.fuel();
+    if (fuel == null) return;
+    final left = fuel.fuelAdded() - fuel.fuelConsumed();
+    if (left < budget) fuel.addFuel(budget - left);
+  }
+
   void init() => _timedCall('module_init');
-  void tick() { _instance?.getFunction('module_tick')?.call([]); }
+  void tick() {
+    _refuel();
+    _instance?.getFunction('module_tick')?.call([]);
+  }
   void handleEvent() => _timedCall('module_handle_event');
-  void destroy() { _instance?.getFunction('module_destroy')?.call([]); }
+  void destroy() {
+    _refuel();
+    _instance?.getFunction('module_destroy')?.call([]);
+  }
 
   /// Invoke the test runner export (present only in a `tests.wasm`
   /// built from a wapp's `tests/`). The runner emits `tests.case` /

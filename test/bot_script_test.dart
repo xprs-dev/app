@@ -150,7 +150,46 @@ void main() {
     await settle();
     expect(runner.usageOf(bot.callsign)['lastBuild'], 'failed');
     expect(runner.usageOf(bot.callsign)['running'], isTrue);
+
+    // A loop that never ends: stopped by its fuel, said in words the owner
+    // reads, and the app goes on (this test would hang here without it).
+    await runner.build(bot.callsign, '''
+#include "../sdk/bot.h"
+void setup(void) { }
+void on_message(msg_t *m) { volatile unsigned x = 0; (void)m; for (;;) x++; }
+void on_command(cmd_t *c) { (void)c; }
+void every_minute(void) { }
+void on_stop(void) { }
+''');
+    await settle(30);
+    expect(runner.usageOf(bot.callsign)['running'], isTrue,
+        reason: '${runner.usageOf(bot.callsign)['log']}');
+    for (var i = 0; i < 3; i++) {
+      bots.offer(from('t:message f:X1OWNR d:${bot.callsign} ts:$ts m:loop$i'),
+          bearer: 'lan');
+      await settle(30);
+    }
+    final looped = runner.usageOf(bot.callsign);
+    expect(looped['errors'], 3, reason: '${looped['log']}');
+    expect(looped['lastError'], startsWith('Runtime error'));
+    expect(looped['lastError'], contains('ran too long'));
+    expect((looped['log'] as List).join('\n'),
+        contains('stopped: 3 errors within a minute'));
+    expect(bots.bot(bot.callsign)!.on, isFalse,
+        reason: 'three errors in a minute switch it off');
   }, skip: ready ? false : skip, timeout: const Timeout(Duration(minutes: 4)));
+
+  test('a runtime error reads as what went wrong and where', () {
+    expect(
+        BotRunner.runtimeError('error while executing at wasm backtrace:\n'
+            '    0: 0x1a2b - <unknown>!checked\n'
+            '    1: 0x1c00 - <unknown>!bot__http_done\n'
+            '    2: 0x1d00 - <unknown>!module_handle_event\n\n'
+            'Caused by:\n    wasm trap: out of bounds memory access'),
+        'Runtime error in checked: out of bounds memory access');
+    expect(BotRunner.runtimeError('all fuel consumed by WebAssembly'),
+        'Runtime error: ran too long and was stopped (a loop that never ends?)');
+  });
 
   test('every template builds with the on-device compiler', () async {
     final root = await Directory.systemTemp.createTemp('bot-templates-');

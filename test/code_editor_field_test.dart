@@ -180,4 +180,45 @@ void main() {
         'void setup(void) {\n    db_exec("CREATE", 0);\n    db_exec("CREATE", 0);\n}\n'
         'void on_stop(void) { }\n');
   });
+
+  testWidgets('an error is said over the code, its line marked; a tap goes '
+      'there', (tester) async {
+    const source = 'void setup(void)\n{\n    nope\n}\n';
+    Widget editor(Map<String, dynamic>? error) => MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: CodeEditorField(
+                fieldName: 's_code',
+                label: '',
+                languageId: 'c',
+                initialValue: source,
+                onChanged: (_) {},
+                error: error,
+              ),
+            ),
+          ),
+        );
+    await tester.pumpWidget(editor(null));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.error_outline), findsNothing);
+
+    await tester.pumpWidget(
+        editor({'line': 3, 'text': 'Line 3: undeclared nope'}));
+    await tester.pumpAndSettle();
+    expect(find.text('Line 3: undeclared nope'), findsOneWidget);
+    final three = tester.widget<Text>(find.text('3'));
+    expect(three.style?.color, Colors.white, reason: 'its number is marked');
+    final ctrl = tester.widget<TextField>(find.byType(TextField)).controller!;
+    expect(ctrl.selection.baseOffset, source.indexOf('    nope'),
+        reason: 'the cursor goes to the line, as Turbo Pascal put it there');
+
+    ctrl.selection = const TextSelection.collapsed(offset: 0);
+    await tester.tap(find.text('Line 3: undeclared nope'));
+    await tester.pumpAndSettle();
+    expect(ctrl.selection.baseOffset, source.indexOf('    nope'));
+
+    await tester.pumpWidget(editor(null));
+    await tester.pumpAndSettle();
+    expect(find.text('Line 3: undeclared nope'), findsNothing);
+  });
 }

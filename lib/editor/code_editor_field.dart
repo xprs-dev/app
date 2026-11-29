@@ -54,6 +54,12 @@ class CodeEditorField extends StatefulWidget {
   /// `#include` (a callback the code names), once. Null: no Insert button.
   final Map<String, dynamic>? snippets;
 
+  /// What is wrong and where, from the wapp (`<field>__error`,
+  /// wapp-interfaces.md 14.0.6): `{"line": 4, "text": "Line 4: unexpected
+  /// token"}`; null or `{}` for nothing. As Turbo Pascal did: a red bar over
+  /// the code says it, the line's number is marked, and the view goes there.
+  final Map<String, dynamic>? error;
+
   const CodeEditorField({
     super.key,
     required this.fieldName,
@@ -65,6 +71,7 @@ class CodeEditorField extends StatefulWidget {
     this.readOnly = false,
     this.expand = false,
     this.snippets,
+    this.error,
   });
 
   @override
@@ -87,6 +94,11 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
       text: widget.initialValue,
     );
     _controller.addListener(_onTextChanged);
+    final line = _errorLine;
+    if (line != null) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _goToLine(line, focus: false));
+    }
   }
 
   void _onTextChanged() {
@@ -114,6 +126,15 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
         widget.initialValue != _controller.text) {
       _controller.text = widget.initialValue;
     }
+    // A new error: the view goes to its line (after this frame, once the
+    // text it names is laid out).
+    final line = _errorLine;
+    if (line != null &&
+        (line != _lineOf(oldWidget.error) ||
+            _errorText != _textOf(oldWidget.error))) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _goToLine(line, focus: false));
+    }
   }
 
   @override
@@ -121,7 +142,78 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
     _controller.removeListener(_onTextChanged);
     _controller.dispose();
     _focus.dispose();
+    _vScroll.dispose();
     super.dispose();
+  }
+
+  // ── The error mark ─────────────────────────────────────────────────
+
+  final ScrollController _vScroll = ScrollController();
+
+  static int? _lineOf(Map<String, dynamic>? e) {
+    final l = e?['line'];
+    return l is num && l > 0 ? l.toInt() : null;
+  }
+
+  static String _textOf(Map<String, dynamic>? e) => '${e?['text'] ?? ''}';
+
+  int? get _errorLine => _lineOf(widget.error);
+  String get _errorText => _textOf(widget.error);
+
+  /// The cursor to the start of [line] and the view onto it; [focus] also
+  /// opens the keyboard (a tap on the error bar), a new error does not.
+  void _goToLine(int line, {required bool focus}) {
+    if (!mounted) return;
+    final text = _controller.text;
+    var at = 0;
+    for (var l = 1; l < line && at < text.length; l++) {
+      final nl = text.indexOf('\n', at);
+      if (nl < 0) break;
+      at = nl + 1;
+    }
+    _controller.selection = TextSelection.collapsed(offset: at);
+    if (focus) _focus.requestFocus();
+    if (_vScroll.hasClients) {
+      final rowH = _fontSize * _lineHeight;
+      final target = ((line - 3) * rowH).clamp(
+          0.0, _vScroll.position.maxScrollExtent);
+      _vScroll.animateTo(target,
+          duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    }
+  }
+
+  Widget _errorBar(ColorScheme cs) {
+    final line = _errorLine!;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: cs.errorContainer,
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _goToLine(line, focus: true),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(children: [
+              Icon(Icons.error_outline, size: 20, color: cs.onErrorContainer),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _errorText.isEmpty ? 'Line $line' : _errorText,
+                  style: TextStyle(
+                    color: cs.onErrorContainer,
+                    fontFamily: _fontFamily,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Icon(Icons.arrow_downward, size: 18, color: cs.onErrorContainer),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   // ── Insert: examples dropped in at the cursor ──────────────────────
@@ -313,6 +405,7 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
               ),
             ),
           if (_groups.isNotEmpty && !widget.readOnly) _insertBar(cs),
+          if (_errorLine != null) _errorBar(cs),
           _editorBox(cs, fill: false),
           if (widget.tip != null && widget.tip!.isNotEmpty)
             Padding(
@@ -457,7 +550,9 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.0,
           child: Scrollbar(
+            controller: _vScroll,
             child: SingleChildScrollView(
+              controller: _vScroll,
               child: IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -467,6 +562,7 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
                       fontSize: _fontSize,
                       lineHeight: _lineHeight,
                       fontFamily: _fontFamily,
+                      errorLine: _errorLine,
                     ),
                     Expanded(
                       child: SingleChildScrollView(
@@ -708,12 +804,14 @@ class _LineNumberGutter extends StatelessWidget {
   final double fontSize;
   final double lineHeight;
   final String fontFamily;
+  final int? errorLine;
 
   const _LineNumberGutter({
     required this.lineCount,
     required this.fontSize,
     required this.lineHeight,
     required this.fontFamily,
+    this.errorLine,
   });
 
   @override
@@ -728,15 +826,25 @@ class _LineNumberGutter extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           for (var i = 1; i <= lineCount; i++)
-            SizedBox(
+            Container(
               height: fontSize * lineHeight,
+              // The error's line: its number on red, as Turbo Pascal's bar.
+              decoration: i == errorLine
+                  ? BoxDecoration(
+                      color: const Color(0xFFD32F2F),
+                      borderRadius: BorderRadius.circular(3))
+                  : null,
+              padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Text(
                 '$i',
                 style: TextStyle(
                   fontFamily: fontFamily,
                   fontSize: fontSize,
                   height: lineHeight,
-                  color: Colors.white.withAlpha(100),
+                  color: i == errorLine
+                      ? Colors.white
+                      : Colors.white.withAlpha(100),
+                  fontWeight: i == errorLine ? FontWeight.bold : null,
                 ),
               ),
             ),

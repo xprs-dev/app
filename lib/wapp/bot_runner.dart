@@ -259,6 +259,18 @@ class BotRunner {
   /// Lines a script logged, newest last, per bot (bounded).
   final Map<String, List<String>> _logs = {};
 
+  /// Instructions one call into a script may run (wasmtime fuel): about a
+  /// second on a Raspberry Pi. A loop that never ends is stopped with an
+  /// error the owner reads, instead of freezing the app for good.
+  static const fuelPerCall = 200000000;
+
+  /// When each bot's last errors came: three within a minute stop it.
+  final Map<String, List<DateTime>> _errorTimes = {};
+
+  /// Bots with a "usage" notice already scheduled (one per turn, however many
+  /// lines a call logged).
+  final Set<String> _noticeDue = {};
+
   /// Compile a source; replaced in tests.
   Future<CompileResult> Function(String source, ProfileStorage dir) compile =
       (source, dir) => WappCompilerService.instance.backend
@@ -451,17 +463,22 @@ class BotRunner {
       final engine = WappEngine(headless: true)
         ..setStorage(dir)
         ..setAppId('bots')
-        ..grantedPermissions = const {HalPermission.bots};
+        ..grantedPermissions = const {HalPermission.bots}
+        ..fuelPerCall = fuelPerCall;
       await engine.load(Uint8List.fromList(wasm));
       final r = _running[call] = _Running(call, engine, dir);
-      engine.onOutbox = () {
+      void drainSoon() {
         if (r.drainScheduled) return;
         r.drainScheduled = true;
         scheduleMicrotask(() {
           r.drainScheduled = false;
           _drain(r);
         });
-      };
+      }
+      engine.onOutbox = drainSoon;
+      // A line the script logs shows in its Output as it is written: the
+      // broker calls the module directly for a message, outside any tick.
+      engine.onLog = drainSoon;
       _timed(r, engine.init);
       final owners = XprsBots.instance.owners();
       engine.sendMessage(jsonEncode({
@@ -535,17 +552,67 @@ class BotRunner {
   void _fail(String call, String why) {
     final u = _use(call);
     u.errors++;
-    u.lastError = why.length > 300 ? why.substring(0, 300) : why;
+    final said = runtimeError(why);
+    u.lastError = said.length > 300 ? said.substring(0, 300) : said;
     _note(call, 'error: ${u.lastError}');
     LogService.instance.add('bot $call: ${u.lastError}');
+    // Three within a minute: it is stopped (switched off, so it stays off
+    // until its owner starts it again), not left failing on every message.
+    final now = DateTime.now();
+    final times = _errorTimes.putIfAbsent(call, () => [])
+      ..removeWhere((t) => now.difference(t).inSeconds >= 60)
+      ..add(now);
+    if (times.length >= 3 && _running.containsKey(call)) {
+      times.clear();
+      _note(call, 'stopped: 3 errors within a minute');
+      unawaited(XprsBots.instance.update(call, on: false));
+    }
+  }
+
+  /// A runtime error as its owner reads it: what went wrong and in which
+  /// function, from wasmtime's trap and backtrace ("Runtime error in
+  /// on_message: out of bounds memory access").
+  static String runtimeError(String raw) {
+    final text = raw.replaceAll('\r', '');
+    String what;
+    if (text.contains('fuel')) {
+      what = 'ran too long and was stopped (a loop that never ends?)';
+    } else {
+      final trap = RegExp(r'wasm trap:\s*([^\n]+)').firstMatch(text);
+      what = trap != null
+          ? trap.group(1)!.trim()
+          : text.split('\n').firstWhere((l) => l.trim().isNotEmpty,
+              orElse: () => text).trim();
+    }
+    // The first frame that is the script's own (bot.h's are bot__*, the
+    // host's entry points module_*).
+    String? where;
+    for (final m in RegExp(r'!([A-Za-z_][A-Za-z0-9_]*)').allMatches(text)) {
+      final f = m.group(1)!;
+      if (f.startsWith('bot__') || f.startsWith('module_') ||
+          f.startsWith('wapp_') || f.startsWith('__')) {
+        continue;
+      }
+      where = f;
+      break;
+    }
+    return where == null ? 'Runtime error: $what' : 'Runtime error in $where: $what';
   }
 
   void _note(String call, String line) {
     final l = _logs.putIfAbsent(call, () => []);
     final t = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
-    l.add('${two(t.hour)}:${two(t.minute)} $line');
+    l.add('${two(t.hour)}:${two(t.minute)}:${two(t.second)} $line');
     if (l.length > 50) l.removeAt(0);
+    // An open Script screen shows it at once (its Output), once per turn.
+    if (_noticeDue.add(call)) {
+      scheduleMicrotask(() {
+        _noticeDue.remove(call);
+        WappEventBroker.instance.publish(
+            'core', XprsBots.changedTopic, jsonEncode({'usage': call}));
+      });
+    }
   }
 
   void _drain(_Running r) {

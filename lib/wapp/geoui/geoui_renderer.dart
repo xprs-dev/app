@@ -1246,6 +1246,12 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
         final Map m => m.cast<String, dynamic>(),
         _ => null,
       },
+      // `<name>__error`: {line, text}, marked on the code (Turbo Pascal's
+      // red line); {} clears it.
+      error: switch (widget.bindings.getValue('${name}__error')) {
+        final Map m when m.isNotEmpty => m.cast<String, dynamic>(),
+        _ => null,
+      },
     );
   }
 
