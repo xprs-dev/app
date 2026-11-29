@@ -29,7 +29,7 @@ import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final template = File('../apps/bots/template.c');
+  final template = File('../apps/bots/t_hello.c');
   final ready =
       Platform.environment['WASM_RUN_DART_DYNAMIC_LIBRARY'] != null &&
           template.existsSync();
@@ -84,8 +84,17 @@ void main() {
     // Build the template, as the Script screen's hammer does.
     await runner.build(bot.callsign, template.readAsStringSync());
     await settle();
-    final use = runner.usageOf(bot.callsign);
+    var use = runner.usageOf(bot.callsign);
     expect(use['script'], isTrue, reason: '${use['lastBuild']} ${use['log']}');
+    expect(use['uses'], ['web', 'database'],
+        reason: 'read from the module: it fetches pages and keeps a database');
+    expect(use['approved'], isFalse);
+    expect(use['running'], isFalse, reason: 'nothing runs before its owner allows it');
+
+    await runner.approve(bot.callsign);
+    await settle();
+    use = runner.usageOf(bot.callsign);
+    expect(use['approved'], isTrue);
     expect(use['running'], isTrue);
     expect((use['log'] as List).join('\n'), contains('started'),
         reason: 'setup() ran and logged');
@@ -125,5 +134,24 @@ void main() {
     await settle();
     expect(runner.usageOf(bot.callsign)['lastBuild'], 'failed');
     expect(runner.usageOf(bot.callsign)['running'], isTrue);
+  }, skip: ready ? false : skip, timeout: const Timeout(Duration(minutes: 4)));
+
+  test('every template builds with the on-device compiler', () async {
+    final root = await Directory.systemTemp.createTemp('bot-templates-');
+    addTearDown(() => root.delete(recursive: true));
+    for (final t in ['hello', 'echo', 'watch', 'digest']) {
+      final src = File('../apps/bots/t_$t.c').readAsStringSync();
+      final dir = wappPackageStorage('${root.path}/$t');
+      final res = await const BundledCompilerBackend()
+          .compile(source: src, pkg: dir, workStorage: dir);
+      expect(res.ok, isTrue, reason: '$t: ${res.error}\n${res.stderr}');
+      final uses = botUses(res.wasmBytes!, src);
+      expect(uses, {
+        'hello': ['web', 'database'],
+        'echo': <String>[],
+        'watch': ['web'],
+        'digest': ['database'],
+      }[t], reason: t);
+    }
   }, skip: ready ? false : skip, timeout: const Timeout(Duration(minutes: 4)));
 }

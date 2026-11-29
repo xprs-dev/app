@@ -35,7 +35,9 @@ import '../services/event_bus.dart';
 import '../services/log_service.dart';
 import '../services/preferences_service.dart';
 import 'package:xprs_core/src/profile/profile_storage.dart';
+import 'android_foreground_service.dart';
 import 'functionality_broker.dart';
+import '../services/background_service.dart';
 import 'hal_permissions.dart';
 import 'wapp_engine.dart';
 import 'wapp_event_broker.dart';
@@ -44,6 +46,20 @@ import 'wapp_event_broker.dart';
 class BotUsage {
   int packetsIn = 0;
   int answersOut = 0;
+
+  /// Answers said today (UTC day), for the Usage screen's first cards.
+  int outToday = 0;
+  int day = 0;
+
+  void said() {
+    final d = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 86400000;
+    if (d != day) {
+      day = d;
+      outToday = 0;
+    }
+    answersOut++;
+    outToday++;
+  }
   int calls = 0;
   int totalMs = 0;
   int worstMs = 0;
@@ -56,6 +72,8 @@ class BotUsage {
   Map<String, dynamic> toJson() => {
         'in': packetsIn,
         'out': answersOut,
+        'outToday': outToday,
+        'day': day,
         'calls': calls,
         'ms': totalMs,
         'worstMs': worstMs,
@@ -69,6 +87,8 @@ class BotUsage {
   static BotUsage fromJson(Map<String, dynamic> j) => BotUsage()
     ..packetsIn = (j['in'] as num?)?.toInt() ?? 0
     ..answersOut = (j['out'] as num?)?.toInt() ?? 0
+    ..outToday = (j['outToday'] as num?)?.toInt() ?? 0
+    ..day = (j['day'] as num?)?.toInt() ?? 0
     ..calls = (j['calls'] as num?)?.toInt() ?? 0
     ..totalMs = (j['ms'] as num?)?.toInt() ?? 0
     ..worstMs = (j['worstMs'] as num?)?.toInt() ?? 0
@@ -77,6 +97,85 @@ class BotUsage {
     ..builds = (j['builds'] as num?)?.toInt() ?? 0
     ..lastError = (j['lastError'] ?? '').toString()
     ..lastBuild = (j['lastBuild'] ?? '').toString();
+}
+
+/// The `hal` functions a WASM module imports, read from its import section
+/// (no instantiation). Empty for anything that does not parse.
+Set<String> botHalImports(Uint8List b) {
+  final out = <String>{};
+  if (b.length < 8 || b[0] != 0 || b[1] != 0x61 || b[2] != 0x73 || b[3] != 0x6d) {
+    return out;
+  }
+  var i = 8;
+  int leb() {
+    var r = 0, shift = 0;
+    while (i < b.length) {
+      final x = b[i++];
+      r |= (x & 0x7f) << shift;
+      if (x & 0x80 == 0) break;
+      shift += 7;
+    }
+    return r;
+  }
+
+  String name() {
+    final n = leb();
+    final s = utf8.decode(b.sublist(i, i + n), allowMalformed: true);
+    i += n;
+    return s;
+  }
+
+  while (i < b.length) {
+    final id = b[i++];
+    final size = leb();
+    final end = i + size;
+    if (id != 2) {
+      i = end;
+      continue;
+    }
+    final count = leb();
+    for (var k = 0; k < count && i < end; k++) {
+      final mod = name();
+      final field = name();
+      final kind = b[i++];
+      if (kind == 0) {
+        leb();
+      } else if (kind == 1) {
+        i++;
+        final f = leb();
+        leb();
+        if (f & 1 == 1) leb();
+      } else if (kind == 2) {
+        final f = leb();
+        leb();
+        if (f & 1 == 1) leb();
+      } else if (kind == 3) {
+        i += 2;
+      }
+      if (mod == 'hal') out.add(field);
+    }
+    break;
+  }
+  return out;
+}
+
+/// What a script uses, in words a person approves: `web`, `database`,
+/// `ai` (asked through the broker, so read from the source).
+///
+/// bot.h itself refers to the web and database calls (its event loop
+/// finishes a fetch whether or not the script makes one), so the module's
+/// imports say only what is possible; what the script calls is read from
+/// its source, and the module must agree (a call it cannot make is not
+/// listed). A mention inside a comment only over-reports, never hides.
+List<String> botUses(Uint8List wasm, String source) {
+  final imp = botHalImports(wasm);
+  return [
+    if (source.contains('http_get(') && imp.contains('http_request2')) 'web',
+    if ((source.contains('db_exec(') || source.contains('db_query(')) &&
+        imp.contains('db_open'))
+      'database',
+    if (source.contains('ask_ai(')) 'ai',
+  ];
 }
 
 class _Running {
@@ -94,9 +193,12 @@ class BotRunner {
   final Map<String, _Running> _running = {};
   final Map<String, BotUsage> _usage = {};
   final Set<String> _scripted = {};
+  final Map<String, List<String>> _usesCache = {};
+  final Map<String, bool> _approvedCache = {};
   final Set<String> _starting = {};
   EventSubscription<WappEventBridgeEvent>? _sub;
-  Timer? _minute;
+  bool _holding = false;
+  _BotClock? _clock;
   bool _started = false;
 
   /// Lines a script logged, newest last, per bot (bounded).
@@ -122,7 +224,11 @@ class BotRunner {
     if (_started) return;
     _started = true;
     _sub = EventBus().on<WappEventBridgeEvent>(_onBridge);
-    _minute = Timer.periodic(const Duration(minutes: 1), (_) => _tickAll());
+    // The minute rides the BackgroundService heartbeat (performance.md 8.3),
+    // which the native service drives with the screen off; a bare Dart
+    // timer would be throttled away once the app is in the background.
+    _clock = _BotClock(this);
+    await _clock!.start();
     await sync();
   }
 
@@ -150,10 +256,16 @@ class BotRunner {
   /// The figures for [call], with whether it is running now.
   Map<String, dynamic> usageOf(String call) {
     final c = call.trim().toUpperCase();
+    final u = _use(c);
+    if (u.day != DateTime.now().toUtc().millisecondsSinceEpoch ~/ 86400000) {
+      u.outToday = 0;
+    }
     return {
       ..._use(c).toJson(),
       'running': _running.containsKey(c),
       'script': hasScript(c),
+      'uses': _usesCache[c] ?? const <String>[],
+      'approved': _approvedCache[c] ?? true,
       'log': List<String>.of(_logs[c] ?? const []),
     };
   }
@@ -161,7 +273,7 @@ class BotRunner {
   /// A running bot of ours said something (hal_bot_say).
   void noteSaid(String call) {
     final c = call.trim().toUpperCase();
-    if (_running.containsKey(c)) _use(c).answersOut++;
+    if (_running.containsKey(c)) _use(c).said();
   }
 
   /// Bring the engines in line with the bots: a running bot with a script
@@ -174,11 +286,15 @@ class BotRunner {
       if (dir == null) continue;
       final has = await dir.exists('script.wasm');
       if (has) {
+        _usesCache[b.callsign] = await _usesOf(dir);
+        _approvedCache[b.callsign] = await _approved(dir);
         _scripted.add(b.callsign);
       } else {
         _scripted.remove(b.callsign);
       }
-      if (b.on && has) want.add(b.callsign);
+      // A script runs only once its owner approved what it uses (the web,
+      // a database, the AI), as read from the module when it was built.
+      if (b.on && has && await _approved(dir)) want.add(b.callsign);
     }
     for (final c in _running.keys.toList()) {
       if (!want.contains(c)) await _stop(c);
@@ -186,6 +302,49 @@ class BotRunner {
     for (final c in want) {
       if (!_running.containsKey(c)) await _start(c);
     }
+    // While a bot runs, keep the app's process up (the foreground service
+    // on Android), so it answers with the app closed.
+    final hold = _running.isNotEmpty;
+    if (hold != _holding) {
+      _holding = hold;
+      try {
+        if (hold) {
+          await AndroidForegroundService.instance.hold('bots');
+        } else {
+          await AndroidForegroundService.instance.release('bots');
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<List<String>> _usesOf(ProfileStorage dir) async {
+    try {
+      final j = await dir.readJson('uses.json');
+      return [for (final u in (j?['uses'] as List? ?? const [])) '$u'];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<bool> _approved(ProfileStorage dir) async {
+    final uses = await _usesOf(dir);
+    if (uses.isEmpty) return true;
+    try {
+      final j = await dir.readJson('approved.json');
+      final ok = {for (final u in (j?['uses'] as List? ?? const [])) '$u'};
+      return uses.every(ok.contains);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The owner approved what [call]'s script uses: it may run.
+  Future<void> approve(String call) async {
+    final dir = _dirOf(call);
+    if (dir == null) return;
+    await dir.writeJson('approved.json', {'uses': await _usesOf(dir)});
+    _note(call.trim().toUpperCase(), 'approved: ${(await _usesOf(dir)).join(', ')}');
+    await sync();
   }
 
   Future<void> _start(String call) async {
@@ -211,7 +370,12 @@ class BotRunner {
         });
       };
       _timed(r, engine.init);
-      engine.sendMessage(jsonEncode({'type': 'bot.start', 'call': call}));
+      final owners = XprsBots.instance.owners();
+      engine.sendMessage(jsonEncode({
+        'type': 'bot.start',
+        'call': call,
+        'owner': owners.isEmpty ? '' : owners.first,
+      }));
       _timed(r, engine.handleEvent);
       _use(call).starts++;
       _note(call, 'started');
@@ -332,6 +496,7 @@ class BotRunner {
     u.lastBuild = ok ? 'built in ${sw.elapsedMilliseconds} ms' : 'failed';
     if (ok) {
       await dir.writeBytes('script.wasm', res.wasmBytes!);
+      await dir.writeJson('uses.json', {'uses': botUses(res.wasmBytes!, source)});
       _scripted.add(c);
       _note(c, 'built (${res.wasmBytes!.length} bytes)');
       if (_running.containsKey(c)) await _stop(c);
@@ -396,11 +561,27 @@ class BotRunner {
     }
     _sub?.cancel();
     _sub = null;
-    _minute?.cancel();
-    _minute = null;
+    await _clock?.stop();
+    _clock = null;
     _started = false;
     _usage.clear();
     _scripted.clear();
     _logs.clear();
   }
+}
+
+/// The runner's minute, on the shared background heartbeat.
+class _BotClock extends BackgroundService {
+  _BotClock(this.runner)
+      : super(
+          id: 'bots.clock',
+          name: 'Bots',
+          interval: const Duration(minutes: 1),
+          serviceName: 'bots',
+          description: 'every_minute of the scripted bots',
+        );
+  final BotRunner runner;
+
+  @override
+  Future<void> onTick() async => runner._tickAll();
 }

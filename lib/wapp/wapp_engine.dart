@@ -4021,6 +4021,10 @@ class WappEngine {
           if (bytes.length > outCap) return -bytes.length;
           return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
         }
+        if (op == 'approve') {
+          unawaited(BotRunner.instance.approve(call));
+          return 0;
+        }
         if (op == 'unscript') {
           unawaited(BotRunner.instance.dropScript(call));
           return 0;
