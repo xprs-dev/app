@@ -1,0 +1,5 @@
+Bots can run a script of their own, built on the phone: four templates, Test, and Describe it to the AI; a script runs only after you allow what it uses.
+People: the supposed location opens already marked; drag to draw it.
+The web page needs no internet: the map libraries come from the station and the base map shows at once. Boards show a Stations view.
+A person icon before your own callsign.
+Fixed: writing to a bot on the same phone could freeze the app.
