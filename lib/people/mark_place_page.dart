@@ -1,7 +1,12 @@
-// Mark where somebody probably is: the app's map (SlippyMap) with its
-// coverage circle. Long-press puts the circle there, a drag inside moves it,
-// a drag on its edge resizes it; Save hands the circle back.
+// Mark where somebody probably is: the app's map (SlippyMap) in its drawing
+// mode. The page opens already marked at the likeliest place (the place
+// marked before, the last position they sent, or where this phone is), so
+// often there is nothing to do but look and go back. One finger draws a new
+// circle, moves this one or resizes it by its edge; a tap moves it there; two
+// fingers (or the wheel, or a right-button drag) move the map. Every change is
+// kept: going back hands the circle to the person page, with no Save.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../services/i18n/core_i18n.dart';
@@ -17,6 +22,8 @@ class MarkPlacePage extends StatefulWidget {
     this.place,
     this.heardLat,
     this.heardLon,
+    this.locate,
+    this.tileUrl = kDefaultTileUrl,
   });
 
   final String title;
@@ -24,11 +31,21 @@ class MarkPlacePage extends StatefulWidget {
   /// The place already marked, if any.
   final PersonPlace? place;
 
-  /// Where they last said they were, shown as a pin and used to start from
-  /// when nothing is marked yet.
+  /// Where they last said they were: a pin, and the start when nothing is
+  /// marked yet.
   final double? heardLat, heardLon;
 
-  /// Opens the map; the marked place, or null when the person backed out.
+  /// Where this device is, for the start and the locate button. Tests pass
+  /// their own; null uses [LocationService.quickPosition].
+  final Future<({double lat, double lon})?> Function()? locate;
+
+  /// The tiles (tests draw none).
+  final String tileUrl;
+
+  /// The radius a circle gets when it is placed rather than drawn.
+  static const double defaultRadiusKm = 2;
+
+  /// Opens the map; the marked place, or null when nothing was marked.
   static Future<PersonPlace?> open(BuildContext context,
       {required String title,
       PersonPlace? place,
@@ -50,137 +67,168 @@ class MarkPlacePage extends StatefulWidget {
 
 class _MarkPlacePageState extends State<MarkPlacePage> {
   double? _lat, _lon;
-  double _radiusKm = 2;
-  double? _viewLat, _viewLon;
+  double _radiusKm = MarkPlacePage.defaultRadiusKm;
+
+  /// Where the map looks. It starts on the world only when there is nothing
+  /// better, and moves (without being rebuilt) when this device's position
+  /// arrives.
+  double _viewLat = 20, _viewLon = 0;
   int _zoom = 2;
 
-  /// The middle of the map as it is now, for "Mark here": the map moves the
-  /// circle on a long-press only once there is one.
-  double? _midLat, _midLon;
+  Future<({double lat, double lon})?> _whereAmI() =>
+      (widget.locate ?? LocationService.instance.quickPosition)();
 
   @override
   void initState() {
     super.initState();
     final p = widget.place;
     if (p != null) {
-      _lat = p.lat;
-      _lon = p.lon;
-      _radiusKm = p.radiusKm;
-      _viewLat = p.lat;
-      _viewLon = p.lon;
-      _zoom = 12;
+      _put(p.lat, p.lon, p.radiusKm);
     } else if (widget.heardLat != null && widget.heardLon != null) {
-      _viewLat = widget.heardLat;
-      _viewLon = widget.heardLon;
-      _zoom = 12;
+      _put(widget.heardLat!, widget.heardLon!, MarkPlacePage.defaultRadiusKm);
     } else {
-      _startNearMe();
+      _startHere();
     }
   }
 
-  Future<void> _startNearMe() async {
-    ({double lat, double lon})? me;
-    try {
-      me = await LocationService.instance.currentPosition();
-    } catch (_) {}
-    if (!mounted || me == null || _viewLat != null) return;
-    setState(() {
-      _viewLat = me!.lat;
-      _viewLon = me.lon;
-      _zoom = 12;
-    });
+  /// Mark [lat]/[lon] and look at it, at a zoom that shows the circle whole.
+  void _put(double lat, double lon, double km) {
+    _lat = lat;
+    _lon = lon;
+    _radiusKm = km;
+    _viewLat = lat;
+    _viewLon = lon;
+    _zoom = _zoomFor(km);
   }
 
-  void _place(double lat, double lon) => setState(() {
-        _lat = lat;
-        _lon = lon;
-      });
+  /// About 13 for 2 km: one level out for each doubling of the radius.
+  static int _zoomFor(double km) {
+    var z = 13, r = 2.0;
+    while (km > r * 1.5 && z > 3) {
+      r *= 2;
+      z--;
+    }
+    while (km < r / 1.5 && z < 17) {
+      r /= 2;
+      z++;
+    }
+    return z;
+  }
+
+  Future<void> _startHere() async {
+    final me = await _whereAmI();
+    if (!mounted || me == null || _lat != null) return;
+    setState(() => _put(me.lat, me.lon, MarkPlacePage.defaultRadiusKm));
+  }
+
+  Future<bool> _locateButton() async {
+    final me = await _whereAmI();
+    if (!mounted || me == null) return false;
+    setState(() => _put(me.lat, me.lon, _radiusKm));
+    return true;
+  }
+
+  PersonPlace? get _current =>
+      _lat == null || _lon == null ? null : PersonPlace(_lat!, _lon!, _radiusKm);
+
+  bool get _mouse {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.linux:
+      case TargetPlatform.windows:
+      case TargetPlatform.macOS:
+        return true;
+      default:
+        return false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final marked = _lat != null && _lon != null;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title),
-        actions: [
-          TextButton(
-            onPressed: marked
-                ? () => Navigator.of(context)
-                    .pop(PersonPlace(_lat!, _lon!, _radiusKm))
-                : null,
-            child: Text(tr('common.save')),
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          SlippyMap(
-            // A new key when the start point arrives, so the map opens there.
-            key: ValueKey('$_viewLat,$_viewLon'),
-            lat: _viewLat ?? 20,
-            lon: _viewLon ?? 0,
-            zoom: _zoom,
-            minZoom: 2,
-            maxZoom: 18,
-            tileUrl: kDefaultTileUrl,
-            tileStyle: 'dark',
-            showSearch: false,
-            embedChat: false,
-            onViewportChanged: (lat, lon, _) {
-              _midLat = lat;
-              _midLon = lon;
-            },
-            markers: [
-              if (widget.heardLat != null && widget.heardLon != null)
-                {
-                  'id': 'heard',
-                  'lat': widget.heardLat,
-                  'lon': widget.heardLon,
-                  'label': tr('people.place.heard_here'),
-                  'color': '#42A5F5',
-                },
-            ],
-            radiusKm: marked ? _radiusKm : null,
-            centerLat: _lat,
-            centerLon: _lon,
-            onCenterChanged: _place,
-            onRadiusChanged: (km) => setState(() => _radiusKm = km < 1 ? 1 : km),
-          ),
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: 16,
-            child: Material(
-              color: cs.surfaceContainerHigh.withAlpha(235),
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        marked
-                            ? tr('people.place.hint_marked',
-                                {'km': _radiusKm.toStringAsFixed(0)})
-                            : tr('people.place.hint_empty'),
-                        style: TextStyle(color: cs.onSurface),
+    final marked = _current != null;
+    return PopScope<PersonPlace>(
+      // Going back is how the place is kept: hand it over on the way out.
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_current);
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(widget.title)),
+        body: Stack(
+          children: [
+            SlippyMap(
+              lat: _viewLat,
+              lon: _viewLon,
+              zoom: _zoom,
+              minZoom: 2,
+              maxZoom: 18,
+              tileUrl: widget.tileUrl,
+              tileStyle: 'dark',
+              showSearch: false,
+              embedChat: false,
+              drawCircle: true,
+              controlsTop: true,
+              showCoords: false,
+              minRadiusKm: 0.1,
+              onViewportChanged: (_, _, _) {},
+              onUseMyLocation: _locateButton,
+              markers: [
+                if (widget.heardLat != null && widget.heardLon != null)
+                  {
+                    'id': 'heard',
+                    'lat': widget.heardLat,
+                    'lon': widget.heardLon,
+                    'label': tr('people.place.heard_here'),
+                    'color': '#42A5F5',
+                  },
+              ],
+              radiusKm: marked ? _radiusKm : null,
+              centerLat: _lat,
+              centerLon: _lon,
+              onCenterChanged: (lat, lon) => setState(() {
+                _lat = lat;
+                _lon = lon;
+              }),
+              onRadiusChanged: (km) => setState(() => _radiusKm = km),
+            ),
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 16,
+              child: IgnorePointer(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHigh.withAlpha(230),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (marked)
+                        Text(
+                          tr('people.place.around',
+                              {'km': formatRadiusKm(_radiusKm)}),
+                          style: TextStyle(
+                              color: cs.onSurface,
+                              fontWeight: FontWeight.w600),
+                        ),
+                      Text(
+                        tr(_mouse
+                            ? 'people.place.hint_mouse'
+                            : 'people.place.hint_touch'),
+                        style: TextStyle(
+                            color: cs.onSurfaceVariant, fontSize: 12.5),
                       ),
-                    ),
-                    if (!marked)
-                      TextButton(
-                        onPressed: () {
-                          final la = _midLat ?? _viewLat, lo = _midLon ?? _viewLon;
-                          if (la != null && lo != null) _place(la, lo);
-                        },
-                        child: Text(tr('people.place.here')),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

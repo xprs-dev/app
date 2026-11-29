@@ -212,7 +212,10 @@ extension _WappMaps on _WappPageState {
       // pans the map there, and re-filters (set_radius).
       onUseMyLocation: _gpsCenterAvailable
           ? () async {
-              final pos = await LocationService.instance.currentPosition();
+              // A fix held or taken within 10 s: the button never spins on
+              // a GPS that cannot see the sky.
+              final pos = await LocationService.instance
+                  .quickPosition(maxAge: const Duration(minutes: 2));
               if (pos == null) return false;
               if (!showRadius) {
                 // A map of places has no coverage area to move: go there.

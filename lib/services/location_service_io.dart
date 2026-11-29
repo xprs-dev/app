@@ -19,6 +19,7 @@ class LocationService {
   static final LocationService instance = LocationService._();
 
   double? _lat;
+  DateTime? _at; // when the fix in _lat/_lon was taken
   double? _lon;
   bool _started = false;
 
@@ -127,6 +128,49 @@ class LocationService {
     }
   }
 
+  /// A position for a screen to start from, quickly: the fix this app already
+  /// holds, else one the OS holds younger than [maxAge], else a fresh one
+  /// given [timeLimit]. It MAY prompt for permission, so call it only for a
+  /// screen the user just opened or a button they just tapped. Null when
+  /// there is no location here (desktop), it is off or refused, or nothing
+  /// came in time; the screen then starts without it.
+  Future<({double lat, double lon})?> quickPosition({
+    Duration maxAge = const Duration(minutes: 30),
+    Duration timeLimit = const Duration(seconds: 10),
+  }) async {
+    final at = _at;
+    if (_lat != null &&
+        _lon != null &&
+        at != null &&
+        DateTime.now().difference(at) <= maxAge) {
+      return (lat: _lat!, lon: _lon!);
+    }
+    if (_noGps) return null;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        return null;
+      }
+      Position? p = await Geolocator.getLastKnownPosition();
+      if (p == null || DateTime.now().difference(p.timestamp) > maxAge) {
+        p = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.medium,
+          timeLimit: timeLimit,
+        );
+      }
+      _set(p);
+      return (lat: p.latitude, lon: p.longitude);
+    } catch (e) {
+      debugPrint('LocationService.quickPosition: $e');
+      return null;
+    }
+  }
+
   /// One fix for somebody else's question, typically a station of ours asking
   /// where we both are (XPRS.md 8, `q:pos`). NEVER prompts: it runs headless,
   /// in a pocket, and a permission dialog nobody is looking at is a dialog
@@ -180,6 +224,7 @@ class LocationService {
   void _set(Position p) {
     _lat = p.latitude;
     _lon = p.longitude;
+    _at = p.timestamp;
   }
 
   void dispose() {

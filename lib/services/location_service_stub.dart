@@ -13,6 +13,13 @@ class LocationService {
   /// No device GPS on web — always null.
   Future<({double lat, double lon})?> currentPosition() async => null;
 
+  /// No device GPS on web: a screen starts without a position.
+  Future<({double lat, double lon})?> quickPosition({
+    Duration maxAge = const Duration(minutes: 30),
+    Duration timeLimit = const Duration(seconds: 10),
+  }) async =>
+      null;
+
   /// No device GPS on web: never a fix for a peer.
   Future<({double lat, double lon, double acc})?> fixForPeer({
     Duration maxAge = const Duration(minutes: 5),
