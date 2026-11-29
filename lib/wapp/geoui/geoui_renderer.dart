@@ -1597,6 +1597,11 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     final maxLen = field.getNumber('max')?.toInt();
     // Optional copy-to-clipboard affordance (handy for read-only ids/links).
     final canCopy = field.getBool('copy') ?? false;
+    // `"submit": "<command>"`: a line written to be sent (a test message, a
+    // query). Enter or the send icon fires the command with the value; the
+    // wapp clears the field when it has taken it.
+    final submit = field.getString('submit');
+    final sends = submit != null && submit.isNotEmpty && !multiline;
     final val = widget.bindings.getValue(name)?.toString() ?? '';
     return TextField(
       decoration: InputDecoration(
@@ -1606,7 +1611,13 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
         hintText: hint,
         alignLabelWithHint: multiline,
         filled: true,
-        suffixIcon: canCopy
+        suffixIcon: sends
+            ? IconButton(
+                icon: const Icon(Icons.send),
+                tooltip: hint,
+                onPressed: () => widget.onAction?.call(submit),
+              )
+            : canCopy
             ? IconButton(
                 icon: const Icon(Icons.copy, size: 18),
                 tooltip: tr('common.copy'),
@@ -1631,7 +1642,11 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
           ? const TextStyle(fontFamily: 'monospace', fontSize: 13)
           : null,
       controller: _controllerFor(name, val),
-      onSubmitted: (_) => _applyNow(name),
+      textInputAction: sends ? TextInputAction.send : null,
+      onSubmitted: (_) {
+        _applyNow(name);
+        if (sends) widget.onAction?.call(submit);
+      },
       onChanged: (v) {
         widget.bindings.setValue(name, v);
         // `"apply": "<command>"` — the same contract as a bool's: the value
