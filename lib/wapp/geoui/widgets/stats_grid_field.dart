@@ -15,6 +15,7 @@ import '../geoui_renderer.dart' show geoUiResolveIcon;
 ///
 /// Fed by `ui.stats.set {field, tiles:[...]}`; each tile:
 ///   {id, label, value, unit?, hint?, spark?: [numbers], progress?: 0..1,
+///    wide?: bool (the whole row, as a tile with a spark gets),
 ///    alert?: bool, tap?: bool, icon?: name, color?: "#RRGGBB"}
 ///
 /// With `icon` and `color` a tile is a score card: the glyph in a tinted
@@ -44,19 +45,19 @@ class StatsGridField extends StatelessWidget {
       // must not leave its neighbour looking short.
       final rows = <Widget>[];
       var pending = <Map<String, dynamic>>[];
+      // A row the tiles do not fill (the last, or one cut short by a wide
+      // tile) is shared by the tiles it has: four cards on a five-column
+      // window left a hole where the fifth would be.
       void flush() {
         if (pending.isEmpty) return;
+        final n = pending.length;
         rows.add(IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < cols; i++) ...[
+              for (var i = 0; i < n; i++) ...[
                 if (i > 0) SizedBox(width: gap),
-                Expanded(
-                  child: i < pending.length
-                      ? _StatTile(tile: pending[i], onTap: onTap)
-                      : const SizedBox.shrink(),
-                ),
+                Expanded(child: _StatTile(tile: pending[i], onTap: onTap)),
               ],
             ],
           ),
@@ -65,7 +66,10 @@ class StatsGridField extends StatelessWidget {
       }
 
       for (final t in tiles) {
-        final wide = t['spark'] is List && (t['spark'] as List).isNotEmpty;
+        // `wide: true` asks for the row too: a card that says what something
+        // is doing, in words, is not one figure of a pair.
+        final wide = t['wide'] == true ||
+            (t['spark'] is List && (t['spark'] as List).isNotEmpty);
         if (wide) {
           flush();
           rows.add(_StatTile(tile: t, onTap: onTap));

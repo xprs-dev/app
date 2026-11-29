@@ -251,64 +251,107 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
     );
   }
 
+  /// The width of one character of the editor's font, measured: a guess
+  /// (0.62 of the size) was short for some monospace fonts, and the last
+  /// characters of the longest line wrapped.
+  double _charWidth() {
+    final tp = TextPainter(
+      text: const TextSpan(
+        text: '0000000000',
+        style: TextStyle(
+            fontFamily: _fontFamily, fontSize: _fontSize, height: _lineHeight),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final w = tp.width / 10;
+    tp.dispose();
+    return w;
+  }
+
   Widget _cappedBox(ColorScheme cs, BoxDecoration decoration) {
-    return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 240, maxHeight: 520),
-      decoration: decoration,
-      child: Scrollbar(
-        child: SingleChildScrollView(
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _LineNumberGutter(
-                  lineCount: _lineCount,
-                  fontSize: _fontSize,
-                  lineHeight: _lineHeight,
-                  fontFamily: _fontFamily,
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 10,
+    // Code does not wrap here either (as in fill mode): the gutter numbers
+    // lines of text, so a wrapped line pushed every number after it out of
+    // step with its line, and a continuation row had no number at all. The
+    // text scrolls sideways instead, the gutter stays put, and the text is
+    // kept at its normal size so both keep the same row height.
+    return LayoutBuilder(builder: (context, box) {
+      final charW = _charWidth();
+      final gutterW = '$_lineCount'.length * charW + 17; // padding, border
+      // A margin over the measured width: the highlighter's spans and the
+      // caret take a little more than plain text, and a wrap is what this
+      // is here to prevent; extra room only scrolls.
+      final textW = _longestLine * charW * 1.15 + 40;
+      final room = (box.maxWidth.isFinite ? box.maxWidth : 600.0) - gutterW - 2;
+      final width = textW > room ? textW : room;
+      return Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 240, maxHeight: 520),
+        decoration: decoration,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.0,
+          child: Scrollbar(
+            child: SingleChildScrollView(
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _LineNumberGutter(
+                      lineCount: _lineCount,
+                      fontSize: _fontSize,
+                      lineHeight: _lineHeight,
+                      fontFamily: _fontFamily,
                     ),
-                    child: TextField(
-                      controller: _controller,
-                      maxLines: null,
-                      minLines: 10,
-                      readOnly: widget.readOnly,
-                      enableInteractiveSelection: true,
-                      keyboardType: TextInputType.multiline,
-                      textAlignVertical: TextAlignVertical.top,
-                      cursorColor: Colors.white,
-                      style: TextStyle(
-                        fontFamily: _fontFamily,
-                        fontSize: _fontSize,
-                        height: _lineHeight,
-                        color: widget.readOnly ? Colors.white54 : Colors.white,
-                      ),
-                      decoration: const InputDecoration(
-                        border: InputBorder.none,
-                        isDense: true,
-                        isCollapsed: true,
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: width,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 10,
+                            ),
+                            child: TextField(
+                              controller: _controller,
+                              maxLines: null,
+                              minLines: 10,
+                              readOnly: widget.readOnly,
+                              enableInteractiveSelection: true,
+                              keyboardType: TextInputType.multiline,
+                              textAlignVertical: TextAlignVertical.top,
+                              cursorColor: Colors.white,
+                              style: TextStyle(
+                                fontFamily: _fontFamily,
+                                fontSize: _fontSize,
+                                height: _lineHeight,
+                                color: widget.readOnly
+                                    ? Colors.white54
+                                    : Colors.white,
+                              ),
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                isDense: true,
+                                isCollapsed: true,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
 
 /// Left-hand gutter with 1-indexed line numbers. Uses the same font
-/// metrics as the editor so rows line up. Soft-wrapped lines in the
-/// editor will visually drift — acceptable for small wapp sources.
+/// metrics as the editor so rows line up; the editor does not wrap, so
+/// every row is one line and has its number.
 class _LineNumberGutter extends StatelessWidget {
   final int lineCount;
   final double fontSize;

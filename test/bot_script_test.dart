@@ -91,22 +91,31 @@ void main() {
     expect(use['approved'], isFalse);
     expect(use['running'], isFalse, reason: 'nothing runs before its owner allows it');
 
-    await runner.approve(bot.callsign);
+    XprsPacket from(String wire) => xprsSign(XprsPacket.parse(wire)!, myKey);
+    final ts = xprsNowTs();
+
+    // Written to while it waits: held, not lost, and answered once it runs.
+    bots.offer(from('t:message f:X1OWNR d:${bot.callsign} ts:$ts m:early'),
+        bearer: 'lan');
     await settle();
+    expect(aired.where((p) => p.type == 'message'), isEmpty);
+
+    await runner.approve(bot.callsign);
+    await settle(30);
+    final early = aired.lastWhere((p) => p.type == 'message');
+    expect(early['m'], 'hello world, nice to meet you',
+        reason: 'the message that came before it ran is answered when it runs');
     use = runner.usageOf(bot.callsign);
     expect(use['approved'], isTrue);
     expect(use['running'], isTrue);
     expect((use['log'] as List).join('\n'), contains('started'),
         reason: 'setup() ran and logged');
 
-    XprsPacket from(String wire) => xprsSign(XprsPacket.parse(wire)!, myKey);
-    final ts = xprsNowTs();
-
     bots.offer(from('t:message f:X1OWNR d:${bot.callsign} ts:$ts m:hello'),
         bearer: 'lan');
     await settle();
     final first = aired.lastWhere((p) => p.type == 'message');
-    expect(first['m'], 'hello world, nice to meet you');
+    expect(first['m'], 'hello world, you again');
     expect(first['f'], bot.callsign);
 
     bots.offer(from('t:message f:X1OWNR d:${bot.callsign} ts:$ts m:again'),
@@ -125,8 +134,15 @@ void main() {
     expect(res['m'], 'hello world');
 
     final after = runner.usageOf(bot.callsign);
-    expect(after['in'], 3);
-    expect(after['out'], 3);
+    expect(after['in'], 4);
+    expect(after['out'], 4);
+    // Counted by the runner as they arrive, whether the Bots wapp is open
+    // or not: today, who wrote, and the last ones (a command as /word).
+    expect(after['inToday'], 4);
+    expect(after['peopleToday'], ['X1OWNR']);
+    final recent = (after['recent'] as List).cast<Map>();
+    expect(recent.map((r) => r['text']), ['/hello', 'again', 'hello', 'early']);
+    expect(recent.first['from'], 'X1OWNR');
     expect(after['errors'], 0);
 
     // A script that does not build says why, and the bot keeps its old one.

@@ -2037,3 +2037,18 @@ screen on the world map. `fixForPeer` is the headless one (never prompts).
   `"appbar": true` in the title bar, honouring `__hidden`.
 - `StatsGridField` tiles take `icon` and `color`: use them for any figure
   that should read as a score card.
+
+## Screens: plain and columns groups, wide tiles (2026-11-29)
+
+- A group with `"style": "plain"` (`GeoUiRenderer._renderGroup`): a heading
+  and its fields, no card. Use it for any settings screen; hide fields with
+  `__hidden` and an enum's `apply`.
+- A group with `"style": "columns"`: side by side from 900 px, stacked on a
+  phone. An editor beside what it is tried with (Bots' Script screen).
+- Stats tiles: `wide: true` takes the row; a short last row is shared by its
+  tiles, so no window size leaves a hole.
+- `CodeEditorField` (capped box) does not wrap: one row per line, every row
+  numbered; `test/code_editor_field_test.dart` guards it.
+- `BotRunner._ownTurn()`: before driving a WASM engine from code a host call
+  can reach, wait for a turn of your own.
+

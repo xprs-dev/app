@@ -42,21 +42,59 @@ import 'hal_permissions.dart';
 import 'wapp_engine.dart';
 import 'wapp_event_broker.dart';
 
-/// What one bot has cost, counted by the runner.
+/// What one bot heard, said and cost, counted by the runner: it sees every
+/// packet for a scripted bot whether the Bots wapp is open or not, and a
+/// script cannot alter it.
 class BotUsage {
   int packetsIn = 0;
   int answersOut = 0;
 
-  /// Answers said today (UTC day), for the Usage screen's first cards.
+  /// Today (UTC day): packets in, answers out, who wrote.
+  int inToday = 0;
   int outToday = 0;
+  List<String> peopleToday = [];
   int day = 0;
 
-  void said() {
+  /// Packets in on each of the seven days before today, oldest first.
+  List<int> week = List<int>.filled(7, 0);
+
+  /// Everybody who ever wrote (callsigns), for "all time".
+  Set<String> people = {};
+
+  /// The last messages, newest first: {ts (epoch s), from, text}.
+  List<Map<String, dynamic>> recent = [];
+  static const recentMax = 30;
+
+  /// A new UTC day moves today's count into the week.
+  void _roll() {
     final d = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 86400000;
-    if (d != day) {
-      day = d;
-      outToday = 0;
+    if (d == day) return;
+    final gap = day == 0 ? 7 : d - day;
+    for (var i = 0; i < gap && i < 7; i++) {
+      week = [...week.skip(1), i == 0 ? inToday : 0];
     }
+    day = d;
+    inToday = 0;
+    outToday = 0;
+    peopleToday = [];
+  }
+
+  void heard(String from, String text) {
+    _roll();
+    packetsIn++;
+    inToday++;
+    if (from.isNotEmpty && !peopleToday.contains(from)) peopleToday.add(from);
+    if (from.isNotEmpty && people.length < 5000) people.add(from);
+    recent.insert(0, {
+      'ts': DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
+      'from': from,
+      'text': text.length > 140 ? '${text.substring(0, 140)}...' : text,
+    });
+    if (recent.length > recentMax) recent.removeLast();
+  }
+
+  void said() {
+    _roll();
     answersOut++;
     outToday++;
   }
@@ -72,7 +110,12 @@ class BotUsage {
   Map<String, dynamic> toJson() => {
         'in': packetsIn,
         'out': answersOut,
+        'inToday': inToday,
         'outToday': outToday,
+        'peopleToday': peopleToday,
+        'people': people.toList(),
+        'week': week,
+        'recent': recent,
         'day': day,
         'calls': calls,
         'ms': totalMs,
@@ -87,7 +130,19 @@ class BotUsage {
   static BotUsage fromJson(Map<String, dynamic> j) => BotUsage()
     ..packetsIn = (j['in'] as num?)?.toInt() ?? 0
     ..answersOut = (j['out'] as num?)?.toInt() ?? 0
+    ..inToday = (j['inToday'] as num?)?.toInt() ?? 0
     ..outToday = (j['outToday'] as num?)?.toInt() ?? 0
+    ..peopleToday = [for (final c in (j['peopleToday'] as List? ?? const [])) '$c']
+    ..people = {for (final c in (j['people'] as List? ?? const [])) '$c'}
+    ..week = [
+      for (final n in ((j['week'] as List?) ?? const []).take(7))
+        (n as num?)?.toInt() ?? 0,
+      for (var i = ((j['week'] as List?) ?? const []).length; i < 7; i++) 0,
+    ]
+    ..recent = [
+      for (final r in (j['recent'] as List? ?? const []))
+        if (r is Map) r.map((k, v) => MapEntry('$k', v)),
+    ]
     ..day = (j['day'] as num?)?.toInt() ?? 0
     ..calls = (j['calls'] as num?)?.toInt() ?? 0
     ..totalMs = (j['ms'] as num?)?.toInt() ?? 0
@@ -234,12 +289,35 @@ class BotRunner {
 
   void _onBridge(WappEventBridgeEvent e) {
     if (e.topic == XprsBots.changedTopic) {
+      // Our own "usage" notices change no bot: no sync for each packet.
+      if (e.data.startsWith('{"usage"')) return;
       unawaited(sync());
     } else if (e.topic == XprsBots.topic) {
       try {
         final row = jsonDecode(e.data) as Map<String, dynamic>;
         final call = (row['bot'] ?? '').toString();
-        if (_running.containsKey(call)) _use(call).packetsIn++;
+        if (_scripted.contains(call)) {
+          final type = (row['type'] ?? '').toString();
+          var text = (row['text'] ?? '').toString();
+          if (type == 'command') {
+            text = '/${_fieldOf(row, 'cmd')}';
+          } else if (text.isEmpty) {
+            text = '(sealed)';
+          }
+          _use(call).heard((row['from'] ?? '').toString(), text);
+          unawaited(_saveUsage(call));
+          // Told after counting, so an open page draws the new figures.
+          WappEventBroker.instance.publish(
+              'core', XprsBots.changedTopic, jsonEncode({'usage': call}));
+        }
+        if (!_running.containsKey(call) && _scripted.contains(call)) {
+          // Its script is not running yet (being built, started, or waiting
+          // for its owner's yes): the packet is held and handed over when it
+          // runs, instead of being lost to an engine that did not exist.
+          final held = _early.putIfAbsent(call, () => <String>[]);
+          if (held.length >= _earlyMax) held.removeAt(0);
+          held.add(e.data);
+        }
       } catch (_) {}
     } else if (e.topic == 'system.error') {
       for (final r in _running.values) {
@@ -250,16 +328,26 @@ class BotRunner {
 
   BotUsage _use(String call) => _usage.putIfAbsent(call, () => BotUsage());
 
+  /// A packet field from a row's "fields" ([[key, value], ...]).
+  static String _fieldOf(Map<String, dynamic> row, String key) {
+    for (final f in (row['fields'] as List? ?? const [])) {
+      if (f is List && f.length > 1 && f[0] == key) return '${f[1]}';
+    }
+    return '';
+  }
+
+  /// Packets for a scripted bot whose engine was not running yet, oldest
+  /// first, handed over once it runs (`bot.packet`, sdk/bot.h).
+  final Map<String, List<String>> _early = {};
+  static const _earlyMax = 16;
+
   /// Whether [call] has a built script (it is run here, not by the wapp).
   bool hasScript(String call) => _scripted.contains(call.trim().toUpperCase());
 
   /// The figures for [call], with whether it is running now.
   Map<String, dynamic> usageOf(String call) {
     final c = call.trim().toUpperCase();
-    final u = _use(c);
-    if (u.day != DateTime.now().toUtc().millisecondsSinceEpoch ~/ 86400000) {
-      u.outToday = 0;
-    }
+    _use(c)._roll();
     return {
       ..._use(c).toJson(),
       'running': _running.containsKey(c),
@@ -286,6 +374,7 @@ class BotRunner {
       if (dir == null) continue;
       final has = await dir.exists('script.wasm');
       if (has) {
+        await _loadUsage(b.callsign, dir);
         _usesCache[b.callsign] = await _usesOf(dir);
         _approvedCache[b.callsign] = await _approved(dir);
         _scripted.add(b.callsign);
@@ -351,6 +440,7 @@ class BotRunner {
   }
 
   Future<void> _start(String call) async {
+    await _ownTurn();
     if (!_starting.add(call)) return;
     try {
       final dir = _dirOf(call);
@@ -380,6 +470,10 @@ class BotRunner {
         'owner': owners.isEmpty ? '' : owners.first,
       }));
       _timed(r, engine.handleEvent);
+      for (final row in _early.remove(call) ?? const <String>[]) {
+        engine.sendMessage(jsonEncode({'type': 'bot.packet', 'row': row}));
+        _timed(r, engine.handleEvent);
+      }
       _use(call).starts++;
       _note(call, 'started');
       unawaited(_saveUsage(call));
@@ -391,7 +485,15 @@ class BotRunner {
     }
   }
 
+  /// A fresh turn of the event loop. A bot's engine is started, called and
+  /// stopped only from one: these are reached from wapps' host calls
+  /// (hal_bots unscript, remove, approve), and running one engine's module
+  /// inside another engine's call blocks the app's main thread for good
+  /// (seen on the desktop: choosing a mode on the Bots wapp's Edit screen).
+  static Future<void> _ownTurn() => Future<void>(() {});
+
   Future<void> _stop(String call) async {
+    await _ownTurn();
     final r = _running.remove(call);
     if (r == null) return;
     try {
@@ -535,6 +637,7 @@ class BotRunner {
       await dir.delete('script.wasm');
     }
     _scripted.remove(c);
+    _early.remove(c);
     _note(c, 'script removed');
     WappEventBroker.instance
         .publish('core', XprsBots.changedTopic, jsonEncode({'script': c}));

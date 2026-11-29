@@ -1318,6 +1318,19 @@ on the device by the bundled compiler. By §3:
 - **Approved before it runs.** What a script uses (web, database, AI) is
   read from its source and checked against its module's imports when it is
   built; Start asks the owner, and the runner starts nothing unapproved.
-- **Counted where the script cannot change it.** Packets in, answers out,
-  time per run, errors, starts and builds are the runner's (`usage.json`);
-  the wapp counts messages, people and words, which it sees too.
+- **Counted where the script cannot change it, and where it is always
+  seen.** Messages (today and the week), the people who wrote, the last
+  thirty messages, answers, time per run, errors, starts and builds are the
+  runner's (`usage.json`): it sees every packet for a scripted bot whether
+  the Bots wapp is open or not. It says `{"usage": call}` on `core.bots`
+  after counting, and the wapp draws; the wapp counts nothing itself.
+- **A bot is its script.** No command words, fixed replies or AI answering
+  beside it: a bot without a built script answers nobody.
+- **An engine is started and stopped in a turn of its own** (`_ownTurn`).
+  Its callers include wapps' host calls (`hal_bots` unscript, remove), and
+  running one engine's module inside another's call blocks the main thread
+  for good, as the core's person-to-bot hand-over did (`Timer.run` there).
+- **Nothing written to a starting script is lost.** A packet for a scripted
+  bot whose engine is not running yet (being built, started, or waiting for
+  its owner's yes) is held, sixteen at most, and handed over as `bot.packet`
+  (sdk/bot.h) once it runs.

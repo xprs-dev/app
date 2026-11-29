@@ -271,6 +271,67 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     // one a wapp hides with `<name>__hidden`.
     final name = _t(group.getString('label') ?? group.name);
 
+    // `"style": "columns"`: its children side by side on a wide window (an
+    // editor and what it is tried with, both in view), one under the other
+    // on a phone. No heading, no card.
+    if (group.getString('style') == 'columns') {
+      return LayoutBuilder(builder: (context, box) {
+        final kids = [for (final c in group.children) _renderBlock(c)];
+        if (box.maxWidth < 900 || kids.length < 2) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: kids,
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < kids.length; i++) ...[
+              if (i > 0) const SizedBox(width: 16),
+              Expanded(child: kids[i]),
+            ],
+          ],
+        );
+      });
+    }
+
+    // `"style": "plain"`: a heading and the fields under it, with no card.
+    // Fields carry their own outline, so a card around them drew a panel
+    // inside a panel; a long settings screen reads better as sections.
+    if (group.getString('style') == 'plain') {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (name != null && name.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 4, top: 4, bottom: 10),
+                child: Text(
+                  name,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: cs.primary,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                      ),
+                ),
+              ),
+            if (tip != null && tip.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 10),
+                child: Text(
+                  tip,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                ),
+              ),
+            for (final c in group.children) _renderBlock(c),
+          ],
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: Column(
