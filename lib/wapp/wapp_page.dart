@@ -4703,6 +4703,9 @@ class _WappPageState extends State<WappPage>
     // Optional: render the value as a scannable QR code (share a link by showing
     // a code). Generation works on every platform.
     final qrText = (data['qr'] ?? '').toString();
+    // Optional: an http(s) link with an Open button that hands it to the
+    // system browser (a station's web page, beside its copy and its QR).
+    final openUrl = (data['open'] ?? '').toString();
     final chips =
         (data['chips'] as List?)
             ?.whereType<Map>()
@@ -4928,6 +4931,15 @@ class _WappPageState extends State<WappPage>
                     backgroundColor: Colors.white,
                   ),
                 ),
+              ),
+            ),
+          if (openUrl.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: Text(tr('common.open')),
+                onPressed: () => unawaited(openExternalLink(openUrl)),
               ),
             ),
           if (copyText.isNotEmpty)

@@ -1566,6 +1566,43 @@ chevron. The tap answers at once and the host sends `<field>_fold` with
 store, `fold.<title>`). Use it for any list that can grow past a screen
 (hundreds of stations, equipment, contacts).
 
+### The owner's station API: `XprsStationApi`, `zd:` items, `xprsNetKind`
+
+**Files:** `lib/src/services/xprs/xprs_station_api.dart`,
+`xprs_station_facts.dart` (core); the contract is firmware
+`docs/station-api.md`.
+
+An owner's `cmd:zcaps`, `cmd:znet`, `cmd:zstore`, `cmd:zrestart`, answered
+by a phone, a desktop or a server the way a board answers them, with the
+`cmd:zdiag` gate (owner, signed, direct, within 300 s). Anything more an
+owner should be able to ask a station is one more `z` command here, its
+data in `zd:` items, never a new key in XPRS.md.
+
+- `xprsZdItem(name, parts)` / `xprsZdParse(v)`: `name=part/part,...`
+  with `%XX` for what would break the list. Any private data list on the
+  wire can use it. The wapp side is `dv_zd_next` / `dv_zd_part`
+  (apps `devices/wire.c`).
+- `XprsStationApi.pages(head, items)`: a list of items as `t:result`
+  pages that each fit a packet with its signature (`206`, last `200`).
+- `xprsNetKind(iface)`: an interface name on any system as `hotspot`,
+  `wifi`, `cable`, `usb`, `vpn`, `cell`, `other`, or null for virtual ones.
+  The app's `shareInterfaceRank` is built on it; never keep a second
+  name list.
+- `xprsNetAddressItems()`, `xprsVolumeItems(name, path)`,
+  `xprsWifiItems()`: every address with its prefix, a filesystem's total
+  and free (`df`), the WiFi joined. Nothing on the web.
+- `XprsArchive.shares()` (rows and bytes by shelf, from the counters) and
+  `clearStrangers()` (other people's undirected rows only).
+
+### A prompt that opens a link (`open` on `ui.prompt`)
+
+**File:** `lib/wapp/wapp_page.dart` `_showWappPrompt`
+
+Beside `copy` and `qr`, `"open": "<http(s) url>"` adds an Open button that
+hands the link to the system browser (`openExternalLink`). Devices uses all
+three for a station's web page at one of its addresses; use it wherever a
+wapp shows a link somebody may want to follow, copy or scan.
+
 ## The app's half of the core (lib/boot/)
 
 The core (`../core`) asks this app for platform things only through

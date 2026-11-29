@@ -936,6 +936,40 @@ nothing new in the firmware:
   one session, so a new board's first start under its owner is already
   with its name, WiFi and callsign. The wapp never sees the console.
 
+### What an owner asks a station is an API, not the spec (2026-11-29)
+
+A station's score cards were summaries with nothing behind them: tapping
+"LAN" could not show the station's addresses, tapping its disk could not
+set how much it keeps or clear it. Those are questions only an owner asks
+and only the station can answer, and XPRS.md is not the place for them:
+it leaves `cmd:` to the two stations (11) and reserves every `z` key and
+word for private use. So they are an API of `z` commands with one data
+key, written down outside the spec (firmware `docs/station-api.md`):
+`cmd:zcaps` (what it answers), `cmd:znet` (every address on every
+interface, IPv4 and IPv6, its WiFi, its ports, its public address and
+names), `cmd:zstore` (each place it stores, total and free, its limit for
+other people's messages, the split by whose they are; `zd:limit=<MB>` and
+`zd:clear=others`) and `cmd:zrestart`. Answers are `zd:` items, paged as
+`206`s and a `200` when they do not fit one packet.
+
+- **Every station answers the same way.** A board in its firmware, next
+  to `zdiag` (same gate, same pacing). A phone, a desktop or a server in
+  the core's `XprsStationApi`, beside `XprsDeviceAdmin`, through the same
+  history-server path, signed and kept for a repeat; what the machine
+  says of itself comes through hooks (`xprs_station_facts`), and a server
+  adds its ports, public name and restart (it exits non-zero, systemd
+  starts it again). A phone cannot restart itself and says so (`501`).
+- **The gate is `zdiag`'s, and time-boxed.** An owner, signed, never
+  carried, within 300 s of the station's clock: a restart or a clear that
+  sat in a mailbox overnight is refused, and commands are never left with
+  an archiver anyway (`XprsMailbox.worthKeeping`).
+- **Never deleted** by a clear or a lower limit: the owners' own messages,
+  what they follow, identities and mail held for somebody away.
+- **Asked only while the page that shows it is open**, one ask at a time,
+  the last answer shown with its age; an ask nobody answers is not
+  repeated for five minutes (Devices `api_want`). Settings stay XPRS.md
+  11.10's `cmd:set`; the API does not repeat them.
+
 ### Where a copy of your words goes is the core's business (2026-09-10)
 
 XPRS.md 12: *"a station keeps its own publications and hands a COPY to the
