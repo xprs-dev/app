@@ -345,6 +345,9 @@ class BotRunner {
     await dir.writeJson('approved.json', {'uses': await _usesOf(dir)});
     _note(call.trim().toUpperCase(), 'approved: ${(await _usesOf(dir)).join(', ')}');
     await sync();
+    // Told, so a page showing "waiting for your yes" redraws.
+    WappEventBroker.instance.publish('core', XprsBots.changedTopic,
+        jsonEncode({'approved': call.trim().toUpperCase()}));
   }
 
   Future<void> _start(String call) async {
