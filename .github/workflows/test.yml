@@ -26,6 +26,14 @@ jobs:
           flutter-version: 3.47.9
           cache: true
 
+      # The chat wapp end to end on its mock HAL: every path a message takes
+      # into a bubble, and a leak scan after every test (no reply marker,
+      # hidden-text brackets or wire field on any bubble). It rewrites
+      # ../apps/chat/tests/native/bubbles.json, which the app's
+      # test/chat_bubbles_render_test.dart then draws, so it runs first.
+      - name: Chat wapp native suite
+        run: sh ../apps/chat/tests/native/run.sh
+
       - name: Test
         run: |
           flutter pub get
