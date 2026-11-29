@@ -1993,3 +1993,11 @@ quietly, and not while the UI JSON fails to parse.
 - `geoUiResolveIcon('smart_toy')`: the icon for a program (a bot).
 - The Bots wapp ships in `assets/wapps/bots.wapp`, built from `../apps/bots`.
 
+
+## The web page's files from the phone (2026-11-29)
+
+`ShareAppService.chatLibs` + `_serveLib`: the map's libraries the portal
+page loads, bundled plain in `assets/web_chat/lib/` (F-Droid refuses
+archives in the tree), read and gzipped off-thread on the first ask, served
+at `/lib/<name>`. The server's `WebChatServer._lib` is the same shape. Add
+any further file the page needs here, never a CDN address in the page.

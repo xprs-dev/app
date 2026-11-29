@@ -60,6 +60,19 @@ class ShareAppService {
   /// the server starts, for clients that take gzip.
   static const String chatAsset = 'assets/web_chat/chat_page.html';
 
+  /// The map's libraries the page loads from this phone at `/lib/<name>`
+  /// (portal page/lib/, pinned copies): the page asks no CDN, so the map
+  /// works on a hotspot with no internet. Plain JS and CSS, read and gzipped
+  /// the first time a visitor opens the map, then kept.
+  static const String chatLibDir = 'assets/web_chat/lib/';
+  static const List<String> chatLibs = [
+    'leaflet.min.css',
+    'leaflet.min.js',
+    'pmtiles.js',
+    'protomaps-leaflet.js',
+  ];
+  final Map<String, Future<Uint8List>> _libGz = {};
+
   HttpServer? _server;
   WebChatApi? _api;
   Uint8List? _chatHtml;
@@ -277,6 +290,10 @@ class ShareAppService {
       if (read && path == '/') {
         await _serveChat(req);
         return;
+      } else if (read && path.startsWith('/lib/') &&
+          chatLibs.contains(path.substring(5))) {
+        await _serveLib(req, path.substring(5));
+        return;
       } else if (read && all.isNotEmpty && (path == '/app' || path == '/app/')) {
         res.headers.contentType = ContentType('text', 'html', charset: 'utf-8');
         res.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
@@ -310,6 +327,29 @@ class ShareAppService {
       ..contentType = ContentType('text', 'html', charset: 'utf-8')
       ..contentLength = body.length
       ..set(HttpHeaders.cacheControlHeader, 'no-cache');
+    if (takesGzip) res.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
+    if (req.method != 'HEAD') res.add(body);
+    await res.close();
+  }
+
+  /// One of the page's libraries, gzipped for a client that takes gzip (every
+  /// browser does), plain otherwise. The same bytes for every visitor, so a
+  /// browser keeps it a day.
+  Future<void> _serveLib(HttpRequest req, String name) async {
+    final res = req.response;
+    final gz = await (_libGz[name] ??= rootBundle
+        .load('$chatLibDir$name')
+        .then((b) => _gzipOffThread(b.buffer.asUint8List())));
+    final takesGzip = (req.headers.value(HttpHeaders.acceptEncodingHeader) ?? '')
+        .toLowerCase()
+        .contains('gzip');
+    final body = takesGzip ? gz : Uint8List.fromList(gzip.decode(gz));
+    res.headers
+      ..contentType = name.endsWith('.css')
+          ? ContentType('text', 'css', charset: 'utf-8')
+          : ContentType('text', 'javascript', charset: 'utf-8')
+      ..contentLength = body.length
+      ..set(HttpHeaders.cacheControlHeader, 'public, max-age=86400');
     if (takesGzip) res.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
     if (req.method != 'HEAD') res.add(body);
     await res.close();

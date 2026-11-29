@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xprs/services/share_app_service.dart';
+import 'package:xprs/services/share_app_service_io.dart' as io show ShareAppService;
 import 'package:xprs/services/share_library.dart';
 import 'package:xprs/services/update_models.dart';
 import 'package:xprs/services/web_chat_api.dart';
@@ -140,6 +141,32 @@ void main() {
     final plain = await pq.close();
     expect(plain.headers.value('content-encoding'), isNull);
     expect(utf8.decode(await body(plain)), '<html>the chat</html>');
+  });
+
+  test('the map\'s libraries come from the phone, not a CDN', () async {
+    final port = await svc.start(port: 0, api: api(app: null), chatPage: chatHtml);
+    final raw = HttpClient()..autoUncompress = false;
+    for (final n in io.ShareAppService.chatLibs) {
+      final rq = await raw.get('127.0.0.1', port, '/lib/$n');
+      rq.headers.set('accept-encoding', 'gzip');
+      final z = await rq.close();
+      expect(z.statusCode, 200, reason: n);
+      expect(z.headers.value('content-encoding'), 'gzip');
+      expect(z.headers.contentType?.mimeType,
+          n.endsWith('.css') ? 'text/css' : 'text/javascript');
+      expect(gzip.decode(await body(z)),
+          File('assets/web_chat/lib/$n').readAsBytesSync());
+    }
+    final pq = await raw.get('127.0.0.1', port, '/lib/leaflet.min.css');
+    pq.headers.set('accept-encoding', 'identity');
+    final plain = await pq.close();
+    expect(plain.headers.value('content-encoding'), isNull);
+    expect(await body(plain), File('assets/web_chat/lib/leaflet.min.css').readAsBytesSync());
+    for (final p in ['/lib/nothing.js', '/lib/../chat_page.html', '/lib/']) {
+      final r = await get(port, p);
+      await r.drain<void>();
+      expect(r.statusCode, 404, reason: p);
+    }
   });
 
   test('a copy that cannot be handed on still hosts the chat, with no /app',

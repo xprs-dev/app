@@ -60,7 +60,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
         margin-left:-6px;white-space:nowrap}
 .menu{margin-left:auto;position:relative}
 .my-callsign{color:var(--accent);font-size:12px;font-weight:bold;
-        margin-right:8px}
+        margin-right:8px;display:inline-flex;align-items:center;gap:5px}
+/* A person before the callsign: this is you. Drawn from the page itself
+   (an inline SVG mask in the text colour), nothing fetched. */
+.my-callsign::before{content:'';flex:none;width:15px;height:15px;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='8' r='4.2'/%3E%3Cpath d='M3.5 21c0-4.7 3.8-7.6 8.5-7.6s8.5 2.9 8.5 7.6z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='8' r='4.2'/%3E%3Cpath d='M3.5 21c0-4.7 3.8-7.6 8.5-7.6s8.5 2.9 8.5 7.6z'/%3E%3C/svg%3E") center/contain no-repeat}
 .menu-btn{background:transparent;border:1px solid var(--border);
         color:var(--text);padding:6px 8px;border-radius:4px;cursor:pointer;
         font-size:16px;line-height:1}
@@ -4471,8 +4476,10 @@ function posBarred(lat,lon,m){
   return cut(Math.max(-90,Math.min(90,lat)))+','+cut(Math.max(-180,Math.min(180,lon)));}
 function rangeText(m){return m>=1000?Math.round(m/1000)+' km':m+' m';}
 function posText(p){return p.lat.toFixed(4)+', '+p.lon.toFixed(4)+(p.acc>10?' (within '+rangeText(p.acc)+')':'');}
+/* The place as a geo: link (RFC 5870): the visitor's own maps app opens it,
+   offline maps included; no outside site is named. */
 function posLink(p){var z=p.acc>=100000?7:p.acc>=10000?10:p.acc>=1000?13:16;
-  return 'https://www.openstreetmap.org/?mlat='+p.lat+'&mlon='+p.lon+'#map='+z+'/'+p.lat+'/'+p.lon;}
+  return 'geo:'+p.lat+','+p.lon+'?z='+z;}
 /* page.place: {pos, acc} as aired, or nothing. */
 function applyPos(place){
   var c=place&&typeof place.pos==='string'?mapPos(place.pos):null;
@@ -6338,8 +6345,12 @@ function holdAdd(c){
 // ---- the Map view: stations where they say they are --------------------------
 //
 // From this station's history: each identity's newest `pos:`/`acc:` (XPRS.md
-// 6.3.2, 15.1) and its service announcements. Leaflet and the map tiles come
-// from the internet when the view opens; without it the list stays.
+// 6.3.2, 15.1) and its service announcements, drawn on the station's own
+// map (Leaflet and the tile libraries from the station, the tiles from the
+// map file it shares): nothing comes from the internet. A board's page is
+// built without the map (tool/build.py --lite sets NOMAP and drops every
+// map part, between its MAP markers): the same view is then the list of stations.
+var NOMAP=false;
 var mapMarks={},mapObj=null,mapLayer=null,mapRows=null,mapFitted=false,mapReading=false,mapWaiting=null,mapShown=50;
 var MAP_CACHE='xprs.in.map';
 function mapField(w,k){return headField(' '+w,k);}
@@ -6388,20 +6399,23 @@ function mapStations(rows){
   });
   return Object.keys(st).map(function(k){return st[k];}).sort(function(a,b){return b.last-a.last;});
 }
-/* The map's libraries: from where the page itself came when that place keeps
-   them (xprs.dev/in/lib/, XPRS_REMOTE.lib: fetched once and kept with the
-   app), else from the public CDNs, as a station's own page does. */
-var LIB=(window.XPRS_REMOTE&&window.XPRS_REMOTE.lib)||'';
+/* The map's libraries come from where the page itself came, never from the
+   internet: a station's own /lib/ (the server and the app keep the pinned
+   copies of portal/page/lib/), or xprs.dev/in/lib/ (XPRS_REMOTE.lib).
+   [cb](false) where there is no map: a board's page, or a station without
+   them. */
 function mapLoadLeaflet(cb){
+  if(NOMAP)return cb(false);
   if(window.L)return cb(true);
   var css=document.createElement('link');css.rel='stylesheet';
-  css.href=LIB?LIB+'leaflet.min.css':'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+  css.href=LIB+'leaflet.min.css';
   document.head.appendChild(css);
   var s=document.createElement('script');
-  s.src=LIB?LIB+'leaflet.min.js':'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+  s.src=LIB+'leaflet.min.js';
   s.onload=function(){mapLibs(function(){});cb(true);};s.onerror=function(){cb(false);};
   document.head.appendChild(s);
 }
+var LIB=(window.XPRS_REMOTE&&window.XPRS_REMOTE.lib)||'/lib/';
 /* The tile libraries (pmtiles, protomaps-leaflet), fetched once, as soon as
    Leaflet is in: they come while the station is asked which map it shares,
    not after. [cb](ok) when they are in. */
@@ -6416,7 +6430,7 @@ function mapLibs(cb){
 function mapMake(){
   el('v-map').innerHTML='<div class="mapbar"><input id="mapgo" type="search" placeholder="Search callsign or name" '+
     'autocomplete="off" spellcheck="false" enterkeyhint="search"><span id="mapcount" class="dim"></span></div>'+
-    '<div id="mapchips"></div>'+(mapui?'':'<div id="mapbox"></div>')+'<div id="maplist"></div>';
+    '<div id="mapchips"></div>'+(mapui||NOMAP?'':'<div id="mapbox"></div>')+'<div id="maplist"></div>';
   el('mapgo').oninput=function(){mapFilter.q=this.value.trim().toLowerCase();mapShown=50;mapList();};
   /* Enter on a callsign: that station on the map, or asked for by name when
      the map does not know it. */
@@ -6426,21 +6440,19 @@ function mapMake(){
     if(mapByCall(baseCall(c)))mapFocus(baseCall(c));else mapLookup(baseCall(c));
   };
   if(mapAll.length){mapChips();mapList();}
-  if(mapui)return;
+  if(mapui||NOMAP)return;
   mapLoadLeaflet(function(ok){
     if(!ok){el('mapbox').style.display='none';return;}
     mapInit(el('mapbox'));
   });
 }
-/* The base map. A station that shares a world map (a t:file named
-   world-z<N>-<day>.pmtiles, core docs/plan-file-sharing.md) has it drawn in
-   Protomaps' black theme, read from the station a range at a time: its
-   level of detail, not OpenStreetMap's. Otherwise, or when the libraries
-   do not load, OpenStreetMap repainted dark. */
-var MAP_LIBS=window.XPRS_REMOTE&&window.XPRS_REMOTE.lib?
-  [window.XPRS_REMOTE.lib+'pmtiles.js',window.XPRS_REMOTE.lib+'protomaps-leaflet.js']:
-  ['https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/dist/pmtiles.js',
-  'https://cdn.jsdelivr.net/npm/protomaps-leaflet@5.1.0/dist/protomaps-leaflet.js'];
+var mapWorldWait=null,mapServed=null;
+/* The base map. A station that shares a world map (a .pmtiles file,
+   /api/services maps, or a t:file named world-z<N>-<day>.pmtiles, core
+   docs/plan-file-sharing.md) has it drawn in Protomaps' black theme, read
+   from the station a range at a time. Otherwise the map has no base: the
+   stations on a dark ground, never a third-party tile server. */
+var MAP_LIBS=[LIB+'pmtiles.js',LIB+'protomaps-leaflet.js'];
 function mapScripts(urls,cb){
   if(!urls.length)return cb(true);
   var s=document.createElement('script');s.src=urls[0];
@@ -6463,7 +6475,6 @@ function mapWorldPick(rows,best){
   });
   return best;
 }
-var mapWorldWait=null,mapServed=null;
 /* The best world map among /api/services' `maps` ({ref,name,size}). */
 function mapServedPick(maps){
   var best=null;
@@ -6749,7 +6760,7 @@ function mapDraw(rows,cachedAt){
   var placed=all.filter(function(s){return s.pos;});
   var today=all.filter(function(s){return now-s.last<86400;}).length;
   var ce=el('mapcount');
-  mapSummary=all.length+' stations · '+today+' today · '+placed.length+' mapped';
+  mapSummary=all.length+' stations · '+today+' today · '+placed.length+(NOMAP?' say where':' mapped');
   if(ce)ce.textContent=mapSummary+(cachedAt?' · cached '+new Date(cachedAt).toLocaleString():'');
   sheetBadges();
   mapChips();
@@ -6907,6 +6918,7 @@ function mapUse(s){
 /* A station from the list, on the map: its marker centred and opened, the
    drawer folded so the map shows. */
 function mapFocus(c){
+  if(NOMAP)return;
   var s=mapByCall(c);
   if(!s||!s.pos||!mapObj){snack(c+' does not say where it is');return;}
   if(!mapShows(s))mapShowSet('all');
@@ -6934,7 +6946,7 @@ function mapWrite(c){
 var mapFilter={q:'',area:'',tags:{}};
 var MAP_TAG_NAMES={'serve:archive':'Archivers','serve:relay':'Relays','serve:internet':'Internet',
   'serve:aprs':'APRS','serve:files':'Files','serve:meshtastic':'Meshtastic','source:solar':'Solar',
-  'source:battery':'Battery','source:mains':'Mains power',placed:'On the map',key:'Can be messaged'};
+  'source:battery':'Battery','source:mains':'Mains power',placed:NOMAP?'Says where':'On the map',key:'Can be messaged'};
 /* One station's tag, in a popup: what it is (an Archiver), where the chips
    name groups of them (Archivers). */
 var MAP_TAG_ONE={'serve:archive':'Archiver','serve:relay':'Relay','serve:internet':'Internet',
@@ -6985,6 +6997,16 @@ function mapArea(k){
   if(k&&mapui)sheetOpen('stations',function(){showTab('map');});
   else if(k&&tab!=='map')showTab('map');
 }
+/* How far a station is from this one, where both say where they are: on a
+   page without a map, the list's sense of place. */
+function mapFar(s){
+  var a=stationPos,b=s.pos;
+  if(!a||!b||s.call===baseCall(stationCall))return '';
+  var R=Math.PI/180,dl=(b.lat-a.lat)*R,dn=(b.lon-a.lon)*R;
+  var h=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*R)*Math.cos(b.lat*R)*Math.sin(dn/2)*Math.sin(dn/2);
+  var m=Math.round(12742000*Math.asin(Math.min(1,Math.sqrt(h))));
+  return '<span class="dim">'+rangeText(m>=10000?Math.round(m/1000)*1000:m)+'</span>';
+}
 function mapList(){
   var box=el('maplist');if(!box)return;
   var hits=mapAll.filter(mapMatch),base=mapFilter.q?mapAll:mapAll.filter(mapFresh);
@@ -6993,7 +7015,7 @@ function mapList(){
   hits.slice(0,mapShown).forEach(function(s){
     h+='<div class="maprow"'+(mapui?' onclick="mapFocus(\''+esc(s.call)+'\')"':'')+'>'+
       (mapui?'<b>'+esc(s.call)+'</b>':mapName(s))+'<span class="dim">'+esc(s.nick)+'</span>'+
-      (s.pos?'<em title="On the map">●</em>':'')+'<span class="sp"></span>'+
+      (s.pos?'<em title="Says where it is">●</em>':'')+mapFar(s)+'<span class="sp"></span>'+
       '<span class="dim">'+esc(ago(Date.now()/1000-s.last))+'</span>'+mapMsg(s)+'</div>';
   });
   if(hits.length>mapShown)h+='<button class="act" onclick="event.stopPropagation();mapShown+=50;mapList()">Show more ('+(hits.length-mapShown)+')</button>';
@@ -7003,7 +7025,7 @@ function mapList(){
 
 // ---- the map layout: the map is the page, everything else in a drawer ------
 //
-// Where the map can load (Leaflet and the tiles come from the internet), the
+// Where the map can load (its libraries come from the station), the
 // page becomes the map with the rest in a drawer of four tabs: Messages (the
 // People section of the room list), Chat (rooms and groups), Stations (the
 // list under the map) and More (feeds, accounts, the station's views). A tab
@@ -7195,7 +7217,9 @@ function sheetRoom(r){sheetOpen('more',function(){if(tab!=='chat')showTab('chat'
   navStart();
   installOffer();
   load();
-  /* Where the map loads, the page is the map (mapuiOn). */
+  /* Where the map loads, the page is the map (mapuiOn); without one the
+     Map view is the list of stations. */
+  if(NOMAP){var mb=document.querySelector('[onclick="openView(\'map\')"]');if(mb)mb.textContent='Stations';}
   mapLoadLeaflet(function(ok){if(ok)mapuiOn();});
   tabTimer=setInterval(function(){tick(true);},tabMs('chat'));
   getJSON('/api/services',applyServices);

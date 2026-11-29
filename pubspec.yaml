@@ -130,8 +130,10 @@ flutter:
     # (Android/iOS, packaged desktop). See lib/launcher/seeding.dart.
     - assets/wapps/
     # The web chat a visitor gets from the share server (built in ../portal,
-    # refreshed by tool/sync_web_chat.sh).
+    # refreshed by tool/sync_web_chat.sh), and the map's libraries it loads
+    # from the phone (/lib/<name>), never from a CDN.
     - assets/web_chat/
+    - assets/web_chat/lib/
     # Built-in wapp editor, installed to storage on boot (see
     # lib/editor/editor_install.dart). Each subdir is listed explicitly —
     # Flutter does not recurse into nested asset folders.
