@@ -35,7 +35,10 @@
  *   onlyCharging  bool          serve files and the index only on charger
  *                               and an unlimited link
  */
+import 'dart:async';
+
 import '../mesh/mesh_service.dart';
+import '../share_app_service.dart';
 import '../preferences_service.dart';
 import '../reticulum/rns_service.dart';
 import '../update_mirror_service.dart';
@@ -132,6 +135,11 @@ Future<bool> applyArchiverSettings(Map<String, dynamic> data,
   // gets) follow the preferences.
   XprsIngest.reloadPolicy();
   if (data.isNotEmpty) MeshService.instance.applyArchiveLimits();
+  // A public archiver serves its page and asks to be reached directly, as a
+  // server does (ShareAppService.syncPublic).
+  if (data.containsKey('public') || data.containsKey('archiver')) {
+    unawaited(ShareAppService.instance.syncPublic());
+  }
   if (redial) MeshService.instance.redialArchivers();
   return true;
 }

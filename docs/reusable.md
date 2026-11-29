@@ -2034,10 +2034,11 @@ quietly, and not while the UI JSON fails to parse.
 
 ## The web page's files from the phone (2026-11-29)
 
-`ShareAppService.chatLibs` + `_serveLib`: the map's libraries the portal
+`ShareAppService.chatLibs` + `_lib`: the map's libraries the portal
 page loads, bundled plain in `assets/web_chat/lib/` (F-Droid refuses
 archives in the tree), read and gzipped off-thread on the first ask, served
-at `/lib/<name>`. The server's `WebChatServer._lib` is the same shape. Add
+at `/lib/<name>`, through the core's `StationWebServer(lib:)`, which the
+server uses too (2026-11-29: the phone's own HTTP handler is gone). Add
 any further file the page needs here, never a CDN address in the page.
 
 ## A position for a screen: `LocationService.quickPosition`

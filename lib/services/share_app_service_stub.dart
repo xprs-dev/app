@@ -23,6 +23,7 @@ class ShareAppService {
 
   bool get running => false;
   Future<void> hostBoot() async {}
+  Future<void> syncPublic() async {}
   Future<void> restore() async {}
   Future<void> setPortal(bool on) async {}
   Future<bool> openHotspotSettings() async => false;

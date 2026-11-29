@@ -31,6 +31,11 @@ import 'update_models.dart';
 import 'package:xprs_core/src/services/preferences_service.dart';
 import 'package:xprs_core/src/services/station/station_host.dart';
 import 'web_chat_api.dart';
+import 'package:xprs_core/src/services/station/rns_gateway_io.dart';
+import 'package:xprs_core/src/services/station/station_web_server_io.dart';
+import 'package:xprs_core/src/services/station/station_reach_io.dart';
+import 'package:xprs_core/src/platform/core_host.dart';
+import 'package:xprs_core/src/profile/profile_service.dart';
 import '../version.dart';
 import '../wapp/android_foreground_service.dart';
 
@@ -73,10 +78,16 @@ class ShareAppService {
   ];
   final Map<String, Future<Uint8List>> _libGz = {};
 
-  HttpServer? _server;
+  /// The station's web side, the one a server runs too (core
+  /// StationWebServer): the page, its libraries, the API, files with
+  /// `Range:`, the Reticulum gateway. This phone adds its installers.
+  StationWebServer? _server;
   WebChatApi? _api;
-  Uint8List? _chatHtml;
-  Uint8List? _chatGz;
+  StationReach? _reach;
+
+  /// HTTPS when this phone has a certificate: Android lets an app bind no
+  /// port under 1024, so the router maps 443 (and 80) to these.
+  static const int securePort = 8443;
   String _apkPath = '';
   String _version = '';
   String _abi = '';
@@ -107,6 +118,7 @@ class ShareAppService {
   int get visitors => _api?.visitors.length ?? 0;
   final ValueNotifier<int> visitorCount = ValueNotifier<int>(0);
   int get port => _server?.port ?? 0;
+  StationWebServer? get web => _server;
   String get apkName => 'xprs-$_version.apk';
 
   Future<ShareApkInfo?> apkInfo() async {
@@ -194,30 +206,33 @@ class ShareAppService {
     if (api == null) await StationHost.instance.ensureOwner();
     visitorCount.value = 0;
     _api!.onVisitors = (n) => visitorCount.value = n;
-    final html = _chatHtml = chatPage ??
+    final html = _chatPage = chatPage ??
         (await rootBundle.load(chatAsset)).buffer.asUint8List();
     // 80 KB deflated once per start, off the UI isolate (performance.md:
     // compression is worker work).
-    _chatGz = await _gzipOffThread(html);
-    HttpServer server;
+    final server = _newWeb(_api!, html, _chatGz = await _gzipOffThread(html));
     try {
-      server = await HttpServer.bind(
-          InternetAddress.anyIPv4, port ?? preferredPort);
+      await server.startAnywhere(port: port ?? preferredPort);
     } on SocketException {
-      server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+      await server.startAnywhere(port: 0);
     }
-    // A phone that walked out of range mid-download leaves a socket behind;
-    // do not keep it for the default two minutes.
-    server.idleTimeout = const Duration(seconds: 20);
     _server = server;
     downloads.value = 0;
-    server.listen(_handle, onError: (_) {});
     // Sharing outlives the page: a visitor chats with the screen off. The
     // foreground service holds the process until [stop] releases it.
     unawaited(AndroidForegroundService.instance.hold(_holder));
     LogService.instance.add('share-app: serving on port ${server.port}');
     return server.port;
   }
+
+  Uint8List? _chatPage, _chatGz;
+  RnsGateway? _gateway;
+
+  /// The station's web side with this phone's page, libraries and
+  /// installers; one Reticulum gateway for the plain and the secure one.
+  StationWebServer _newWeb(WebChatApi api, Uint8List page, Uint8List gz) =>
+      StationWebServer(api: api, page: page, pageGz: gz, lib: _lib, extra: _installers)
+        ..gateway = (_gateway ??= RnsGateway(api: api, station: api.selfCallsign));
 
   /// Deflate [bytes] on a worker isolate. Static on purpose: a closure made
   /// inside an instance method captures `this`, and this service reaches the
@@ -240,21 +255,63 @@ class ShareAppService {
   /// over Reticulum links while its owner has said so (Settings). Its owner
   /// is made its administrator before anybody else can ask.
   Future<void> hostBoot() async {
-    _liveApi();
+    // The archiver its administrator runs, as a server runs it: the mesh
+    // settings of Administration and the rooms shared with other stations.
+    StationHost.instance.run(_liveApi());
     await StationHost.instance
         .serve(PreferencesService.instanceSync?.xprsHostStation ?? false);
     // The web portal, when its owner left it on.
     await restore();
+    await syncPublic();
+  }
+
+  /// A public archiver behaves as a server does: it serves its page, and the
+  /// internet reaches it directly when the network lets it (its name, the
+  /// router, a certificate: core StationReach). Called at boot and whenever
+  /// the archiver switch changes. Off, the page stays as the portal switch
+  /// says.
+  Future<void> syncPublic() async {
+    final public = PreferencesService.instanceSync?.xprsPublicArchiver ?? false;
+    if (!public) {
+      final r = _reach;
+      _reach = null;
+      await r?.stop();
+      if (running && !portal.value) await stop();
+      return;
+    }
+    if (!running) await _startPortal();
+    final web = _server, api = _api;
+    if (_reach != null || web == null || api == null) return;
+    final support = await CoreHost.appSupportDir();
+    if (support == null) return;
+    final r = _reach = StationReach(
+      api: api,
+      web: web,
+      newServer: () => _newWeb(api, _chatPage!, _chatGz!),
+      dir: '$support/tls',
+      callsign: api.selfCallsign,
+      npub: () => ProfileService.instance.activeProfile?.npub ?? '',
+      httpPort: web.port,
+      httpsPort: securePort,
+      address: web.address,
+    );
+    LogService.instance.add('share-app: public archiver; asking the router and the names keeper');
+    unawaited(r.start().catchError((Object e) {
+      LogService.instance.add('share-app: reach did not start: $e');
+    }));
   }
 
   static const String _holder = 'share';
 
   Future<void> stop() async {
+    final r = _reach;
+    _reach = null;
+    await r?.stop();
     final s = _server;
     _server = null;
     unawaited(AndroidForegroundService.instance.release(_holder));
     if (s != null) {
-      await s.close(force: true);
+      await s.stop();
       LogService.instance.add('share-app: stopped');
     }
   }
@@ -280,134 +337,34 @@ class ShareAppService {
     return [for (final e in ranked) e.value];
   }
 
-  Future<void> _handle(HttpRequest req) async {
-    final res = req.response;
-    try {
-      final path = req.uri.path;
-      final read = req.method == 'GET' || req.method == 'HEAD';
-      final all = files;
-      final file = read ? _fileFor(all, path) : null;
-      if (read && path == '/') {
-        await _serveChat(req);
-        return;
-      } else if (read && path.startsWith('/lib/') &&
-          chatLibs.contains(path.substring(5))) {
-        await _serveLib(req, path.substring(5));
-        return;
-      } else if (read && all.isNotEmpty && (path == '/app' || path == '/app/')) {
-        res.headers.contentType = ContentType('text', 'html', charset: 'utf-8');
-        res.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
-        res.write(_page(all));
-      } else if (file != null) {
-        await _serveFile(req, file);
-        return;
-      } else if (path.startsWith('/api/') && _api != null) {
-        await _serveApi(req);
-        return;
-      } else {
-        res.statusCode = HttpStatus.notFound;
-      }
+  /// What only a phone serves: `/app`, the installers it can hand on, and
+  /// the addresses its own APK was handed out under. True when answered.
+  Future<bool> _installers(HttpRequest req) async {
+    final read = req.method == 'GET' || req.method == 'HEAD';
+    if (!read) return false;
+    final path = req.uri.path;
+    final all = files;
+    if (all.isNotEmpty && (path == '/app' || path == '/app/')) {
+      final res = req.response;
+      res.headers.contentType = ContentType('text', 'html', charset: 'utf-8');
+      res.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
+      res.write(_page(all));
       await res.close();
-    } catch (_) {
-      try {
-        await res.close();
-      } catch (_) {}
+      return true;
     }
+    final file = _fileFor(all, path);
+    if (file == null) return false;
+    await _serveFile(req, file);
+    return true;
   }
 
-  /// The web chat page, gzipped for a client that says it takes gzip, plain
-  /// otherwise.
-  Future<void> _serveChat(HttpRequest req) async {
-    final res = req.response;
-    final takesGzip = (req.headers.value(HttpHeaders.acceptEncodingHeader) ?? '')
-        .toLowerCase()
-        .contains('gzip');
-    final body = takesGzip ? _chatGz! : _chatHtml!;
-    res.headers
-      ..contentType = ContentType('text', 'html', charset: 'utf-8')
-      ..contentLength = body.length
-      ..set(HttpHeaders.cacheControlHeader, 'no-cache');
-    if (takesGzip) res.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
-    if (req.method != 'HEAD') res.add(body);
-    await res.close();
-  }
-
-  /// One of the page's libraries, gzipped for a client that takes gzip (every
-  /// browser does), plain otherwise. The same bytes for every visitor, so a
-  /// browser keeps it a day.
-  Future<void> _serveLib(HttpRequest req, String name) async {
-    final res = req.response;
-    final gz = await (_libGz[name] ??= rootBundle
+  /// One of the page's libraries, gzipped off the UI isolate the first time
+  /// a visitor asks, then kept; null for any other name.
+  Future<Uint8List?> _lib(String name) {
+    if (!chatLibs.contains(name)) return Future.value(null);
+    return _libGz[name] ??= rootBundle
         .load('$chatLibDir$name')
-        .then((b) => _gzipOffThread(b.buffer.asUint8List())));
-    final takesGzip = (req.headers.value(HttpHeaders.acceptEncodingHeader) ?? '')
-        .toLowerCase()
-        .contains('gzip');
-    final body = takesGzip ? gz : Uint8List.fromList(gzip.decode(gz));
-    res.headers
-      ..contentType = name.endsWith('.css')
-          ? ContentType('text', 'css', charset: 'utf-8')
-          : ContentType('text', 'javascript', charset: 'utf-8')
-      ..contentLength = body.length
-      ..set(HttpHeaders.cacheControlHeader, 'public, max-age=86400');
-    if (takesGzip) res.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
-    if (req.method != 'HEAD') res.add(body);
-    await res.close();
-  }
-
-  /// `/api/*` for the web chat: a small body at most, answered as JSON.
-  Future<void> _serveApi(HttpRequest req) async {
-    final res = req.response;
-    var body = '';
-    Uint8List? raw;
-    // A file by reference (API-HTTP.md) is bytes, up to the API's own cap.
-    final isFile = req.uri.path.startsWith(WebChatApi.filePath);
-    final cap = isFile ? _api!.fileMax : 8192;
-    if (req.method == 'POST') {
-      if (req.contentLength > cap) {
-        res.statusCode = HttpStatus.requestEntityTooLarge;
-        await res.close();
-        return;
-      }
-      if (isFile) {
-        final b = BytesBuilder(copy: false);
-        await for (final c in req) {
-          b.add(c);
-          if (b.length > cap) {
-            res.statusCode = HttpStatus.requestEntityTooLarge;
-            await res.close();
-            return;
-          }
-        }
-        raw = b.takeBytes();
-      } else {
-        body = await utf8.decoder.bind(req).join();
-      }
-    }
-    final reply = await _api!.handle(req.method, req.uri.path,
-        req.uri.queryParameters, body,
-        peer: req.connectionInfo?.remoteAddress.address ?? '', raw: raw,
-        range: req.headers.value(HttpHeaders.rangeHeader));
-    if (reply.bytes != null) {
-      res.statusCode = reply.status;
-      res.headers.set(HttpHeaders.contentTypeHeader, reply.contentType!);
-      res.headers.set('Access-Control-Allow-Origin', '*');
-      reply.headers.forEach(res.headers.set);
-      res.headers.set(HttpHeaders.connectionHeader, 'close');
-      res.contentLength = reply.bytes!.length;
-      if (req.method != 'HEAD') res.add(reply.bytes!);
-      await res.close();
-      return;
-    }
-    final bytes = utf8.encode(jsonEncode(reply.json));
-    res
-      ..statusCode = reply.status
-      ..headers.contentType = ContentType.json
-      ..headers.set('Access-Control-Allow-Origin', '*')
-      ..headers.set(HttpHeaders.connectionHeader, 'close')
-      ..contentLength = bytes.length
-      ..add(bytes);
-    await res.close();
+        .then((b) => _gzipOffThread(b.buffer.asUint8List()));
   }
 
   /// The file [path] names: `/app/<name>`, and for this copy's APK the

@@ -447,6 +447,26 @@ store, no radio. That is how the dance was made to work before any of it
 reached a device, and it is the pattern for anything whose failure only shows
 up between machines.
 
+### A server and a phone are the same archiver (2026-11-29)
+
+The Linux server is not a second kind of station: it is the core's archiver
+with no screen. Everything a station does lives in `../core/lib/src/services/station/`
+and every host runs the same pieces:
+
+| piece | what it does |
+|---|---|
+| `stationWebChatApi` + `StationHost.run` | the visitor API, Administration's mesh settings applied, rooms shared with other stations kept in step |
+| `StationHost.serve` | visitors answered over Reticulum links |
+| `StationWebServer` | the page, its libraries, the API, files with `Range:`, the `/rns` gateway, HTTPS |
+| `StationReach` | the direct way in: the station's name, the router (UPnP), a certificate, `dial:`/`url:` |
+
+A host passes only what is its own: where settings are kept, its ports and
+config (the server), its installers at `/app` and the switches on its screens
+(the app). A phone that is a public archiver serves its page and runs
+`StationReach` as a server does, on ports 8642/8443 the router maps from
+80/443; on mobile data no port opens, and it stays reachable through the hubs.
+A new station feature goes in `services/station/`, never in one host.
+
 ### Reaching a callsign from anywhere is routing, and routing is the core's (2026-10-25)
 
 XPRS.md 12.12: a message handed to any archiver reaches the callsign it names,

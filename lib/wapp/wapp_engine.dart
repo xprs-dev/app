@@ -31,6 +31,7 @@ import '../services/media/media_fetch.dart';
 import '../services/media/media_preview.dart';
 import '../services/social/email_resolve_service.dart';
 import '../services/social/node_role_api.dart';
+import '../services/share_app_service.dart';
 import '../services/mesh/mesh_carry_broker.dart';
 import '../services/mesh/mesh_service.dart';
 import '../services/xprs/xprs_group_act.dart' show xprsGroupNickShown;
@@ -5446,6 +5447,7 @@ class WappEngine {
           case 'serveHistory':
             unawaited(prefs.setXprsPublicArchiver(on).then((_) {
               XprsIngest.reloadPolicy();
+              unawaited(ShareAppService.instance.syncPublic());
             }));
             return 0;
           // This phone as a station: answer visitors over Reticulum.
