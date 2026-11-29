@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'tile_cache.dart' show tileImageProvider;
+
 /// Memory-bounded image providers for profile pictures and banners.
 ///
 /// Full-resolution avatars/banners were decoded straight to GPU textures. A
@@ -22,4 +24,15 @@ ImageProvider? avatarImage(String? url, {int px = 128}) {
 ImageProvider? bannerImage(String? url, {int width = 720}) {
   if (url == null || url.isEmpty || !url.startsWith('http')) return null;
   return ResizeImage(NetworkImage(url), width: width, allowUpscaling: false);
+}
+
+/// A picture of a THING a wapp names by URL (a board's product photo from the
+/// firmware catalogue): bounded like a banner, and kept on disk by the map
+/// tiles' cache (tile_cache.dart), so it shows at once on the next visit and
+/// with no network. A plain NetworkImage was downloaded again on every start
+/// and the Devices list showed empty boxes for half a minute, or for good
+/// offline. Not for profile pictures, which change and are many.
+ImageProvider? thingImage(String? url, {int width = 720}) {
+  if (url == null || url.isEmpty || !url.startsWith('http')) return null;
+  return ResizeImage(tileImageProvider(url), width: width, allowUpscaling: false);
 }

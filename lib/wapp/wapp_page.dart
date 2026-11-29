@@ -9383,7 +9383,7 @@ class _WappPageState extends State<WappPage>
     // A picture on the web (a board's product photo from the firmware
     // catalogue), decoded bounded like every network image here.
     if (pic.startsWith('https://') || pic.startsWith('http://')) {
-      return bannerImage(pic, width: 720);
+      return thingImage(pic, width: 720);
     }
     final refs = MediaRef.findAll(pic);
     if (refs.isEmpty) return null;

@@ -23,7 +23,7 @@ import '../../../util/media_ref.dart';
 import '../../../services/media/media_fetch.dart' show MediaEvent, MediaFetch, MediaState;
 import '../../shared_media_fetch.dart' show resolveSharedMedia;
 import '../geoui_renderer.dart' show geoUiResolveIcon;
-import '../avatar_image.dart' show bannerImage;
+import '../avatar_image.dart' show thingImage;
 import '../../../profile/station_avatar.dart';
 import '../../../services/i18n/core_i18n.dart';
 import 'generated_avatar.dart';
@@ -484,7 +484,7 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: Image(
-                    image: bannerImage(picture, width: 320)!,
+                    image: thingImage(picture, width: 320)!,
                     width: 104,
                     height: 78,
                     fit: BoxFit.cover,
