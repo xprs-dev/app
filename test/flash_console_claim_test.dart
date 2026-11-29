@@ -171,4 +171,80 @@ void main() {
     expect(r.station, 'X3SQS6');
     expect(r.why, contains('did not answer'));
   });
+
+  test('a running board says who it is and how it is set up, never its secrets', () async {
+    final c = FakeConsole(banner: boot, cfg: {
+      'own1': npub, 'own1c': 'X1WATT', 'name': 'desk', 'ssid': 'home net', 'wifi_on': 'yes',
+      'tz': '+01:00', 'ap_on': 'no', 'pass': 'hunter2', 'nsec': 'nsec1secret',
+    });
+    final st = await readStationOverConsole(c, bootWaitMs: 200, answerMs: 150, sleep: (_) async {});
+    expect(st.answered, isTrue);
+    expect(st.station, 'X3SQS6');
+    expect(st.owner, npub);
+    expect(st.ownerCall, 'X1WATT');
+    expect(st.name, 'desk');
+    expect(st.ssid, 'home net');
+    expect(st.wifiOn, isTrue);
+    expect(st.zone, '+01:00');
+    expect(st.hotspot, isFalse);
+    expect(c.lines.any((l) => l.contains('pass') || l.contains('nsec')), isFalse,
+        reason: 'the password and the key are never asked for');
+  });
+
+  test('unset settings read as the firmware defaults', () async {
+    final c = FakeConsole(banner: boot);
+    final st = await readStationOverConsole(c, bootWaitMs: 200, answerMs: 150, sleep: (_) async {});
+    expect(st.answered, isTrue);
+    expect(st.owner, '');
+    expect(st.wifiOn, isTrue);
+    expect(st.hotspot, isTrue);
+    expect(st.zone, 'auto');
+  });
+
+  test('a silent console is not a station', () async {
+    final c = FakeConsole(banner: boot, silent: true);
+    final st = await readStationOverConsole(c, bootWaitMs: 200, answerMs: 50, sleep: (_) async {});
+    expect(st.answered, isFalse);
+    expect(st.station, 'X3SQS6');
+  });
+
+  test('settings in 11.10 words become the console lines', () async {
+    final c = FakeConsole(cfg: {'name': 'old'});
+    const nsec = 'nsec1maxqqpzry9x8gf2tvdw0s3jn54khce6mua7lqpzry9x8gf2tvdw0s3jnqp';
+    final r = await setUpOverConsole(
+        c,
+        const ConsoleSetup({
+          'nick': 'roof north', 'ssid': 'home net', 'pass': 'p w', 'zone': 'auto', 'ap': 'off', 'nsec': nsec,
+        }),
+        answerMs: 150,
+        sleep: (_) async {});
+    expect(r.ok, isTrue, reason: r.why);
+    expect(c.cfg['name'], 'roof north');
+    expect(c.cfg['ssid'], 'home net');
+    expect(c.cfg['pass'], 'p w');
+    expect(c.cfg['wifi_on'], 'yes');
+    expect(c.cfg['tz'], '');
+    expect(c.cfg['tz_auto'], 'yes');
+    expect(c.cfg['ap_on'], 'no');
+    expect(c.cfg['nsec'], nsec);
+  });
+
+  test('a setting the console would refuse is refused before anything is written', () async {
+    expect(const ConsoleSetup({'zone': 'Lisbon'}).problem(), isNotNull);
+    expect(const ConsoleSetup({'nsec': 'nsec1short'}).problem(), isNotNull);
+    expect(const ConsoleSetup({'ssid': 'a\nb'}).problem(), isNotNull);
+    expect(const ConsoleSetup({'owner': 'x'}).problem(), isNotNull);
+    expect(const ConsoleSetup({'nick': '', 'ap': 'on', 'wifi': 'off'}).problem(), isNull);
+    final c = FakeConsole();
+    final r = await setUpOverConsole(c, const ConsoleSetup({'zone': 'Lisbon'}), answerMs: 50, sleep: (_) async {});
+    expect(r.ok, isFalse);
+    expect(c.lines, isEmpty);
+  });
+
+  test('a board that does not answer is reported, never thrown', () async {
+    final c = FakeConsole(silent: true);
+    final r = await setUpOverConsole(c, const ConsoleSetup({'nick': 'x'}), answerMs: 20, sleep: (_) async {});
+    expect(r.ok, isFalse);
+    expect(r.why, contains('did not answer'));
+  });
 }

@@ -674,6 +674,15 @@ class FunctionalityRegistry {
         ParamDef('board', 'string', 'board id'),
         ParamDef('wipe', 'int', '1 to wipe the settings'),
       ], ReturnDef('int', '1 started, 0 busy or not downloaded')),
+      EndpointDef('hal_flash_setup',
+          'Set up the board on a device over its console with XPRS.md '
+          '11.10 setup keys (nick, zone, ap, ssid, pass, wifi, nsec), '
+          'optionally claiming it and installing a firmware first; it '
+          'restarts with them', [
+        ParamDef('device', 'string', 'device id'),
+        ParamDef('json', 'string',
+            '{"set":{...},"claim":bool,"install":"<board>","wipe":bool}'),
+      ], ReturnDef('int', '1 started, 0 busy or refused (state.error says why)')),
       EndpointDef('hal_flash_cancel', 'Stop the running session', [],
           ReturnDef('int', '1')),
       EndpointDef(

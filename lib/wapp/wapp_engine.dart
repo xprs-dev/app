@@ -54,6 +54,7 @@ import '../services/xprs/xprs_groups.dart';
 import '../services/xprs/xprs_archive.dart';
 import '../services/xprs/xprs_fetch.dart';
 import '../services/flash/flash_service.dart';
+import '../services/flash/station_console.dart' show ConsoleSetup;
 import '../services/xprs/xprs_monitor.dart';
 import '../services/xprs/xprs_profiles.dart';
 import 'package:xprs_core/src/services/receive/core_state.dart';
@@ -4133,6 +4134,36 @@ class WappEngine {
       params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],
     );
+    final halFlashSetup = WasmFunction(
+      (int devPtr, int devLen, int jsonPtr, int jsonLen) {
+        if (devLen <= 0 || jsonLen <= 0 || FlashService.instance.busy) return 0;
+        final dev = _readStr(devPtr, devLen);
+        Map<String, dynamic> j;
+        try {
+          j = (jsonDecode(_readStr(jsonPtr, jsonLen)) as Map).cast<String, dynamic>();
+        } catch (_) {
+          return 0;
+        }
+        final set = <String, String>{
+          for (final e in ((j['set'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}',
+        };
+        if (set.isNotEmpty) {
+          final bad = ConsoleSetup(set).problem();
+          if (bad != null) {
+            FlashService.instance.refuse(bad);
+            return 0;
+          }
+        }
+        final install = j['install'] as String? ?? '';
+        final f = install.isNotEmpty
+            ? FlashService.instance.writeBoard(dev, install, wipe: j['wipe'] == true, settings: set)
+            : FlashService.instance.setUpDevice(dev, set, claim: j['claim'] == true);
+        unawaited(f.catchError((_) => false));
+        return 1;
+      },
+      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
+      results: [ValueTy.i32],
+    );
     final halFlashCancel = WasmFunction(
       () {
         FlashService.instance.cancel();
@@ -5785,6 +5816,7 @@ class WappEngine {
       WasmImport('hal', 'flash_probe', halFlashProbe),
       WasmImport('hal', 'flash_fetch', halFlashFetch),
       WasmImport('hal', 'flash_write', halFlashWrite),
+      WasmImport('hal', 'flash_setup', halFlashSetup),
       WasmImport('hal', 'flash_cancel', halFlashCancel),
       WasmImport('hal', 'flash_state', halFlashState),
       WasmImport('hal', 'xprs_traffic', halXprsTraffic),

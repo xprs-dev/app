@@ -14,8 +14,11 @@ import '../geoui_renderer.dart' show geoUiResolveIcon;
 /// no state, one cheap CustomPaint per sparkline.
 ///
 /// Fed by `ui.stats.set {field, tiles:[...]}`; each tile:
-///   {id, label, value, unit?, hint?, spark?: [numbers], progress?: 0..1,
-///    wide?: bool (the whole row, as a tile with a spark gets),
+///   {id, label, value, unit?, hint?, spark?: [numbers],
+///    progress?: 0..1, or below 0 for a bar that moves without a figure,
+///    wide?: bool (the whole row, as a tile with a spark gets; a wide tile
+///    with `progress` is a progress card: a big figure and a thick bar, for
+///    something a person waits on, like a firmware being written),
 ///    alert?: bool, tap?: bool, icon?: name, color?: "#RRGGBB"}
 ///
 /// With `icon` and `color` a tile is a score card: the glyph in a tinted
@@ -111,6 +114,7 @@ class _StatTile extends StatelessWidget {
         .toList();
     final progress = tile['progress'];
     final tappable = tile['tap'] == true && onTap != null;
+    final big = tile['wide'] == true && progress is num;
 
     final valueColor = alert ? cs.error : cs.onSurface;
     final accent = alert ? cs.error : (_colorOf(tile['color']) ?? cs.primary);
@@ -186,7 +190,7 @@ class _StatTile extends StatelessWidget {
                     value,
                     maxLines: 1,
                     style: TextStyle(
-                      fontSize: 26,
+                      fontSize: big ? 44 : 26,
                       height: 1.1,
                       fontWeight: FontWeight.w700,
                       color: valueColor,
@@ -226,24 +230,24 @@ class _StatTile extends StatelessWidget {
             ),
           ],
           if (progress is num) ...[
-            const SizedBox(height: 8),
+            SizedBox(height: big ? 14 : 8),
             ClipRRect(
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(big ? 9 : 3),
               child: LinearProgressIndicator(
-                value: progress.toDouble().clamp(0.0, 1.0),
-                minHeight: 5,
+                value: progress < 0 ? null : progress.toDouble().clamp(0.0, 1.0),
+                minHeight: big ? 18 : 5,
                 backgroundColor: cs.surfaceContainerHighest,
                 color: accent,
               ),
             ),
           ],
           if (hint.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            SizedBox(height: big ? 10 : 6),
             Text(
               hint,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+              style: TextStyle(fontSize: big ? 14 : 11.5, color: cs.onSurfaceVariant),
             ),
           ],
         ],

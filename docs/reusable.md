@@ -1538,6 +1538,34 @@ more `_ask` here, not a second console reader. `FakeConsole` in
 `test/flash_console_claim_test.dart` answers like the firmware and is the
 fixture to reuse.
 
+### `readStationOverConsole` and `setUpOverConsole` — who is on the cable, and its settings
+
+**File:** `lib/services/flash/station_console.dart` (core)
+
+The same `_Console`, two more sessions. `readStationOverConsole` reads a
+booting board's banner and `cfg get` of its owner, name, WiFi network, time
+zone and hotspot into a `ConsoleStation` (never the key or WiFi password).
+`setUpOverConsole` writes a `ConsoleSetup`: settings in XPRS.md 11.10's
+setup words (`nick`, `zone`, `ap`, `ssid`, `pass`, `wifi`, `nsec`) mapped
+to `cfg` lines and read back as saved; `ConsoleSetup.problem()` refuses a
+value before anything is written. `FlashService.setUpDevice` and
+`writeBoard(settings:)` run them where the port lives, then restart the
+board and read it again. A wapp reaches them through `hal_flash_setup`.
+Anything else a station should be told over the cable belongs in
+`ConsoleSetup`, in 11.10's words, not in a new verb.
+
+### A list whose sections fold (`collapsed` on a people section)
+
+**File:** `lib/wapp/geoui/widgets/people_view_field.dart`
+
+In the `"layout": "headers"` people list, a section that carries
+`"collapsed": true|false` gets a tappable header with its count and a
+chevron. The tap answers at once and the host sends `<field>_fold` with
+`<field>_id` = the section title; the wapp keeps the choice and says
+`collapsed` again on its next push (Devices keeps it in its key-value
+store, `fold.<title>`). Use it for any list that can grow past a screen
+(hundreds of stations, equipment, contacts).
+
 ## The app's half of the core (lib/boot/)
 
 The core (`../core`) asks this app for platform things only through

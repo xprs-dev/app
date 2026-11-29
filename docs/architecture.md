@@ -889,6 +889,33 @@ Firmwares wapp lists the station as yours once per number. A board whose
 console did not answer is reported, never failed: the image is written, and
 the station still asks to be claimed over the air.
 
+**The cable sets the board up, and says who is on it (2026-11-29).** A
+board on the cable was only ever something to flash: the page could not say
+which station it was, offered no way to name it, give it WiFi or a callsign
+before it first started, and a board already running XPRS could only be
+flashed again. The console the claim already used carries the rest, with
+nothing new in the firmware:
+
+- **Who is on the cable.** A probe that finds an XPRS image lets the board
+  boot and reads its banner and `cfg get` for the owner and the settings a
+  person sets (`readStationOverConsole`: name, WiFi network, time zone,
+  hotspot; never the key or the WiFi password). `core.flash` carries it as
+  `device.station` with `mine` decided against the active profile. The wapp
+  identifies a native-USB board it has not seen once on its own (a probe
+  restarts it, so a board behind a serial adapter, which may be anybody's
+  project, waits for a tap) and keeps what it learned by the USB serial
+  number, so the next visit names it without restarting it.
+- **Settings in the protocol's words.** `hal_flash_setup(device, json)`
+  takes XPRS.md 11.10's setup keys (`nick`, `zone`, `ap`, `ssid`, `pass`,
+  `wifi`, `nsec`), `claim`, and optionally `install` and `wipe`. The core
+  turns them into `cfg` lines (`ConsoleSetup`, refusing a value the console
+  would refuse before writing anything), reads each one back as saved,
+  restarts the board and reads who it came up as: a chosen callsign's key
+  goes down the cable instead of being sealed over the air after the board
+  is first heard. With `install`, the image, the claim and the settings are
+  one session, so a new board's first start under its owner is already
+  with its name, WiFi and callsign. The wapp never sees the console.
+
 ### Where a copy of your words goes is the core's business (2026-09-10)
 
 XPRS.md 12: *"a station keeps its own publications and hands a COPY to the

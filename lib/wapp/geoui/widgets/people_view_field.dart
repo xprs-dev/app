@@ -193,7 +193,21 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
     );
   }
 
+  /// Sections folded or opened here since the wapp last said, by title: the
+  /// header answers the tap at once, the wapp hears `<field>_fold` and keeps
+  /// the choice (it says `collapsed` again on its next push).
+  final Map<String, bool> _folded = {};
+
+  bool _isFolded(Map<String, dynamic> s, String title) {
+    final said = s['collapsed'] == true;
+    final here = _folded[title];
+    if (here != null && here == said) _folded.remove(title);
+    return here ?? said;
+  }
+
   /// The `headers` layout: one list, each non-empty section under its title.
+  /// A section that says `collapsed` (true or false) folds: its header is a
+  /// row with the count and a chevron, and a tap opens or closes it.
   Widget _stacked(ColorScheme cs, List<Map<String, dynamic>> sections) {
     final rows = <Widget>[];
     for (final s in sections) {
@@ -203,17 +217,52 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
           .toList();
       if (items.isEmpty) continue;
       final title = (s['title'] ?? '').toString();
-      if (title.isNotEmpty) {
+      final foldable = title.isNotEmpty && s.containsKey('collapsed');
+      final folded = foldable && _isFolded(s, title);
+      final label = Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: cs.primary,
+            letterSpacing: 1.1,
+            fontWeight: FontWeight.w700,
+          );
+      if (foldable) {
+        final n = items.where((m) => m['note'] != true).length;
+        rows.add(Padding(
+          padding: EdgeInsets.only(top: rows.isEmpty ? 4 : 10),
+          child: InkWell(
+            onTap: () {
+              setState(() => _folded[title] = !folded);
+              widget.onAction('${widget.fieldName}_fold', title);
+            },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+              child: Row(
+                children: [
+                  Expanded(child: Text(title.toUpperCase(), style: label)),
+                  if (n > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: cs.primary.withAlpha(28),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text('$n', style: label),
+                    ),
+                  const SizedBox(width: 4),
+                  Icon(folded ? Icons.expand_more : Icons.expand_less,
+                      size: 22, color: cs.onSurfaceVariant),
+                ],
+              ),
+            ),
+          ),
+        ));
+        if (folded) {
+          rows.add(Divider(height: 1, color: cs.outlineVariant.withAlpha(50)));
+          continue;
+        }
+      } else if (title.isNotEmpty) {
         rows.add(Padding(
           padding: EdgeInsets.fromLTRB(16, rows.isEmpty ? 12 : 22, 16, 4),
-          child: Text(
-            title.toUpperCase(),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: cs.primary,
-                  letterSpacing: 1.1,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
+          child: Text(title.toUpperCase(), style: label),
         ));
       }
       for (var i = 0; i < items.length; i++) {
