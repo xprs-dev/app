@@ -1293,3 +1293,31 @@ For chat this environment already exists:
 A new chat feature ships with its scenario in that harness. A feature that
 genuinely cannot be reached through the HAL is a sign the feature is in the
 wrong layer (§3), not a reason to test it only on a device.
+
+### A bot runs a script of its own (2026-11-29)
+
+A bot (XPRS.md 3.3) answers either with the Bots wapp's command words or
+with a script its owner wrote: C over `apps/sdk/bot.h`, Arduino style
+(`setup`, `on_message`, `on_command`, `every_minute`, `on_stop`), compiled
+on the device by the bundled compiler. By §3:
+
+| piece | layer | why |
+|---|---|---|
+| the key, the signature, the gate (who may command, reach, budget) | core (`XprsBots`) | keys and the receive door |
+| compiling, one engine per bot, its folder and database, counting what it costs | host (`lib/wapp/bot_runner.dart`) | a wapp cannot run another module |
+| the editor, templates, Test, Describe it, approval, the figures | wapp (`apps/bots`) | screens |
+| what the bot does | the script | the owner's |
+
+- **Told, not asked.** A script hears its packets on `xprs.bot` through the
+  broker; a build's result and list changes come on `core.bots`. Its clock
+  is `every_minute`, on the shared BackgroundService heartbeat (one service,
+  a minute), so it keeps time with the screen off; nothing else ticks.
+- **No new reach.** A script gets `bots.run` and the ungated content verbs
+  (web, its own database, the AI through the broker). No raw Reticulum, no
+  sockets, no radio: what it says travels as the core decides.
+- **Approved before it runs.** What a script uses (web, database, AI) is
+  read from its source and checked against its module's imports when it is
+  built; Start asks the owner, and the runner starts nothing unapproved.
+- **Counted where the script cannot change it.** Packets in, answers out,
+  time per run, errors, starts and builds are the runner's (`usage.json`);
+  the wapp counts messages, people and words, which it sees too.

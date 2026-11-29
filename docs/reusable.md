@@ -889,6 +889,16 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   (so pins and buttons keep instant taps), and `_easeTo` to settle on a whole
   zoom. `slippyMapForTest` builds it bare for widget tests
   (`test/wapp_map_gestures_test.dart` drives a two-finger pinch).
+  **Marking an area** (`drawCircle: true`): one finger draws a circle (centre
+  where it went down, edge under the finger, the radius shown while it is
+  drawn), moves it from inside, resizes it from its edge; a tap puts it
+  there; two fingers, the wheel and a right or middle mouse drag move the
+  map. A second finger joining a circle drag gives the circle back and pans.
+  With it: `controlsTop` (zoom and locate at the top right, clear of a
+  bottom bar), `showCoords: false`, `minRadiusKm`. `formatRadiusKm` /
+  `roundRadiusKm` write and keep a radius as people read it ("1.8 km").
+  `MarkPlacePage` is the example; `test/mark_place_page_test.dart` drives
+  every gesture.
   Markers are grouped as Leaflet.markercluster's map does, by
   `lib/wapp/geoui/map_cluster_index.dart` (pure Dart, supercluster's method):
   the groups of every zoom level built once per set of markers, each node
@@ -1324,8 +1334,9 @@ repeater) has a handle; the IDs they are met under (callsigns, `MT…`,
 
 Screens: `PersonPage.open(context, anyId)` (any name tapped anywhere),
 `PeoplePage.open(context)` (the list, from the side menu behind the top-left icon, next to Settings), and
-`MarkPlacePage.open(...)`, which is the app's `SlippyMap` with its coverage
-circle (long-press, drag, resize), not a map of its own.
+`MarkPlacePage.open(...)`, the app's `SlippyMap` in its drawing mode
+(`drawCircle`), opened already marked at the likeliest place, kept on back
+with no Save; not a map of its own.
 core `test/people_book_test.dart`, `test/person_page_test.dart`, `test/hal_permissions_test.dart`.
 
 ## Routing
@@ -2001,3 +2012,28 @@ page loads, bundled plain in `assets/web_chat/lib/` (F-Droid refuses
 archives in the tree), read and gzipped off-thread on the first ask, served
 at `/lib/<name>`. The server's `WebChatServer._lib` is the same shape. Add
 any further file the page needs here, never a CDN address in the page.
+
+## A position for a screen: `LocationService.quickPosition`
+
+`lib/services/location_service_io.dart` (stub on the web). A screen the user
+just opened, or a button they just tapped, that wants to start "where I am":
+the fix the app already holds, else the one the OS holds (younger than
+`maxAge`, 30 min by default), else a fresh one within `timeLimit` (10 s). It
+may ask for permission (the user is looking), and gives null on a desktop
+with no GPS, when location is off or refused, or nothing came in time: the
+screen starts without it rather than waiting. Never `currentPosition()` for
+this: it has no time limit, and a GPS that cannot see the sky keeps the
+screen on the world map. `fixForPeer` is the headless one (never prompts).
+
+## Scripted bots, title-bar icons, score cards (2026-11-29)
+
+- `BotRunner` (`lib/wapp/bot_runner.dart`): one headless engine per module,
+  each with its own data folder, started and stopped by a list's state,
+  ticked by one `BackgroundService`, with the cost of each call counted
+  outside the module. Copy it for any "a person's own program runs here"
+  feature; `botHalImports(wasm)` reads a module's `hal` imports without
+  instantiating it.
+- `WappPage._titleBarActions(screen)`: a `header-actions` group with
+  `"appbar": true` in the title bar, honouring `__hidden`.
+- `StatsGridField` tiles take `icon` and `color`: use them for any figure
+  that should read as a score card.
