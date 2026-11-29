@@ -312,6 +312,11 @@ class WappEngine {
   /// person's own script with a loop that never ends: BotRunner).
   int? fuelPerCall;
 
+  /// Whether the module may subscribe to [topic] (hal_event_subscribe), or
+  /// null for any topic. A host that asked its owner first (a bot reading
+  /// the groups' posts: BotRunner) says no to what was not approved.
+  bool Function(String topic)? maySubscribe;
+
   // hal_process_* state. Handles are positive ints; 0 is reserved so
   // callers can use 0 as an "absent" sentinel.
   final Map<int, _WappProcState> _procs = {};
@@ -2101,8 +2106,11 @@ class WappEngine {
     // ── Event HAL (cross-wapp pub/sub via WappEventBroker) ──
 
     final halEventSubscribe = WasmFunction(
-      (int tPtr, int tLen) => WappEventBroker.instance
-          .subscribe(engineId, _readStr(tPtr, tLen)),
+      (int tPtr, int tLen) {
+        final topic = _readStr(tPtr, tLen);
+        if (maySubscribe != null && !maySubscribe!(topic)) return -1;
+        return WappEventBroker.instance.subscribe(engineId, topic);
+      },
       params: [ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],
     );

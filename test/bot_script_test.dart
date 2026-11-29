@@ -194,7 +194,7 @@ void on_stop(void) { }
   test('every template builds with the on-device compiler', () async {
     final root = await Directory.systemTemp.createTemp('bot-templates-');
     addTearDown(() => root.delete(recursive: true));
-    for (final t in ['hello', 'echo', 'watch', 'digest']) {
+    for (final t in ['hello', 'echo', 'watch', 'digest', 'chat', 'guard']) {
       final src = File('../apps/bots/t_$t.c').readAsStringSync();
       final dir = wappPackageStorage('${root.path}/$t');
       final res = await const BundledCompilerBackend()
@@ -206,6 +206,9 @@ void on_stop(void) { }
         'echo': <String>[],
         'watch': ['web'],
         'digest': ['database'],
+        'chat': ['ai'],
+        // Reads the groups' posts: its owner is asked first.
+        'guard': ['groups'],
       }[t], reason: t);
     }
   }, skip: ready ? false : skip, timeout: const Timeout(Duration(minutes: 4)));

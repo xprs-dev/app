@@ -1342,9 +1342,13 @@ on the device by the bundled compiler. By §3:
 - **No new reach.** A script gets `bots.run` and the ungated content verbs
   (web, its own database, the AI through the broker). No raw Reticulum, no
   sockets, no radio: what it says travels as the core decides.
-- **Approved before it runs.** What a script uses (web, database, AI) is
-  read from its source and checked against its module's imports when it is
-  built; Start asks the owner, and the runner starts nothing unapproved.
+- **Approved before it runs.** What a script uses (web, database, AI, the
+  groups' posts) is read from its source and checked against its module's
+  imports when it is built; Start asks the owner, and the runner starts
+  nothing unapproved. A bot engine subscribes to `xprs.message` (what
+  `watch_groups` reads) only when "groups" was approved
+  (`WappEngine.maySubscribe`); hiding a post is the owner's own moderation
+  (`hal_xprs_group_moderate`), signed as the owner's station.
 - **Counted where the script cannot change it, and where it is always
   seen.** Messages (today and the week), the people who wrote, the last
   thirty messages, answers, time per run, errors, starts and builds are the
