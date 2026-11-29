@@ -271,6 +271,14 @@ class ShareAppService {
   /// the archiver switch changes. Off, the page stays as the portal switch
   /// says.
   Future<void> syncPublic() async {
+    try {
+      await _syncPublic();
+    } catch (e) {
+      LogService.instance.add('share-app: public archiver not served: $e');
+    }
+  }
+
+  Future<void> _syncPublic() async {
     final public = PreferencesService.instanceSync?.xprsPublicArchiver ?? false;
     if (!public) {
       final r = _reach;
