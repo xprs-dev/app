@@ -257,21 +257,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .messages[data-none]:after{content:'No messages here yet'}
 @keyframes look{50%{opacity:.35}}
 #side .room svg{width:13px;height:13px;vertical-align:-2px;margin-right:5px;opacity:.8}
-.grpcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px;font-size:12px;color:var(--muted);margin-bottom:2px}
-.grpcrumb button{background:none;border:none;color:var(--accent);font:inherit;font-size:12px;padding:6px 4px 6px 0;cursor:pointer}
-.grpcrumb i{font-style:normal;color:var(--dim)}
-.grphead{display:flex;align-items:center;gap:10px}
-.grphead .gt{flex:1;min-width:0}
-.grphead h2{margin:0;font-size:19px;line-height:1.25;color:var(--text);font-weight:bold;
-     overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.grpmeta{font-size:12px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.grpacts{display:flex;gap:6px;flex:none}
+.grp:empty{display:none}
 .icb{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:transparent;
      color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;text-decoration:none}
 .icb:hover{border-color:var(--accent);color:var(--accent)}
 .icb.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .icb svg{width:18px;height:18px;display:block}
-.grpstate{margin-top:8px;font-size:12px;color:var(--muted);line-height:1.4}
+.grpstate{font-size:12px;color:var(--muted);line-height:1.4}
 .grpstate .act{min-height:30px;padding:5px 12px;margin-left:6px;font-size:12px}
 .grpsec{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font-size:10px;letter-spacing:1px;
      text-transform:uppercase;color:var(--dim)}
@@ -394,9 +386,20 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
    page into the desktop rail mid-sentence. */
 /* The bar above the conversation on a narrow screen: the room's name, a
    chevron, and how many people wrote and were not read yet. */
-#roombar{display:none;align-items:center;border-bottom:1px solid var(--border);padding:4px 8px}
-#roombar .rb{display:flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--border);
-   border-radius:999px;color:var(--text);font:inherit;font-size:15px;padding:7px 14px;cursor:pointer;max-width:100%}
+/* ONE HEADER PER ROOM, in every layout: its name once, a line saying what
+   it is (and, in a folder, the groups above it), and its buttons on the
+   right. The drawer's head carries it where the page is the map, this bar
+   everywhere else. Nothing below repeats the name. */
+#roombar{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);padding:6px 10px 6px 12px}
+.rt{flex:1;min-width:0}
+.rsub{font-size:12px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsub:empty{display:none}
+.rsub button{background:none;border:none;color:var(--accent);font:inherit;font-size:12px;padding:0;cursor:pointer}
+.rsub i{font-style:normal;color:var(--dim);padding:0 3px}
+.racts{display:flex;gap:6px;flex:none}
+.racts:empty{display:none}
+#roombar .rb{display:flex;align-items:center;gap:6px;background:transparent;border:0;
+   color:var(--text);font:inherit;font-size:17px;padding:2px 0;cursor:pointer;max-width:100%}
 #roombar .rb b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #roombar .rb .chev{color:var(--muted);font-size:11px}
 #roombar .rb .cnt{background:var(--accent);color:var(--on-accent);border-radius:999px;font-size:11px;
@@ -425,8 +428,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
   #sidebg{display:block;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:29;
         opacity:0;pointer-events:none;transition:opacity .22s}
   #sidebg.open{opacity:1;pointer-events:auto}
-  #roombar{display:flex}
 }
+/* Beside the room list the bar only names the room: nothing to open. */
+@media (min-width:641px){#roombar .chev,#roombar .cnt{display:none!important}#roombar .rb{cursor:default}}
 .messages{flex:1;overflow-y:auto;padding:12px;display:flex;
         flex-direction:column;gap:8px}
 /* Scroll bars in the page's own colours wherever something scrolls (a long
@@ -606,13 +610,15 @@ body.mapui[data-sh=peek] #peek{display:flex}
 body.mapui[data-sh=peek] #shead,body.mapui[data-sh=peek] #chatwrap,body.mapui[data-sh=peek] .view{display:none!important}
 #shead{flex:none;display:flex;align-items:center;gap:4px;padding:0 10px 8px;touch-action:none;
   border-bottom:1px solid var(--line)}
-#shead b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shead b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#shead .rt{padding:2px 0}
 #shead .back{background:none;border:0;color:var(--text);width:36px;height:36px;display:flex;
   align-items:center;justify-content:center;cursor:pointer;border-radius:50%;flex:none}
 #shead .back:hover{background:var(--hover)}
 #shead .back svg{width:22px;height:22px}
 #shead.list .back{display:none}
 #shead.list b{padding:6px 8px 0}
+#shead.list .rsub,#shead.list .racts{display:none}
 /* A tab's list is the room list, filtered by section; a room picked from it
    opens in the drawer instead of the list. */
 body.mapui #chatwrap{flex:1;min-height:0}
@@ -803,8 +809,9 @@ img.shot{max-width:100%;image-rendering:pixelated;border:1px solid var(--border)
   <div id="side"></div>
   <div id="sidebg" onclick="closeSide()"></div>
   <div id="chatcol">
-    <div id="roombar"><button class="rb" onclick="toggleSide()" aria-label="Choose a room">
-      <b id="rb-name">Local</b><span class="chev">&#9660;</span><span class="cnt" id="rb-cnt" style="display:none"></span></button></div>
+    <div id="roombar"><div class="rt"><button class="rb" onclick="toggleSide()" aria-label="Choose a room">
+      <b id="rb-name">Local</b><span class="chev">&#9660;</span><span class="cnt" id="rb-cnt" style="display:none"></span></button>
+      <div class="rsub" id="rb-sub"></div></div><div class="racts" id="rb-acts"></div></div>
     <div class="messages" id="msgs"></div>
     <button id="fab" class="fab hide" onclick="fabClick()" aria-label="New"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/></svg></button>
     <div class="status-bar">
@@ -2561,21 +2568,10 @@ function drawGroupNote(g){
   }else if(closed)bar='<span>Closed to new posts</span>';
   if(info.sealed)st+='Private group: its words are sealed for its members. ';
   if(x5&&inside)st+='<button class="act quiet" onclick="leaveGroupAct('+q+')">Leave group</button>';
-  /* Where this is: the groups above it, each a way back. */
-  var up=[],a=groupUp[g],i=0;
-  for(;a&&i<5;a=groupUp[a],i++)up.unshift(a);
-  var crumb=up.map(function(c){return '<button onclick="switchRoom(\'o:'+esc(c)+'\')">'+esc(roomLabel('o:'+c))+'</button><i>&rsaquo;</i>';}).join('');
+  /* The name, what it is and its buttons are the room's header (roomSub,
+     roomActs): here only what is not a title. */
   var folds=groupSubs(g).filter(function(x){return groupUp[(x.g||'').toUpperCase()]===g;});
-  var foll=myGroups.indexOf(g)>=0;
-  var h=(crumb?'<div class="grpcrumb">'+crumb+'</div>':'')+
-    '<div class="grphead"><div class="gt"><h2>'+esc(roomLabel('o:'+g))+'</h2>'+
-    '<div class="grpmeta">'+(x5?(info.sealed?'Private group':'Public group')+' &middot; members write':'Open group &middot; anyone writes')+
-    (x5?' &middot; '+esc(g):'')+'</div></div><div class="grpacts">'+
-    '<button class="icb'+(foll?' on':'')+'" onclick="toggleFollow('+q+')" title="'+(foll?'Following: tap to stop':'Follow')+'" aria-label="'+(foll?'Stop following':'Follow')+'">'+(foll?IC.staron:IC.star)+'</button>'+
-    '<button class="icb" onclick="shareGroup('+q+')" title="Share link" aria-label="Share link">'+IC.share+'</button>'+
-    /* Reached through xprs.dev: the same group in the installed app. */
-    (window.XPRS_REMOTE?'<a class="icb" href="xprs://in/'+esc(g.toLowerCase())+'" title="Open in XPRS" aria-label="Open in XPRS">'+IC.open+'</a>':'')+
-    '</div></div>'+(st?'<div class="grpstate">'+st+'</div>':'');
+  var h=st?'<div class="grpstate">'+st+'</div>':'';
   if(folds.length){
     h+='<div class="grpsec">Folders &middot; '+folds.length+'</div><div class="grpfolds">'+
       folds.map(function(x){var c=(x.g||'').toUpperCase();
@@ -2661,11 +2657,45 @@ function roomLabel(r){
 /* The drawer on a narrow screen (the CSS decides when #side is one). */
 function toggleSide(){var o=!el('side').classList.contains('open');el('side').className=o?'open':'';el('sidebg').className=o?'open':'';}
 function closeSide(){el('side').className='';el('sidebg').className='';}
+/* What the room is, in one line under its name: the same in every layout
+   (the drawer's head with the map, the room bar without). '' for a view
+   that says it itself (a feed, a gallery). */
+function roomSub(r){
+  if(r==='local')return 'Who is in reach now &middot; never the internet';
+  if(r==='regional')return 'In reach and over the radio around you';
+  if(r==='global')return 'Everywhere, the internet too';
+  if(r.slice(0,3)==='dm:')return dmClear[r.slice(3)]?
+    'Clear text &middot; anyone who hears it can read it':
+    'Sealed &middot; only the two of you can read it';
+  if(r.slice(0,2)==='g:'){var hr=hostedByCall[r.slice(2)];
+    return 'Room on this station'+(hr&&(hr.visibility==='private'||hr.posting==='members')?' &middot; members write':' &middot; anyone writes');}
+  if(r.slice(0,2)!=='o:')return '';
+  var g=r.slice(2),info=groupInfo[g]||{},x5=g.slice(0,2)==='X5';
+  /* In a folder: the groups above it, each a way back. */
+  var up=[],a=groupUp[g],i=0;
+  for(;a&&i<5;a=groupUp[a],i++)up.unshift(a);
+  return up.map(function(c){return '<button onclick="switchRoom(\'o:'+esc(c)+'\')">'+esc(roomLabel('o:'+c))+'</button><i>&rsaquo;</i>';}).join('')+
+    (x5?(info.sealed?'Private group':'Public group')+' &middot; members write'+
+        (roomLabel(r)!==g?' &middot; '+esc(g):''):
+        'Open group &middot; anyone writes');
+}
+/* The room's own buttons, beside its name: a group's follow, share and (on
+   xprs.dev) open in the app. */
+function roomActs(r){
+  if(r.slice(0,2)!=='o:')return '';
+  var g=r.slice(2),q="'"+esc(g)+"'",foll=myGroups.indexOf(g)>=0;
+  return '<button class="icb'+(foll?' on':'')+'" onclick="toggleFollow('+q+')" title="'+(foll?'Following: tap to stop':'Follow')+'" aria-label="'+(foll?'Stop following':'Follow')+'">'+(foll?IC.staron:IC.star)+'</button>'+
+    '<button class="icb" onclick="shareGroup('+q+')" title="Share link" aria-label="Share link">'+IC.share+'</button>'+
+    (window.XPRS_REMOTE?'<a class="icb" href="xprs://in/'+esc(g.toLowerCase())+'" title="Open in XPRS" aria-label="Open in XPRS">'+IC.open+'</a>':'');
+}
+function setHtml(id,h){var e=el(id);if(e&&e.innerHTML!==h)e.innerHTML=h;}
 function drawRoomBar(){
   var n=0,k;for(k in dmUnread)if(dmUnread[k])n++;
   var b=el('rb-name'),c=el('rb-cnt');if(!b)return;
   b.textContent=curRoom==='forum'?'Forum':roomLabel(curRoom);
   c.style.display=n?'':'none';c.textContent=n;
+  setHtml('rb-sub',roomSub(curRoom));
+  setHtml('rb-acts',roomActs(curRoom));
   if(mapui)sheetDraw();
 }
 function renderSide(){
@@ -2778,9 +2808,6 @@ function switchRoom(r){
     var pr=r.slice(3);
     markDmRead(pr);
     paintSeal(pr);
-    note+=dmClear[pr]?
-      '<div class="roomnote clear">Clear text: anyone who hears it can read it (as amateur radio requires).</div>':
-      '<div class="roomnote">Sealed: only '+esc(pr)+' can read what you write.</div>';
   }
   if(r==='alerts'){
     el('txt').disabled=true;
@@ -7195,7 +7222,7 @@ function mapuiOn(){
     '<div id="grip"><i></i></div><div id="peek"></div>'+
     '<div id="shead"><button class="back" onclick="sheetBack()" aria-label="Back">'+
     '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'+
-    '<b id="stitle"></b><span class="sp"></span></div>');
+    '<div class="rt"><b id="stitle"></b><div class="rsub" id="ssub"></div></div><div class="racts" id="sacts"></div></div>');
   var t='';
   ['msgs','chat','stations','more'].forEach(function(k){
     t+='<button data-st="'+k+'" onclick="sheetGo(\''+k+'\')"><svg viewBox="0 0 24 24">'+SHEET_IC[k]+'</svg>'+
@@ -7267,6 +7294,9 @@ function sheetDraw(){
     (tab==='chat'?(curRoom==='forum'?'Forum':roomLabel(curRoom)):
      ({accounts:'Accounts and archivers',station:'Station',traffic:'Traffic',devices:'Devices',stats:'Stats',settings:'Settings',admin:'Administration'})[tab]||SHEET_NAMES[sheetTab]);
   el('shead').className=listy?'list':'';
+  var inRoom=!listy&&tab==='chat';
+  setHtml('ssub',inRoom?roomSub(curRoom):'');
+  setHtml('sacts',inRoom?roomActs(curRoom):'');
   sheetBadges();
   /* A conversation coming into view (opened, or the drawer raised) shows its
      newest messages: it filled while hidden and was never scrolled. A feed
