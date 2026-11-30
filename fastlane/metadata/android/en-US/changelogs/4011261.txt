@@ -1,0 +1,6 @@
+StationReach.urls: where the internet reaches the station's web page now
+Devices 1.3.4 bundled; a prompt can open a link; one classifier of interface names
+Devices 1.3.4: a station's figures open what is behind them, and an owner acts there
+A claimed server keeps its owners across a restart
+The owner's station API on phones, desktops and servers: cmd:zcaps, znet, zstore, zrestart
+...and 6 more changes.
