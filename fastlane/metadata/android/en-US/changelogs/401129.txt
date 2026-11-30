@@ -1,0 +1,2 @@
+Chat 0.10.30 and Status 0.5.10 bundled: a 1:1 with hidden text is sealed like any 1:1 (or not sent, saying why); the Status feed is there when its page opens instead of sometimes an empty page
+...and 3 more changes.
