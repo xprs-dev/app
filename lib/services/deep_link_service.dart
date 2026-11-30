@@ -112,8 +112,8 @@ class DeepLinkService with WidgetsBindingObserver {
       );
       return;
     }
-    // A link to a group (xprs.dev/in/<x5 callsign>, xprs.dev/in/g/<name>,
-    // or the same under xprs://in/): the chat, on that group. The chat wapp
+    // A link to a group (xprs.dev/in/<x5 callsign or open group's name>, or
+    // the same under xprs://in/): the chat, on that group. The chat wapp
     // follows a group it is asked to open and gives it a room, so somebody
     // who never heard of the group lands in it.
     final room = groupRoomOfLink(url);
@@ -146,10 +146,13 @@ class DeepLinkService with WidgetsBindingObserver {
 
   /// The chat room a group link names, or null when [url] is not one:
   /// `#X5ABCD` for `https://xprs.dev/in/x5abcd` and `xprs://in/x5abcd`,
-  /// `#LISBOA` for `https://xprs.dev/in/g/lisboa` and `xprs://in/g/lisboa`.
-  /// A station's address (`/in/x3ptzm`) is not a group: that is a page for a
-  /// browser. The forms are the ones the web chat's Share link writes
-  /// (portal chat_page.html `groupLink`).
+  /// `#LISBOA` for `https://xprs.dev/in/lisboa` and `xprs://in/lisboa`, in
+  /// any case. A callsign of X1 to X4
+  /// (`/in/x3ptzm`) is a station's page, for a browser; an open group is
+  /// never named like a callsign (XPRS.md 7.3), so the rest is a group. The
+  /// forms are the ones the web chat's Share link writes (portal
+  /// chat_page.html `groupLink`, and xprs-dev.github.io in/shell.js reads
+  /// them the same way).
   static String? groupRoomOfLink(String url) {
     final uri = Uri.tryParse(url.trim());
     if (uri == null) return null;
@@ -164,13 +167,14 @@ class DeepLinkService with WidgetsBindingObserver {
     } else {
       return null;
     }
-    if (segs.length == 2 && segs[0].toLowerCase() == 'g') {
-      final g = segs[1].toUpperCase();
-      return RegExp(r'^[A-Z0-9][A-Z0-9_-]{0,15}$').hasMatch(g) ? '#$g' : null;
-    }
     if (segs.length == 1) {
       final g = segs[0].toUpperCase();
-      return RegExp(r'^X5[A-Z0-9]{1,6}$').hasMatch(g) ? '#$g' : null;
+      if (RegExp(r'^X5[A-Z0-9]{1,6}$').hasMatch(g)) return '#$g';
+      if (RegExp(r'^X[1-4][A-Z0-9]{2,5}(-[0-9]{1,2})?$').hasMatch(g)) return null;
+      return RegExp(r'^[A-Z0-9][A-Z0-9_-]{0,15}$').hasMatch(g) &&
+              g != 'INDEX'
+          ? '#$g'
+          : null;
     }
     return null;
   }

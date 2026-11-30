@@ -13,25 +13,29 @@ void main() {
     expect(room('xprs://in/x5abcd'), '#X5ABCD');
   });
 
-  test('an open group by name: xprs.dev/in/g/<name>', () {
-    expect(room('https://xprs.dev/in/g/lisboa'), '#LISBOA');
-    expect(room('https://xprs.dev/in/g/field-day_2'), '#FIELD-DAY_2');
-    expect(room('xprs://in/g/lisboa'), '#LISBOA');
+  test('an open group by name: xprs.dev/in/<name>, any case', () {
+    expect(room('https://xprs.dev/in/lisboa'), '#LISBOA');
+    expect(room('https://xprs.dev/in/Portugal/'), '#PORTUGAL');
+    expect(room('https://xprs.dev/in/field-day_2'), '#FIELD-DAY_2');
+    expect(room('xprs://in/lisboa'), '#LISBOA');
+    // A radio authority's callsign is not an XPRS station: a group name.
+    expect(room('https://xprs.dev/in/ct1abc'), '#CT1ABC');
   });
 
   test('a station\'s page is for a browser, not a group', () {
     expect(room('https://xprs.dev/in/x3ptzm'), isNull);
-    expect(room('https://xprs.dev/in/ct1abc'), isNull);
+    expect(room('https://xprs.dev/in/X3PTZM-2'), isNull);
+    expect(room('https://xprs.dev/in/x1abcd'), isNull);
     expect(room('https://xprs.dev/in/'), isNull);
+    expect(room('https://xprs.dev/in/index.html'), isNull);
   });
 
   test('anything else is not a group link', () {
     expect(room('https://xprs.dev/circle/abc'), isNull);
     expect(room('https://example.org/in/x5abcd'), isNull);
     expect(room('xprs://open?wapp=chat'), isNull);
-    expect(room('https://xprs.dev/in/g/'), isNull);
-    expect(room('https://xprs.dev/in/g/${'a' * 40}'), isNull);
-    expect(room('https://xprs.dev/in/g/a b'), isNull);
+    expect(room('https://xprs.dev/in/a b'), isNull);
+    expect(room('https://xprs.dev/in/${'a' * 17}'), isNull);
     expect(room('https://xprs.dev/in/x5abcd/extra'), isNull);
     expect(room('not a link'), isNull);
   });

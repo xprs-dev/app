@@ -152,9 +152,14 @@
                     android:host="xprs.dev"
                     android:pathPrefix="/circle"/>
                 <!-- A link to a chat group: xprs.dev/in/<x5 callsign> and
-                     xprs.dev/in/g/<name>. A prefix is matched as written, so
+                     xprs.dev/in/<open group's name>. A prefix is matched as written, so
                      both cases of the callsign. A station's page
-                     (xprs.dev/in/<x3...>) is not claimed: it is for a browser. -->
+                     (xprs.dev/in/<x1..x4 callsign>) is not claimed: it is for
+                     a browser. An open group is never named like a callsign
+                     (XPRS.md 7.3): a name that does not start with X, or an X
+                     not followed by 1 to 4, is a group. Advanced patterns are
+                     read from Android 12; before it such a link opens the
+                     group's page in the browser. -->
                 <data
                     android:scheme="https"
                     android:host="xprs.dev"
@@ -166,7 +171,11 @@
                 <data
                     android:scheme="https"
                     android:host="xprs.dev"
-                    android:pathPrefix="/in/g/"/>
+                    android:pathAdvancedPattern="/in/[^xX/][^/]*"/>
+                <data
+                    android:scheme="https"
+                    android:host="xprs.dev"
+                    android:pathAdvancedPattern="/in/[xX][^1-4/][^/]*"/>
             </intent-filter>
             <!-- Custom-scheme fallback (QR apps / chats that don't linkify https). -->
             <intent-filter>

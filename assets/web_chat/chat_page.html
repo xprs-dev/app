@@ -2445,13 +2445,14 @@ function askToJoin(g){
       snack('Request sent');drawGroupNote(g);});
   });
 }
-/* A link to a group, for sharing: xprs.dev/in/<x5 callsign> for a group with
-   a callsign, xprs.dev/in/g/<name> for an open group, whose name could be
-   mistaken for a station's. Opened in a browser it shows this page on the
+/* A link to a group, for sharing: xprs.dev/in/<name>, an X5 callsign for a
+   closed group, the name for an open one. An open group is never named like a
+   callsign (XPRS.md 7.3), so the address cannot be mistaken for a station's,
+   and any case of the name reaches the same group. Opened in a browser it shows this page on the
    group, from a station that keeps it; on a device with XPRS installed it
    opens the app. */
 function groupLink(g){
-  return 'https://xprs.dev/in/'+(g.slice(0,2)==='X5'?'':'g/')+g.toLowerCase();
+  return 'https://xprs.dev/in/'+g.toLowerCase();
 }
 function shareGroup(g){
   var u=groupLink(g);
@@ -2462,10 +2463,11 @@ function shareGroup(g){
 }
 /* The group the address asks for (#g=<name or X5 callsign>): followed and
    opened. How a shared link, a station's own address and the app all say
-   "start on this group". */
-function groupFromAddress(){
+   "start on this group". Reached through xprs.dev/in/<name>, the shell names
+   it (XPRS_REMOTE.group) and the address stays as it was shared. */
+function groupFromAddress(start){
   var m=/[#&]g=([^&]+)/.exec(location.hash||'');
-  if(!m)return '';
+  if(!m)return start&&window.XPRS_REMOTE&&window.XPRS_REMOTE.group?groupName(window.XPRS_REMOTE.group):'';
   var v='';try{v=decodeURIComponent(m[1]);}catch(e){v=m[1];}
   return groupName(v);
 }
@@ -2475,7 +2477,19 @@ function openGroupFromAddress(){
   followGroup(g,true);
   if(tab!=='chat')showTab('chat');
   switchRoom('o:'+g);
+  addrRaise();
   return true;
+}
+/* A conversation the address asked for is what the visitor came to see: where
+   the page is the map, the drawer comes up full on it, never left folded over
+   the map. */
+var addrAsked=false;
+function addrRaise(){
+  addrAsked=true;
+  if(!mapui)return;
+  sheetTab=curRoom.slice(0,3)==='dm:'?'msgs':'chat';sheetIndex=false;railed=false;
+  if(!wideScreen())sheetState='full';
+  sheetDraw();
 }
 /* The person the address asks to write to (#dm=<callsign>): opened as that
    private conversation. How the xprs.dev map's "Message" lands on the
@@ -2560,7 +2574,7 @@ function drawGroupNote(g){
     '<button class="icb'+(foll?' on':'')+'" onclick="toggleFollow('+q+')" title="'+(foll?'Following: tap to stop':'Follow')+'" aria-label="'+(foll?'Stop following':'Follow')+'">'+(foll?IC.staron:IC.star)+'</button>'+
     '<button class="icb" onclick="shareGroup('+q+')" title="Share link" aria-label="Share link">'+IC.share+'</button>'+
     /* Reached through xprs.dev: the same group in the installed app. */
-    (window.XPRS_REMOTE?'<a class="icb" href="xprs://in/'+(x5?'':'g/')+esc(g.toLowerCase())+'" title="Open in XPRS" aria-label="Open in XPRS">'+IC.open+'</a>':'')+
+    (window.XPRS_REMOTE?'<a class="icb" href="xprs://in/'+esc(g.toLowerCase())+'" title="Open in XPRS" aria-label="Open in XPRS">'+IC.open+'</a>':'')+
     '</div></div>'+(st?'<div class="grpstate">'+st+'</div>':'');
   if(folds.length){
     h+='<div class="grpsec">Folders &middot; '+folds.length+'</div><div class="grpfolds">'+
@@ -7199,6 +7213,7 @@ function mapuiOn(){
   loadMap();
   setInterval(function(){if(!document.hidden)loadMap();},120000);
   sheetTab=curRoom.slice(0,3)==='dm:'?'msgs':'chat';sheetIndex=false;
+  if(addrAsked&&!wideScreen())sheetState='full';
   sheetDraw();
 }
 /* A tab: its list, the drawer opened to half if it was down. The open tab
@@ -7340,9 +7355,9 @@ function sheetRoom(r){sheetOpen('more',function(){if(tab!=='chat')showTab('chat'
   if(b)useKey(b);else el('call').textContent='\u2026';
   renderSide();
   /* A link to a group opens on it; anything else on the usual room. */
-  var asked=groupFromAddress(),peer=asked?'':dmFromAddress();
-  if(asked){followGroup(asked,true);curRoom='o:'+asked;}
-  else if(peer&&peer!==baseCall(mycall)){dmPeers[peer]=true;curRoom='dm:'+peer;}
+  var asked=groupFromAddress(true),peer=asked?'':dmFromAddress();
+  if(asked){followGroup(asked,true);curRoom='o:'+asked;addrAsked=true;}
+  else if(peer&&peer!==baseCall(mycall)){dmPeers[peer]=true;curRoom='dm:'+peer;addrAsked=true;}
   switchRoom(curRoom);
   navStart();
   installOffer();
