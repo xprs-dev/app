@@ -36,7 +36,7 @@ void main() {
           label: 'Chat',
           fill: true,
           messages: [m],
-          onSend: (_) {},
+          onSend: (_, __) {},
           onInfo: asked?.add,
           onSendPlain: plain?.add,
           onDirectMessage: (_) {},

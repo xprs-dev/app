@@ -583,7 +583,7 @@ class _GeoChatPanelState extends State<_GeoChatPanel> {
             messages: showing,
             onLocate: widget.onLocate,
             onSenderTap: widget.onSenderTap,
-            onSend: widget.onChatSend,
+            onSend: (t, _) => widget.onChatSend(t),
           ),
         ),
       ],

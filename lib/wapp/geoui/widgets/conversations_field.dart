@@ -135,7 +135,10 @@ class ConversationsField extends StatefulWidget {
   final ValueChanged<String> onSelect;
 
   /// Send composed text in conversation [id].
-  final void Function(String id, String text) onSend;
+  final void Function(String id, String text, String parent) onSend;
+
+  /// A heart on message [mid] in conversation [id], or taking it back.
+  final void Function(String id, String mid, bool on)? onLike;
 
   /// A header/room action fired; [openId] is the currently open conversation
   /// (empty if none).
@@ -213,6 +216,7 @@ class ConversationsField extends StatefulWidget {
     required this.store,
     required this.onSelect,
     required this.onSend,
+    this.onLike,
     required this.onAction,
     required this.onToggle,
     this.onForward,
@@ -793,7 +797,10 @@ class _ConversationsFieldState extends State<ConversationsField> {
             onSenderTap: widget.onSenderTap,
             onReveal: widget.onReveal,
             onAttach: widget.onAttach,
-            onSend: (text) => widget.onSend(id, text),
+            onSend: (text, parent) => widget.onSend(id, text, parent),
+            onLike: widget.onLike == null
+                ? null
+                : (mid, on) => widget.onLike!(id, mid, on),
             onForward: widget.onForward == null
                 ? null
                 : (m) => widget.onForward!(id, m),

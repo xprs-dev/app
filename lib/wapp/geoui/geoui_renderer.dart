@@ -1148,8 +1148,9 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       tip: tip,
       hint: _t(field.getString('hint')) ?? 'Message…',
       messages: messages,
-      onSend: (text) {
+      onSend: (text, parent) {
         widget.bindings.setValue('${name}_input', text);
+        widget.bindings.setValue('${name}_parent', parent);
         widget.onAction?.call('${name}_send');
       },
     );

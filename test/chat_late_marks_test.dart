@@ -34,7 +34,7 @@ void main() {
             label: '',
             fill: true,
             messages: messages,
-            onSend: (_) {},
+            onSend: (_, __) {},
             marks: marks,
             takeJump: () {
               final j = jump;

@@ -87,7 +87,7 @@ const Map<String, String> kGatedImports = {
   // destination, which is a wapp choosing a transport — and choosing the one
   // that cannot reach a station standing in the same room.
   //
-  // A wapp says what it wants said with hal_xprs_message. What it hears
+  // A wapp says what it wants said with hal_xprs_post. What it hears
   // arrives on the event bus. Neither is gated, because neither is a lane.
 
   // Reticulum, raw.

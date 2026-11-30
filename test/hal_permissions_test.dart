@@ -107,7 +107,7 @@ void main() {
     // The one way a wapp talks, and it needs no grant: it is not a lane.
     test('saying something needs no permission at all', () {
       const none = <String>{};
-      for (final imp in ['xprs_message', 'xprs_send', 'xprs_read',
+      for (final imp in ['xprs_post', 'xprs_send', 'xprs_read',
         'event_subscribe', 'event_recv']) {
         expect(halImportAllowed(imp, none), isTrue, reason: imp);
       }

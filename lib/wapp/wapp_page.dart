@@ -4333,10 +4333,17 @@ class _WappPageState extends State<WappPage>
         _fieldValues['${field}_convo'] = id;
         _sendCommand('${field}_delete');
       },
-      onSend: (id, text) {
+      onSend: (id, text, parent) {
         _fieldValues['${field}_convo'] = id;
         _fieldValues['${field}_input'] = text;
+        _fieldValues['${field}_parent'] = parent;
         _sendCommand('${field}_send');
+      },
+      onLike: (id, mid, on) {
+        _fieldValues['${field}_convo'] = id;
+        _fieldValues['${field}_mid'] = mid;
+        _fieldValues['${field}_on'] = on ? '1' : '0';
+        _sendCommand('${field}_like');
       },
       onNewRoom: (parent) {
         _fieldValues['${field}_convo'] = parent;
@@ -4529,10 +4536,17 @@ class _WappPageState extends State<WappPage>
         _convStore(field).relock(id); // reopened conversations start locked (9.2.1)
         _sendCommand('${field}_open');
       },
-      onSend: (id, text) {
+      onSend: (id, text, parent) {
         _fieldValues['${field}_convo'] = id;
         _fieldValues['${field}_input'] = text;
+        _fieldValues['${field}_parent'] = parent;
         _sendCommand('${field}_send');
+      },
+      onLike: (id, mid, on) {
+        _fieldValues['${field}_convo'] = id;
+        _fieldValues['${field}_mid'] = mid;
+        _fieldValues['${field}_on'] = on ? '1' : '0';
+        _sendCommand('${field}_like');
       },
       onAction: (name, openId) {
         _fieldValues['${field}_convo'] = openId;
@@ -7917,8 +7931,9 @@ class _WappPageState extends State<WappPage>
           messages: msgs,
           onSenderTap: _showProfile,
           onAttach: _attachFileToChat,
-          onSend: (text) {
+          onSend: (text, parent) {
             _fieldValues['${cname}_input'] = text;
+            _fieldValues['${cname}_parent'] = parent;
             _sendCommand('${cname}_send');
           },
         );
@@ -8663,8 +8678,9 @@ class _WappPageState extends State<WappPage>
       onItemTap: _openConvoFromFeed,
       // Activity posts can carry an image or video (only those, for now).
       onAttach: _attachImageOrVideoToChat,
-      onSend: (text) {
+      onSend: (text, parent) {
         _fieldValues['${name}_input'] = text;
+        _fieldValues['${name}_parent'] = parent;
         _sendCommand('${name}_send');
       },
     );
@@ -8971,7 +8987,7 @@ class _WappPageState extends State<WappPage>
   /// a `#room`/`#group`); it cannot render or send in an `lxmf:` id
   /// (room_renderable, room.c). So a deep-link resolves to a callsign, never
   /// an LXMF destination — a callsign the wapp opens and sends on straight
-  /// away (hal_xprs_message). An npub/hex is only usable if the network has
+  /// away (hal_xprs_post). An npub/hex is only usable if the network has
   /// paired it with a callsign; without one there is nobody to XPRS-address,
   /// and the caller is told rather than dropped into a dead thread.
   String? _chatThreadIdFor(String target) {

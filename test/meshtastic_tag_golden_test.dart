@@ -64,7 +64,7 @@ void main() {
           label: 'Global chat',
           fill: true,
           messages: m,
-          onSend: (_) {},
+          onSend: (_, __) {},
         ),
       ),
     ));

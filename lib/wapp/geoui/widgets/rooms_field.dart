@@ -53,7 +53,10 @@ class RoomsField extends StatefulWidget {
   final String? openId;
 
   final void Function(String id) onOpenRoom;
-  final void Function(String id, String text) onSend;
+  final void Function(String id, String text, String parent) onSend;
+
+  /// A heart on message [mid] in conversation [id], or taking it back.
+  final void Function(String id, String mid, bool on)? onLike;
   /// "New folder": add a room below [parentId]. Offered on a room's menu and
   /// in its header only where its rail entry says `nest`.
   final void Function(String parentId) onNewRoom;
@@ -163,6 +166,7 @@ class RoomsField extends StatefulWidget {
     required this.openId,
     required this.onOpenRoom,
     required this.onSend,
+    this.onLike,
     required this.onNewRoom,
     this.onNewChat,
     required this.onMembers,
@@ -1327,7 +1331,10 @@ class _RoomsFieldState extends State<RoomsField> {
                     messages: open.isEmpty
                         ? const []
                         : widget.store.messagesOf(open),
-                    onSend: (t) => widget.onSend(open, t),
+                    onSend: (t, parent) => widget.onSend(open, t, parent),
+                    onLike: widget.onLike == null
+                        ? null
+                        : (mid, on) => widget.onLike!(open, mid, on),
                     // Only a 1:1 has a single recipient to seal to. A group is
                     // several stations behind one name (6.3), so there is no
                     // key to seal a group message with and the switch is not

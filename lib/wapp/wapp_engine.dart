@@ -2829,7 +2829,7 @@ class WappEngine {
     // no hop budget, while the core's digipeater ran on the same radio — and
     // aired frames under callsigns that were not this station's.
     //
-    // A wapp says what it wants said, with hal_xprs_message or hal_xprs_send,
+    // A wapp says what it wants said, with hal_xprs_post or hal_xprs_send,
     // and the core decides how it goes out. What comes back arrives on the
     // event bus.
 
@@ -3265,7 +3265,7 @@ class WappEngine {
     //
     // Both directions are the core's. A message arrives on the event bus,
     // reassembled and unsealed, with its §5 identifier; a message leaves
-    // through hal_xprs_message, which seals when it can, refuses out loud when
+    // through hal_xprs_post, which seals when it can, refuses out loud when
     // it cannot (§12.8 — plaintext is disclosure, never a silent fallback),
     // splits per §6.6, ranks the bearers per §12.0 and parks a custody copy.
     final halRelayDmRecv = WasmFunction(
@@ -4275,7 +4275,7 @@ class WappEngine {
     // text into §6.6 parts and signs with the profile key.
     //
     // The §5 identifier is written to [idOut] BEFORE the airing starts, the
-    // same contract hal_xprs_broadcast has and for the same reason: it is what
+    // same contract hal_xprs_post has and for the same reason: it is what
     // the caller keys its own row on. Without it a wapp could only learn its
     // post existed by re-reading the spool, which happens at the archive's
     // 20-second flush — a storage cadence standing in a screen's way, and
@@ -4382,173 +4382,67 @@ class WappEngine {
       results: [ValueTy.i32],
     );
 
-    // hal_xprs_redact: air a message with ((...)) spans hidden (§9.2.1). The
-    // wapp hands the marked text and a passphrase (blank = the default); the
-    // core builds the bars and the `xr:` blob, signs and airs the packet, and
-    // echoes the author's own barred copy back on `xprs.redacted`. Also async:
-    // the derivation is the same heavy PBKDF2.
-    final halXprsRedact = WasmFunction(
-      (int cPtr, int cLen, int tPtr, int tLen, int pPtr, int pLen) {
-        final convo = _readStr(cPtr, cLen).trim();
-        final text = _readStr(tPtr, tLen);
-        final pass = _readStr(pPtr, pLen);
-        if (convo.isEmpty || text.isEmpty) return 0;
-        // A reply in a room by range: the chat box writes its target as
-        // "+<id> " in front of the words (ChatViewField._send). Here it
-        // becomes the packet's `r:` (7.4), as hal_xprs_broadcast's parent
-        // does for a message with nothing hidden; left in the words it was
-        // aired and shown as "+432195 ..." to everybody.
-        final reply = RegExp(r'^\+([0-9a-f]{6}) ').firstMatch(text);
-        final room = const {'#LOCAL', '#REGIONAL', '#GLOBAL'}
-            .contains(convo.toUpperCase());
-        if (reply != null && room) {
-          unawaited(XprsRedaction.instance.hide(
-              convo, text.substring(reply.end), pass,
-              parent: reply.group(1)!));
-        } else {
-          unawaited(XprsRedaction.instance.hide(convo, text, pass));
+    // hal_xprs_post: THE ONE DOOR a wapp says anything through.
+    //
+    // A JSON object names WHERE and WHAT, never the packet:
+    //   to       a callsign, a closed group's X5 callsign or an open group's
+    //            name; absent = everybody in reach under `scope`
+    //   scope    local | regional | global | ISO 3166-1 codes (9.11)
+    //   text     the words (a file token in them travels as `file:`, 7.7)
+    //   r        the §5 identifier they answer (7.4)
+    //   react    like | unlike: a reaction (7.5) on `r` instead of words
+    //   edit     correct one's own message (7.8.1)
+    //   withdraw take one's own message back (7.8.2)
+    //   want     1 seal, 2 hold for the recipient's key rather than
+    //            refuse, 4 ask to join a closed group (10.3)
+    //   hide     words with ((...)) spans to hide behind `pass` (9.2.1);
+    //            answered on `xprs.redacted`, this returns 2
+    // The core composes, seals, signs, splits and airs it (XprsSend.post),
+    // the same way for every room kind. Returns 1 sealed, 2 plain, 3 plain
+    // to another network, 4 held for the key, -1 no key, -2 not a member,
+    // -3 can never be sealed, 0 malformed (XprsSendOutcome.code), and writes
+    // the §5 identifier to [idOut].
+    final halXprsPost = WasmFunction(
+      (int jPtr, int jLen, int idOut, int idCap) {
+        Map<String, dynamic> j;
+        try {
+          j = (jsonDecode(_readStr(jPtr, jLen)) as Map).cast<String, dynamic>();
+        } catch (_) {
+          return 0;
         }
-        return 0;
-      },
-      params: [
-        ValueTy.i32, ValueTy.i32, ValueTy.i32,
-        ValueTy.i32, ValueTy.i32, ValueTy.i32
-      ],
-      results: [ValueTy.i32],
-    );
-    // hal_xprs_message: say something to somebody. THE ONLY WAY A WAPP TALKS.
-    //
-    // The wapp supplies the words and the recipient. The core composes the
-    // packet, seals it (§9.2) when `want_private` and it holds the recipient's
-    // key, signs it, splits it (§6.6), ranks the bearers on §12.0 evidence,
-    // parks a custody copy and remembers the §5 identifier so a receipt can
-    // find it. None of that is the wapp's business and all of it used to be
-    // spread across one.
-    //
-    //   returns  1 sealed, 2 plain,
-    //            3 plain, to a node of another network (§3.2) through a
-    //              gateway: the words cross a channel anybody can read,
-    //            4 held: bit 1 of `want_private` was set and the key is not
-    //              known yet, so the words wait in the core's outbox and leave
-    //              sealed when it arrives; [idOut] is the held id, and
-    //              `xprs.status.tx` later says `sent` with `newId`,
-    //           -1 privacy asked for and not possible (the key has not been
-    //              heard; the core has just asked for it, §18.1),
-    //           -3 privacy asked for a node of another network, which can
-    //              never be sealed (§9.11.5); nothing was sent,
-    //            0 malformed.
-    //
-    // -1 is an ANSWER, not an error, and never a downgrade: §12.8 makes
-    // plaintext a disclosure, so a request to seal that cannot be met is
-    // refused and said out loud rather than quietly sent in the clear.
-    //
-    // On success the §5 identifier is written to [idOut] (7 bytes: 6 hex and a
-    // terminator) — what the caller keys its bubble on, what the core's outbox
-    // is keyed on, and what a `t:receipt` names in `r:`. One value, derived by
-    // both ends from the packet, instead of a token one end invents.
-    final halXprsMessage = WasmFunction(
-      (int toPtr, int toLen, int txtPtr, int txtLen, int want, int idOut,
-          int idCap) {
-        final to = _readStr(toPtr, toLen);
-        final text = _readStr(txtPtr, txtLen);
-        if (to.isEmpty || text.isEmpty) return 0;
-        // Bit 0 asks for the sealed form; bit 1 asks the core to keep the
-        // message in its outbox while the recipient's key is unknown, rather
-        // than refuse it (return 4, a held id in [idOut]; XprsKeyWait). A wapp
-        // written before bit 1 passes 0 or 1 and is answered exactly as before.
-        // Bit 2 (4): a message to a closed group ASKING TO JOIN (10.3), sent
-        // by somebody who is not a member yet.
-        final r = XprsSend.instance.message(to, text,
-            private: (want & 1) != 0,
-            holdForKey: (want & 2) != 0,
-            joinRequest: (want & 4) != 0);
-        if (r.ok && idCap > 0) {
-          _writeBytes(idOut, idCap,
-              Uint8List.fromList(utf8.encode(r.id)));
+        String f(String k) => (j[k] ?? '').toString();
+        final to = f('to').trim();
+        final scope = f('scope').trim().toLowerCase();
+        if (j['hide'] == true) {
+          if (f('text').isEmpty) return 0;
+          final convo = to.isNotEmpty
+              ? (to.toUpperCase().startsWith('X5') || xprsIsOpenGroupName(to)
+                  ? '#${to.toUpperCase()}'
+                  : to.toUpperCase())
+              : '#${(scope.isEmpty ? 'local' : scope).toUpperCase()}';
+          unawaited(XprsRedaction.instance
+              .hide(convo, f('text'), f('pass'), parent: f('r')));
+          return 2;
         }
-        return r.code;
-      },
-      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32,
-        ValueTy.i32, ValueTy.i32, ValueTy.i32],
-      results: [ValueTy.i32],
-    );
-
-    // hal_xprs_edit: correct a message this station sent to somebody (XPRS.md
-    // 7.8.1). Exactly hal_xprs_message, plus the identifier of the ORIGINAL it
-    // corrects: the core builds `edit:<id>`, seals it as the original was,
-    // splits and signs it, and airs it as a packet of its own. Same return
-    // codes as hal_xprs_message, and the written id is the EDIT's, which is the
-    // one a receipt will name.
-    final halXprsEdit = WasmFunction(
-      (int toPtr, int toLen, int origPtr, int origLen, int txtPtr, int txtLen,
-          int want, int idOut, int idCap) {
-        final to = _readStr(toPtr, toLen);
-        final orig = _readStr(origPtr, origLen);
-        final text = _readStr(txtPtr, txtLen);
-        if (to.isEmpty || orig.isEmpty || text.isEmpty) return 0;
-        final r = XprsSend.instance
-            .message(to, text, private: want != 0, editOf: orig);
-        if (r.ok && idCap > 0) {
-          _writeBytes(idOut, idCap, Uint8List.fromList(utf8.encode(r.id)));
-        }
-        return r.code;
-      },
-      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32,
-        ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
-      results: [ValueTy.i32],
-    );
-
-    // hal_xprs_withdraw: withdraw a message this station sent to somebody
-    // (XPRS.md 7.8.2). 0 = aired, -1 = not a valid request. A group or an open
-    // room is withdrawn from by a wire through hal_xprs_send, as it posts.
-    final halXprsWithdraw = WasmFunction(
-      (int toPtr, int toLen, int origPtr, int origLen) {
-        final to = _readStr(toPtr, toLen);
-        final orig = _readStr(origPtr, origLen);
-        if (to.isEmpty || orig.isEmpty) return -1;
-        return XprsSend.instance.withdraw(to, orig).ok ? 0 : -1;
-      },
-      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
-      results: [ValueTy.i32],
-    );
-
-    // hal_xprs_broadcast: say something to EVERYBODY IN REACH.
-    //
-    // The undirected half of hal_xprs_message, and the last place a wapp was
-    // still building an XPRS packet: the chat wapp assembled
-    // `t:message f:… ts:… scope:local m:…` by string concatenation, checked the
-    // 250-byte ceiling itself, derived its own §5 identifier and handed the
-    // result to hal_xprs_send. Every one of those is the core's, and the length
-    // check was actively wrong — the core splits per §6.6, so a long Local post
-    // now travels instead of being refused.
-    //
-    // `scope` is XPRS.md 9.11's reach, not a lane: `local` for the local
-    // bearers, `regional` for those plus LoRa and radio, `global`, or ISO
-    // 3166-1 codes. It can only ever NARROW where the words go; the core
-    // still ranks and picks the bearers.
-    //
-    //   returns  2 plain, 0 malformed.
-    //
-    // Never 1 and never -1. Both are answers about sealing, and §9.2 seals to
-    // one public key: a broadcast has no recipient, so there is no key, nothing
-    // to ask for (§18.1) and nothing to refuse.
-    final halXprsBroadcast = WasmFunction(
-      (int txtPtr, int txtLen, int scPtr, int scLen, int rPtr, int rLen,
-          int idOut, int idCap) {
-        final text = _readStr(txtPtr, txtLen);
-        if (text.isEmpty) return 0;
-        final r = XprsSend.instance.broadcast(
-          text,
-          scope: scLen > 0 ? _readStr(scPtr, scLen) : 'local',
-          replyTo: rLen > 0 ? _readStr(rPtr, rLen) : '',
+        final want = (j['want'] as num?)?.toInt() ?? 0;
+        final r = XprsSend.instance.post(
+          to: to,
+          scope: scope,
+          text: f('text'),
+          replyTo: f('r'),
+          react: f('react'),
+          editOf: f('edit'),
+          withdraw: f('withdraw'),
+          private: (want & 1) != 0,
+          holdForKey: (want & 2) != 0,
+          joinRequest: (want & 4) != 0,
         );
         if (r.ok && idCap > 0) {
           _writeBytes(idOut, idCap, Uint8List.fromList(utf8.encode(r.id)));
         }
         return r.code;
       },
-      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32,
-        ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
+      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],
     );
 
@@ -5865,13 +5759,9 @@ class WappEngine {
       WasmImport('hal', 'xprs_group_rank', halXprsGroupRank),
       WasmImport('hal', 'xprs_send', halXprsSend),
       WasmImport('hal', 'xprs_unlock', halXprsUnlock),
-      WasmImport('hal', 'xprs_redact', halXprsRedact),
       WasmImport('hal', 'xprs_read', halXprsRead),
-      WasmImport('hal', 'xprs_message', halXprsMessage),
-      WasmImport('hal', 'xprs_edit', halXprsEdit),
+      WasmImport('hal', 'xprs_post', halXprsPost),
       WasmImport('hal', 'xprs_status_edit', halXprsStatusEdit),
-      WasmImport('hal', 'xprs_withdraw', halXprsWithdraw),
-      WasmImport('hal', 'xprs_broadcast', halXprsBroadcast),
       WasmImport('hal', 'xprs_set_pref', halXprsSetPref),
       WasmImport('hal', 'xprs_archive', halXprsArchive),
       WasmImport('hal', 'xprs_archivers', halXprsArchivers),

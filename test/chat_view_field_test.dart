@@ -1,10 +1,8 @@
-// The chat composer's contract with the wapp: what a heart and a reply put on
-// the wire, and what must never reach the timeline as text.
-//
-// Both halves shipped broken on a 1:1 conversation — the heart did nothing at
-// all, and a reply rendered its wire marker verbatim, as a bubble reading
-// "+9eb53a4af55e5da04cdcc44842502041e8d5e2460f123358c31a17f8a31993dd OK".
-import 'package:xprs/wapp/geoui/conversation_store.dart';
+// The chat composer's contract with the wapp: a reply is the words and the
+// id they answer, a heart is the id and whether it is liked -- two asks,
+// never text. Writing them into the words ("+9eb5 OK", "+like:9eb5 ...") is
+// how a reply once rendered its marker as a bubble and how an open group's
+// likes went on the air as messages.
 import 'package:xprs/wapp/geoui/widgets/chat_view_field.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -49,7 +47,8 @@ void main() {
           label: 'Chat',
           fill: true,
           messages: messages,
-          onSend: sent.add,
+          onSend: (t, p) => sent.add(p.isEmpty ? t : '$p|$t'),
+          onLike: (mid, on) => sent.add('${on ? 'like' : 'unlike'}:$mid'),
         ),
       ),
     ));
@@ -58,75 +57,38 @@ void main() {
 
   setUp(() => sent = <String>[]);
 
-  group('votes never render as messages', () {
-    testWidgets('a 4-hex vote is not a bubble', (tester) async {
-      await pump(tester, [
-        msg('smth', mid: '9eb5'),
-        msg('9eb5:like'),
-      ]);
-      expect(find.text('smth'), findsOneWidget);
-      expect(find.text('9eb5:like'), findsNothing);
-    });
-
-    testWidgets('a content-keyed vote is not a bubble', (tester) async {
-      await pump(tester, [
-        msg('smth', mid: '9eb5'),
-        msg('+like:9eb5 1a2b3c4d'),
-        msg('+unlike:deadbeef'),
-      ]);
-      expect(find.text('smth'), findsOneWidget);
-      expect(find.textContaining('+like:'), findsNothing);
-      expect(find.textContaining('+unlike:'), findsNothing);
-    });
-
-    testWidgets('a 64-hex room vote is not a bubble', (tester) async {
-      const ev =
-          '82ccbaec1f0d4a5b6c7d8e9f00112233445566778899aabbccddeeff00112233';
-      await pump(tester, [msg('hello', mid: 'aa11'), msg('$ev:unlike')]);
-      expect(find.text('$ev:unlike'), findsNothing);
-    });
-
-    testWidgets('an ordinary message that merely looks similar still renders',
-        (tester) async {
-      await pump(tester, [msg('9eb5:liked it'), msg('zzzz:like')]);
-      expect(find.text('9eb5:liked it'), findsOneWidget);
-      expect(find.text('zzzz:like'), findsOneWidget);
-    });
-  });
-
   group('the heart', () {
-    // The vote names the message by id AND by content, because the other
-    // device may hold it under a different id or none at all.
-    testWidgets('sends a like naming the message by id and content',
+    // A like names the message by its id; the wapp asks the core for the
+    // reaction (XPRS.md 7.5). Never words.
+    testWidgets('asks for a like on the message by its id',
         (tester) async {
       await pump(tester, [msg('smth', mid: '9eb5')]);
       await tester.tap(find.byIcon(Icons.favorite_border).first);
       await tester.pump();
-      expect(sent, ['+like:9eb5 ${contentKey('smth', '13:33')}']);
+      expect(sent, ['like:9eb5']);
     });
 
     testWidgets('sends an unlike when already liked', (tester) async {
       await pump(tester, [msg('smth', mid: '9eb5', likes: 1, liked: true)]);
       await tester.tap(find.byIcon(Icons.favorite).first);
       await tester.pump();
-      expect(sent, ['+unlike:9eb5 ${contentKey('smth', '13:33')}']);
+      expect(sent, ['unlike:9eb5']);
     });
 
-    // Whatever the message, the vote is a fixed handful of bytes — these ride
-    // Bluetooth, where quoting the text back would not be free.
-    testWidgets('stays small on a long message', (tester) async {
+    // Whatever the message, the like names only its id.
+    testWidgets('names only the id on a long message', (tester) async {
       await pump(tester, [msg('x' * 3000, mid: '9eb5')]);
       await tester.tap(find.byIcon(Icons.favorite_border).first);
       await tester.pump();
       expect(sent.single.length, lessThan(40));
     });
 
-    // A media-only bubble has no content to key on: the id alone has to do.
-    testWidgets('falls back to the id alone with no text', (tester) async {
+    // A media-only bubble is liked the same way.
+    testWidgets('likes a message with no text by its id', (tester) async {
       await pump(tester, [msg('', mid: '9eb5')]);
       await tester.tap(find.byIcon(Icons.favorite_border).first);
       await tester.pump();
-      expect(sent, ['+like:9eb5']);
+      expect(sent, ['like:9eb5']);
     });
 
     // Without a mid there is nothing to vote on — offering the heart would
@@ -167,7 +129,7 @@ void main() {
       await tester.enterText(find.byType(TextField).last, 'OK');
       await tester.tap(find.byIcon(Icons.send));
       await tester.pump();
-      expect(sent, ['+9eb5 OK']);
+      expect(sent, ['9eb5|OK']);
     });
 
     testWidgets('a plain message carries no marker', (tester) async {
@@ -304,7 +266,8 @@ void main() {
               label: 'Chat',
               fill: true,
               messages: const [],
-              onSend: sent.add,
+              onSend: (t, p) => sent.add(p.isEmpty ? t : '$p|$t'),
+          onLike: (mid, on) => sent.add('${on ? 'like' : 'unlike'}:$mid'),
               privacyOn: on,
               onTogglePrivacy: () => taps++,
             ),
@@ -335,7 +298,8 @@ void main() {
             label: 'Chat',
             fill: true,
             messages: const [],
-            onSend: sent.add,
+            onSend: (t, p) => sent.add(p.isEmpty ? t : '$p|$t'),
+          onLike: (mid, on) => sent.add('${on ? 'like' : 'unlike'}:$mid'),
             onAttach: () async => null,
             onTogglePrivacy: () {},
           ),
@@ -389,7 +353,8 @@ void main() {
             label: 'Chat',
             fill: true,
             messages: const [],
-            onSend: sent.add,
+            onSend: (t, p) => sent.add(p.isEmpty ? t : '$p|$t'),
+          onLike: (mid, on) => sent.add('${on ? 'like' : 'unlike'}:$mid'),
             onAttach: () async => null,
           ),
         ),
@@ -429,7 +394,8 @@ void main() {
             label: 'Chat',
             fill: true,
             messages: messages,
-            onSend: sent.add,
+            onSend: (t, p) => sent.add(p.isEmpty ? t : '$p|$t'),
+          onLike: (mid, on) => sent.add('${on ? 'like' : 'unlike'}:$mid'),
             onEdit: onEdit,
             onUnsend: onUnsend,
             onHistory: onHistory,

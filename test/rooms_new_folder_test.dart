@@ -30,7 +30,7 @@ void main() {
           store: store,
           openId: open,
           onOpenRoom: (_) {},
-          onSend: (_, _) {},
+          onSend: (_, _, _) {},
           onNewRoom: asked.add,
           onMembers: () {},
           onArchive: (_) {},

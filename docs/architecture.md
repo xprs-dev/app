@@ -222,6 +222,18 @@ its UI declarations (a feed's `reactions`, `edit`, `votes`; a screen's
 `"tail": false`), and the host reads the declaration. `docs/reusable.md`,
 "What a wapp declares instead of the host naming it", lists them.
 
+### Saying anything goes through one door (2026-11-30)
+
+A wapp never composes a packet that says something. Words, replies, likes,
+corrections and withdrawals go through `hal_xprs_post` to `XprsSend.post`,
+which composes them the same way for every room kind; a room kind supplies
+only its address. A reply is `r:` and a like a `t:reaction` (XPRS.md 7.4,
+7.5) -- never words in the text. A copy per room kind is how one kind went
+without: the open group aired its likes as the words `"+like:<id>"`, and
+every other reader drew them as messages. Nothing reads a reply or a like
+out of the words either: what arrives says it in its fields, or it is words.
+`docs/reusable.md`, "Saying anything".
+
 ### Change arrives as an event (2026-11-27)
 
 A screen or a service that needs to know when something happened listens to

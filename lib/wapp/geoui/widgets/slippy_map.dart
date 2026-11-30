@@ -652,7 +652,7 @@ class _SlippyMapState extends State<SlippyMap>
               fill: true,
               messages: showing,
               onLocate: widget.onLocate,
-              onSend: (t) => widget.onChatSend?.call(t),
+              onSend: (t, _) => widget.onChatSend?.call(t),
             ),
           ),
         ],

@@ -27,7 +27,6 @@ import '../../link_cards.dart';
 import '../../shared_media_fetch.dart';
 import '../../../services/i18n/core_i18n.dart';
 import '../../../services/xprs/xprs_presence.dart';
-import '../conversation_store.dart';
 import 'chat_palette.dart';
 import 'media_view.dart';
 import 'message_info_page.dart';
@@ -92,8 +91,15 @@ class ChatViewField extends StatefulWidget {
   /// `{dir:'in'|'out', from, text, time}`. Read-only here.
   final List<Map<String, dynamic>> messages;
 
-  /// Fired with the composed text when the user hits send.
-  final ValueChanged<String> onSend;
+  /// Fired when the user hits send: the words, and the `mid` of the message
+  /// they answer ('' for none). The parent is never written into the words:
+  /// the wapp hands it to the core, which puts it in `r:` (XPRS.md 7.4).
+  final void Function(String text, String parent) onSend;
+
+  /// A heart on someone else's message, or taking it back: its `mid` and
+  /// whether it is now liked. Null where the surface has no likes; the count
+  /// is then shown read-only.
+  final void Function(String mid, bool on)? onLike;
 
   /// Flip the form the next message goes out in, and what it is right now
   /// (docs/XPRS.md section 9.2). Null on surfaces where the choice does not
@@ -205,6 +211,7 @@ class ChatViewField extends StatefulWidget {
     required this.label,
     required this.messages,
     required this.onSend,
+    this.onLike,
     this.onTogglePrivacy,
     this.privacyOn = true,
     this.tip,
@@ -353,10 +360,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
     _sigLen = len;
     _sigFirst = first;
     _sigLast = last;
-    _visible = [
-      for (final m in src)
-        if (!_reactionText.hasMatch((m['text'] ?? '').toString().trim())) m,
-    ];
+    _visible = List.of(src);
     _byMid.clear();
     _replyCount.clear();
     for (final m in _visible) {
@@ -429,7 +433,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
   }
 
   void _sendCommand(String word) {
-    widget.onSend(word);
+    widget.onSend(word, '');
     if (_slash) _input.clear();
   }
 
@@ -595,9 +599,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
     // thread itself, so a plain post stays in the thread (4chan style).
     var target = (_replyingTo?['mid'] ?? '').toString();
     if (target.isEmpty && _threadRootMid != null) target = _threadRootMid!;
-    // The "+<mid> " marker is what the wapp uses to thread (across APRS-IS/BLE).
-    final out = target.isNotEmpty ? '+$target $text' : text;
-    widget.onSend(out);
+    widget.onSend(text, target);
     _input.clear();
     _pending.clear();
     _cardWait?.cancel();
@@ -669,23 +671,13 @@ class _ChatViewFieldState extends State<ChatViewField> {
     setState(() => _replyingTo = m);
   }
 
-  /// Toggle a like on a message. We send the opaque wire form the wapp expects
-  /// (`mid:like` / `mid:unlike`) through the same channel as a message; the
-  /// wapp transmits the vote and reports the tally back. You can only like
-  /// someone else's message (outgoing ones show the count read-only).
+  /// Toggle a like on someone else's message (outgoing ones show the count
+  /// read-only). The wapp asks the core for the reaction (XPRS.md 7.5) and
+  /// reports the tally back.
   void _toggleLike(Map<String, dynamic> m) {
     final mid = (m['mid'] ?? '').toString();
     if (mid.isEmpty) return;
-    final liked = m['liked'] == true;
-    // The vote names WHAT it voted on, not just an id. Two devices only share
-    // an id for messages exchanged after both derived them the same way;
-    // everything older is unreachable by id, and a like on it silently matched
-    // nothing on the far side. The content key is 8 hex characters whatever
-    // the message — these votes also ride Bluetooth.
-    final ck = contentKey(
-        (m['text'] ?? '').toString(), (m['time'] ?? '').toString());
-    final tag = liked ? '+unlike' : '+like';
-    widget.onSend(ck.isEmpty ? '$tag:$mid' : '$tag:$mid $ck');
+    widget.onLike?.call(mid, m['liked'] != true);
   }
 
   static bool _isOut(Map<String, dynamic> m) =>
@@ -885,7 +877,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
                 fontWeight: FontWeight.w600)),
       ],
     ]);
-    if (outgoing) {
+    if (outgoing || widget.onLike == null) {
       return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
           child: child);
@@ -940,17 +932,6 @@ class _ChatViewFieldState extends State<ChatViewField> {
     if (text.length > 60) text = '${text.substring(0, 60)}…';
     return from.isEmpty ? text : '$from: $text';
   }
-
-  /// A reaction vote that leaked into the timeline as text: "+like:<id> <text>"
-  /// (the form that carries its target) or the older "<hex id>:like" /
-  /// ":unlike" (4..64 hex chars — a message id, never something a person
-  /// types). Votes are tallied onto their target message; a bubble reading
-  /// "82ccbaec…:like" is a rendering bug, including ones already persisted in
-  /// history from before the vote paths filtered them. 4 is the shortest form:
-  /// group and direct-conversation ids are 4 hex chars, room ids are 64.
-  static final RegExp _reactionText =
-      RegExp(r'^(?:[0-9a-f]{4,64}:(?:un)?like|\+(?:un)?like:\S+(?: .*)?)$',
-          dotAll: true);
 
   @override
   Widget build(BuildContext context) {

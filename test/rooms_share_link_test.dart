@@ -32,7 +32,7 @@ void main() {
           store: store,
           openId: open,
           onOpenRoom: (_) {},
-          onSend: (_, _) {},
+          onSend: (_, _, _) {},
           onNewRoom: (_) {},
           onMembers: () {},
           onArchive: (_) {},

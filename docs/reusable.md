@@ -512,6 +512,25 @@ settings field does the same with a `Timer` cancelled and restarted in
 `onChanged`, flushed in `dispose`; an invalid value is pointed out and not
 stored.
 
+### Saying anything — `hal_xprs_post` / `XprsSend.post` (the one door)
+
+Words, a reply, a like, a correction, a withdrawal — to a person, a closed
+group (X5), an open group (its name) or everybody in reach (a scope): a wapp
+hands `hal_xprs_post` a JSON object (`to` or `scope`, `text`, `r`, `react`,
+`edit`, `withdraw`, `want`, `hide`/`pass`) and the core composes, seals,
+signs, splits and airs it (`XprsSend.post`, `xprsPlainHead` for the shared
+head). **Never compose a `t:message` or a `t:reaction` in a wapp, and never
+write a reply or a like into the words** (`"+<id> text"`, `"+like:<id>"`):
+until 2026-11-30 the chat wapp had one copy per room kind and the open group
+had none, so its likes went on the air as words and every other reader drew
+them as messages. The chat screen asks for both as actions —
+`ChatViewField.onSend(text, parent)` and `onLike(mid, on)`, sent to the wapp
+as `<field>_send` with `<field>_parent`, and `<field>_like` with `<field>_mid`
+and `<field>_on`. What arrives carries its parent in the row's `r`. There is
+no other door: `hal_xprs_message`, `hal_xprs_broadcast`, `hal_xprs_edit`,
+`hal_xprs_withdraw` and `hal_xprs_redact` are gone, and nothing reads a
+reply or a like out of the words.
+
 ### What a wapp declares instead of the host naming it
 
 **Files:** `lib/wapp/wapp_page.dart`, `lib/wapp/hal_permissions.dart`

@@ -90,7 +90,7 @@ void main() {
             label: 'Chat',
             fill: true,
             messages: shown,
-            onSend: (_) {},
+            onSend: (_, __) {},
           ),
         ),
       ));
@@ -121,7 +121,7 @@ void main() {
           label: 'Chat',
           fill: true,
           messages: store.messagesOf('X14TNT'),
-          onSend: (_) {},
+          onSend: (_, __) {},
         ),
       ),
     ));

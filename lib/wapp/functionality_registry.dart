@@ -608,6 +608,19 @@ class FunctionalityRegistry {
           ],
           ReturnDef('int', '0 joined, -1 refused (no offer for this station)')),
       EndpointDef(
+          'hal_xprs_post',
+          'Say anything: words, a reply, a like, a correction or a '
+          'withdrawal, to a person, a group or everybody in reach. The core '
+          'composes, seals, signs, splits and airs it, the same way for every '
+          'room kind (XprsSend.post)',
+          [
+            ParamDef('json', 'string',
+                '{to | scope, text, r, react, edit, withdraw, want, hide, pass}'),
+          ],
+          ReturnDef('int',
+              '1 sealed, 2 plain, 3 plain to another network, 4 held for the '
+              'key, -1 no key, -2 not a member, -3 cannot be sealed, 0 malformed')),
+      EndpointDef(
           'hal_xprs_send',
           'Air one caller-composed XPRS wire: section 4 validated, signed '
           'when it speaks as this station, scope rules applied, own copy '

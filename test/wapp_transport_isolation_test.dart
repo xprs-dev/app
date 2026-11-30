@@ -68,7 +68,7 @@ void main() {
 
   test('a wapp says what it wants said, and that needs no permission', () {
     final bound = boundImports();
-    for (final imp in ['xprs_message', 'xprs_broadcast', 'xprs_send',
+    for (final imp in ['xprs_post', 'xprs_send',
       'xprs_read', 'event_subscribe', 'event_recv', 'event_available']) {
       expect(bound, contains(imp), reason: '$imp must be available');
       expect(kGatedImports.containsKey(imp), isFalse,
@@ -103,8 +103,13 @@ void main() {
     expect(names.intersection(forbidden), isEmpty,
         reason: 'chat imports a transport or does its own crypto');
 
-    for (final want in ['xprs_message', 'event_recv', 'event_subscribe']) {
+    for (final want in ['xprs_post', 'event_recv', 'event_subscribe']) {
       expect(names, contains(want), reason: 'chat should import $want');
+    }
+    // One door for everything said: none of the per-kind ones it replaced.
+    for (final gone in ['xprs_message', 'xprs_broadcast', 'xprs_edit',
+      'xprs_withdraw', 'xprs_redact']) {
+      expect(names, isNot(contains(gone)), reason: 'chat imports $gone');
     }
   });
 }
