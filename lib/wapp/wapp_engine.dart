@@ -4184,7 +4184,9 @@ class WappEngine {
           return -2;
         }
         final said = XprsBots.instance.say(wire);
-        if (said == 0) BotRunner.instance.noteSaid(p['f'] ?? '');
+        if (said == 0) {
+          BotRunner.instance.noteSaid(p['f'] ?? '', p['d'] ?? '', p['m'] ?? '');
+        }
         return said;
       },
       params: [ValueTy.i32, ValueTy.i32],

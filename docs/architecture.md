@@ -1421,6 +1421,13 @@ on the device by the bundled compiler. By §3:
   runner's (`usage.json`): it sees every packet for a scripted bot whether
   the Bots wapp is open or not. It says `{"usage": call}` on `core.bots`
   after counting, and the wapp draws; the wapp counts nothing itself.
+  Each card on the bot's page opens a panel of its own (apps/bots
+  `panels.c`), so the runner also keeps answers by day and the last thirty
+  answers, every writer with how often and when (a thousand most recent),
+  runs by duration, and the last twenty errors. The wapp is handed
+  `BotUsage.view()`: the same figures with long lists cut (a hundred
+  writers, counts for the rest), so the answer stays small however many
+  people wrote.
 - **A bot is its script.** No command words, fixed replies or AI answering
   beside it: a bot without a built script answers nobody.
 - **An engine is started and stopped in a turn of its own** (`_ownTurn`).

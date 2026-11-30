@@ -44,66 +44,130 @@ import 'wapp_event_broker.dart';
 
 /// What one bot heard, said and cost, counted by the runner: it sees every
 /// packet for a scripted bot whether the Bots wapp is open or not, and a
-/// script cannot alter it.
+/// script cannot alter it. Each figure on the bot's page opens a panel of
+/// its own (apps/bots), drawn from what is kept here.
 class BotUsage {
   int packetsIn = 0;
   int answersOut = 0;
 
-  /// Today (UTC day): packets in, answers out, who wrote.
+  /// Today (UTC day): packets in, answers out, who wrote, errors.
   int inToday = 0;
   int outToday = 0;
   List<String> peopleToday = [];
+  int errorsToday = 0;
   int day = 0;
 
-  /// Packets in on each of the seven days before today, oldest first.
+  /// Packets in, and answers out, on each of the seven days before today,
+  /// oldest first.
   List<int> week = List<int>.filled(7, 0);
+  List<int> weekOut = List<int>.filled(7, 0);
 
   /// Everybody who ever wrote (callsigns), for "all time".
   Set<String> people = {};
+
+  /// Each writer: [messages, first seen, last seen] (epoch s), the most
+  /// recent [whoMax] kept. Writers from before this was kept are [0, 0, 0]
+  /// (they wrote, nobody knows how often or when).
+  Map<String, List<int>> who = {};
+  static const whoMax = 1000;
 
   /// The last messages, newest first: {ts (epoch s), from, text}.
   List<Map<String, dynamic>> recent = [];
   static const recentMax = 30;
 
-  /// A new UTC day moves today's count into the week.
+  /// The last answers, newest first: {ts, to, text}.
+  List<Map<String, dynamic>> answers = [];
+
+  /// The last errors, newest first: {ts, text}.
+  List<Map<String, dynamic>> errorLog = [];
+  static const errorLogMax = 20;
+
+  /// How long runs took: under 10 ms, 50, 200, 1000, and longer.
+  List<int> runs = List<int>.filled(5, 0);
+  static const runLimits = [10, 50, 200, 1000];
+
+  static int _now() => DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+
+  static String _cut(String s) => s.length > 140 ? '${s.substring(0, 140)}...' : s;
+
+  /// A new UTC day moves today's counts into the week.
   void _roll() {
     final d = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 86400000;
     if (d == day) return;
     final gap = day == 0 ? 7 : d - day;
     for (var i = 0; i < gap && i < 7; i++) {
       week = [...week.skip(1), i == 0 ? inToday : 0];
+      weekOut = [...weekOut.skip(1), i == 0 ? outToday : 0];
     }
     day = d;
     inToday = 0;
     outToday = 0;
+    errorsToday = 0;
     peopleToday = [];
   }
 
   void heard(String from, String text) {
     _roll();
+    final now = _now();
     packetsIn++;
     inToday++;
+    // Somebody counted before writers were kept has no first day (0).
+    final known = people.contains(from);
     if (from.isNotEmpty && !peopleToday.contains(from)) peopleToday.add(from);
     if (from.isNotEmpty && people.length < 5000) people.add(from);
-    recent.insert(0, {
-      'ts': DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
-      'from': from,
-      'text': text.length > 140 ? '${text.substring(0, 140)}...' : text,
-    });
+    if (from.isNotEmpty) {
+      final w = who.remove(from) ?? [0, known ? 0 : now, now];
+      who[from] = [w[0] + 1, w[1], now];
+      // The map keeps insertion order: the first is the longest silent.
+      while (who.length > whoMax) {
+        who.remove(who.keys.first);
+      }
+    }
+    recent.insert(0, {'ts': now, 'from': from, 'text': _cut(text)});
     if (recent.length > recentMax) recent.removeLast();
   }
 
-  void said() {
+  void said([String to = '', String text = '']) {
     _roll();
     answersOut++;
     outToday++;
+    answers.insert(0, {'ts': _now(), 'to': to, 'text': _cut(text)});
+    if (answers.length > recentMax) answers.removeLast();
   }
+
+  void ran(int ms) {
+    calls++;
+    totalMs += ms;
+    if (ms > worstMs) {
+      worstMs = ms;
+      worstAt = _now();
+    }
+    var i = 0;
+    while (i < runLimits.length && ms >= runLimits[i]) {
+      i++;
+    }
+    runs[i]++;
+  }
+
+  void failed(String said) {
+    _roll();
+    errors++;
+    errorsToday++;
+    lastError = said;
+    errorLog.insert(0, {'ts': _now(), 'text': said});
+    if (errorLog.length > errorLogMax) errorLog.removeLast();
+  }
+
   int calls = 0;
   int totalMs = 0;
   int worstMs = 0;
+  int worstAt = 0;
   int errors = 0;
+  int stops = 0;
   int starts = 0;
+  int startedAt = 0;
   int builds = 0;
+  int builtAt = 0;
   String lastError = '';
   String lastBuild = '';
 
@@ -114,18 +178,57 @@ class BotUsage {
         'outToday': outToday,
         'peopleToday': peopleToday,
         'people': people.toList(),
+        'who': who,
         'week': week,
+        'weekOut': weekOut,
         'recent': recent,
+        'answers': answers,
         'day': day,
         'calls': calls,
         'ms': totalMs,
         'worstMs': worstMs,
+        'worstAt': worstAt,
+        'runs': runs,
         'errors': errors,
+        'errorsToday': errorsToday,
+        'errorLog': errorLog,
+        'stops': stops,
         'starts': starts,
+        'startedAt': startedAt,
         'builds': builds,
+        'builtAt': builtAt,
         'lastError': lastError,
         'lastBuild': lastBuild,
       };
+
+  /// What the Bots wapp is handed (hal_bots usage): the same figures, the
+  /// long lists cut to what a page shows, so the answer stays small however
+  /// many people wrote. `peopleN` and `peopleTodayN` are the full counts;
+  /// `who` is the [n] most recent writers, {c, n, f, l}, newest first.
+  Map<String, dynamic> view({int n = 100}) {
+    final writers = who.entries.toList().reversed.take(n);
+    return {
+      ...toJson(),
+      'people': const <String>[],
+      'peopleN': people.length,
+      'peopleToday': peopleToday.take(n).toList(),
+      'peopleTodayN': peopleToday.length,
+      'who': [
+        for (final e in writers)
+          {'c': e.key, 'n': e.value[0], 'f': e.value[1], 'l': e.value[2]},
+      ],
+    };
+  }
+
+  static List<int> _ints(Object? l, int len) => [
+        for (final n in ((l as List?) ?? const []).take(len)) (n as num?)?.toInt() ?? 0,
+        for (var i = ((l as List?) ?? const []).length; i < len; i++) 0,
+      ];
+
+  static List<Map<String, dynamic>> _rows(Object? l) => [
+        for (final r in (l as List? ?? const []))
+          if (r is Map) r.map((k, v) => MapEntry('$k', v)),
+      ];
 
   static BotUsage fromJson(Map<String, dynamic> j) => BotUsage()
     ..packetsIn = (j['in'] as num?)?.toInt() ?? 0
@@ -134,22 +237,31 @@ class BotUsage {
     ..outToday = (j['outToday'] as num?)?.toInt() ?? 0
     ..peopleToday = [for (final c in (j['peopleToday'] as List? ?? const [])) '$c']
     ..people = {for (final c in (j['people'] as List? ?? const [])) '$c'}
-    ..week = [
-      for (final n in ((j['week'] as List?) ?? const []).take(7))
-        (n as num?)?.toInt() ?? 0,
-      for (var i = ((j['week'] as List?) ?? const []).length; i < 7; i++) 0,
-    ]
-    ..recent = [
-      for (final r in (j['recent'] as List? ?? const []))
-        if (r is Map) r.map((k, v) => MapEntry('$k', v)),
-    ]
+    ..who = {
+      for (final c in (j['people'] as List? ?? const []))
+        if (((j['who'] as Map?) ?? const {})['$c'] == null) '$c': [0, 0, 0],
+      for (final e in ((j['who'] as Map?) ?? const {}).entries)
+        if (e.value is List && (e.value as List).length == 3)
+          '${e.key}': _ints(e.value, 3),
+    }
+    ..week = _ints(j['week'], 7)
+    ..weekOut = _ints(j['weekOut'], 7)
+    ..recent = _rows(j['recent'])
+    ..answers = _rows(j['answers'])
+    ..errorLog = _rows(j['errorLog'])
     ..day = (j['day'] as num?)?.toInt() ?? 0
     ..calls = (j['calls'] as num?)?.toInt() ?? 0
     ..totalMs = (j['ms'] as num?)?.toInt() ?? 0
     ..worstMs = (j['worstMs'] as num?)?.toInt() ?? 0
+    ..worstAt = (j['worstAt'] as num?)?.toInt() ?? 0
+    ..runs = _ints(j['runs'], 5)
     ..errors = (j['errors'] as num?)?.toInt() ?? 0
+    ..errorsToday = (j['errorsToday'] as num?)?.toInt() ?? 0
+    ..stops = (j['stops'] as num?)?.toInt() ?? 0
     ..starts = (j['starts'] as num?)?.toInt() ?? 0
+    ..startedAt = (j['startedAt'] as num?)?.toInt() ?? 0
     ..builds = (j['builds'] as num?)?.toInt() ?? 0
+    ..builtAt = (j['builtAt'] as num?)?.toInt() ?? 0
     ..lastError = (j['lastError'] ?? '').toString()
     ..lastBuild = (j['lastBuild'] ?? '').toString();
 }
@@ -365,7 +477,7 @@ class BotRunner {
     final c = call.trim().toUpperCase();
     _use(c)._roll();
     return {
-      ..._use(c).toJson(),
+      ..._use(c).view(),
       'running': _running.containsKey(c),
       'script': hasScript(c),
       'uses': _usesCache[c] ?? const <String>[],
@@ -374,10 +486,10 @@ class BotRunner {
     };
   }
 
-  /// A running bot of ours said something (hal_bot_say).
-  void noteSaid(String call) {
+  /// A running bot of ours said [text] to [to] (hal_bot_say).
+  void noteSaid(String call, [String to = '', String text = '']) {
     final c = call.trim().toUpperCase();
-    if (_running.containsKey(c)) _use(c).said();
+    if (_running.containsKey(c)) _use(c).said(to, text);
   }
 
   /// Bring the engines in line with the bots: a running bot with a script
@@ -500,7 +612,9 @@ class BotRunner {
         engine.sendMessage(jsonEncode({'type': 'bot.packet', 'row': row}));
         _timed(r, engine.handleEvent);
       }
-      _use(call).starts++;
+      final used = _use(call);
+      used.starts++;
+      used.startedAt = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
       _note(call, 'started');
       unawaited(_saveUsage(call));
     } catch (e) {
@@ -552,17 +666,13 @@ class BotRunner {
       _fail(r.call, '$e');
     }
     final ms = sw.elapsedMilliseconds;
-    final u = _use(r.call);
-    u.calls++;
-    u.totalMs += ms;
-    if (ms > u.worstMs) u.worstMs = ms;
+    _use(r.call).ran(ms);
   }
 
   void _fail(String call, String why) {
     final u = _use(call);
-    u.errors++;
     final said = runtimeError(why);
-    u.lastError = said.length > 300 ? said.substring(0, 300) : said;
+    u.failed(said.length > 300 ? said.substring(0, 300) : said);
     _note(call, 'error: ${u.lastError}');
     LogService.instance.add('bot $call: ${u.lastError}');
     // Three within a minute: it is stopped (switched off, so it stays off
@@ -573,6 +683,7 @@ class BotRunner {
       ..add(now);
     if (times.length >= 3 && _running.containsKey(call)) {
       times.clear();
+      u.stops++;
       _note(call, 'stopped: 3 errors within a minute');
       unawaited(XprsBots.instance.update(call, on: false));
     }
@@ -674,6 +785,7 @@ class BotRunner {
         .join('\n');
     final u = _use(c);
     u.builds++;
+    u.builtAt = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
     u.lastBuild = ok ? 'built in ${sw.elapsedMilliseconds} ms' : 'failed';
     if (ok) {
       await dir.writeBytes('script.wasm', res.wasmBytes!);
