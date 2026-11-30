@@ -31,6 +31,7 @@ import 'update_models.dart';
 import 'package:xprs_core/src/services/preferences_service.dart';
 import 'package:xprs_core/src/services/station/station_host.dart';
 import 'package:xprs_core/src/services/collections/collection_follow_io.dart';
+import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
 import 'web_chat_api.dart';
 import 'package:xprs_core/src/services/station/rns_gateway_io.dart';
 import 'package:xprs_core/src/services/station/station_web_server_io.dart';
@@ -259,9 +260,12 @@ class ShareAppService {
     // The archiver its administrator runs, as a server runs it: the mesh
     // settings of Administration and the rooms shared with other stations.
     StationHost.instance.run(_liveApi());
-    // The collections this person follows: asked when there is a reason.
+    // The collections this person follows (asked when there is a reason),
+    // then the ones made or kept here, served from this device.
     XprsCollectionFollows.instance.self = StationHost.instance.selfCall;
-    unawaited(XprsCollectionFollows.instance.start());
+    unawaited(XprsCollectionFollows.instance
+        .start()
+        .then((_) => XprsCollectionShelf.instance.start()));
     await StationHost.instance
         .serve(PreferencesService.instanceSync?.xprsHostStation ?? false);
     // The web portal, when its owner left it on.

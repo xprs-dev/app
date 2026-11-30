@@ -65,7 +65,12 @@ class HalPermission {
   /// speaks as. A wapp reaches only the bots it made.
   static const bots = 'bots.run';
 
-  static const all = [rnsRaw, socket, nostr, spool, flash, people, bots];
+  /// Make, follow and keep collections (docs/plan-collections.md): what
+  /// the wapp makes is signed with the person's key and served from this
+  /// device, and what it keeps takes this device's disk.
+  static const collections = 'collections.share';
+
+  static const all = [rnsRaw, socket, nostr, spool, flash, people, bots, collections];
 }
 
 /// Every gated import, by the name the wasm imports it under, mapped to the
@@ -135,6 +140,9 @@ const Map<String, String> kGatedImports = {
   // Bots: a second callsign to speak as.
   'bots': HalPermission.bots,
   'bot_say': HalPermission.bots,
+
+  // Collections: signed with the person's key, served and kept here.
+  'collections': HalPermission.collections,
 
   // The owner's notes on people.
   'people_get': HalPermission.people,

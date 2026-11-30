@@ -635,6 +635,32 @@ class FunctionalityRegistry {
         ParamDef('kv', 'string', 'key=value'),
       ], ReturnDef('int', '0 ok, -1 unknown key/bad value')),
     ]),
+    'hal.collections': FunctionalityDef(
+        'hal.collections', 'Make, follow and keep collections', [
+      EndpointDef(
+          'hal_collections',
+          'The collections on this device (docs/plan-collections.md): own '
+          '(made here from a folder, signed with the person\'s key and '
+          'served from here), kept copies and follows. JSON request: '
+          '{"op":"list"} writes [{id,role,name,holder,prefix,version,files,'
+          'news,mode,check}]; {"op":"caps"} writes {write}; create (req, '
+          'name, folder), add (req, id, from, at), browse (req, id, '
+          'prefix), describe (req, id, path) and search (req, id, q) answer '
+          'later: core.collections says {"ready":req} and {"op":"result",'
+          '"req"} writes it once. follow (id, holder, prefix, mode = '
+          'notify|wifi|any), keep (id, holder), unfollow, ask, clear and '
+          'mode (id, prefix) and forget (id) return 0; the list changes on '
+          'core.collections. open (req, id, path) hands a file of an own or '
+          'kept collection to the system; a followed one\'s file opens with '
+          'hal_media_fetch and hal_media_open. Needs the collections.share '
+          'permission.',
+          [
+            ParamDef('req', 'string', 'the JSON request'),
+            ParamDef('out', 'buffer', 'the list, caps or a result'),
+          ],
+          ReturnDef('int',
+              'bytes written, 0 queued, -1 malformed, -3 not ready, or the negated size needed')),
+    ]),
     'hal.bots': FunctionalityDef(
         'hal.bots', 'Create and run X2 bots (XPRS \u00a73.3)', [
       EndpointDef(
