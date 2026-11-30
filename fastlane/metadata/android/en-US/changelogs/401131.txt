@@ -1,0 +1,2 @@
+Chat 0.10.31 bundled: a sealed 1:1 with hidden text gets its delivered and read ticks
+...and 1 more change.
