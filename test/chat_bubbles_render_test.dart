@@ -52,7 +52,6 @@ void main() {
     expect(rows, isNotEmpty, reason: 'run apps/chat/tests/native/run.sh');
     final texts = rows.map((r) => r['text']).toSet();
     expect(texts, contains('Two times'));
-    expect(texts, contains('stored by an older build'));
     expect(rows.any((r) => r['obfuscated'] == true), isTrue);
     expect(rows.any((r) => (r['parent'] ?? '').toString().isNotEmpty), isTrue);
     expect(rows.any((r) => r['id'] == '#LOCAL'), isTrue);

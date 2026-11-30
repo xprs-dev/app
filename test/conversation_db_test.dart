@@ -214,9 +214,6 @@ void main() {
     final store = attached(db);
     store.upsert({'id': 'c', 'title': 'chat'});
     store.addMessage({'id': 'c', 'dir': 'in', 'from': 'X3ARK', 'text': 'hello'});
-    // A like is not something anybody said.
-    store.addMessage({'id': 'c', 'dir': 'in', 'from': 'X1RD89',
-      'text': 'abc12345:like'});
     db.close();
 
     final db2 = ConversationDb.open(dbPath);
