@@ -5971,12 +5971,25 @@ class WappEngine {
         '${sql.length > 70 ? sql.substring(0, 70) : sql}');
   }
 
+  /// Calls into the module now on the stack. A host function the module
+  /// called may publish an event this same module listens to (the broker
+  /// delivers at once); calling the module again from inside its own call
+  /// deadlocks the wasm runtime (its store lock is held), so that event is
+  /// delivered once the outer call returned ([handleEvent]).
+  int _inModule = 0;
+  bool _wakeLater = false;
+
   void _timedCall(String export) {
     final f = _instance?.getFunction(export);
     if (f == null) return;
     _refuel();
     final sw = Stopwatch()..start();
-    f.call([]);
+    _inModule++;
+    try {
+      f.call([]);
+    } finally {
+      _inModule--;
+    }
     if (sw.elapsedMilliseconds >= _slowMs) {
       LogService.instance
           .add('perf: wapp $_appId $export took ${sw.elapsedMilliseconds}ms');
@@ -5997,9 +6010,29 @@ class WappEngine {
   void init() => _timedCall('module_init');
   void tick() {
     _refuel();
-    _instance?.getFunction('module_tick')?.call([]);
+    _inModule++;
+    try {
+      _instance?.getFunction('module_tick')?.call([]);
+    } finally {
+      _inModule--;
+    }
   }
-  void handleEvent() => _timedCall('module_handle_event');
+
+  /// Wakes the module for what is waiting for it (events, page messages).
+  /// From inside one of its own calls, once that call returned: one wake
+  /// reads everything queued meanwhile.
+  void handleEvent() {
+    if (_inModule > 0) {
+      if (_wakeLater) return;
+      _wakeLater = true;
+      scheduleMicrotask(() {
+        _wakeLater = false;
+        handleEvent();
+      });
+      return;
+    }
+    _timedCall('module_handle_event');
+  }
   void destroy() {
     _refuel();
     _instance?.getFunction('module_destroy')?.call([]);
