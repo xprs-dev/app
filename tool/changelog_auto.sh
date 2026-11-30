@@ -36,7 +36,7 @@ QUIET=(':(exclude)docs' ':(exclude)*.md' ':(exclude)test' ':(exclude)tests'
 
 subjects() { # <repo> <from> <to>
   local repo="$1" from="$2" to="$3"
-  [[ -n "$from" && -d "$repo/.git" ]] || return 0
+  [[ -n "$from" && -e "$repo/.git" ]] || return 0
   git -C "$repo" cat-file -e "$from^{commit}" 2>/dev/null || return 0
   git -C "$repo" log --no-merges --format='%ct %s' "$from..$to" -- . "${QUIET[@]}" || true
 }
