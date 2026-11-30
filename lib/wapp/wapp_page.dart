@@ -65,6 +65,7 @@ import 'geoui/conversation_store.dart';
 import 'geoui/geo_chat_archive.dart';
 import 'geoui/activity_archive.dart';
 import 'package:xprs_core/src/services/social/feed_backfill.dart';
+import 'package:xprs_core/src/services/xprs/xprs_distance.dart';
 import 'geoui/widgets/conversations_field.dart';
 import 'geoui/widgets/people_view_field.dart';
 import 'geoui/widgets/members_panel_field.dart';
@@ -1077,6 +1078,8 @@ class _WappPageState extends State<WappPage>
     // (lib/people), else as they named themselves (t:identity).
     ChatViewField.nameOf ??= (c) =>
         PeopleBook.instance.nickFor(c) ?? XprsProfiles.instance.nickFor(c);
+    // And how far they are, from what they said of their own position.
+    ChatViewField.distanceOf ??= XprsDistance.textTo;
     PeopleBook.instance.revision.addListener(_peopleChanged);
     WidgetsBinding.instance.addObserver(this);
     // Restore the selected feed tab SYNCHRONOUSLY, before the first build, so

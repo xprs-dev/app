@@ -76,6 +76,12 @@ class ChatViewField extends StatefulWidget {
   /// Null, or a null answer, keeps the callsign.
   static String? Function(String call)? nameOf;
 
+  /// How far a sender is, as a person reads it ("38 km", "~9.0 km"), set by
+  /// the host from what the sender said of their own position (the core's
+  /// XprsDistance): any room, any sender, a Meshtastic node through a
+  /// gateway as much as one of ours. Null, or a null answer, shows nothing.
+  static String? Function(String call)? distanceOf;
+
   /// What a bubble calls [from].
   static String senderLabel(String from) {
     final n = from.isEmpty ? null : nameOf?.call(from);
@@ -1663,6 +1669,16 @@ class _ChatViewFieldState extends State<ChatViewField> {
                         ),
                       ),
                     ),
+                  if (from.isNotEmpty)
+                    if (ChatViewField.distanceOf?.call(from) case final far?
+                        when far.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        far,
+                        style: const TextStyle(
+                            color: ChatPalette.secondary, fontSize: 11),
+                      ),
+                    ],
                   if (via.isNotEmpty) ...[
                     if (from.isNotEmpty) const SizedBox(width: 6),
                     _viaChip(via),

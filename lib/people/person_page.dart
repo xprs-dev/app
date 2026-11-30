@@ -5,6 +5,10 @@
 import 'package:flutter/material.dart';
 
 import '../services/i18n/core_i18n.dart';
+import 'package:xprs_core/src/services/xprs/xprs_distance.dart';
+import 'package:xprs_core/src/services/xprs/xprs_shared_position.dart'
+    show xprsPosStrip;
+
 import '../services/xprs/xprs_monitor.dart';
 import '../services/xprs/xprs_profiles.dart';
 import '../wapp/geoui/widgets/generated_avatar.dart';
@@ -224,6 +228,70 @@ class _PersonPageState extends State<PersonPage> {
     Navigator.of(context).pop();
   }
 
+  /// The readings a person's page names, in the order it shows them (XPRS.md
+  /// 15.2, 15.3, 15.5); any other reading follows under its own word.
+  static const _readingOrder = [
+    'batt', 'volt', 'uptime', 'busy', 'txtime', 'type',
+    'alt', 'spd', 'dir',
+    'temp', 'hum', 'press', 'wind', 'wdir', 'rain1', 'rain24',
+  ];
+
+  /// What they said of themselves, from every ID attached: where they are,
+  /// how far that is from here, and the latest of each reading (a Meshtastic
+  /// node's battery through a gateway, a weather station's temperature, a
+  /// phone's own beacon). Empty when nothing was said.
+  List<Widget> _said(Map<String, dynamic>? heard) {
+    if (heard == null) return const [];
+    final cs = Theme.of(context).colorScheme;
+    Widget row(String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 140,
+                child: Text(label, style: TextStyle(color: cs.onSurfaceVariant)),
+              ),
+              Expanded(child: Text(value)),
+            ],
+          ),
+        );
+    final out = <Widget>[];
+    String? far;
+    for (final id in _ids) {
+      far = XprsDistance.textTo(id);
+      if (far != null) break;
+    }
+    if (far != null) out.add(row(tr('people.said.distance'), far));
+    final pos = heard['pos']?.toString() ?? '';
+    if (pos.isNotEmpty) {
+      final acc = (heard['acc'] as num?)?.toInt() ?? 0;
+      out.add(row(
+          tr('people.said.position'),
+          acc > 0
+              ? tr('people.said.position_acc',
+                  {'pos': xprsPosStrip(pos), 'acc': xprsDistanceText(acc)})
+              : xprsPosStrip(pos)));
+    }
+    if (heard['uptime'] != null) {
+      out.add(row(tr('people.said.uptime'), heard['uptime'].toString()));
+    }
+    final readings = Map<String, dynamic>.from(
+        (heard['readings'] as Map?) ?? const <String, dynamic>{});
+    final keys = [
+      for (final k in _readingOrder)
+        if (readings.containsKey(k)) k,
+      for (final k in readings.keys)
+        if (!_readingOrder.contains(k)) k,
+    ];
+    for (final k in keys) {
+      final named = tr('people.said.$k');
+      final label = named == 'people.said.$k' ? k : named;
+      out.add(row(label, readings[k].toString()));
+    }
+    return out;
+  }
+
   Widget _section(String title, List<Widget> children) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
@@ -307,6 +375,8 @@ class _PersonPageState extends State<PersonPage> {
               ),
             ],
           ),
+          if (_said(heard) case final said when said.isNotEmpty)
+            _section(tr('people.said'), said),
           _section(tr('people.yours'), [
             Text(tr('people.private'),
                 style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),

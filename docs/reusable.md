@@ -1013,6 +1013,12 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   chat_view_field.dart`) — the name a sender gave themselves, "Bea (X13SUZ)";
   set once by the wapp page from `XprsProfiles`. The rooms list uses it for
   its "CALL: text" previews.
+- **`ChatViewField.distanceOf`** (same file) — how far a sender is ("38 km",
+  "~9.0 km"), shown beside the name at the head of a run; set once by the
+  wapp page to the core's `XprsDistance.textTo`, so every room and every
+  sender that stated a position gets it, a Meshtastic node through a gateway
+  included. A screen that wants a distance asks `XprsDistance`, never its own
+  arithmetic.
 - **`apps/hal/people_finder.h`** — the "find a callsign" picker every wapp
   includes (`pf_render`, `pf_pick`). A person's own name leads each row
   ("Bea (X13SUZ)") and a search matches it. `pf_hide_groups` drops X5 groups;

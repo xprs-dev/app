@@ -121,6 +121,14 @@ XPRS packets from `MT…` callsigns. What the app does with them:
   gateway's unsigned `t:identity` (XPRS.md 6.3.1). The nickname is kept only
   for a foreign callsign; an `X` callsign's unsigned nickname is still never
   kept. The row also gets a `via Meshtastic` tag.
+- **Where it is, and what it says of itself** (XPRS.md 9.11.5, since
+  2026-11-30). A gateway translates a node's Position and Telemetry into an
+  unsigned regional `t:observation` (`pos:`/`acc:` at the sender's own
+  precision, `batt:`, `volt:`, `busy:`, `txtime:`, `uptime:`, weather). The
+  monitor keeps it like anybody's, so nothing here is Meshtastic-specific:
+  a chat bubble shows how far the sender is (`ChatViewField.distanceOf` ←
+  `XprsDistance.textTo`), and the person's page lists what they said under
+  "What they say about themselves", for every ID attached to that person.
 - **Never sealed.** `xprsBuildDirect` refuses a sealed body to a foreign
   callsign (`XprsSealRefusal.foreignNetwork`), so every sender path gets
   the rule, not only the chat. `hal_xprs_message` returns `-3` for that
