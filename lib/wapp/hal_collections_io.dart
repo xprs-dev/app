@@ -1,0 +1,81 @@
+/*
+ * hal_collections, the host side: one JSON request against the collections
+ * on this device (XprsCollectionShelf, docs/plan-collections-impl.md §4.2).
+ * Behind a conditional import (hal_collections_stub.dart on the web): the
+ * collections read zx archives, which the web build does not compile.
+ */
+import 'dart:async';
+import 'dart:io';
+
+import 'package:xprs_core/src/services/collections/collection_follow_io.dart';
+import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
+
+/// What a request asks: [value] to write back (a list, a map, an answer), or
+/// only [code] (0 queued, -1 malformed, -3 not ready).
+({int code, Object? value}) halCollectionsRequest(Map<String, dynamic> req) {
+  final shelf = XprsCollectionShelf.instance;
+  final follows = XprsCollectionFollows.instance;
+  String s(String k) => (req[k] ?? '').toString();
+  final tag = s('req');
+  String key() => '${s('id')}|${s('prefix')}';
+  const queued = (code: 0, value: null);
+  switch (s('op')) {
+    case 'list':
+      return (code: 0, value: [for (final r in shelf.list()) r.toJson()]);
+    case 'caps':
+      // The host decides: a desktop reads its folders; a phone's files are
+      // behind the platform's own picker.
+      return (code: 0, value: {'write': !(Platform.isAndroid || Platform.isIOS)});
+    case 'result':
+      final r = shelf.takeResult(tag);
+      return r == null ? (code: -3, value: null) : (code: 0, value: r);
+    case 'create':
+      shelf.create(tag, s('name'), s('folder'));
+      return queued;
+    case 'add':
+      shelf.add(tag, s('id'), s('from'), at: s('at'));
+      return queued;
+    case 'browse':
+      shelf.browse(tag, s('id'), s('prefix'));
+      return queued;
+    case 'describe':
+      shelf.describe(tag, s('id'), s('path'));
+      return queued;
+    case 'search':
+      shelf.search(tag, s('id'), s('q'));
+      return queued;
+    case 'open':
+      shelf.open(tag, s('id'), s('path'));
+      return queued;
+    case 'follow':
+      if (s('id').isEmpty || s('holder').isEmpty) break;
+      unawaited(follows.follow(s('id'), s('holder').toUpperCase(),
+          prefix: s('prefix'),
+          name: s('name'),
+          mode: CollectionFetchMode.values.firstWhere((m) => m.name == s('mode'),
+              orElse: () => CollectionFetchMode.notify)));
+      return queued;
+    case 'keep':
+      if (s('id').isEmpty || s('holder').isEmpty) break;
+      unawaited(shelf.keep(s('id'), s('holder').toUpperCase()));
+      return queued;
+    case 'unfollow':
+      unawaited(follows.unfollow(key()));
+      return queued;
+    case 'ask':
+      unawaited(follows.askNow(key()));
+      return queued;
+    case 'clear':
+      unawaited(follows.clearNews(key()));
+      return queued;
+    case 'mode':
+      final m = CollectionFetchMode.values.where((m) => m.name == s('mode')).firstOrNull;
+      if (m == null) break;
+      unawaited(follows.setMode(key(), m));
+      return queued;
+    case 'forget':
+      unawaited(shelf.forget(s('id')));
+      return queued;
+  }
+  return (code: -1, value: null);
+}

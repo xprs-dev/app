@@ -41,8 +41,8 @@ import '../services/xprs/xprs_group_ops.dart';
 import 'package:xprs_core/src/profile/device_identity.dart';
 import 'package:xprs_core/src/services/people/people_book.dart';
 import 'package:xprs_core/src/services/xprs/xprs_owned_stations.dart';
-import 'package:xprs_core/src/services/collections/collection_follow_io.dart';
-import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
+import 'hal_collections_stub.dart'
+    if (dart.library.io) 'hal_collections_io.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bot_archive.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
 import 'bot_runner.dart';
@@ -4129,7 +4129,7 @@ class WappEngine {
     // core.collections: create {req,name,folder}, add {req,id,from,at},
     // browse {req,id,prefix}, describe {req,id,path}, search {req,id,q},
     // open {req,id,path} (an own or kept collection's file, to the system).
-    // Queued (0): follow {id,holder,prefix,mode}, keep {id,holder},
+    // Queued (0): follow {id,holder,prefix,mode,name}, keep {id,holder},
     // unfollow / ask / clear {id,prefix}, mode {id,prefix,mode},
     // forget {id}. The list changes on core.collections ({"list":n}).
     final halCollections = WasmFunction(
@@ -4141,77 +4141,12 @@ class WappEngine {
         } catch (_) {
           return -1;
         }
-        final shelf = XprsCollectionShelf.instance;
-        final follows = XprsCollectionFollows.instance;
-        String s(String k) => (req[k] ?? '').toString();
-        final op = s('op');
-        final tag = s('req');
-        int write(Object? value) {
-          final bytes = utf8.encode(value is String ? value : jsonEncode(value));
-          if (bytes.length > outCap) return -bytes.length;
-          return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
-        }
-
-        String key() => '${s('id')}|${s('prefix')}';
-        switch (op) {
-          case 'list':
-            return write([for (final r in shelf.list()) r.toJson()]);
-          case 'caps':
-            // The host decides: a desktop reads its folders; a phone's
-            // files are behind the platform's own picker.
-            return write({'write': !(Platform.isAndroid || Platform.isIOS)});
-          case 'result':
-            final r = shelf.takeResult(tag);
-            return r == null ? -3 : write(r);
-          case 'create':
-            shelf.create(tag, s('name'), s('folder'));
-            return 0;
-          case 'add':
-            shelf.add(tag, s('id'), s('from'), at: s('at'));
-            return 0;
-          case 'browse':
-            shelf.browse(tag, s('id'), s('prefix'));
-            return 0;
-          case 'describe':
-            shelf.describe(tag, s('id'), s('path'));
-            return 0;
-          case 'search':
-            shelf.search(tag, s('id'), s('q'));
-            return 0;
-          case 'open':
-            shelf.open(tag, s('id'), s('path'));
-            return 0;
-          case 'follow':
-            if (s('id').isEmpty || s('holder').isEmpty) return -1;
-            unawaited(follows.follow(s('id'), s('holder').toUpperCase(),
-                prefix: s('prefix'),
-                name: s('name'),
-                mode: CollectionFetchMode.values.firstWhere((m) => m.name == s('mode'),
-                    orElse: () => CollectionFetchMode.notify)));
-            return 0;
-          case 'keep':
-            if (s('id').isEmpty || s('holder').isEmpty) return -1;
-            unawaited(shelf.keep(s('id'), s('holder').toUpperCase()));
-            return 0;
-          case 'unfollow':
-            unawaited(follows.unfollow(key()));
-            return 0;
-          case 'ask':
-            unawaited(follows.askNow(key()));
-            return 0;
-          case 'clear':
-            unawaited(follows.clearNews(key()));
-            return 0;
-          case 'mode':
-            final m = CollectionFetchMode.values.where((m) => m.name == s('mode')).firstOrNull;
-            if (m == null) return -1;
-            unawaited(follows.setMode(key(), m));
-            return 0;
-          case 'forget':
-            unawaited(shelf.forget(s('id')));
-            return 0;
-        }
-        return -1;
+        final r = halCollectionsRequest(req);
+        final value = r.value;
+        if (value == null) return r.code;
+        final bytes = utf8.encode(value is String ? value : jsonEncode(value));
+        if (bytes.length > outCap) return -bytes.length;
+        return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
       },
       params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],
