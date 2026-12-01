@@ -98,6 +98,36 @@ void main() {
         reason: 'carried mail has only this store behind it');
   });
 
+  // TANK2 answering the C61, 2026-12-01: its 202 and 200 were handed to the
+  // session behind ~500 rows of mail it was carrying for the C61, and the
+  // sessions closed every half minute before reaching them, so the C61 never
+  // learned its ask was answered. An answer the peer is waiting for now is
+  // offered urgent and goes first, ahead of everything carried.
+  test('an urgent answer goes before 500 rows of carried mail', () {
+    for (var i = 0; i < 500; i++) {
+      store.offer(
+          target: 'X1X270',
+          sender: 'X16JK8',
+          wire: _wire('X16JK8', 'X1X270', 'carried$i'),
+          am: 'carried$i',
+          inTransit: true);
+    }
+    store.offer(
+        target: 'X1X270',
+        sender: 'X1U3K8',
+        wire: _wire('X1U3K8', 'X1X270', 'code:200'),
+        am: 'answer',
+        urg: MeshUrgency.urgent,
+        inTransit: true,
+        ours: true);
+    final batch =
+        store.pendingFor('X1X270', null, max: 4, selfCallsign: 'X1U3K8');
+    expect(batch.first.key, 'answer');
+    expect(batch.skip(1).every((m) => m.key.startsWith('carried')), isTrue,
+        reason: 'the carried mail is there, after it');
+    expect(batch, hasLength(4));
+  });
+
   test('a big backlog for other targets does not starve the peer here', () {
     // The bench failure: a phone holding 1,508 in-transit rows handed over
     // ZERO in every session it opened, because pendingFor took the 256 OLDEST
