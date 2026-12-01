@@ -18,6 +18,7 @@
 import 'package:file/file.dart';
 
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart' show getExternalStorageDirectories;
 
 import '../services/android_permissions_service.dart';
 import '../services/i18n/core_i18n.dart';
@@ -73,8 +74,18 @@ class FileFolderPicker extends StatefulWidget {
   State<FileFolderPicker> createState() => _FileFolderPickerState();
 }
 
-class _FileFolderPickerState extends State<FileFolderPicker> {
+class _FileFolderPickerState extends State<FileFolderPicker>
+    with WidgetsBindingObserver {
   late Directory _dir;
+
+  /// Android's storage volumes, as Android names them for this app: the
+  /// internal storage and each memory card or USB drive (`/storage/<id>`).
+  /// `/storage` itself can never be listed by an app, all-files access or
+  /// not, so the volumes are the top of the picker there.
+  List<(String, String)> _volumes = const [];
+
+  /// Showing the volumes instead of a folder (Android, more than one).
+  bool _onVolumes = false;
   List<_Entry> _entries = const [];
   bool _loading = true;
   String? _error;
@@ -85,13 +96,69 @@ class _FileFolderPickerState extends State<FileFolderPicker> {
   String? _selectedFile;
 
   bool get _isAndroid => platform.platformName() == 'android';
-  bool get _atRoot => _dir.path == '/' || _dir.path.isEmpty;
+
+  /// Where the arrow closes the picker: the volumes on Android (or the one
+  /// volume, when there is only one), `/` elsewhere.
+  bool get _atRoot {
+    if (_isAndroid) {
+      return _onVolumes || (_volumes.length <= 1 && _isVolumeRoot(_dir.path));
+    }
+    return _dir.path == '/' || _dir.path.isEmpty;
+  }
+
+  bool _isVolumeRoot(String path) =>
+      _volumes.any((v) => v.$2 == path) || path == '/storage/emulated/0';
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _dir = fs.directory(widget.initialDirectory ?? _defaultRoot());
     _init();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back from the system's access page: look again.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _needsAccess) _init();
+  }
+
+  /// The volumes Android has for this app, each by its root: the app's own
+  /// folder on a volume is `<root>/Android/data/<app>/files`.
+  Future<List<(String, String)>> _findVolumes() async {
+    final out = <(String, String)>[];
+    try {
+      final dirs = await getExternalStorageDirectories() ?? const [];
+      final cards = <String>[];
+      for (final d in dirs) {
+        final at = d.path.indexOf('/Android/');
+        if (at <= 0) continue;
+        final root = d.path.substring(0, at);
+        if (root == '/storage/emulated/0') {
+          out.insert(0, (tr('wapp_host.picker.internal'), root));
+        } else {
+          cards.add(root);
+        }
+      }
+      for (final c in cards) {
+        out.add((
+          cards.length == 1
+              ? tr('wapp_host.picker.card')
+              : tr('wapp_host.picker.card_n', {'id': c.split('/').last}),
+          c
+        ));
+      }
+    } catch (_) {}
+    if (out.isEmpty || out.first.$2 != '/storage/emulated/0') {
+      out.insert(0, (tr('wapp_host.picker.internal'), '/storage/emulated/0'));
+    }
+    return out;
   }
 
   String _defaultRoot() {
@@ -107,13 +174,17 @@ class _FileFolderPickerState extends State<FileFolderPicker> {
   }
 
   Future<void> _init() async {
-    if (_isAndroid &&
-        !await AndroidPermissionsService.instance.hasAllFilesAccess()) {
-      setState(() {
-        _loading = false;
-        _needsAccess = true;
-      });
-      return;
+    if (_isAndroid) {
+      _volumes = await _findVolumes();
+      if (!mounted) return;
+      if (!await AndroidPermissionsService.instance.hasAllFilesAccess()) {
+        setState(() {
+          _loading = false;
+          _needsAccess = true;
+        });
+        return;
+      }
+      if (!mounted) return;
     }
     _load();
   }
@@ -124,6 +195,13 @@ class _FileFolderPickerState extends State<FileFolderPicker> {
       _error = null;
       _needsAccess = false;
     });
+    if (_onVolumes) {
+      setState(() {
+        _entries = [for (final v in _volumes) _Entry(v.$2, v.$1, true, 0)];
+        _loading = false;
+      });
+      return;
+    }
     try {
       final dirs = <_Entry>[];
       final files = <_Entry>[];
@@ -149,20 +227,29 @@ class _FileFolderPickerState extends State<FileFolderPicker> {
     } catch (e) {
       setState(() {
         _loading = false;
-        _error = tr(_isAndroid ? 'wapp_host.picker.cannot_open_android' : 'wapp_host.picker.cannot_open');
+        _error = tr('wapp_host.picker.cannot_open');
       });
     }
   }
 
   void _enter(String path) {
+    _onVolumes = false;
     _dir = fs.directory(path);
     _selectedFile = null; // selection is folder-scoped; reset on navigation
     _load();
   }
 
+  /// The one arrow: up a folder, from a volume's top to the volumes, from
+  /// there out.
   void _up() {
     if (_atRoot) {
       Navigator.of(context).pop();
+      return;
+    }
+    if (_isAndroid && _isVolumeRoot(_dir.path)) {
+      _onVolumes = true;
+      _selectedFile = null;
+      _load();
       return;
     }
     final parent = _dir.parent.path;
@@ -190,8 +277,10 @@ class _FileFolderPickerState extends State<FileFolderPicker> {
 
   String get _dirName {
     final p = _dir.path;
+    for (final v in _volumes) {
+      if (v.$2 == p) return v.$1;
+    }
     if (p == '/storage/emulated/0' || p == '/sdcard') return tr('wapp_host.picker.internal');
-    if (p == '/storage') return tr('wapp_host.picker.storage');
     if (p == '/' || p.isEmpty) return tr('wapp_host.picker.root');
     final n = p.split('/').last;
     return n.isEmpty ? p : n;
@@ -217,7 +306,7 @@ class _FileFolderPickerState extends State<FileFolderPicker> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(widget.title, style: const TextStyle(fontSize: 16)),
-              Text(_dir.path,
+              Text(_onVolumes ? tr('wapp_host.picker.storage') : _dir.path,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style:
@@ -237,20 +326,16 @@ class _FileFolderPickerState extends State<FileFolderPicker> {
           ],
         ),
         body: _body(cs),
-        bottomNavigationBar: _needsAccess ? null : _footer(cs),
+        bottomNavigationBar: _needsAccess || _onVolumes ? null : _footer(cs),
       ),
     );
   }
 
   List<(String, String)> _shortcuts() {
+    if (_isAndroid) return _volumes;
     final out = <(String, String)>[];
     final h = platform.homeDir();
-    if (_isAndroid) {
-      out.add((tr('wapp_host.picker.internal'), '/storage/emulated/0'));
-      out.add((tr('wapp_host.picker.sd'), '/storage'));
-    } else if (h != null && h.isNotEmpty) {
-      out.add(('Home', h));
-    }
+    if (h != null && h.isNotEmpty) out.add(('Home', h));
     out.add(('Root /', '/'));
     return out;
   }
@@ -334,6 +419,10 @@ class _FileFolderPickerState extends State<FileFolderPicker> {
             children: [
               Text(tr('wapp_host.picker.need_access'),
                   textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              Text(tr('wapp_host.picker.need_access_how'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: cs.onSurfaceVariant)),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () async {
