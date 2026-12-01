@@ -27,7 +27,15 @@ import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
 
 import 'support/mail_relay_sim.dart';
 
-const _ts = '2026-11-28_12:00:00';
+// One clock for the whole run, taken when it starts. It used to be a fixed
+// 2026-11-28 12:00 for the bot while the station read the real clock, so from
+// 72 hours later the bot's answer was "from the future" to the station and
+// was not held: the test went red at 13:00 UTC on 1 December, whatever the
+// code.
+final DateTime _start = DateTime.now().toUtc();
+String _two(int n) => n.toString().padLeft(2, '0');
+final String _ts = '${_start.year}-${_two(_start.month)}-${_two(_start.day)}_'
+    '${_two(_start.hour)}:${_two(_start.minute)}:${_two(_start.second)}';
 
 void main() {
   late MailRelaySim sim;
@@ -52,7 +60,7 @@ void main() {
               XprsMailbox.instance.receiptFanout(source, selfBase: bot))
           ..bind = null
           ..lx = null
-          ..nowMs = (() => DateTime.utc(2026, 11, 28, 12).millisecondsSinceEpoch)
+          ..nowMs = (() => _start.millisecondsSinceEpoch)
           // What the publisher does with a bot's wire: sign it with the
           // bot's key, send it to whoever it names (or to everybody), and
           // leave a copy with the host's stations when nobody answered.
