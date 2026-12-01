@@ -4185,6 +4185,7 @@ class WappEngine {
             if (s('id').isEmpty || s('holder').isEmpty) return -1;
             unawaited(follows.follow(s('id'), s('holder').toUpperCase(),
                 prefix: s('prefix'),
+                name: s('name'),
                 mode: CollectionFetchMode.values.firstWhere((m) => m.name == s('mode'),
                     orElse: () => CollectionFetchMode.notify)));
             return 0;
