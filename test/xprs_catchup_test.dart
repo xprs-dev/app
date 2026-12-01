@@ -1033,6 +1033,26 @@ void main() {
       expect(untilOf(aired.last), (oldest ~/ 1000) * 1000 + 1000);
     });
 
+    // The C61 asking TANK2, 2026-12-01: with a week-back ask out on every
+    // phone at once, another station's Global replay (an original, old,
+    // inside the window) arrived during TANK2's page and became its
+    // "oldest", and the continuation skipped two days of Regional talk. The
+    // station says where its page stopped, and that is the cursor.
+    test("the station's own until: on the 206 wins over what was heard",
+        () async {
+      final ask = await firstAsk();
+      final pageOldest = now - 600000;
+      _replay(_station, now - 300000);
+      _replay(_station, pageOldest);
+      // Somebody else's replay to somebody else, two days old.
+      _replay('X1NRRD', now - 2 * 86400000, to: 'X1OTHER');
+      XprsCatchup.instance.onResult(XprsPacket.parse(
+          't:result f:$_station d:$_self ts:x r:${xprsIdentifier(ask)} '
+          'code:206 until:${xprsNowTs(pageOldest)}')!);
+      await XprsCatchup.instance.tick(_self);
+      expect(untilOf(aired.last), (pageOldest ~/ 1000) * 1000 + 1000);
+    });
+
     test('a relayed or re-aired old packet is not part of the page', () async {
       final ask = await firstAsk();
       _replay('X1UDP4', now - 600000);

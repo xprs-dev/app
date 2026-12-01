@@ -149,6 +149,9 @@ void main() {
       expect(wires.first, contains('m:packet number 13'));
       expect(wires.last, contains('m:packet number 2'));
       expect(results().last['code'], '206');
+      // And it says where the page stopped (11.2.1): the asker hears other
+      // stations' replays too and cannot tell them from this one's.
+      expect(results().last['until'], '2026-08-13_10:02:00');
 
       // Continue: until = oldest ts received (10:02). Different command id.
       aired.clear();
@@ -210,6 +213,34 @@ void main() {
       expect(wires.where((w) => w.contains('m:family')), isEmpty,
           reason: 'a closed group is its members\' business (26.4)');
       expect(results().last['code'], '200');
+    });
+  });
+
+  // A page thinned by what may not leave on this bearer is still a page:
+  // more was held, so 206 and where it stopped. Counting after the drop
+  // answered 200 and closed a window that still held older records.
+  test('a page thinned by scope still says 206 and where it stopped', () {
+    for (var i = 0; i < 14; i++) {
+      final min = i.toString().padLeft(2, '0');
+      // The two newest are Local-room talk heard on the LAN.
+      final local = i >= 12 ? ' scope:local' : '';
+      a.admit(_p('t:info f:X1AAA ts:2026-08-13_10:$min:00$local m:n$i'),
+          bearer: 'lan', nowMs: 1000 + i);
+    }
+    a.flush(nowMs: 100000);
+    fakeAsync((async) {
+      // Asked over Reticulum: a Local record may not leave on it.
+      ask2('t:command f:X1BBB d:X1SELF ts:2026-08-13_12:00:00 cmd:history '
+          'kind:info until:2026-08-13_11:00:00');
+      async.elapse(const Duration(seconds: 30));
+      final wires = [
+        for (final e in aired)
+          if (!e.$1.startsWith('xprs-hist:c')) e.$2
+      ];
+      expect(wires.where((w) => w.contains('scope:local')), isEmpty);
+      expect(wires, hasLength(10));
+      expect(results().last['code'], '206');
+      expect(results().last['until'], '2026-08-13_10:02:00');
     });
   });
 
