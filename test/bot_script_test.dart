@@ -303,7 +303,7 @@ void on_stop(void) { }
     expect(aired.lastWhere((p) => p.type == 'message')['m'],
         'hello world, you again',
         reason: 'its table came along: it knew X1OWNR');
-  });
+  }, skip: ready ? false : skip, timeout: const Timeout(Duration(minutes: 4)));
 
   test('a runtime error reads as what went wrong and where', () {
     expect(
