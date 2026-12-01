@@ -488,7 +488,8 @@ void main() {
     seed(3);
     fakeAsync((async) {
       for (var i = 0; i < 3; i++) {
-        ask('t:command f:X1BBB d:X1SELF ts:2026-08-13_12:0$i:00 cmd:history '
+        // Off the internet lane: 31.2's budget is for the shared bearers.
+        ask2('t:command f:X1BBB d:X1SELF ts:2026-08-13_12:0$i:00 cmd:history '
             'until:2026-08-13_11:00:00');
         async.elapse(const Duration(seconds: 30));
       }
@@ -525,14 +526,42 @@ void main() {
       expect(codes.where((c) => c == '429'), isEmpty,
           reason: 'four pages of one answer: ${codes.join(",")}');
       expect(codes.last, '200');
-      // A new question is a new request: the stranger's budget still holds.
-      ask('t:command f:X1BBB d:X1SELF ts:2026-08-13_12:10:00 cmd:history '
-          'since:2026-08-13_09:30:00');
-      async.elapse(const Duration(seconds: 30));
-      ask('t:command f:X1BBB d:X1SELF ts:2026-08-13_12:11:00 cmd:history '
-          'since:2026-08-13_09:31:00');
-      async.elapse(const Duration(seconds: 30));
+      // A new question is a new request: the stranger's budget still holds
+      // where it applies, on a shared lane (31.2).
+      for (var i = 0; i < 3; i++) {
+        ask2('t:command f:X1BBB d:X1SELF ts:2026-08-13_12:1$i:00 cmd:history '
+            'since:2026-08-13_09:3$i:00');
+        async.elapse(const Duration(seconds: 30));
+      }
       expect(results().last['code'], '429');
+    });
+  });
+
+  // TANK2 and the C61, 2026-12-01: two phones on one table, each asking the
+  // other every period over Bluetooth, refused "over budget" all afternoon by
+  // a budget made for LoRa's duty cycle and a hub's shared lane. A neighbour
+  // on a short-range bearer gets 60 answers an hour; LoRa and the internet
+  // keep 31.2's two to six.
+  test('a Bluetooth neighbour is answered ten times an hour; Reticulum is not',
+      () {
+    seed(3);
+    fakeAsync((async) {
+      for (var i = 0; i < 10; i++) {
+        ask('t:command f:X1NEAR d:X1SELF ts:2026-08-13_12:0$i:00 cmd:history '
+            'until:2026-08-13_11:00:00');
+        async.elapse(const Duration(seconds: 30));
+      }
+      var codes = [for (final r in results()) r['code']];
+      expect(codes.where((c) => c == '429'), isEmpty, reason: '$codes');
+      expect(codes.where((c) => c == '200'), hasLength(10));
+      aired.clear();
+      for (var i = 0; i < 3; i++) {
+        ask2('t:command f:X1FAR d:X1SELF ts:2026-08-13_12:1$i:00 cmd:history '
+            'until:2026-08-13_11:00:00');
+        async.elapse(const Duration(seconds: 30));
+      }
+      codes = [for (final r in results()) r['code']];
+      expect(codes.last, '429', reason: '$codes');
     });
   });
 
