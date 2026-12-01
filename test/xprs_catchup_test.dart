@@ -79,6 +79,8 @@ void main() {
     // period apart in the cadence that actually applies.
     // Non-zero, or the first tick just plants the mark and returns.
     prefs.xprsCatchupWatermark = now ~/ 1000 - 3600;
+    // The one-time week back (rooms now served) is its own test below.
+    prefs.xprsCatchupRoomsAsked = true;
 
     aired = [];
     final c = XprsCatchup.instance;
@@ -128,6 +130,47 @@ void main() {
 
   // `only:` is a CALLSIGN (12.6). Sending a type in it matched a station named
   // MESSAGE, which answers 404 — and 404 counts as "window done".
+  // The C61, 2026-12-01: it knew fifty archivers by their announcements and
+  // fetched names from them one after another, each ask holding the one
+  // slot, so the conversation loop behind them found it taken on every sweep
+  // and asked nobody for a message for two days -- not even TANK2 on the
+  // same table, which held a Regional message nobody else had.
+  test('a neighbour is asked for the conversation before any names are '
+      'fetched', () async {
+    PreferencesService.instanceSync!
+      ..xprsNamedArchivers = const ['X3ARK']
+      ..xprsCatchupMarks = {};
+    addTearDown(() =>
+        PreferencesService.instanceSync!.xprsNamedArchivers = const []);
+    _beacon(now, count: 5);
+    await XprsCatchup.instance.tick(_self);
+    final first = aired.first;
+    expect(first, contains('d:$_station'));
+    expect(first, contains('kind:message'),
+        reason: 'the conversation is what the poll is for');
+    expect(aired.where((w) => w.contains('kind:identity since:')), isEmpty,
+        reason: 'one ask out at a time: the names wait their turn');
+  });
+
+  // A station that answered a stranger from its own words only now serves
+  // the rooms it keeps (XPRS.md 12). What those answers left out is asked
+  // for once more: every conversation mark goes back a week, names do not.
+  test('once, the conversation marks go back a week; names marks stay',
+      () async {
+    final prefs = PreferencesService.instanceSync!;
+    final recent = now ~/ 1000 - 600;
+    prefs
+      ..xprsCatchupRoomsAsked = false
+      ..xprsCatchupMarks = {_station: recent, 'names@X3ARK': recent};
+    _beacon(now, count: 5);
+    await XprsCatchup.instance.tick(_self);
+    final since = xprsParseTs(
+        RegExp(r'since:(\S+)').firstMatch(aired.single)!.group(1)!)!;
+    expect(since, now - XprsCatchup.maxWindow.inMilliseconds);
+    expect(prefs.xprsCatchupMarks['names@X3ARK'], recent);
+    expect(prefs.xprsCatchupRoomsAsked, isTrue);
+  });
+
   test('the ask names a type in kind:, never in only:', () async {
     _beacon(now, count: 3);
     await XprsCatchup.instance.tick(_self);
@@ -828,9 +871,14 @@ void main() {
       PreferencesService.instanceSync!
         ..xprsNamedArchivers = const [archiver]
         ..xprsCatchupMarks = {};
+      // The names alone: the conversation poll would take the slot first
+      // (pinned by 'a neighbour is asked for the conversation before any
+      // names are fetched').
+      XprsCatchup.instance.pollsConversation = false;
     });
     tearDown(() {
       PreferencesService.instanceSync!.xprsNamedArchivers = const [];
+      XprsCatchup.instance.pollsConversation = true;
     });
 
     /// Answer every ask still out, so the next one is not held behind it

@@ -164,6 +164,55 @@ void main() {
     });
   });
 
+  // TANK2 and the C61, 2026-12-01: two private phones on one table, each
+  // asking the other for the conversation every ten minutes, and the
+  // Regional rooms still different for days -- because a private station
+  // answered a stranger from its own words alone, never from the rooms it
+  // keeps. A room is undirected talk said to everybody in range: it is
+  // served to whoever asks, public archiver or not (XPRS.md 12). Mail and a
+  // closed group's talk still are not.
+  test('a private station serves the rooms it keeps, not anybody\'s mail',
+      () async {
+    await PreferencesService.instanceSync!.setXprsPublicArchiver(false);
+    addTearDown(
+        () => PreferencesService.instanceSync!.setXprsPublicArchiver(true));
+    a.admit(
+        _p('t:message f:X1WATT ts:2026-08-13_10:00:00 scope:regional '
+            'm:Zwingenberg, Bergstrasse'),
+        bearer: 'lan',
+        nowMs: 1000);
+    a.admit(
+        _p('t:message f:MTB887A3E8 ts:2026-08-13_10:01:00 scope:regional '
+            'zmid:b887a3e83a5dba25 via:X3SEP2 m:super glatt'),
+        bearer: 'ble',
+        nowMs: 1001);
+    a.admit(_p('t:message f:X1SELF ts:2026-08-13_10:02:00 m:mine'),
+        bearer: 'ble', own: true, nowMs: 1002);
+    a.admit(_p('t:message f:X1WATT d:X1BEA ts:2026-08-13_10:03:00 m:just us'),
+        bearer: 'lan', nowMs: 1003);
+    a.admit(_p('t:message f:X1BEA d:X5FAM1 ts:2026-08-13_10:04:00 m:family'),
+        bearer: 'lan', nowMs: 1004);
+    a.flush(nowMs: 100000);
+    fakeAsync((async) {
+      ask('t:command f:X1TANK d:X1SELF ts:2026-08-13_12:00:00 cmd:history '
+          'kind:message,moderate since:2026-08-13_09:00:00 '
+          'until:2026-08-13_11:00:00');
+      async.elapse(const Duration(seconds: 30));
+      final wires = [
+        for (final e in aired)
+          if (!e.$1.startsWith('xprs-hist:c')) e.$2
+      ];
+      expect(wires.where((w) => w.contains('m:Zwingenberg')), hasLength(1));
+      expect(wires.where((w) => w.contains('m:super glatt')), hasLength(1));
+      expect(wires.where((w) => w.contains('m:mine')), hasLength(1));
+      expect(wires.where((w) => w.contains('m:just us')), isEmpty,
+          reason: 'mail is held for its addressee, never offered (12.1)');
+      expect(wires.where((w) => w.contains('m:family')), isEmpty,
+          reason: 'a closed group is its members\' business (26.4)');
+      expect(results().last['code'], '200');
+    });
+  });
+
   // 26.4: a member who joined late, or was away, reads a closed group's talk
   // from another member. A private station (Public archiver off) keeps that
   // talk as its own mail, and serves it to a fellow member asking `only:` the
