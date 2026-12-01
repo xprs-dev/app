@@ -99,6 +99,9 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     case 'dismiss':
       unawaited(shelf.dismiss(s('id'), s('who')));
       return queued;
+    case 'answer':
+      unawaited(shelf.answerAsked(s('id'), s('yes') == 'true'));
+      return queued;
   }
   return (code: -1, value: null);
 }
