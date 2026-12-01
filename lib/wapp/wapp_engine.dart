@@ -43,6 +43,7 @@ import 'package:xprs_core/src/services/people/people_book.dart';
 import 'package:xprs_core/src/services/xprs/xprs_owned_stations.dart';
 import 'package:xprs_core/src/services/collections/collection_follow_io.dart';
 import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
+import 'package:xprs_core/src/services/xprs/xprs_bot_archive.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
 import 'bot_runner.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_rank_rows.dart';
@@ -214,8 +215,11 @@ class _WappStreamState {
 /// by handle. Wraps one open zx store ([ZxSqlDb], a `.zx` file under the
 /// wapp's private data dir) and the last error string for hal_db_error.
 class _WappDbState {
-  _WappDbState(this.db);
+  _WappDbState(this.db, {this.shared = false});
   final ZxSqlDb db;
+
+  /// The host's store ([WappEngine.ownStore]): never closed by the module.
+  final bool shared;
   String? lastError;
 }
 
@@ -319,6 +323,15 @@ class WappEngine {
   /// null for any topic. A host that asked its owner first (a bot reading
   /// the groups' posts: BotRunner) says no to what was not approved.
   bool Function(String topic)? maySubscribe;
+
+  /// The one store this module lives in, owned and closed by its host (a
+  /// bot is its archive: XprsBotArchive). Every hal_db_open gives this
+  /// store; its files (kv.json too) are the storage its host gives it.
+  ZxSqlDb? ownStore;
+
+  /// A statement the module may not run on [ownStore] (it names what the
+  /// host keeps there): refused with an error, never run.
+  bool Function(String sql)? refuseSql;
 
   // hal_process_* state. Handles are positive ints; 0 is reserved so
   // callers can use 0 as an "absent" sentinel.
@@ -2850,6 +2863,12 @@ class WappEngine {
     final halDbOpen = WasmFunction(
       (int pathPtr, int pathLen) {
         if (pathLen <= 0) return -1;
+        final own = ownStore;
+        if (own != null) {
+          final h = _nextDbHandle++;
+          _dbs[h] = _WappDbState(own, shared: true);
+          return h;
+        }
         final p = _wappDbPath(_readUtf8(pathPtr, pathLen));
         if (p == null) return -1;
         try {
@@ -2878,6 +2897,10 @@ class WappEngine {
         try {
           final sw = Stopwatch()..start();
           final sql = _readUtf8(sqlPtr, sqlLen);
+          if (st.shared && (refuseSql?.call(sql) ?? false)) {
+            st.lastError = 'not allowed: that belongs to the host';
+            return -1;
+          }
           st.db.execute(sql, _dbParams(parPtr, parLen));
           _noteSlowSql('exec', sql, sw);
           st.lastError = null;
@@ -2898,6 +2921,10 @@ class WappEngine {
         try {
           final sw = Stopwatch()..start();
           final sql = _readUtf8(sqlPtr, sqlLen);
+          if (st.shared && (refuseSql?.call(sql) ?? false)) {
+            st.lastError = 'not allowed: that belongs to the host';
+            return -1;
+          }
           final rs = st.db.select(sql, _dbParams(parPtr, parLen));
           _noteSlowSql('query', sql, sw);
           final cols = rs.columnNames;
@@ -2930,7 +2957,7 @@ class WappEngine {
     final halDbClose = WasmFunction.voidReturn(
       (int h) {
         final st = _dbs.remove(h);
-        if (st != null) {
+        if (st != null && !st.shared) {
           try {
             st.db.dispose();
           } catch (_) {}
@@ -4054,9 +4081,27 @@ class WappEngine {
           return 0;
         }
         if (op == 'remove') {
-          unawaited(BotRunner.instance.dropScript(call));
-          unawaited(bots.remove(call));
+          // Its engine first, then the bot and its archive.
+          unawaited(BotRunner.instance
+              .removeBot(call)
+              .then((_) => bots.remove(call)));
           return 0;
+        }
+        // The bot's own keys its owner keeps in it (XprsBotArchive): the editor's
+        // draft, the source last built, who it answers.
+        if (op == 'get') {
+          final key = (req['key'] ?? '').toString();
+          final s = BotRunner.instance.archiveOf(call);
+          if (s == null || !XprsBotArchive.readableKeys.contains(key)) return -1;
+          final bytes = utf8.encode(s.text(key) ?? '');
+          if (bytes.length > outCap) return -bytes.length;
+          return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
+        }
+        if (op == 'set') {
+          return BotRunner.instance.setText(call, (req['key'] ?? '').toString(),
+                  (req['value'] ?? '').toString())
+              ? 0
+              : -1;
         }
         if (op == 'update') {
           unawaited(bots.update(call,
@@ -6131,6 +6176,7 @@ class WappEngine {
     _streams.clear();
     // Close any databases the wapp left open.
     for (final s in _dbs.values) {
+      if (s.shared) continue;
       try { s.db.dispose(); } catch (_) {}
     }
     _dbs.clear();

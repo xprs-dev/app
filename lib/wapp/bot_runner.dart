@@ -6,9 +6,12 @@
  * wrote: C, compiled on the device by the bundled compiler into a module of
  * its own. This runs those modules:
  *
- *   - each scripted, running bot gets its own headless WappEngine, with its
- *     own data folder (`bots/<CALL>/` under the wapps' data: its key-value
- *     store, its zx database `bot.zx`, its source and its module), and no
+ *   - a bot is one archive, `bots/bot_<CALL>.zx` (XprsBotArchive, core):
+ *     its key and gate, its source and module, what its owner approved,
+ *     its figures and log, its files and its tables, so the file is the
+ *     bot, to keep, synchronise or share;
+ *   - each scripted, running bot gets its own headless WappEngine living in
+ *     that archive (WappEngine.ownStore, its files in it), and no
  *     permission but `bots.run`: no raw Reticulum, no sockets;
  *   - the core's `xprs.bot` rows reach it through the event broker; bot.h
  *     keeps the ones whose `bot` is its own, after the runner has told it
@@ -17,7 +20,7 @@
  *     the app runs;
  *   - what it costs is counted here, where the script cannot change it:
  *     packets handed to it, answers it said, time spent in it, errors,
- *     starts and builds (`usage.json` beside the script).
+ *     starts and builds (`usage` in its archive, out of the script's reach).
  *
  * Layer (docs/architecture.md 3): host. The core does not know scripts
  * exist; the Bots wapp asks for builds and figures through hal_bots /
@@ -27,6 +30,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:xprs_core/src/services/xprs/xprs_bot_archive.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
 
 import '../editor/wapp_compiler_service.dart';
@@ -350,10 +354,9 @@ List<String> botUses(Uint8List wasm, String source) {
 }
 
 class _Running {
-  _Running(this.call, this.engine, this.storage);
+  _Running(this.call, this.engine);
   final String call;
   final WappEngine engine;
-  final ProfileStorage storage;
   bool drainScheduled = false;
 }
 
@@ -392,15 +395,16 @@ class BotRunner {
       (source, dir) => WappCompilerService.instance.backend
           .compile(source: source, pkg: dir, workStorage: dir);
 
-  /// A bot's own folder: its key-value store, its database, its source and
-  /// its module. Replaced in tests.
+  /// Where a build works: scratch the compiler empties again, not part of
+  /// any bot. Replaced in tests.
   ProfileStorage? Function(String call) dirOf = (call) {
     final prefs = PreferencesService.instanceSync;
     if (prefs == null) return null;
-    return wappDataStorageFor(prefs, 'bots/${call.trim().toUpperCase()}');
+    return wappDataStorageFor(prefs, 'bots-build/${call.trim().toUpperCase()}');
   };
 
-  ProfileStorage? _dirOf(String call) => dirOf(call);
+  /// [call]'s archive (XprsBotArchive), opened once.
+  XprsBotArchive? archiveOf(String call) => XprsBotArchive.of(call);
 
   /// Start watching: the bot list and the packets. Idempotent.
   Future<void> start() async {
@@ -498,20 +502,20 @@ class BotRunner {
     await XprsBots.instance.ensure();
     final want = <String>{};
     for (final b in XprsBots.instance.all) {
-      final dir = _dirOf(b.callsign);
-      if (dir == null) continue;
-      final has = await dir.exists('script.wasm');
+      final c = b.callsign;
+      final store = archiveOf(c);
+      final has = store != null && store.hasModule;
       if (has) {
-        await _loadUsage(b.callsign, dir);
-        _usesCache[b.callsign] = await _usesOf(dir);
-        _approvedCache[b.callsign] = await _approved(dir);
-        _scripted.add(b.callsign);
+        _loadUsage(c, store);
+        _usesCache[c] = store.uses;
+        _approvedCache[c] = _approved(c);
+        _scripted.add(c);
       } else {
-        _scripted.remove(b.callsign);
+        _scripted.remove(c);
       }
       // A script runs only once its owner approved what it uses (the web,
-      // a database, the AI), as read from the module when it was built.
-      if (b.on && has && await _approved(dir)) want.add(b.callsign);
+      // a database, the AI), as read from its module.
+      if (b.on && has && (_approvedCache[c] ?? false)) want.add(c);
     }
     for (final c in _running.keys.toList()) {
       if (!want.contains(c)) await _stop(c);
@@ -534,33 +538,26 @@ class BotRunner {
     }
   }
 
-  Future<List<String>> _usesOf(ProfileStorage dir) async {
-    try {
-      final j = await dir.readJson('uses.json');
-      return [for (final u in (j?['uses'] as List? ?? const [])) '$u'];
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  Future<bool> _approved(ProfileStorage dir) async {
-    final uses = await _usesOf(dir);
+  /// Whether the owner said yes to everything [call]'s module uses (kept
+  /// in its archive, `approved`).
+  bool _approved(String call) {
+    final uses = _usesCache[call] ?? const <String>[];
     if (uses.isEmpty) return true;
-    try {
-      final j = await dir.readJson('approved.json');
-      final ok = {for (final u in (j?['uses'] as List? ?? const [])) '$u'};
-      return uses.every(ok.contains);
-    } catch (_) {
-      return false;
-    }
+    final ok = {
+      for (final u in (archiveOf(call)?.json('approved')?['uses'] as List? ?? const []))
+        '$u'
+    };
+    return uses.every(ok.contains);
   }
 
   /// The owner approved what [call]'s script uses: it may run.
   Future<void> approve(String call) async {
-    final dir = _dirOf(call);
-    if (dir == null) return;
-    await dir.writeJson('approved.json', {'uses': await _usesOf(dir)});
-    _note(call.trim().toUpperCase(), 'approved: ${(await _usesOf(dir)).join(', ')}');
+    final c = call.trim().toUpperCase();
+    final store = archiveOf(c);
+    if (store == null) return;
+    final uses = _usesCache[c] ?? const <String>[];
+    store.putJson('approved', {'uses': uses});
+    _note(c, 'approved: ${uses.join(', ')}');
     await sync();
     // Told, so a page showing "waiting for your yes" redraws.
     WappEventBroker.instance.publish('core', XprsBots.changedTopic,
@@ -571,13 +568,17 @@ class BotRunner {
     await _ownTurn();
     if (!_starting.add(call)) return;
     try {
-      final dir = _dirOf(call);
-      if (dir == null) return;
-      await _loadUsage(call, dir);
-      final wasm = await dir.readBytes('script.wasm');
+      final store = archiveOf(call);
+      if (store == null) return;
+      _loadUsage(call, store);
+      final wasm = store.bytes('module');
       if (wasm == null) return;
       final engine = WappEngine(headless: true)
-        ..setStorage(dir)
+        // It lives in its store: its tables and its keys are there, and
+        // what the host keeps there is out of its SQL's reach.
+        ..ownStore = store.db
+        ..refuseSql = XprsBotArchive.touchesHost
+        ..setStorage(store.files)
         ..setAppId('bots')
         ..grantedPermissions = const {HalPermission.bots}
         ..fuelPerCall = fuelPerCall
@@ -587,7 +588,7 @@ class BotRunner {
             t != 'xprs.message' ||
             (_usesCache[call] ?? const <String>[]).contains('groups');
       await engine.load(Uint8List.fromList(wasm));
-      final r = _running[call] = _Running(call, engine, dir);
+      final r = _running[call] = _Running(call, engine);
       void drainSoon() {
         if (r.drainScheduled) return;
         r.drainScheduled = true;
@@ -769,9 +770,10 @@ class BotRunner {
   /// {"build":call,"ok":bool,"ms":n,"log":compiler messages}.
   Future<void> build(String call, String source) async {
     final c = call.trim().toUpperCase();
-    final dir = _dirOf(c);
-    if (dir == null) return;
-    await dir.writeString('script.c', source);
+    final dir = dirOf(c);
+    final store = archiveOf(c);
+    if (dir == null || store == null) return;
+    store.putText('draft', source);
     final sw = Stopwatch()..start();
     CompileResult res;
     try {
@@ -788,15 +790,14 @@ class BotRunner {
     u.builtAt = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
     u.lastBuild = ok ? 'built in ${sw.elapsedMilliseconds} ms' : 'failed';
     if (ok) {
-      await dir.writeBytes('script.wasm', res.wasmBytes!);
-      await dir.writeJson('uses.json', {'uses': botUses(res.wasmBytes!, source)});
+      store.putBuild(source, res.wasmBytes!, botUses(res.wasmBytes!, source));
       // What it uses and whether that is approved, before "built" is said:
       // the wapp asks at once (hal_bots usage) whether to ask its owner, and
       // the figures sync() would refresh after it were the last script's
       // (a script that newly used the database was taken as approved, and
       // the message written to it waited, held, with nobody asked).
-      _usesCache[c] = await _usesOf(dir);
-      _approvedCache[c] = await _approved(dir);
+      _usesCache[c] = store.uses;
+      _approvedCache[c] = _approved(c);
       _scripted.add(c);
       _note(c, 'built (${res.wasmBytes!.length} bytes)');
       if (_running.containsKey(c)) await _stop(c);
@@ -816,21 +817,20 @@ class BotRunner {
     await sync();
   }
 
-  /// The source last built for [call], or null.
-  Future<String?> sourceOf(String call) async {
-    final dir = _dirOf(call);
-    if (dir == null || !await dir.exists('script.c')) return null;
-    return dir.readString('script.c');
+  /// Keep one of [call]'s keys its owner writes (XprsBotArchive.ownerKeys).
+  bool setText(String call, String key, String value) {
+    if (!XprsBotArchive.ownerKeys.contains(key)) return false;
+    final s = archiveOf(call);
+    if (s == null) return false;
+    s.putText(key, value);
+    return true;
   }
 
-  /// Drop the script: the bot goes back to the Bots wapp's command words.
+  /// Drop the script's module: the bot answers nobody until it is built.
   Future<void> dropScript(String call) async {
     final c = call.trim().toUpperCase();
     await _stop(c);
-    final dir = _dirOf(c);
-    if (dir != null && await dir.exists('script.wasm')) {
-      await dir.delete('script.wasm');
-    }
+    archiveOf(c)?.remove('module');
     _scripted.remove(c);
     _early.remove(c);
     _note(c, 'script removed');
@@ -838,20 +838,39 @@ class BotRunner {
         .publish('core', XprsBots.changedTopic, jsonEncode({'script': c}));
   }
 
-  Future<void> _loadUsage(String call, ProfileStorage dir) async {
+  /// The bot is deleted: its engine stops and what is held for it goes.
+  /// Its archive is the core's to delete (XprsBots.remove).
+  Future<void> removeBot(String call) async {
+    final c = call.trim().toUpperCase();
+    await _stop(c);
+    _scripted.remove(c);
+    _early.remove(c);
+    _usage.remove(c);
+    _usesCache.remove(c);
+    _approvedCache.remove(c);
+    _logs.remove(c);
+  }
+
+  /// The figures and the log, kept in the bot's archive.
+  void _loadUsage(String call, XprsBotArchive store) {
     if (_usage.containsKey(call)) return;
-    try {
-      final j = await dir.readJson('usage.json');
-      if (j != null) _usage[call] = BotUsage.fromJson(j);
-    } catch (_) {}
+    final j = store.json('usage');
+    if (j == null) return;
+    _usage[call] = BotUsage.fromJson(j);
+    final log = j['log'];
+    if (log is List && !_logs.containsKey(call)) {
+      _logs[call] = [for (final l in log) '$l'];
+    }
   }
 
   Future<void> _saveUsage(String call) async {
-    final dir = _dirOf(call);
     final u = _usage[call];
-    if (dir == null || u == null) return;
+    if (u == null) return;
     try {
-      await dir.writeJson('usage.json', u.toJson());
+      archiveOf(call)?.putJson('usage', {
+        ...u.toJson(),
+        'log': _logs[call] ?? const <String>[],
+      });
     } catch (_) {}
   }
 
@@ -865,6 +884,7 @@ class BotRunner {
     await _clock?.stop();
     _clock = null;
     _started = false;
+    XprsBotArchive.closeAll();
     _usage.clear();
     _scripted.clear();
     _logs.clear();

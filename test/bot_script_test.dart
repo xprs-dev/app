@@ -11,7 +11,6 @@
  *   WASM_RUN_DART_DYNAMIC_LIBRARY=build/linux/arm64/release/bundle/lib/libwasm_run_dart.so \
  *   flutter test test/bot_script_test.dart
  */
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -25,6 +24,7 @@ import 'package:xprs/util/nostr_crypto.dart';
 import 'package:xprs/wapp/bot_runner.dart';
 import 'package:xprs_core/src/profile/storage_paths.dart'
     show wappPackageStorage;
+import 'package:xprs_core/src/services/xprs/xprs_bot_archive.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
 
 void main() {
@@ -48,11 +48,10 @@ void main() {
     }
     final myPub = Uint8List.fromList(
         HEX.decode(NostrCrypto.derivePublicKey(me.privateKeyHex)));
-    Map<String, dynamic>? stored;
+    // Every bot is its archive, bots/bot_<CALL>.zx, under this folder.
+    XprsBotArchive.root = () => wappPackageStorage(root.path);
     bots
       ..resetForTest()
-      ..read = (() async => stored)
-      ..write = ((d) async => stored = jsonDecode(jsonEncode(d)))
       ..air = ((w) async => aired.add(XprsPacket.parse(w)!))
       ..keyOf = ((c) => c == 'X1OWNR' ? myPub : null)
       ..owners = (() => ['X1OWNR'])
@@ -62,12 +61,13 @@ void main() {
       ..bind = null
       ..lx = null;
     runner
-      ..dirOf = ((c) => wappPackageStorage('${root.path}/$c'))
+      ..dirOf = ((c) => wappPackageStorage('${root.path}/build/$c'))
       ..compile = ((src, dir) => const BundledCompilerBackend()
           .compile(source: src, pkg: dir, workStorage: dir));
     addTearDown(() async {
       await runner.stopAll();
       bots.resetForTest();
+      XprsBotArchive.closeAll();
     });
 
     Future<void> settle([int n = 10]) async {
@@ -125,6 +125,41 @@ void main() {
         'hello world, you again',
         reason: "the bot's own database counted the first message");
 
+    // A bot is one archive: bot_<CALL>.zx carried alone to another place
+    // is the same bot there, with its key, its script, its figures, its
+    // owner's yes and its database. Nothing else of it is anywhere.
+    await runner.stopAll();
+    final file = '${root.path}/bots/${XprsBotArchive.fileNameOf(bot.callsign)}';
+    expect(
+        Directory(root.path).listSync(recursive: true).whereType<File>().map(
+            (f) => f.path.substring(root.path.length + 1)).where(
+            (p) => !p.startsWith('build/') && !p.endsWith('.zx-lock')),
+        ['bots/${XprsBotArchive.fileNameOf(bot.callsign)}'],
+        reason: 'the archive is all there is of the bot');
+    final moved = await Directory.systemTemp.createTemp('bot-moved-');
+    addTearDown(() => moved.delete(recursive: true));
+    Directory('${moved.path}/bots').createSync();
+    File(file).copySync('${moved.path}/bots/${XprsBotArchive.fileNameOf(bot.callsign)}');
+    XprsBotArchive.root = () => wappPackageStorage(moved.path);
+    runner.dirOf = (c) => wappPackageStorage('${moved.path}/build/$c');
+    bots.resetForTest();
+    await bots.ensure();
+    expect(bots.bot(bot.callsign)?.npub, bot.npub, reason: 'its key came in the file');
+    expect(bots.bot(bot.callsign)?.on, isTrue);
+    await runner.start();
+    await settle(30);
+    use = runner.usageOf(bot.callsign);
+    expect(use['script'], isTrue, reason: 'its module came in the file');
+    expect(use['in'], 3, reason: 'its figures came in the file');
+    expect(use['approved'], isTrue, reason: "its owner's yes came in the file");
+    expect(use['running'], isTrue);
+    bots.offer(from('t:message f:X1OWNR d:${bot.callsign} ts:$ts m:moved'),
+        bearer: 'lan');
+    await settle();
+    expect(aired.lastWhere((p) => p.type == 'message')['m'],
+        'hello world, you again',
+        reason: 'its database came in the file');
+
     bots.offer(
         from('t:command f:X1OWNR d:${bot.callsign} ts:$ts cmd:hello'),
         bearer: 'lan');
@@ -134,14 +169,14 @@ void main() {
     expect(res['m'], 'hello world');
 
     final after = runner.usageOf(bot.callsign);
-    expect(after['in'], 4);
-    expect(after['out'], 4);
+    expect(after['in'], 5);
+    expect(after['out'], 5);
     // Counted by the runner as they arrive, whether the Bots wapp is open
     // or not: today, who wrote, and the last ones (a command as /word).
-    expect(after['inToday'], 4);
+    expect(after['inToday'], 5);
     expect(after['peopleToday'], ['X1OWNR']);
     final recent = (after['recent'] as List).cast<Map>();
-    expect(recent.map((r) => r['text']), ['/hello', 'again', 'hello', 'early']);
+    expect(recent.map((r) => r['text']), ['/hello', 'moved', 'again', 'hello', 'early']);
     expect(recent.first['from'], 'X1OWNR');
     expect(after['errors'], 0);
 

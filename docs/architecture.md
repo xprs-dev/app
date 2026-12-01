@@ -1396,8 +1396,8 @@ on the device by the bundled compiler. By §3:
 
 | piece | layer | why |
 |---|---|---|
-| the key, the signature, the gate (who may command, reach, budget) | core (`XprsBots`) | keys and the receive door |
-| compiling, one engine per bot, its folder and database, counting what it costs | host (`lib/wapp/bot_runner.dart`) | a wapp cannot run another module |
+| the key, the signature, the gate (who may command, reach, budget), the bot's archive | core (`XprsBots`, `XprsBotArchive`) | keys and the receive door |
+| compiling, one engine per bot living in its archive, counting what it costs | host (`lib/wapp/bot_runner.dart`) | a wapp cannot run another module |
 | the editor, templates, Test, Describe it, approval, the figures | wapp (`apps/bots`) | screens |
 | what the bot does | the script | the owner's |
 
@@ -1418,7 +1418,7 @@ on the device by the bundled compiler. By §3:
 - **Counted where the script cannot change it, and where it is always
   seen.** Messages (today and the week), the people who wrote, the last
   thirty messages, answers, time per run, errors, starts and builds are the
-  runner's (`usage.json`): it sees every packet for a scripted bot whether
+  runner's (`usage` in the bot's archive): it sees every packet for a scripted bot whether
   the Bots wapp is open or not. It says `{"usage": call}` on `core.bots`
   after counting, and the wapp draws; the wapp counts nothing itself.
   Each card on the bot's page opens a panel of its own (apps/bots
@@ -1428,6 +1428,21 @@ on the device by the bundled compiler. By §3:
   `BotUsage.view()`: the same figures with long lists cut (a hundred
   writers, counts for the rest), so the answer stays small however many
   people wrote.
+- **A bot is one archive** (2026-11-30): `bots/bot_<CALLSIGN>.zx` in the
+  profile, every bot beside the others (core `XprsBotArchive`). Everything
+  about the bot is in it, so the file is the bot, to keep, synchronise or
+  share: KV `xprs_bot` holds its `identity` (callsign, npub, nsec, nick,
+  about, on, allow, talk, reach, perHour: `XprsBots` reads and writes its
+  bots there), the owner's `draft`, the `source` last built, its `module`
+  and what it `uses`, what its owner `approved`, its `usage` with its log,
+  and `who` it answers; KV `files` holds every file the script writes,
+  `kv.json` too (`ArchiveProfileStorage`); and every table the script made
+  is there (`WappEngine.ownStore`). SQL naming `xprs_bot` is refused to the
+  script (`refuseSql`), because zx SQL sees every KV store as a table and
+  the bot's private key is in it. Removing a bot deletes its archive
+  (`XprsBots.forget`). The Bots wapp keeps nothing per bot: the draft and
+  "who" go through `hal_bots` `get` / `set`. Bots made before were one list
+  (`xprs/bots.json`): each moves into its archive once, keys included.
 - **A bot is its script.** No command words, fixed replies or AI answering
   beside it: a bot without a built script answers nobody.
 - **An engine is started and stopped in a turn of its own** (`_ownTurn`).
