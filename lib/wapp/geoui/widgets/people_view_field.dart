@@ -692,7 +692,9 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
       case 'message':
         return Icons.mail_outline;
       default:
-        return Icons.more_horiz;
+        // Any other name the screens know (check, close, ...): a row's
+        // Accept and Refuse were both drawn as "..." before.
+        return geoUiResolveIcon(name);
     }
   }
 }

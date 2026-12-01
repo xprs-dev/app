@@ -58,4 +58,21 @@ void main() {
     expect(find.byIcon(Icons.movie_outlined), findsOneWidget);
     expect(tester.widget<Icon>(find.byIcon(Icons.movie_outlined)).size, 30);
   });
+
+  testWidgets('row buttons show the icon they name, not "..."', (tester) async {
+    await pump(tester, [
+      {
+        'id': 's:1',
+        'icon': 'movie',
+        'title': 'closing.mp4',
+        'buttons': [
+          {'icon': 'check', 'action': 's_accept'},
+          {'icon': 'close', 'action': 's_refuse'},
+        ],
+      },
+    ]);
+    expect(find.byIcon(Icons.more_horiz), findsNothing);
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsOneWidget);
+  });
 }

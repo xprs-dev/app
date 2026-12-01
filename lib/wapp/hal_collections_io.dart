@@ -90,6 +90,15 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     case 'refuse':
       unawaited(shelf.refuse(s('id'), s('sub')));
       return queued;
+    // Moderators of an own collection (plan-collections §2b.2).
+    case 'moderators':
+      return (code: 0, value: shelf.moderators(s('id')));
+    case 'appoint':
+      unawaited(shelf.appoint(s('id'), s('who')).then((e) => shelf.note(tag, e)));
+      return queued;
+    case 'dismiss':
+      unawaited(shelf.dismiss(s('id'), s('who')));
+      return queued;
   }
   return (code: -1, value: null);
 }
