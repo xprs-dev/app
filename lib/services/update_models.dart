@@ -417,6 +417,15 @@ bool readyCovers({
     compareSemver(readyVersion, wanted) == 0 &&
     compareSemver(readyVersion, running) > 0;
 
+/// Whether a download (kept, or still running) of [version] is superseded:
+/// a newer release ([newest]) is known. Betas come out several times a week,
+/// and a person installs the newest, never each one between: a superseded
+/// download is dropped and the newest fetched instead.
+bool superseded({required String version, required String? newest}) =>
+    newest != null &&
+    newest.isNotEmpty &&
+    compareSemver(newest, version) > 0;
+
 /// Whether a kept download is stale: installed already, or older than what
 /// runs. A stale file is deleted at start-up.
 bool readyIsStale({required String readyVersion, required String running}) =>

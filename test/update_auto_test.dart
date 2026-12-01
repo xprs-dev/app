@@ -201,6 +201,25 @@ void main() {
     });
   });
 
+  group('superseded (the newest only, never each beta between)', () {
+    test('a download older than the newest known is superseded', () {
+      expect(superseded(version: '1.15.8', newest: '1.15.11'), isTrue);
+      expect(superseded(version: '1.15.9', newest: '1.16.0'), isTrue);
+    });
+
+    test('the newest itself is not, nor anything when nothing is known', () {
+      expect(superseded(version: '1.15.11', newest: '1.15.11'), isFalse);
+      expect(superseded(version: '1.15.11', newest: '1.15.10'), isFalse);
+      expect(superseded(version: '1.15.11', newest: null), isFalse);
+      expect(superseded(version: '1.15.11', newest: ''), isFalse);
+    });
+
+    test('numbers compare as numbers: 1.15.10 is newer than 1.15.9', () {
+      expect(superseded(version: '1.15.9', newest: '1.15.10'), isTrue);
+      expect(superseded(version: '1.15.10', newest: '1.15.9'), isFalse);
+    });
+  });
+
   group('updateNoticeFor', () {
     test('ready beats downloading beats available', () {
       expect(

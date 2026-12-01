@@ -423,6 +423,7 @@ class UpdateService with WidgetsBindingObserver {
         _lastCheckMs = DateTime.now().millisecondsSinceEpoch;
         await _prefs((p) => p.setInt(_kLastCheck, _lastCheckMs!));
         await _saveKnown();
+        await _dropSuperseded();
       }
       _settleStatus();
     } catch (e) {
@@ -455,7 +456,27 @@ class UpdateService with WidgetsBindingObserver {
   bool get _hasReady =>
       _downloadedPath != null &&
       _readyVersion != null &&
-      compareSemver(_readyVersion!, kAppVersion) > 0;
+      compareSemver(_readyVersion!, kAppVersion) > 0 &&
+      !superseded(version: _readyVersion!, newest: selectedRelease?.version);
+
+  /// A kept download older than the newest release known is never offered:
+  /// its file goes, and the round fetches the newest instead.
+  Future<void> _dropSuperseded() async {
+    final r = _readyVersion;
+    final newest = selectedRelease?.version;
+    if (r == null || !superseded(version: r, newest: newest)) return;
+    final path = _downloadedPath;
+    _downloadedPath = null;
+    _readyVersion = null;
+    if (status.value == UpdateStatus.downloaded) status.value = UpdateStatus.idle;
+    if (path != null) await _deleteQuietly(path);
+    final p = await SharedPreferences.getInstance();
+    for (final k in [_kReadyPath, _kReadyVersion, _kReadySize]) {
+      await p.remove(k);
+    }
+    _retireNotifications();
+    LogService.instance.add('update: $r dropped, $newest is newer');
+  }
 
   void _refreshNotice() {
     notice.value = updateNoticeFor(
@@ -721,6 +742,8 @@ class UpdateService with WidgetsBindingObserver {
     _readyVersion = version;
     progress.value = 1;
     status.value = UpdateStatus.downloaded;
+    await _dropSuperseded();
+    _settleStatus();
     _refreshNotice();
   }
 
@@ -1036,8 +1059,22 @@ class UpdateService with WidgetsBindingObserver {
       int id, ReleaseInfo release, ReleaseAsset asset) async {
     if (_tracking) return false;
     _tracking = true;
+    ReleaseInfo? newer;
     try {
       while (true) {
+        // A newer release came out while this one downloads (or waits for
+        // Wi-Fi, possibly for days): it is not finished for nothing, the
+        // newest is fetched instead.
+        final want = selectedRelease;
+        if (want != null &&
+            superseded(version: release.version, newest: want.version)) {
+          LogService.instance
+              .add('update: ${release.version} download dropped, ${want.version} is newer');
+          await UpdateNative.removeDownload(id);
+          await _clearActiveDownload();
+          newer = want;
+          return false;
+        }
         final r = await UpdateNative.pollDownload(id);
         final st = (r['status'] as String?) ?? 'unknown';
         final downloaded = (r['downloaded'] as num?)?.toInt() ?? 0;
@@ -1087,6 +1124,10 @@ class UpdateService with WidgetsBindingObserver {
       }
     } finally {
       _tracking = false;
+      if (newer != null) {
+        status.value = UpdateStatus.idle;
+        unawaited(download(newer, auto: true));
+      }
     }
   }
 
@@ -1171,6 +1212,16 @@ class UpdateService with WidgetsBindingObserver {
   /// cancel the system installer and tap Install again.
   Future<bool> install([ReleaseInfo? release]) async {
     if (!supported || fdroidOnly || _downloadedPath == null) return false;
+    final newest = selectedRelease;
+    if (_readyVersion == null ||
+        superseded(version: _readyVersion!, newest: newest?.version)) {
+      // A newer release came out since this one was fetched: that one, not
+      // this, is what gets installed.
+      await _dropSuperseded();
+      _settleStatus();
+      if (newest != null && isNewer(newest)) unawaited(download(newest));
+      return false;
+    }
     final platform = currentUpdatePlatform();
     if (platform == UpdatePlatform.android && !await UpdateNative.canInstall()) {
       await UpdateNative.openInstallSettings();
