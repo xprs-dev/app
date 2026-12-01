@@ -2422,6 +2422,17 @@ function groupCount(g){
   var k=groupNew(g);
   return '<em class="gcnt">'+n+(k?' <b>(+'+k+')</b>':'')+'</em>';
 }
+/* The group at the top of g's tree. Asking to join is asked of it: one
+   request for the group and its folders, which the admin's yes lets in
+   together (each roster is its own, 10.2, so each folder is invited). */
+function groupRoot(g){for(var i=0;groupUp[g]&&i<8;i++)g=groupUp[g];return g;}
+/* g and every folder below it that the page knows of. */
+function groupTreeOf(g){
+  var out=[g];
+  groupSubs(g).forEach(function(x){var c=(x.g||'').toUpperCase();
+    if(groupUp[c]===g)out=out.concat(groupTreeOf(c));});
+  return out;
+}
 function groupOpenHere(g){
   if(curRoom.slice(0,2)!=='o:')return false;
   for(var a=curRoom.slice(2),i=0;a&&i<8;a=groupUp[a],i++)if(a===g)return true;
@@ -2443,6 +2454,7 @@ function groupTree(g,depth){
    through. */
 function joinAsked(g){var t=+(stGet('xprs_joinreq_'+g)||0);return Date.now()-t<86400000?t:0;}
 function askToJoin(g){
+  g=groupRoot(g);
   if(!canSign())return snack('Not ready yet');
   if(joinAsked(g))return snack('You already asked today');
   var why=prompt('Ask to join '+roomLabel('o:'+g)+'. Say who you are (its moderators read this):','');
@@ -2525,7 +2537,7 @@ function joinGroupPrompt(){
    group's record (a server); where it does not (a board), the page reads the
    group's signed acts and finds its own invitation (XPRS.md 10.3.1). */
 var groupInfo={};
-function groupActs(g,info){
+function groupActs(g,info,done){
   getJSON('/api/xprs/history?kind=moderate&room='+encodeURIComponent(g)+'&limit=200',function(d){
     if(!d||!d.rows)return;
     var me=baseCall(mycall),acts=d.rows.slice().reverse(),offer='',role='none',offerRole='member';
@@ -2541,6 +2553,7 @@ function groupActs(g,info){
     info.role=role;if(offer){info.offer=offer;info.offer_role=offerRole;}
     info.guessed=true;
     drawGroupNote(g);
+    if(done)done();
   });
 }
 var IC={
@@ -2573,8 +2586,9 @@ function drawGroupNote(g){
   if(info.role==='invited'&&info.offer)
     bar='<span>You were invited to '+esc(roomLabel('o:'+g))+'</span><button class="act primary" onclick="acceptGroup('+q+')">Join</button>';
   else if(x5&&!inside){
-    /* Only members post (10.7.1); anybody else asks to join. */
-    bar=joinAsked(g)?'<span>You asked to join. An invitation shows here.</span>':
+    /* Only members post (10.7.1); anybody else asks to join, the whole
+       group at once, from wherever in it they are. */
+    bar=joinAsked(groupRoot(g))?'<span>You asked to join. An invitation shows here.</span>':
       '<span>Only members write here</span><button class="act primary" onclick="askToJoin('+q+')">Ask to join</button>';
   }else if(closed)bar='<span>Closed to new posts</span>';
   if(info.sealed)st+='Private group: its words are sealed for its members. ';
@@ -2599,12 +2613,23 @@ function drawGroupNote(g){
   el('txt').disabled=!inside||closed;
   drawRoomBar();
 }
+/* One Join takes the group and the folders below it it was invited to:
+   each roster is its own (10.2), so each invitation is accepted, together. */
 function acceptGroup(g){
-  var info=groupInfo[g]||{};if(!info.offer)return;
+  var top=groupRoot(g);
   sendIdentity();
+  groupTreeOf(top).forEach(function(c){
+    var info=groupInfo[c]||(groupInfo[c]={});
+    var go=function(){if(info.role==='invited'&&info.offer)acceptOne(c,c===g||c===top);};
+    if(info.loaded||info.guessed)go();else groupActs(c,info,go);
+  });
+}
+function acceptOne(c,say){
+  var info=groupInfo[c];
   modAct('r:'+info.offer+' accept:'+(info.offer_role==='mod'?'mod':'member'),function(){
-    snack('Joined '+roomLabel('o:'+g));info.role=info.offer_role==='mod'?'mod':'member';info.offer='';
-    drawGroupNote(g);},g);
+    if(say)snack('Joined '+roomLabel('o:'+c));
+    info.role=info.offer_role==='mod'?'mod':'member';info.offer='';
+    drawGroupNote(c);},c);
 }
 function leaveGroupAct(g){
   if(!confirm('Leave '+roomLabel('o:'+g)+'?'))return;
@@ -3646,23 +3671,42 @@ function openView(t){closeMenu();showTab(t);}
 var navStack=[],navAt=0,navBusy=false;
 function navHere(){
   var m=el('menu'),sd=el('side');
-  return {tab:tab,room:curRoom,st:mapui?sheetTab:'',si:mapui&&sheetIndex,
+  return {tab:tab,room:curRoom,gen:grpGeneral,st:mapui?sheetTab:'',si:mapui&&sheetIndex,
     sheet:mapui&&!wideScreen()&&sheetState!=='peek',
     galCat:GAL_KINDS[curRoom]?galCat:null,
     galEv:GAL_KINDS[curRoom]&&galEvent?{id:galEvent.id,title:galEvent.title}:null,
     topic:curRoom.slice(0,2)==='f:'&&forumTopic?{id:forumTopic.id,title:forumTopic.title}:null,
     menu:!!m&&/\bopen\b/.test(m.className),side:!!sd&&/\bopen\b/.test(sd.className),
     box:!!el('galbox')};}
-function navKey(s){return s?JSON.stringify([s.tab,s.room,s.galCat,s.galEv,s.topic,s.menu,s.side,s.box,s.st,s.si,s.sheet]):'';}
+function navKey(s){return s?JSON.stringify([s.tab,s.room,s.gen||'',s.galCat,s.galEv,s.topic,s.menu,s.side,s.box,s.st,s.si,s.sheet]):'';}
+/* The places above a room inside a group, the top first: General's group
+   list, a folder's group and the groups above that. Back walks up through
+   them however the room was reached (the side list, a link), never from a
+   folder straight out of its group. */
+function navUps(now){
+  if(now.tab!=='chat'||now.si||now.room.slice(0,2)!=='o:')return [];
+  var g=now.room.slice(2),ups=[],i=0;
+  if(now.gen===g)ups.push({room:now.room,gen:''});
+  for(;groupUp[g]&&i<5;g=groupUp[g],i++)ups.push({room:'o:'+groupUp[g],gen:''});
+  return ups.reverse().map(function(u){
+    var c={};for(var k in now)c[k]=now[k];
+    c.room=u.room;c.gen=u.gen;c.menu=c.side=c.box=false;return c;});
+}
 function navOver(s){return !!s&&(s.menu||s.side||s.box);}
 function navCheck(){
   if(navBusy||curRoom==='onew')return;
   var now=navHere(),cur=navStack[navAt],k=navKey(now);
   if(k===navKey(cur))return;
   if(navAt>0&&k===navKey(navStack[navAt-1])){navBusy=true;history.back();return;}
-  if(navOver(cur)){navStack[navAt]=now;history.replaceState({nav:navAt},'');return;}
-  navStack.length=++navAt;navStack[navAt]=now;
-  history.pushState({nav:navAt},'');}
+  var ups=navUps(now),at=-1,j;
+  /* Already on the way down from one of them: only what is below it. */
+  for(j=ups.length-1;j>=0;j--)if(navKey(ups[j])===navKey(navOver(cur)?navStack[navAt-1]:cur)){at=j;break;}
+  ups=ups.slice(at+1);
+  if(navOver(cur)){
+    if(!ups.length){navStack[navAt]=now;history.replaceState({nav:navAt},'');return;}
+    navStack[navAt]=ups.shift();history.replaceState({nav:navAt},'');}
+  ups.concat([now]).forEach(function(s){
+    navStack.length=++navAt;navStack[navAt]=s;history.pushState({nav:navAt},'');});}
 function navRestore(s){
   navBusy=true;
   try{
@@ -3670,7 +3714,7 @@ function navRestore(s){
     if(!s.side)closeSide();
     if(!s.box)galClose();
     if(s.tab!==tab)showTab(s.tab);
-    if(s.room!==curRoom)switchRoom(s.room);
+    if(s.room!==curRoom||(s.gen||'')!==grpGeneral){if(s.gen)openGeneral(s.gen);else switchRoom(s.room);}
     if(mapui){sheetTab=s.st||sheetTab;sheetIndex=!!s.si;
       if(!s.sheet&&!wideScreen())sheetState='peek';else if(s.sheet&&sheetState==='peek')sheetState='half';
       sheetDraw();}
