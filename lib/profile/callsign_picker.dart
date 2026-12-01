@@ -26,6 +26,7 @@ import 'package:reticulum/reticulum.dart' show NostrCrypto;
 
 import '../services/i18n/core_i18n.dart';
 import 'callsign_key_source.dart';
+import 'station_avatar.dart';
 
 export 'callsign_key_source.dart';
 export 'callsign_search.dart';
@@ -439,11 +440,10 @@ class _CallsignPickerPageState extends State<CallsignPickerPage> {
                         itemBuilder: (context, i) {
                           final m = _matches[i];
                           return ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: cs.primaryContainer,
-                              child: Icon(Icons.badge_outlined,
-                                  color: cs.onPrimaryContainer, size: 20),
-                            ),
+                            // The picture this callsign will wear until a
+                            // photo is chosen (it has none yet, so the one
+                            // its callsign draws): part of picking one.
+                            leading: StationAvatar(callsign: m.callsign, size: 48),
                             title: Text(
                               m.callsign,
                               style: const TextStyle(

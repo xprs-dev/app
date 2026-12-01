@@ -591,6 +591,19 @@ for any "every N hours while the app runs" job instead of a `Timer.periodic`.
 
 ## Widgets
 
+### `GeneratedAvatar` / `generatedAvatarSvg` — the picture a callsign draws
+
+**File:** `lib/wapp/geoui/widgets/generated_avatar.dart`
+
+The one picture anything wears until it announces its own: a person (X1),
+bot (X2), station (X3, an antenna), device (X4), group (X5, speech
+balloons), collection (X6, a floppy with its name) or open room (`#name`, a
+balloon with a hash), drawn from the callsign and the same on every install.
+`personLook(call)` says whether an X1 is 'her', 'him', 'animal' or 'symbol'
+(40/40/10/10). Seed it with the callsign or room id, never the title. Code
+under `lib/profile` reaches it through `StationAvatar` (the announced
+picture, else this one), which the architecture guard allows.
+
 ### WidgetRegistry + WidgetBroker — provider-registration system
 
 > **Since 2026-11-19** these are `FunctionalityRegistry` and

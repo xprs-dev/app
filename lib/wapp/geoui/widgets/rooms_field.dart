@@ -5,6 +5,7 @@ import '../../../services/reticulum/rns_service.dart';
 import '../../../profile/station_avatar.dart';
 import '../../../services/i18n/core_i18n.dart';
 import 'chat_palette.dart';
+import 'generated_avatar.dart';
 import 'chat_view_field.dart';
 
 /// What the menu of room [at] offers on a narrow screen, as the command each
@@ -1471,88 +1472,28 @@ List<Map<String, dynamic>> roomsTreeByRank(
   return out;
 }
 
-/// A room's face: its picture when it is a closed group that announced one
-/// or a station, else the initials of its own name. The list rows and the
-/// host's breadcrumb draw the same one.
+/// A room's face: the picture a closed group or a station announced, else
+/// the one its callsign draws (an open room's is a balloon with a hash). The
+/// list rows and the host's breadcrumb draw the same one.
 Widget roomAvatar(String id, String name, double size,
     {bool selected = false}) {
-    // The label is the NAME, abbreviated — never a bare symbol. Channels are
-    // called "#DEV (global)": strip the '#' and the scope suffix, keep up to
-    // four letters ("DEV", "NEWS", "NOMA"), so a collapsed rail still reads.
-    // A rail of identical '#' circles distinguished only by hash-colour was
-    // unusable — nobody knows what to click.
-    var label = '';
-    // A folder is titled by its path, "Family › Travel": its own name is the
-    // last step, or every folder of one group wears the group's letters.
-    final own = name.contains('\u203A') ? name.split('\u203A').last.trim() : name;
-    for (var i = 0; i < own.length && label.length < 4; i++) {
-      final ch = own[i];
-      if (ch == ' ' || ch == '(') break; // scope tag: not part of the name
-      if (RegExp(r'[A-Za-z0-9]').hasMatch(ch)) label += ch.toUpperCase();
-    }
-    if (label.isEmpty) label = own.isNotEmpty ? own[0].toUpperCase() : '#';
-    final hue = (id.hashCode & 0xff) / 255.0;
-    final bg = HSLColor.fromAHSL(1, hue * 360, 0.5, 0.45).toColor();
-    final border =
-        selected ? Border.all(color: ChatPalette.accent, width: 2.5) : null;
-    final initials = Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: bg,
-        shape: BoxShape.circle,
-        border: border,
-      ),
-      // One line that shrinks to the circle: on a narrow phone "EMBA" at 34
-      // wrapped to "EMB" over "A".
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-        label,
-        maxLines: 1,
-        softWrap: false,
-        style: TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-          fontSize: label.length <= 1
-              ? 18
-              : label.length == 2
-              ? 14
-              : label.length == 3
-              ? 12
-              : 10.5,
-          letterSpacing: label.length >= 3 ? -0.3 : 0,
-        ),
-      ),
-      ),
-    );
-    // An open room is a place and keeps its initials. A conversation with one
-    // station shows the picture that station announced (XPRS.md 6.3.2), and
-    // until it has one the identicon it wears in Status and everywhere else:
-    // four letters of a callsign ("X1AR") told two stations apart badly and
-    // made the same person look different in each wapp.
-    // A closed group is a station too (XPRS.md 10.1) and may announce a
-    // picture of its own; until it does, or while it is on its way, the
-    // initials stand in for it.
-    if (id.startsWith('#X5')) {
-      return Container(
-        width: size,
-        height: size,
-        foregroundDecoration:
-            BoxDecoration(shape: BoxShape.circle, border: border),
-        child: StationAvatar(
-            callsign: id.substring(1), size: size, fallback: initials),
-      );
-    }
-    if (id.startsWith('#')) return initials;
-    return Container(
-      width: size,
-      height: size,
-      foregroundDecoration:
-          BoxDecoration(shape: BoxShape.circle, border: border),
-      child: StationAvatar(callsign: id, size: size),
-    );
+  final border =
+      selected ? Border.all(color: ChatPalette.accent, width: 2.5) : null;
+  final drawn = GeneratedAvatar(seed: id, size: size, name: name);
+  // A closed group is a station too (XPRS.md 10.1) and may announce a
+  // picture of its own; an open room never does.
+  final Widget face = id.startsWith('#X5')
+      ? StationAvatar(callsign: id.substring(1), size: size, fallback: drawn)
+      : id.startsWith('#')
+          ? drawn
+          : StationAvatar(callsign: id, size: size, fallback: drawn);
+  if (border == null) return face;
+  return Container(
+    width: size,
+    height: size,
+    foregroundDecoration: BoxDecoration(shape: BoxShape.circle, border: border),
+    child: face,
+  );
 }
 
 /// The folders listed directly under [id].

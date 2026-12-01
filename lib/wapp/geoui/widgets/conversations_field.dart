@@ -539,13 +539,11 @@ class _ConversationsFieldState extends State<ConversationsField> {
     );
   }
 
-  // A deterministic identicon for every conversation — groups and people alike,
-  // no initials. Seeded by the title so the same group/person shows the same
-  // generated icon (design + colour) on every install.
   /// A conversation with one station shows the picture it announced
-  /// (XPRS.md 6.3.2); a room, or a station without one, the identicon.
+  /// (XPRS.md 6.3.2); a room, or a station without one, the picture its
+  /// callsign draws (generated_avatar.dart), the same in every list.
   Widget _avatar(ConversationItem it, double size) {
-    final seed = it.title.isNotEmpty ? it.title : it.id;
+    final seed = it.id.isNotEmpty ? it.id : it.title;
     final fallback = GeneratedAvatar(seed: seed, size: size);
     if (it.id.isEmpty || it.id.startsWith('#') || it.id.contains(':')) {
       return fallback;
