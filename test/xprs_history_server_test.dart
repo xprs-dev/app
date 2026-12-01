@@ -23,6 +23,8 @@ import 'package:xprs/services/xprs/xprs_ingest.dart';
 import 'package:xprs/services/xprs/xprs_packet.dart';
 import 'package:xprs/services/xprs/xprs_publisher.dart';
 import 'package:xprs/services/xprs/xprs_vocab.dart';
+import 'package:xprs/services/xprs/xprs_monitor.dart';
+import 'package:xprs_core/src/services/xprs/xprs_same_station.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -80,6 +82,8 @@ void main() {
       ..init('${tmp.path}/xprs_archive.zx');
     srv = XprsHistoryServer.instance;
     srv.reset();
+    // Who was heard where is the answer lane's evidence: none carried over.
+    XprsMonitor.instance.debugReset();
     srv.signingKey = () => _d;
     aired = [];
     srv.txOverride = (key, bytes, ttl) async {
@@ -565,6 +569,70 @@ void main() {
     });
   });
 
+  // The C61 and TANK2, 2026-12-01: the C61's ask reached TANK2 relayed over
+  // a hub, and TANK2 answered 404 "nothing held" for a window holding the
+  // Regional message the C61 lacked -- a Regional record may not ride the
+  // internet (9.11), so the page came out empty, and 404 moved the C61's
+  // mark past it for good.
+  group('an ask that arrived over a hub', () {
+    setUp(() async {
+      await PreferencesService.instanceSync!.setXprsPublicArchiver(false);
+      XprsMonitor.instance.debugReset();
+      a.admit(
+          _p('t:message f:MTB887A3E8 ts:2026-08-13_10:01:00 scope:regional '
+              'zmid:b887a3e83a5dba25 via:X3SEP2 m:super glatt'),
+          bearer: 'ble',
+          nowMs: 1000);
+      a.flush(nowMs: 100000);
+    });
+    tearDown(() async {
+      await PreferencesService.instanceSync!.setXprsPublicArchiver(true);
+      XprsMonitor.instance.debugReset();
+    });
+
+    List<String> replayedFor(FakeAsync async, String asker) {
+      ask2('t:command f:$asker d:X1SELF ts:2026-08-13_12:00:00 cmd:history '
+          'since:2026-08-13_09:00:00 until:2026-08-13_11:00:00');
+      async.elapse(const Duration(seconds: 30));
+      return [
+        for (final e in aired)
+          if (!e.$1.startsWith('xprs-hist:c')) e.$2
+      ];
+    }
+
+    test('from a station on our table, it is answered on the air beside it',
+        () {
+      // TANK2 hears the C61 directly over Bluetooth.
+      XprsMonitor.instance.offer(_p('t:observation f:X1NEAR link:ble'),
+          bearer: 'ble', selfCallsign: 'X1SELF', rssi: -50);
+      expect(xprsLocalLaneOfStation('X1NEAR'), 'ble');
+      fakeAsync((async) {
+        expect(replayedFor(async, 'X1NEAR').single, contains('m:super glatt'));
+        expect(results().last['code'], '200');
+      });
+    });
+
+    test('from far away, 403: held, but not this way -- never 404', () {
+      fakeAsync((async) {
+        expect(replayedFor(async, 'X1FAR'), isEmpty);
+        expect(results().last['code'], '403');
+      });
+    });
+
+    test("a device's other name heard on the air counts as the station", () {
+      final saved = xprsStationKeyOf;
+      xprsStationKeyOf =
+          (c) => const {'X1NEAR': 'a56a52', 'X3NEAR': 'a56a52'}[c];
+      addTearDown(() => xprsStationKeyOf = saved);
+      XprsMonitor.instance.offer(_p('t:observation f:X1NEAR link:ble'),
+          bearer: 'ble', selfCallsign: 'X1SELF', rssi: -50);
+      expect(xprsLocalLaneOfStation('X3NEAR'), 'ble');
+      fakeAsync((async) {
+        expect(replayedFor(async, 'X3NEAR').single, contains('m:super glatt'));
+      });
+    });
+  });
+
   test('serveInline: 202 + wires + 200 on the socket lane, 404 when empty',
       () {
     seed(3);
@@ -851,8 +919,10 @@ void main() {
       ask('t:command f:X1BBB d:X1SELF cmd:history '
           'ts:2026-08-13_12:00:00 since:2026-08-13_09:00:00');
       // The 202 is composed and aired without awaiting; give the bearer
-      // probes (each an async `active`) a turn before looking.
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // probes (each an async `active`) and the path choice their turns.
+      for (var i = 0; i < 60 && lan.sent.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
 
       expect(ble.sent, isNotEmpty, reason: 'Bluetooth heard the answer');
       expect(lan.sent, isNotEmpty,
@@ -880,7 +950,9 @@ void main() {
       seed(2);
       ask2('t:command f:X1BBB d:X1SELF cmd:history '
           'ts:2026-08-13_12:00:00 since:2026-08-13_09:00:00');
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      for (var i = 0; i < 60 && lan.sent.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
       expect(lan.sent, isNotEmpty,
           reason: 'the rns ask must be answered, not counted and dropped');
       expect(lan.sent.first, contains('code:202'));
