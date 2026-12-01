@@ -2548,6 +2548,11 @@ var IC={
 /* The bar that takes the message box's place where nobody may write: empty
    hides it and leaves only the box's own state. */
 function shutBar(h){var b=el('shutbar');if(!b)return;b.innerHTML=h||'';b.className=h?'on':'';}
+/* The station said again what this visitor may do: the chat room on screen
+   shows it, its bar and its message field together (one shut, one open). */
+function roomGate(){
+  if(!ROOM_NAMES[curRoom]||tab!=='chat')return;
+  var b=roomBar(curRoom);shutBar(b);el('txt').disabled=!!b;}
 function toggleFollow(g){
   if(myGroups.indexOf(g)>=0){followGroup(g,false);snack('No longer following '+roomLabel('o:'+g));}
   else{followGroup(g,true);snack('Following '+roomLabel('o:'+g));}
@@ -4818,7 +4823,9 @@ function roomRules(d,s){
 var roomAccess=null,asksSaid=-1;
 function roomBar(r){
   var a=roomAccess&&roomAccess[r];
-  if(!a||a.may_write)return '';
+  /* A room everyone writes in is open to a newcomer too: the station says
+     may_write only to a session, and this visitor's is on its way. */
+  if(!a||a.may_write||(a.write==='everyone'&&!sess))return '';
   var n=ROOM_NAMES[r];
   if(!a.may_read)return '<span>'+n+' is closed on this station.</span>';
   if(a.write==='asked')return a.asked?
@@ -4834,7 +4841,7 @@ function askToWrite(r){
   x.open('POST','/api/admin',true);x.timeout=6000;
   x.onload=function(){var j=null;try{j=JSON.parse(x.responseText);}catch(e){}
     if(x.status===200&&j&&j.ok){roomAccess=j.rooms||roomAccess;
-      snack('Asked. The administrator will see it.');if(curRoom===r)shutBar(roomBar(r));}
+      snack('Asked. The administrator will see it.');roomGate();}
     else snack(j&&j.error||('HTTP '+x.status));};
   x.onerror=x.ontimeout=function(){snack('The station did not answer');};
   x.send(JSON.stringify({action:'ask',session:sess,room:r}));
@@ -5959,7 +5966,7 @@ function loadMyRole(){
     if(d.station)stationCall=d.station;
     myStationRole=d.role||'none';
     var was=isStationAdmin;isStationAdmin=!!d.you;stationHasAdmin=!!d.admin;
-    if(d.rooms){roomAccess=d.rooms;if(ROOM_NAMES[curRoom]&&tab==='chat')shutBar(roomBar(curRoom));}
+    if(d.rooms){roomAccess=d.rooms;roomGate();}
     if(d.you&&d.asks&&d.asks.length!==asksSaid){
       if(d.asks.length>Math.max(asksSaid,0))
         snack(d.asks.length===1?d.asks[0].call+' asks to write: see Administration':
@@ -6002,7 +6009,7 @@ function loadPubMods(){
   getJSON('/api/admin',function(d){if(d&&d.public_moderators)pubMods=d.public_moderators;
     /* Before a session: what anybody may do in the rooms, so a room this
        visitor cannot write in says so before they type. */
-    if(d&&d.rooms&&!roomAccess){roomAccess=d.rooms;if(ROOM_NAMES[curRoom]&&tab==='chat')shutBar(roomBar(curRoom));}});}
+    if(d&&d.rooms&&!roomAccess){roomAccess=d.rooms;roomGate();}});}
 function pubModHere(){
   return !!npub&&pubMods.indexOf(npub)>=0&&canSign()&&(curRoom==='regional'||curRoom==='global');}
 /* ---- an open group's moderators (XPRS.md 10.10.4) ----
