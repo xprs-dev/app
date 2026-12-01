@@ -1,0 +1,4 @@
+An X6 is not one station's address: a file sent to a collection was kept in custody as a stranger's mail and aired again every minute by the device holding the collection (seen on two desktops on their own LAN). Test
+hal_collections answer (accept or decline moderating); Collections wapp 0.4.1
+Collections 0.4.1: "Asked of you: Moderate this collection" with Accept and Decline on a followed collection; moderators still asked are shown so
+...and 9 more changes.
