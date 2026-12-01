@@ -1,0 +1,3 @@
+Chat shows how far a sender is, in every room, from what they said of their own position (ChatViewField.distanceOf <- XprsDistance); a person's page lists what they say about themselves: distance, position, battery, voltage, channel busy, airtime, uptime, movement and weather, a Meshtastic node's through a gateway included
+Chat names a Meshtastic sender by the name its network gave it, after the owner's and the signed ones
+...and 32 more changes.
