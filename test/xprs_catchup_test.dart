@@ -171,6 +171,50 @@ void main() {
     expect(prefs.xprsCatchupRoomsAsked, isTrue);
   });
 
+  // TANK2 and the C61, 2026-12-01: each heard the other as a person (X1)
+  // and as a device (X3), asked both every period, and each answer spent
+  // the other's hourly budget (30.2) -- so the first page of a window met
+  // "over budget (429)" all afternoon. One install, one LXMF address under
+  // both names: one station, asked once, under its X3.
+  test('a neighbour heard as person and device is asked once, as the device',
+      () async {
+    final c = XprsCatchup.instance;
+    final saved = c.stationKeyOf;
+    c.stationKeyOf = (call) =>
+        const {'X1PEER': 'a56a52', 'X3PEER': 'a56a52'}[call];
+    addTearDown(() => c.stationKeyOf = saved);
+    void hear(String call) => XprsMonitor.instance.offer(
+        XprsPacket.parse('t:observation f:$call link:ble peers:1 '
+            'serve:archive count:${now ~/ 1000}')!,
+        bearer: 'ble',
+        selfCallsign: _self,
+        rssi: -50,
+        nowMs: now);
+    final asked = <String>[];
+    for (var period = 0; period < 4; period++) {
+      hear('X1PEER');
+      hear('X3PEER');
+      for (var t = 0; t < 6; t++) {
+        aired.clear();
+        await c.tick(_self);
+        for (final w in aired) {
+          final p = XprsPacket.parse(w)!;
+          asked.add('${p['d']}');
+          c.onResult(XprsPacket.parse(
+              't:result f:${p['d']} d:$_self ts:x r:${xprsIdentifier(p)} '
+              'code:404')!);
+        }
+        now += 5000;
+      }
+      now += const Duration(minutes: 10).inMilliseconds;
+    }
+    expect(asked, isNot(contains('X1PEER')),
+        reason: 'the person is the same station as its device');
+    expect(asked.where((d) => d == 'X3PEER').length, lessThanOrEqualTo(4),
+        reason: 'one ask a period: $asked');
+    expect(asked, contains('X3PEER'));
+  });
+
   test('the ask names a type in kind:, never in only:', () async {
     _beacon(now, count: 3);
     await XprsCatchup.instance.tick(_self);
