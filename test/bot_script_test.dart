@@ -26,6 +26,7 @@ import 'package:xprs_core/src/profile/storage_paths.dart'
     show wappPackageStorage;
 import 'package:xprs_core/src/services/xprs/xprs_bot_archive.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
+import 'package:xprs_core/src/storage/store_db.dart' show openStoreDb;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -213,6 +214,96 @@ void on_stop(void) { }
     expect(bots.bot(bot.callsign)!.on, isFalse,
         reason: 'three errors in a minute switch it off');
   }, skip: ready ? false : skip, timeout: const Timeout(Duration(minutes: 4)));
+
+  test('a bot of v1.15.8 keeps its script, its figures and its database', () async {
+    final root = await Directory.systemTemp.createTemp('bot-folder-');
+    addTearDown(() => root.delete(recursive: true));
+    final bots = XprsBots.instance;
+    final runner = BotRunner.instance;
+    final aired = <XprsPacket>[];
+    final me = NostrCrypto.generateKeyPair();
+    var myKey = BigInt.zero;
+    for (final b in HEX.decode(me.privateKeyHex)) {
+      myKey = (myKey << 8) | BigInt.from(b);
+    }
+    final myPub = Uint8List.fromList(
+        HEX.decode(NostrCrypto.derivePublicKey(me.privateKeyHex)));
+    XprsBotArchive.root = () => wappPackageStorage(root.path);
+    bots
+      ..resetForTest()
+      ..air = ((w) async => aired.add(XprsPacket.parse(w)!))
+      ..keyOf = ((c) => c == 'X1OWNR' ? myPub : null)
+      ..owners = (() => ['X1OWNR'])
+      ..holds = null
+      ..handTo = null
+      ..receiptHolders = null
+      ..bind = null
+      ..lx = null;
+    runner
+      ..dirOf = ((c) => wappPackageStorage('${root.path}/build/$c'))
+      ..folderOf = ((c) => Directory('${root.path}/old/$c').existsSync()
+          ? wappPackageStorage('${root.path}/old/$c')
+          : null);
+    addTearDown(() async {
+      await runner.stopAll();
+      bots.resetForTest();
+      XprsBotArchive.closeAll();
+    });
+    Future<void> settle([int n = 10]) async {
+      for (var i = 0; i < n; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    }
+
+    // The bot as v1.15.8 left it: a folder with its script, its module,
+    // its owner's yes, its figures, a file it wrote and its database.
+    final bot = (await bots.create(nick: 'Old', runner: 'bots'))!;
+    await bots.update(bot.callsign, on: true);
+    final old = wappPackageStorage('${root.path}/old/${bot.callsign}');
+    final source = template.readAsStringSync();
+    final res = await const BundledCompilerBackend().compile(
+        source: source,
+        pkg: wappPackageStorage('${root.path}/b0'),
+        workStorage: wappPackageStorage('${root.path}/b0'));
+    expect(res.ok, isTrue, reason: res.stderr);
+    final uses = botUses(res.wasmBytes!, source);
+    await old.writeString('script.c', source);
+    await old.writeBytes('script.wasm', res.wasmBytes!);
+    await old.writeJson('uses.json', {'uses': uses});
+    await old.writeJson('approved.json', {'uses': uses});
+    await old.writeJson('usage.json', {
+      'in': 141, 'out': 141, 'people': ['X1OWNR', 'X1ANA0'],
+      'log': ['12:00 started'],
+    });
+    await old.writeString('kv.json', '{"count":"7"}');
+    final db = openStoreDb('${root.path}/old/${bot.callsign}/bot.zx');
+    db.execute('create table seen(who text primary key, n integer)');
+    db.execute("insert into seen values ('X1OWNR', 4)");
+    db.dispose();
+
+    await runner.start();
+    await settle(30);
+    expect(Directory('${root.path}/old/${bot.callsign}').existsSync(), isFalse,
+        reason: 'the folder is gone once moved');
+    final a = XprsBotArchive.of(bot.callsign)!;
+    expect(a.text('source'), source);
+    expect(await a.files.readString('kv.json'), '{"count":"7"}');
+    final use = runner.usageOf(bot.callsign);
+    expect(use['script'], isTrue);
+    expect(use['approved'], isTrue);
+    expect(use['in'], 141);
+    expect(use['running'], isTrue, reason: '${use['log']}');
+
+    final ts = xprsNowTs();
+    bots.offer(
+        xprsSign(XprsPacket.parse(
+            't:message f:X1OWNR d:${bot.callsign} ts:$ts m:hi')!, myKey),
+        bearer: 'lan');
+    await settle();
+    expect(aired.lastWhere((p) => p.type == 'message')['m'],
+        'hello world, you again',
+        reason: 'its table came along: it knew X1OWNR');
+  });
 
   test('a runtime error reads as what went wrong and where', () {
     expect(

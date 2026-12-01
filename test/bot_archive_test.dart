@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xprs_core/src/profile/storage_paths.dart' show wappPackageStorage;
 import 'package:xprs_core/src/services/xprs/xprs_bot_archive.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
+import 'package:xprs_core/src/storage/store_db.dart' show openStoreDb;
 
 void main() {
   late Directory root;
@@ -82,6 +83,24 @@ void main() {
     expect(XprsBotArchive.touchesHost('SELECT * FROM seen'), isFalse);
     expect(XprsBotArchive.readableKeys.contains('identity'), isFalse);
     expect(XprsBotArchive.ownerKeys, {'draft', 'who'});
+  });
+
+  test("another database's tables come in, never over the host's part", () async {
+    final b = (await bots.create())!;
+    final a = XprsBotArchive.of(b.callsign)!;
+    a.putJson('usage', {'in': 141});
+    final old = openStoreDb('${root.path}/old.zx');
+    old.execute('CREATE TABLE seen (who TEXT, n INTEGER)');
+    old.execute("INSERT INTO seen VALUES ('X1ANA0', 4)");
+    old.kv('xprs_bot').put(Uint8List.fromList('usage'.codeUnits),
+        Uint8List.fromList('{"in":61}'.codeUnits));
+    old.kv('files').put(Uint8List.fromList('kv.json'.codeUnits),
+        Uint8List.fromList('{}'.codeUnits));
+    final names = [for (final r in old.select('SELECT name, type FROM zx_schema LIMIT 100')) '${r['type']}:${r['name']}'];
+    old.dispose();
+    a.takeTablesOf('${root.path}/old.zx');
+    expect(a.db.select('SELECT n FROM seen LIMIT 1').first['n'], 4);
+    expect(a.json('usage'), {'in': 141}, reason: 'schema: $names');
   });
 
   test('a bot removed takes its archive with it', () async {

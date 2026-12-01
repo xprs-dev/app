@@ -406,6 +406,68 @@ class BotRunner {
   /// [call]'s archive (XprsBotArchive), opened once.
   XprsBotArchive? archiveOf(String call) => XprsBotArchive.of(call);
 
+  /// Where v1.15.8 kept a bot: a folder of its own. Replaced in tests.
+  ProfileStorage? Function(String call) folderOf = (call) {
+    final prefs = PreferencesService.instanceSync;
+    if (prefs == null) return null;
+    return wappDataStorageFor(prefs, 'bots/${call.trim().toUpperCase()}');
+  };
+
+  /// Once: what v1.15.8 kept in [call]'s folder goes into its archive (its
+  /// script and module, what it uses and what was approved, its figures and
+  /// log, the files it wrote, the tables of its databases), then the folder
+  /// goes. A bot keeps its script and its history across the update.
+  Future<void> _moveFolder(String call) async {
+    final dir = folderOf(call);
+    if (dir == null || !await dir.directoryExists('')) return;
+    final a = archiveOf(call);
+    if (a == null) return;
+    try {
+      Future<Map<String, dynamic>?> json(String n) async =>
+          await dir.exists(n) ? await dir.readJson(n) : null;
+      final source =
+          await dir.exists('script.c') ? await dir.readString('script.c') : null;
+      final module =
+          await dir.exists('script.wasm') ? await dir.readBytes('script.wasm') : null;
+      final uses = [
+        for (final u in ((await json('uses.json'))?['uses'] as List? ?? const [])) '$u'
+      ];
+      if (source != null && module != null) {
+        a.putBuild(source, module, uses);
+      } else if (source != null) {
+        a.putText('draft', source);
+      }
+      final approved = await json('approved.json');
+      if (approved != null) a.putJson('approved', approved);
+      final usage = await json('usage.json');
+      if (usage != null) {
+        // What was counted in memory before the move must not be saved over
+        // the figures moved in: they are read again from the archive.
+        a.putJson('usage', usage);
+        _usage.remove(call);
+        _logs.remove(call);
+      }
+      const host = {
+        'script.c', 'script.wasm', 'uses.json', 'approved.json', 'usage.json'
+      };
+      for (final e in await dir.listDirectory('', recursive: true)) {
+        if (e.isDirectory || host.contains(e.path)) continue;
+        if (e.path.endsWith('.zx-lock')) continue;
+        if (e.path.endsWith('.zx')) {
+          a.takeTablesOf('${dir.basePath}/${e.path}');
+          continue;
+        }
+        final b = await dir.readBytes(e.path);
+        if (b != null) await a.files.writeBytes(e.path, b);
+      }
+      await dir.deleteDirectory('', recursive: true);
+      LogService.instance
+          .add('bot $call: moved into ${XprsBotArchive.fileNameOf(call)}');
+    } catch (e) {
+      LogService.instance.add('bot $call: moving its folder failed: $e');
+    }
+  }
+
   /// Start watching: the bot list and the packets. Idempotent.
   Future<void> start() async {
     if (_started) return;
@@ -503,6 +565,7 @@ class BotRunner {
     final want = <String>{};
     for (final b in XprsBots.instance.all) {
       final c = b.callsign;
+      await _moveFolder(c);
       final store = archiveOf(c);
       final has = store != null && store.hasModule;
       if (has) {
