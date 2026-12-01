@@ -5,7 +5,6 @@
  * collections read zx archives, which the web build does not compile.
  */
 import 'dart:async';
-import 'dart:io';
 
 import 'package:xprs_core/src/services/collections/collection_follow_io.dart';
 import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
@@ -23,9 +22,9 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     case 'list':
       return (code: 0, value: [for (final r in shelf.list()) r.toJson()]);
     case 'caps':
-      // The host decides: a desktop reads its folders; a phone's files are
-      // behind the platform's own picker.
-      return (code: 0, value: {'write': !(Platform.isAndroid || Platform.isIOS)});
+      // Every host makes collections: the host's picker (fs.pick) reaches a
+      // phone's folders too, asking for the access it needs.
+      return (code: 0, value: const {'write': true});
     case 'result':
       final r = shelf.takeResult(tag);
       return r == null ? (code: -3, value: null) : (code: 0, value: r);
