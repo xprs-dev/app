@@ -570,6 +570,11 @@ folders, the mirror, sharing our own binary and `tool/publish_release.dart`
 ask it. Anything that needs "is this a beta" (a badge, a filter, a tool)
 calls it and never looks for a `-` itself.
 
+`superseded(version:, newest:)` (same file) says a download is older than
+the newest release known. The updater never installs one: a kept file is
+dropped, and a running or Wi-Fi-waiting DownloadManager job is cancelled for
+the newest. Anything that fetches or offers a version asks it first.
+
 ### Periodic work without a poll — the update scheduler
 
 **Files:** `lib/services/update_models.dart` (`updateCheckDue`,
