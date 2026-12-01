@@ -22,6 +22,7 @@ import 'package:xprs/services/xprs/xprs_id.dart';
 import 'package:xprs/services/xprs/xprs_ingest.dart';
 import 'package:xprs/services/xprs/xprs_packet.dart';
 import 'package:xprs/services/xprs/xprs_publisher.dart';
+import 'package:xprs/services/xprs/xprs_vocab.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -494,6 +495,44 @@ void main() {
       final codes = [for (final r in results()) r['code']];
       expect(codes.where((c) => c == '202'), hasLength(2));
       expect(codes.last, '429');
+    });
+  });
+
+  // TANK2 and the C61, 2026-12-01: a week back is several pages, and each
+  // continuation was metered as a new request, so the stranger's two an hour
+  // were spent on the first page and the rest was refused "over budget" for
+  // as long as anybody watched. The next page of an answer this station left
+  // at 206 is the same request; a new question is still metered.
+  test('the pages of one answer are one request against the budget', () {
+    seed(40);
+    fakeAsync((async) {
+      var since = '2026-08-13_09:00:00';
+      var until = '2026-08-13_11:00:00';
+      ask('t:command f:X1BBB d:X1SELF ts:2026-08-13_12:00:00 cmd:history '
+          'since:$since until:$until');
+      async.elapse(const Duration(seconds: 30));
+      for (var i = 1; i < 4; i++) {
+        final r = results().last;
+        expect(r['code'], '206', reason: 'page $i');
+        // The asker adds the boundary second back (XprsCatchup).
+        final next = xprsParseTs(r['until'])! + 1000;
+        until = xprsNowTs(next);
+        ask('t:command f:X1BBB d:X1SELF ts:2026-08-13_12:0$i:00 cmd:history '
+            'since:$since until:$until');
+        async.elapse(const Duration(seconds: 30));
+      }
+      final codes = [for (final r in results()) r['code']];
+      expect(codes.where((c) => c == '429'), isEmpty,
+          reason: 'four pages of one answer: ${codes.join(",")}');
+      expect(codes.last, '200');
+      // A new question is a new request: the stranger's budget still holds.
+      ask('t:command f:X1BBB d:X1SELF ts:2026-08-13_12:10:00 cmd:history '
+          'since:2026-08-13_09:30:00');
+      async.elapse(const Duration(seconds: 30));
+      ask('t:command f:X1BBB d:X1SELF ts:2026-08-13_12:11:00 cmd:history '
+          'since:2026-08-13_09:31:00');
+      async.elapse(const Duration(seconds: 30));
+      expect(results().last['code'], '429');
     });
   });
 
