@@ -362,12 +362,6 @@ class _FileFolderPickerState extends State<FileFolderPicker> {
     }
     return ListView(
       children: [
-        if (!_atRoot)
-          ListTile(
-            leading: const Icon(Icons.arrow_upward),
-            title: Text(tr('wapp_host.picker.up_row')),
-            onTap: _up,
-          ),
         for (final e in _entries)
           if (e.isDir)
             // Tapping a folder OPENS it (navigates in). The trailing chevron

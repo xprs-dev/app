@@ -71,7 +71,6 @@
   "wapp_host.picker.storage": "Armazenamento",
   "wapp_host.picker.tap": "Toque num ficheiro da lista para o selecionar",
   "wapp_host.picker.up": "Subir",
-  "wapp_host.picker.up_row": ".. (subir)",
   "wapp_host.picture.too_large": "{name} é demasiado grande para uma imagem.",
   "wapp_host.picture.unreadable": "Não foi possível ler essa imagem. Tente um JPEG ou PNG.",
   "wapp_host.player.nothing": "Nada a tocar",

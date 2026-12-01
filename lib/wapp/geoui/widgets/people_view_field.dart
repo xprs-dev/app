@@ -422,6 +422,18 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
     );
   }
 
+  static const _tints = <String, Color>{
+    'red': Color(0xFFE5534B),
+    'orange': Color(0xFFF0883E),
+    'amber': Color(0xFFD4A72C),
+    'green': Color(0xFF57AB5A),
+    'teal': Color(0xFF39C5CF),
+    'blue': Color(0xFF539BF5),
+    'purple': Color(0xFFB083F0),
+    'pink': Color(0xFFE275AD),
+    'grey': Color(0xFF909DAB),
+  };
+
   Widget _row(ColorScheme cs, Map<String, dynamic> it) {
     final id = (it['id'] ?? '').toString();
     final title = (it['title'] ?? id).toString();
@@ -470,6 +482,11 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
     // heard an hour ago). Greyed rather than hidden: "who was here" is the
     // question a presence list answers second, right after "who is here now".
     final dim = it['dim'] == true;
+    // `tint`: the icon sits in a rounded tile of that colour, as a file
+    // manager draws kinds of file (a folder, a film, a picture) so a list
+    // reads at a glance. `chevron`: the row opens a level (a folder).
+    final tint = _tints[(it['tint'] ?? '').toString()];
+    final chevron = it['chevron'] == true;
 
     return Opacity(
       opacity: dim ? 0.45 : 1,
@@ -520,6 +537,17 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                   call.isNotEmpty ? call : id,
                   iconName.isEmpty
                       ? null
+                      : tint != null
+                      ? Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: tint.withAlpha(46),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(geoUiResolveIcon(iconName),
+                              size: 24, color: tint),
+                        )
                       : SizedBox(
                           width: 44,
                           height: 44,
@@ -615,6 +643,11 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                   visualDensity: VisualDensity.compact,
                   onPressed: () =>
                       widget.onAction((b['action']).toString(), id),
+                ),
+              if (chevron)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, top: 10),
+                  child: Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
                 ),
               if (menu.isNotEmpty)
                 PopupMenuButton<String>(

@@ -71,7 +71,6 @@
   "wapp_host.picker.storage": "Stockage",
   "wapp_host.picker.tap": "Touchez un fichier de la liste pour le sélectionner",
   "wapp_host.picker.up": "Remonter",
-  "wapp_host.picker.up_row": ".. (remonter)",
   "wapp_host.picture.too_large": "{name} est trop volumineux pour une image.",
   "wapp_host.picture.unreadable": "Impossible de lire cette image. Essayez un JPEG ou un PNG.",
   "wapp_host.player.nothing": "Rien en lecture",

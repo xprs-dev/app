@@ -662,6 +662,12 @@ class _WappPageState extends State<WappPage>
   String? _wappNavTitle;
   bool _wappNavBack = false;
 
+  /// The same for an open `ui.screen.open` panel: a `ui.nav` sent while one
+  /// is open belongs to it (a folder inside a collection), so its one arrow
+  /// goes up a level instead of closing it. Cleared with the panel.
+  String? _panelNavTitle;
+  bool _panelNavBack = false;
+
   /// When true (the default) the map frames the coverage circle on mount.
   /// Cleared by locate-on-map so the located station stays centred instead;
   /// restored on any rail navigation.
@@ -2471,7 +2477,11 @@ class _WappPageState extends State<WappPage>
           // (false). Drives the AppBar title + back interception below.
           final t = data['title'] as String?;
           final b = data['back'] == true;
-          if (t != _wappNavTitle || b != _wappNavBack) {
+          if (_panelScreen != null) {
+            _panelNavTitle = (t != null && t.isNotEmpty) ? t : null;
+            _panelNavBack = b;
+            changed = true;
+          } else if (t != _wappNavTitle || b != _wappNavBack) {
             _wappNavTitle = (t != null && t.isNotEmpty) ? t : null;
             _wappNavBack = b;
             changed = true;
@@ -2489,6 +2499,8 @@ class _WappPageState extends State<WappPage>
               _panelScreen = _screens[i];
               _panelName = _screenNames[i];
               _panelTitle = title.isNotEmpty ? title : null;
+              _panelNavTitle = null;
+              _panelNavBack = false;
               changed = true;
               break;
             }
@@ -2502,6 +2514,8 @@ class _WappPageState extends State<WappPage>
           if (_panelScreen != null) {
             _panelScreen = null;
             _panelTitle = null;
+            _panelNavTitle = null;
+            _panelNavBack = false;
             changed = true;
           }
         } else if (type == 'ui.field.set') {
@@ -4152,8 +4166,20 @@ class _WappPageState extends State<WappPage>
     setState(() {
       _panelScreen = null;
       _panelTitle = null;
+      _panelNavTitle = null;
+      _panelNavBack = false;
     });
     if (name.isNotEmpty) _sendCommand('screen_closed');
+  }
+
+  /// The panel's one arrow (and system back): up a level of the wapp's own
+  /// while it says it is inside something, else the panel closes.
+  void _panelBack() {
+    if (_panelNavBack) {
+      _sendCommand('nav_back');
+    } else {
+      _closePanelScreen();
+    }
   }
 
   void _sendCommand(String cmd) {
@@ -5601,16 +5627,17 @@ class _WappPageState extends State<WappPage>
       return PopScope(
         canPop: false,
         onPopInvoked: (didPop) {
-          if (!didPop) _closePanelScreen();
+          if (!didPop) _panelBack();
         },
         child: Scaffold(
           appBar: AppBar(
             leading: IconButton(
               icon: const Icon(Icons.arrow_back),
               tooltip: tr('common.back'),
-              onPressed: _closePanelScreen,
+              onPressed: _panelBack,
             ),
-            title: Text(_panelTitle ?? _i18n.resolve(_panelName)),
+            title: Text(_panelNavTitle ?? _panelTitle ?? _i18n.resolve(_panelName),
+                maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
               ..._titleBarActions(_panelScreen),
               if (panelActions.isNotEmpty)

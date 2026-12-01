@@ -71,7 +71,6 @@
   "wapp_host.picker.storage": "Speicher",
   "wapp_host.picker.tap": "Tippe auf eine Datei in der Liste, um sie auszuwählen",
   "wapp_host.picker.up": "Nach oben",
-  "wapp_host.picker.up_row": ".. (nach oben)",
   "wapp_host.picture.too_large": "{name} ist zu groß für ein Bild.",
   "wapp_host.picture.unreadable": "Dieses Bild konnte nicht gelesen werden. Versuche ein JPEG oder PNG.",
   "wapp_host.player.nothing": "Nichts wird abgespielt",
