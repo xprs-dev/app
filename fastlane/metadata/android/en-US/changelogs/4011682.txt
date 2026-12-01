@@ -1,0 +1,3 @@
+Updates: only the newest release is downloaded or installed, never each beta between
+Web chat page: a group with folders opens on its list, General first (portal)
+...and 2 more changes.
