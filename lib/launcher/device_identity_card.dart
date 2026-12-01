@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:xprs_core/src/profile/device_identity.dart';
 
 import '../boot/app_exit.dart';
+import '../profile/station_avatar.dart';
 import '../services/i18n/core_i18n.dart';
 import '../services/preferences_service.dart';
 
@@ -172,6 +173,15 @@ class _StationCallsignDialogState extends State<_StationCallsignDialog> {
                   onPressed: _seen.length > 1
                       ? () => setState(() => _seen.removeLast())
                       : null,
+                ),
+                // The antenna this station's callsign draws, as it will be
+                // seen in everybody's lists.
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: StationAvatar(
+                      key: ValueKey('pic${_shown.callsign}'),
+                      callsign: _shown.callsign,
+                      size: 40),
                 ),
                 Expanded(
                   child: AnimatedSwitcher(

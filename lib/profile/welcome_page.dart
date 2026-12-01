@@ -22,6 +22,7 @@ import 'iwi_profile.dart';
 import 'identity_backup.dart';
 import 'callsign_picker.dart';
 import 'profile_service.dart';
+import 'station_avatar.dart';
 import '../services/android_permissions_service.dart';
 import '../services/i18n/core_i18n.dart';
 import '../services/preferences_service.dart';
@@ -251,7 +252,7 @@ class _WelcomePageState extends State<WelcomePage> {
               padding: const EdgeInsets.only(bottom: 8),
               child: FilledButton.icon(
                 onPressed: _isFinalizing ? null : () => _restore(id),
-                icon: const Icon(Icons.badge),
+                icon: StationAvatar(callsign: id.callsign, size: 28),
                 label: Text(
                   tr('onboarding.restore.button', {'callsign': id.callsign}) +
                       (id.nickname.isNotEmpty ? '  (${id.nickname})' : ''),
@@ -633,7 +634,16 @@ class _WelcomePageState extends State<WelcomePage> {
                         ),
                         child: Column(
                           children: [
-                            Icon(Icons.badge, size: 48, color: cs.primary),
+                            // The picture this callsign wears until a photo
+                            // is chosen: Generate new shows another one too.
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 200),
+                              child: StationAvatar(
+                                key: ValueKey(_preview.callsign),
+                                callsign: _preview.callsign,
+                                size: 96,
+                              ),
+                            ),
                             const SizedBox(height: 12),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
