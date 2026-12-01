@@ -311,6 +311,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 /* A feed (Alerts, Blog, Forum) is read, not chatted in: no composer bar. What
    there is to add goes through the round + at the bottom right. */
 #chatcol.feed .input-area,#chatcol.feed #replybar{display:none}
+/* A group with folders opens on its list (General, then the folders), as in
+   the app: no conversation and no message box until one is opened. */
+#chatcol.grplist .input-area,#chatcol.grplist #replybar{display:none}
+#chatcol.grplist #msgs>:not(#grpnote),#chatcol.grplist #msgs:after{display:none}
+.grpfold.gen{grid-column:1/-1}
 .fab{position:absolute;right:18px;bottom:calc(34px + var(--sab));width:52px;height:52px;
      border-radius:50%;border:none;background:var(--accent);color:var(--on-accent);
      padding:0;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.5);z-index:5;
@@ -2543,6 +2548,7 @@ var IC={
   open:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
   star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.500 9.700l5.900-.8z"/></svg>',
   staron:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.500 9.700l5.900-.8z"/></svg>',
+  chat:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4.500h16A1.500 1.500 0 0 1 21.500 6v10A1.500 1.500 0 0 1 20 17.500H9l-4.500 3.500v-3.500H4A1.500 1.500 0 0 1 2.500 16V6A1.500 1.500 0 0 1 4 4.500z"/></svg>',
   folder:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6.500A1.500 1.500 0 0 1 4.500 5h4.600l2 2.200h8.400A1.500 1.500 0 0 1 21 8.700v8.800a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500z"/></svg>'
 };
 /* The bar that takes the message box's place where nobody may write: empty
@@ -2577,13 +2583,17 @@ function drawGroupNote(g){
      roomActs): here only what is not a title. */
   var folds=groupSubs(g).filter(function(x){return groupUp[(x.g||'').toUpperCase()]===g;});
   var h=st?'<div class="grpstate">'+st+'</div>':'';
-  if(folds.length){
-    h+='<div class="grpsec">Folders &middot; '+folds.length+'</div><div class="grpfolds">'+
+  var list=folds.length&&grpGeneral!==g;
+  if(list){
+    h+='<div class="grpfolds"><button class="grpfold gen" onclick="openGeneral('+q+')">'+IC.chat+
+      '<span>General</span>'+groupCount(g)+'<em>&rsaquo;</em></button></div>'+
+      '<div class="grpsec">Folders &middot; '+folds.length+'</div><div class="grpfolds">'+
       folds.map(function(x){var c=(x.g||'').toUpperCase();
         return '<button class="grpfold" onclick="switchRoom(\'o:'+esc(c)+'\')">'+IC.folder+'<span>'+esc(roomLabel('o:'+c))+'</span>'+groupCount(c)+'<em>&rsaquo;</em></button>';}).join('')+
-      '</div><div class="grpsec">General</div>';
+      '</div>';
   }
   n.innerHTML=h;
+  el('chatcol').classList.toggle('grplist',!!list);
   shutBar(bar);
   /* 10.4.2: while closed only its moderators write. */
   el('txt').disabled=!inside||closed;
@@ -2677,7 +2687,7 @@ function roomSub(r){
   if(r.slice(0,2)!=='o:')return '';
   var g=r.slice(2),info=groupInfo[g]||{},x5=g.slice(0,2)==='X5';
   /* In a folder: the groups above it, each a way back. */
-  var up=[],a=groupUp[g],i=0;
+  var up=grpGeneral===g?[g]:[],a=groupUp[g],i=0;
   for(;a&&i<5;a=groupUp[a],i++)up.unshift(a);
   return up.map(function(c){return '<button onclick="switchRoom(\'o:'+esc(c)+'\')">'+esc(roomLabel('o:'+c))+'</button><i>&rsaquo;</i>';}).join('')+
     (x5?(info.sealed?'Private group':'Public group')+' &middot; members write'+
@@ -2697,7 +2707,7 @@ function setHtml(id,h){var e=el(id);if(e&&e.innerHTML!==h)e.innerHTML=h;}
 function drawRoomBar(){
   var n=0,k;for(k in dmUnread)if(dmUnread[k])n++;
   var b=el('rb-name'),c=el('rb-cnt');if(!b)return;
-  b.textContent=curRoom==='forum'?'Forum':roomLabel(curRoom);
+  b.textContent=curRoom==='forum'?'Forum':roomTitle(curRoom);
   c.style.display=n?'':'none';c.textContent=n;
   setHtml('rb-sub',roomSub(curRoom));
   setHtml('rb-acts',roomActs(curRoom));
@@ -2776,8 +2786,14 @@ function lookState(r){
   else look('messages');
 }
 function roomAnswered(r){roomReady[r]=true;lookState(r);}
+/* The group whose own conversation ("General") is open, not its list. */
+var grpGeneral='';
+function openGeneral(g){switchRoom('o:'+g);grpGeneral=g;drawGroupNote(g);}
+/* The room's name in its header: a group's own conversation is "General",
+   the group above it in the crumb. */
+function roomTitle(r){return r.slice(0,2)==='o:'&&grpGeneral===r.slice(2)?'General':roomLabel(r);}
 function switchRoom(r){
-  curRoom=r;
+  curRoom=r;grpGeneral='';
   msgsStick=true;
   closeSide();
   cancelReply();
@@ -7270,7 +7286,15 @@ function sheetOpen(k,fn){
   if(sheetState==='peek')sheetState='half';
   sheetDraw();
 }
+/* Up one level inside a group, as the app walks back: General to the
+   group's list, a folder to the group that lists it. null at the top. */
+function groupUpOf(r){
+  if(r.slice(0,2)!=='o:')return null;
+  var g=r.slice(2);
+  return grpGeneral===g?r:groupUp[g]?'o:'+groupUp[g]:null;}
 function sheetBack(){
+  var up=tab==='chat'&&!sheetIndex&&groupUpOf(curRoom);
+  if(up){switchRoom(up);return;}
   if(sheetTab==='more'&&tab!=='more')showTab('more');
   else if((sheetTab==='msgs'||sheetTab==='chat')&&tab!=='chat')showTab('chat');
   sheetIndex=true;sheetDraw();
@@ -7298,7 +7322,7 @@ function sheetDraw(){
   var bs=el('tabs').querySelectorAll('[data-st]');
   for(var i=0;i<bs.length;i++)bs[i].className=bs[i].getAttribute('data-st')===sheetTab&&(wide?!railed:st!=='peek')?'on':'';
   el('stitle').textContent=listy?SHEET_NAMES[sheetTab]:
-    (tab==='chat'?(curRoom==='forum'?'Forum':roomLabel(curRoom)):
+    (tab==='chat'?(curRoom==='forum'?'Forum':roomTitle(curRoom)):
      ({accounts:'Accounts and archivers',station:'Station',traffic:'Traffic',devices:'Devices',stats:'Stats',settings:'Settings',admin:'Administration'})[tab]||SHEET_NAMES[sheetTab]);
   el('shead').className=listy?'list':'';
   var inRoom=!listy&&tab==='chat';
