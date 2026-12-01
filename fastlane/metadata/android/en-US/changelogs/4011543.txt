@@ -1,0 +1,3 @@
+build-web: hal_collections behind a conditional import (hal_collections_io.dart, a web stub with no collections), so dart2js no longer compiles zx's archive code (zpaq's 64-bit constants) through the wapp engine. Broken since 833eb87
+hal_collections follow takes the collection's name; Collections wapp 0.2.4
+...and 17 more changes.
