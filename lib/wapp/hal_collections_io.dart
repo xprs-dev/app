@@ -76,6 +76,20 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     case 'forget':
       unawaited(shelf.forget(s('id')));
       return queued;
+    // Submissions (plan-collections §2b.3).
+    case 'submissions':
+      return (code: 0, value: shelf.submissions(s('id')));
+    case 'submit':
+      if (s('id').isEmpty || s('ref').isEmpty) break;
+      unawaited(shelf.submit(s('id'), s('ref'), int.tryParse(s('size')) ?? 0,
+          s('name'), s('at'), s('note')));
+      return queued;
+    case 'accept':
+      shelf.accept(tag, s('id'), s('sub'));
+      return queued;
+    case 'refuse':
+      unawaited(shelf.refuse(s('id'), s('sub')));
+      return queued;
   }
   return (code: -1, value: null);
 }
