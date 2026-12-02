@@ -31,6 +31,7 @@ typedef HeroPlace = ({double lat, double lon, bool own});
 const List<(double, double)> _places = [
   (38.7139, -9.1394), // Lisbon
   (41.1496, -8.6110), // Porto
+  (40.2089, -8.4265), // Coimbra
   (52.3730, 4.8924), // Amsterdam
   (45.4381, 12.3266), // Venice
   (41.0151, 28.9795), // Istanbul
