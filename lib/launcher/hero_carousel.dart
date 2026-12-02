@@ -180,18 +180,49 @@ class _HeroEmpty extends StatelessWidget {
                 tr('launcher.hero.finding.body'),
               );
 
+    // The same dark map as the cards (HeroMapBackdrop), on this station's
+    // own area, in the waiting card's blue.
     return Container(
       height: 196,
       margin: const EdgeInsets.fromLTRB(6, 18, 6, 0),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1B2A4A), Color(0xFF16233B), Color(0xFF0C0C0F)],
-        ),
         border: Border.all(color: _heroBlue.withValues(alpha: 0.22)),
       ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          HeroMapBackdrop(
+            place: heroPlaceFor(ownStation: true, seed: 0),
+            accent: _heroBlue,
+            under: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF1B2A4A), Color(0xFF16233B), Color(0xFF0C0C0F)],
+                ),
+              ),
+            ),
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                stops: [0.0, 0.6, 1.0],
+                colors: [Color(0xAA000000), Color(0x44000000), Colors.transparent],
+              ),
+            ),
+          ),
+          _body(icon, title, body),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(IconData icon, String title, String body) => Padding(
       padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
       child: Row(
         children: [
@@ -232,8 +263,7 @@ class _HeroEmpty extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
+      );
 }
 
 // The gnpa launcher palette — richer than the app's blue seed and what the
