@@ -240,6 +240,25 @@ class WappLogEntry {
 /// and re-deriving it per engine would pay the query once per open.
 final Map<String, ({String nick, int retryAtMs})> _groupNickCache = {};
 
+
+/// An identifier written back into a wapp's buffer, ALWAYS followed by a NUL.
+///
+/// hal_xprs_post, hal_xprs_status and hal_xprs_status_edit return a status
+/// code, not a length, so the wapp reads its id up to the NUL. Written
+/// without one, the six characters ran into whatever the buffer held before:
+/// the Chat wapp stored its own long Global post as "e46175essage", the
+/// archive's copy as "e46175", and drew it twice on the phone that sent it
+/// (2026-12-02). [cap] counts the NUL; an id that does not fit is cut.
+void writeWappId(Uint8List mem, int ptr, int cap, String id) {
+  if (cap <= 0) return;
+  final b = utf8.encode(id);
+  final n = b.length < cap - 1 ? b.length : cap - 1;
+  for (var i = 0; i < n; i++) {
+    mem[ptr + i] = b[i];
+  }
+  mem[ptr + n] = 0;
+}
+
 class WappEngine {
   static int _nextEngineId = 0;
 
@@ -4377,7 +4396,7 @@ class WappEngine {
         );
         if (built.wires.isEmpty) return -1;
         if (idCap > 0) {
-          _writeBytes(idOut, idCap, Uint8List.fromList(utf8.encode(built.id)));
+          writeWappId(_memory!.view, idOut, idCap, built.id);
         }
         unawaited(XprsPublisher.instance.airStatus(built.wires));
         return 0;
@@ -4402,7 +4421,7 @@ class WappEngine {
             editOf: orig, replyTo: rLen > 0 ? _readStr(rPtr, rLen) : null);
         if (built.wires.isEmpty) return -1;
         if (idCap > 0) {
-          _writeBytes(idOut, idCap, Uint8List.fromList(utf8.encode(built.id)));
+          writeWappId(_memory!.view, idOut, idCap, built.id);
         }
         unawaited(XprsPublisher.instance.airStatus(built.wires));
         return 0;
@@ -4519,7 +4538,7 @@ class WappEngine {
           joinRequest: (want & 4) != 0,
         );
         if (r.ok && idCap > 0) {
-          _writeBytes(idOut, idCap, Uint8List.fromList(utf8.encode(r.id)));
+          writeWappId(_memory!.view, idOut, idCap, r.id);
         }
         return r.code;
       },
