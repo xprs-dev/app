@@ -289,7 +289,12 @@ class BgService : Service() {
     }
 
     /** Redraws the ongoing notification with [text], without a new start. */
-    private fun showText(text: String) {
+    /** Work in hand (a collection being made: 0-100), drawn as a bar under
+     *  the text; -1 for none. */
+    private var progress = -1
+
+    private fun showText(text: String, p: Int = progress) {
+        progress = p
         val nm = getSystemService(NotificationManager::class.java) ?: return
         try {
             nm.notify(NOTIF_ID, buildNotification(text))
@@ -342,13 +347,15 @@ class BgService : Service() {
             open,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val b = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("XPRS")
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_stat_xprs)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setContentIntent(pi)
-            .build()
+        if (progress in 0..100) b.setProgress(100, progress, false)
+        return b.build()
     }
 
     companion object {
@@ -381,9 +388,9 @@ class BgService : Service() {
 
         /** Called from the bg_service channel when the notification text
          *  changes: "Active as X1ABCD · 3 reachable". */
-        fun setText(t: String) {
+        fun setText(t: String, progress: Int = -1) {
             if (t.isEmpty()) return
-            live?.let { s -> s.handler.post { s.showText(t) } }
+            live?.let { s -> s.handler.post { s.showText(t, progress) } }
         }
 
         /** Called from the bg_service channel when Dart's PowerState changes. */

@@ -7,4 +7,8 @@
     <cache-path name="cache" path="." />
     <external-files-path name="ext-files" path="." />
     <external-cache-path name="ext-cache" path="." />
+    <!-- A collection's files listed by reference open where they are: the
+         internal storage and each memory card or USB drive (/storage/<id>). -->
+    <external-path name="external" path="." />
+    <root-path name="storage" path="storage" />
 </paths>

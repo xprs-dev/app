@@ -75,4 +75,15 @@ void main() {
     expect(find.byIcon(Icons.check), findsOneWidget);
     expect(find.byIcon(Icons.close), findsOneWidget);
   });
+
+  testWidgets('a row with work in hand shows its progress as a bar', (tester) async {
+    await pump(tester, [
+      {'id': '0', 'icon': 'folder', 'tint': 'blue', 'title': 'Big films',
+       'subtitle': 'Making it: 7 of 13 files read  ·  51%', 'progress': 0.51},
+      {'id': '1', 'icon': 'folder', 'tint': 'blue', 'title': 'Club archive', 'subtitle': '7 files'},
+    ]);
+    final bars = tester.widgetList<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
+    expect(bars.length, 1, reason: 'only the row being worked on');
+    expect(bars.single.value, 0.51);
+  });
 }

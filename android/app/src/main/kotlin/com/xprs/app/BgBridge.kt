@@ -68,7 +68,10 @@ object BgBridge {
                 // redraw it in place. Re-sending "start" would re-run the
                 // whole foreground start on every change.
                 "text" -> {
-                    BgService.setText(call.argument<String>("text") ?: "")
+                    BgService.setText(
+                        call.argument<String>("text") ?: "",
+                        call.argument<Int>("progress") ?: -1,
+                    )
                     result.success(true)
                 }
                 // Dart's PowerState published a new tier: heartbeat period,

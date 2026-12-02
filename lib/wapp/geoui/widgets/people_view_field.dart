@@ -487,6 +487,9 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
     // reads at a glance. `chevron`: the row opens a level (a folder).
     final tint = _tints[(it['tint'] ?? '').toString()];
     final chevron = it['chevron'] == true;
+    // `progress`: work in hand on the thing the row is (0 to 1), a bar under
+    // its text; the subtitle says what the work is.
+    final progress = (it['progress'] as num?)?.toDouble();
 
     return Opacity(
       opacity: dim ? 0.45 : 1,
@@ -583,6 +586,15 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                             color: cs.onSurfaceVariant,
                             fontSize: 12.5,
                           ),
+                        ),
+                      ),
+                    if (progress != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, right: 4),
+                        child: LinearProgressIndicator(
+                          value: progress.clamp(0.0, 1.0),
+                          minHeight: 4,
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
                     if (tags.isNotEmpty)

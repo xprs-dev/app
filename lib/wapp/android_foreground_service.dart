@@ -103,7 +103,21 @@ class AndroidForegroundService implements KeepAlive {
   /// background"), then became the tagline "Internet without internet". The
   /// tagline stays for a start with no profile yet (a headless boot, the
   /// welcome screen) and before the translation tables load.
+  /// Work in hand that the notification shows instead of the usual line,
+  /// with a bar (0-100, or -1 for none): "Making Club archive: 120 of 900
+  /// files". Set by whoever does the work; null when none.
+  String? _work;
+  int _workPercent = -1;
+
+  Future<void> setWork(String? text, {int percent = -1}) async {
+    _work = text;
+    _workPercent = text == null ? -1 : percent;
+    await _refreshLabel(force: true);
+  }
+
   String _composeLabel() {
+    final w = _work;
+    if (w != null) return w;
     final call = ProfileService.instance.activeProfile?.wireCallsign ?? '';
     if (!CoreI18n.instance.ready) {
       return call.isEmpty ? 'Internet without internet' : 'Active as $call';
@@ -120,13 +134,13 @@ class AndroidForegroundService implements KeepAlive {
 
   /// Re-reads the label on every native tick: stations come and go (and age
   /// out without any event), and the profile can switch.
-  Future<void> _refreshLabel() async {
+  Future<void> _refreshLabel({bool force = false}) async {
     if (!_supported || !_running || _holders.isEmpty) return;
     final label = _composeLabel();
-    if (label == _shownLabel) return;
+    if (label == _shownLabel && !force) return;
     _shownLabel = label;
     try {
-      await _channel.invokeMethod('text', {'text': label});
+      await _channel.invokeMethod('text', {'text': label, 'progress': _workPercent});
     } catch (e) {
       debugPrint('AndroidForegroundService: text failed: $e');
     }

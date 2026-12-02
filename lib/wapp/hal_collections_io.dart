@@ -75,6 +75,9 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     case 'forget':
       unawaited(shelf.forget(s('id')));
       return queued;
+    case 'cancel':
+      shelf.cancel(s('id'));
+      return queued;
     // Submissions (plan-collections §2b.3).
     case 'submissions':
       return (code: 0, value: shelf.submissions(s('id')));

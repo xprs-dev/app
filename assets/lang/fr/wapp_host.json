@@ -141,5 +141,11 @@
   "wapp_host.drawer.unfold": "Afficher la liste",
   "wapp_host.picker.card": "Carte mémoire",
   "wapp_host.picker.card_n": "Carte mémoire {id}",
-  "wapp_host.picker.need_access_how": "Touchez Accorder l’accès, activez « Autoriser l’accès pour gérer tous les fichiers » pour XPRS, puis revenez ici."
+  "wapp_host.picker.need_access_how": "Touchez Accorder l’accès, activez « Autoriser l’accès pour gérer tous les fichiers » pour XPRS, puis revenez ici.",
+  "wapp_host.collections.making": "Création de {name} : {done} sur {files} fichiers · {percent} %",
+  "wapp_host.collections.adding": "Ajout à {name} : {done} sur {files} fichiers · {percent} %",
+  "wapp_host.collections.done": "{name} est prête",
+  "wapp_host.collections.done_body": "{files} fichiers listés ; ils restent où ils sont.",
+  "wapp_host.collections.cancelled": "{name} : arrêté",
+  "wapp_host.collections.failed": "{name} n’a pas pu être terminée"
 }

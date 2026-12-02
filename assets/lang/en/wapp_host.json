@@ -141,5 +141,11 @@
   "wapp_host.drawer.unfold": "Show the list",
   "wapp_host.picker.card": "Memory card",
   "wapp_host.picker.card_n": "Memory card {id}",
-  "wapp_host.picker.need_access_how": "Grant access, turn on \"Allow access to manage all files\" for XPRS, then come back here."
+  "wapp_host.picker.need_access_how": "Grant access, turn on \"Allow access to manage all files\" for XPRS, then come back here.",
+  "wapp_host.collections.making": "Making {name}: {done} of {files} files · {percent}%",
+  "wapp_host.collections.adding": "Adding to {name}: {done} of {files} files · {percent}%",
+  "wapp_host.collections.done": "{name} is ready",
+  "wapp_host.collections.done_body": "{files} files listed; they stay where they are.",
+  "wapp_host.collections.cancelled": "{name}: stopped",
+  "wapp_host.collections.failed": "{name} could not be finished"
 }

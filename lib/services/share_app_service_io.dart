@@ -37,6 +37,8 @@ import 'package:xprs_core/src/services/station/rns_gateway_io.dart';
 import 'package:xprs_core/src/services/station/station_web_server_io.dart';
 import 'package:xprs_core/src/services/station/station_reach_io.dart';
 import 'package:xprs_core/src/platform/core_host.dart';
+import 'package:xprs_core/src/services/notifications/notification.dart';
+import 'i18n/core_i18n.dart';
 import 'package:xprs_core/src/profile/profile_service.dart';
 import '../version.dart';
 import '../wapp/android_foreground_service.dart';
@@ -253,6 +255,31 @@ class ShareAppService {
         store: PreferencesService.instanceSync?.store,
       );
 
+  void _collectionWork(CollectionJob j) {
+    final running = XprsCollectionShelf.instance.jobs;
+    if (running.isEmpty) {
+      unawaited(AndroidForegroundService.instance.setWork(null));
+    } else {
+      final r = running.first;
+      final pct = (r.fraction * 100).floor().clamp(0, 100);
+      unawaited(AndroidForegroundService.instance.setWork(
+          tr(r.kind == 'create' ? 'wapp_host.collections.making' : 'wapp_host.collections.adding',
+              {'name': r.name, 'done': '${r.done}', 'files': '${r.files}', 'percent': '$pct'}),
+          percent: pct));
+    }
+    if (j.state == 'running') return;
+    CoreHost.notify(XprsNotification(
+      level: j.state == 'done' ? NotificationLevel.success : NotificationLevel.warning,
+      title: tr('wapp_host.collections.${j.state}', {'name': j.name}),
+      body: j.state == 'done'
+          ? tr('wapp_host.collections.done_body', {'files': '${j.done - j.failed}'})
+          : j.error,
+      source: 'host:collections',
+      tag: 'collections:${j.id}:${j.kind}:${j.state}',
+      scope: NotificationScope.system,
+    ));
+  }
+
   /// This phone as a station: the same API the hotspot page uses, answered
   /// over Reticulum links while its owner has said so (Settings). Its owner
   /// is made its administrator before anybody else can ask.
@@ -266,6 +293,10 @@ class ShareAppService {
     unawaited(XprsCollectionFollows.instance
         .start()
         .then((_) => XprsCollectionShelf.instance.start()));
+    // Work on a collection (made from a folder of gigabytes on a phone) goes
+    // on with the screen off; its progress is the foreground notification's
+    // text and bar, and its end is told (performance.md 8.2).
+    XprsCollectionShelf.instance.jobChanges.listen(_collectionWork);
     await StationHost.instance
         .serve(PreferencesService.instanceSync?.xprsHostStation ?? false);
     // The web portal, when its owner left it on.
