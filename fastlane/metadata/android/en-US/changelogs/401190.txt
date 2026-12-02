@@ -1,0 +1,3 @@
+Home card maps: Coimbra among the places a card without a place of its own can show
+Devices 1.4.0 bundled: a board's owner sets its position from this phone, its radios and its power from its page
+...and 15 more changes.
