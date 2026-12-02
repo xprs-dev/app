@@ -4,19 +4,28 @@
 
 import 'dart:math' as math;
 
+/// Where ([lat], [lon]) is as a fraction of the whole world map (0..1 each
+/// way, Web Mercator, clamped to the map's ±85.0511° edge): the same at
+/// every zoom. Times `256 * 2^zoom` it is the world pixel.
+(double, double) worldPointOf(double lat, double lon) {
+  final l = lat.clamp(-85.0511, 85.0511) * math.pi / 180.0;
+  return (
+    (lon + 180.0) / 360.0,
+    (1 - math.log(math.tan(l) + 1 / math.cos(l)) / math.pi) / 2,
+  );
+}
+
 /// The tile column holding [lon] at [zoom].
 int tileX(double lon, int zoom) {
   final n = 1 << zoom;
-  return ((lon + 180.0) / 360.0 * n).floor().clamp(0, n - 1);
+  return (worldPointOf(0, lon).$1 * n).floor().clamp(0, n - 1);
 }
 
 /// The tile row holding [lat] at [zoom] (Web Mercator; clamped to the
 /// map's ±85.0511° edge).
 int tileY(double lat, int zoom) {
   final n = 1 << zoom;
-  final l = lat.clamp(-85.0511, 85.0511) * math.pi / 180.0;
-  final y = (1 - math.log(math.tan(l) + 1 / math.cos(l)) / math.pi) / 2 * n;
-  return y.floor().clamp(0, n - 1);
+  return (worldPointOf(lat, 0).$2 * n).floor().clamp(0, n - 1);
 }
 
 /// One tile.

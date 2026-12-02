@@ -247,6 +247,10 @@ const List<Color> _heroAccents = [
   _heroBlue,
   _heroGold,
   _heroViolet,
+  Color(0xFF2FB5A5), // teal
+  Color(0xFFD9667F), // rose
+  Color(0xFFE08A3C), // amber
+  Color(0xFF5C6BD6), // indigo
 ];
 
 class _HeroCard extends StatelessWidget {
@@ -292,11 +296,25 @@ class _HeroCard extends StatelessWidget {
     ),
   );
 
+  /// A post with no picture draws on the dark map (HeroMapBackdrop): the
+  /// poster's own area when they said where they are, this station's for the
+  /// Archiver card, a place picked from the post's id otherwise.
+  Widget _mapBackdrop() => HeroMapBackdrop(
+        place: heroPlaceFor(
+          call: item.sourceId == kHeroSourceXprsStatus ? item.authorName : null,
+          ownStation: _isArchiver,
+          seed: item.id.hashCode,
+        ),
+        accent: _isArchiver ? const Color(0xFF8A8F98) : _accent,
+        under: _gradientBackdrop(),
+      );
+
   Widget _backdrop() {
     final url = item.imageUrl;
     final thumb = item.thumbnail;
     // Sharpest source first: the full image, the post's inline tn: preview while
     // it loads (or when the fetch fails), gradient last.
+    if (thumb == null && url == null) return _mapBackdrop();
     final under = thumb != null
         ? Image.memory(thumb, fit: BoxFit.cover)
         : _gradientBackdrop();
@@ -364,6 +382,34 @@ class _HeroCard extends StatelessWidget {
     ),
   );
 
+  /// Over the map (already dark): a shade from the left, where the words
+  /// are, and a little at the foot, so the whole card stays a map.
+  Widget _mapScrim() => const Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                stops: [0.0, 0.55, 1.0],
+                colors: [Color(0x99000000), Color(0x33000000), Colors.transparent],
+              ),
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0.55, 1.0],
+                colors: [Colors.transparent, Color(0x80000000)],
+              ),
+            ),
+          ),
+        ],
+      );
+
   /// A light wash under the top chips, so the author name and the timestamp
   /// stay legible on a photo that is white up there.
   Widget _topScrim() => const Align(
@@ -412,8 +458,7 @@ class _HeroCard extends StatelessWidget {
                   child: Icon(Icons.inventory_2_outlined,
                       size: 150, color: Color(0x1FFFFFFF)),
                 ),
-              _topScrim(),
-              _scrim(),
+              if (item.hasImage) ...[_topScrim(), _scrim()] else _mapScrim(),
               // Chips and text in ONE column, not two Positioned layers that
               // both float free: the title is pinned to the bottom and grows
               // UPWARD, so a two-line headline drew straight over the author

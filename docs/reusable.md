@@ -913,7 +913,8 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
 ## Maps
 
 - **`lib/wapp/geoui/tile_math.dart`** — pure slippy-map arithmetic:
-  `tileX`/`tileY`, `tilesForBox` (coarse first, capped), `viewBox` (the
+  `worldPointOf` (a lat/lon as a 0..1 fraction of the world map, the one
+  Mercator sum), `tileX`/`tileY`, `tilesForBox` (coarse first, capped), `viewBox` (the
   area a screen shows), `tileUrl`. Any "which tiles cover this" question.
   Also the view under a gesture: `MapView` (whole zoom + top-left world
   pixel + the scale tiles are drawn at), `viewPoint` (the world point under
@@ -921,6 +922,14 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   that point under a screen position) and `viewZoom`. Pinch, double tap,
   wheel and fling in `SlippyMap` are all `viewAt`; any other zoomable
   canvas over tiles should reuse it rather than redo the Mercator sums.
+- **`HeroMapBackdrop` / `heroPlaceFor` (`lib/launcher/hero_map_backdrop.dart`)**
+  — a still piece of the dark mesh map as a card background: the tiles
+  covering a box of any size around a place (`tileImageProvider` with
+  style `dark`, so cached on disk), an accent colour laid over them, and a
+  pin when the place is the poster's own. `heroPlaceFor` picks the place: a
+  callsign's stated position (`XprsDistance.heard` + `xprsPosCell`), this
+  station's, or one picked from a seed. Reuse for any card or header that
+  wants a map behind it without a live map widget.
 - **`SlippyMap` (`lib/wapp/geoui/widgets/slippy_map.dart`)** — the wapp map
   widget in its own library (tiles, pins, clusters, circle, search, gestures);
   `wapp_maps.dart` only wires it to the page. Gestures: one `onScale*` recogniser
