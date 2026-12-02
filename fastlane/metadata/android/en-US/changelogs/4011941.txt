@@ -1,0 +1,7 @@
+A wapp's id comes back with its NUL (writeWappId); Chat 0.10.37 bundled
+Chat 0.10.37: one's own message keeps its real id; ids stored with stale bytes are repaired
+Collections: a moving bar while a folder is looked at; wapp 0.5.3
+Collections 0.5.3: progress from the tap
+Collections: a card of millions shows progress within a second
+Collections wapp 0.5.2
+...and 1 more change.
