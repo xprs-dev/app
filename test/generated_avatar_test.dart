@@ -1,6 +1,6 @@
 // The picture a callsign draws (generated_avatar.dart): the same every time,
-// one look per kind of callsign, and for people four in ten a woman, four in
-// ten a man, one in ten an animal and one in ten an off-grid symbol.
+// one look per kind of callsign, and for people seven in ten a man, one in
+// ten a woman and two in ten an animal.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -25,10 +25,10 @@ void main() {
     expect(generatedAvatarSvg('X1WATT'), generatedAvatarSvg('X1WATT'));
     expect(generatedAvatarSvg('x1watt'), generatedAvatarSvg('X1WATT'));
     expect(generatedAvatarSvg('X1WATT-7'), generatedAvatarSvg('X1WATT'));
-    // Faces vary in a dozen ways; the animals and symbols (one in five) have
-    // fewer, so a few of those repeat.
+    // Faces vary in a dozen ways; the animals (one in five) have about twenty
+    // looks between them, so among forty of them some repeat.
     final all = calls('X1', 200).map(generatedAvatarSvg).toSet();
-    expect(all.length, greaterThan(180), reason: 'callsigns look alike');
+    expect(all.length, greaterThan(165), reason: 'callsigns look alike');
     final faces = calls('X1', 200).where((c) => personLook(c) == 'her' || personLook(c) == 'him').toList();
     expect(faces.map(generatedAvatarSvg).toSet().length, greaterThan(faces.length * .97));
   });
@@ -50,15 +50,15 @@ void main() {
     expect(generatedAvatarSvg('#Lisboa (global)'), generatedAvatarSvg('#lisboa'));
   });
 
-  test('people: four in ten her, four in ten him, one in ten each animal and symbol', () {
+  test('people: seven in ten him, one in ten her, two in ten an animal', () {
     final n = <String, int>{};
     for (final c in calls('X1', 4000)) {
       n.update(personLook(c), (v) => v + 1, ifAbsent: () => 1);
     }
-    expect(n['her']! / 4000, closeTo(.4, .03));
-    expect(n['him']! / 4000, closeTo(.4, .03));
-    expect(n['animal']! / 4000, closeTo(.1, .02));
-    expect(n['symbol']! / 4000, closeTo(.1, .02));
+    expect(n['him']! / 4000, closeTo(.7, .03));
+    expect(n['her']! / 4000, closeTo(.1, .02));
+    expect(n['animal']! / 4000, closeTo(.2, .03));
+    expect(n['symbol'], isNull, reason: 'no symbols for people');
   });
 
   test('every picture is one SVG with no background', () {

@@ -4,8 +4,8 @@
 // The kind of callsign decides what is drawn (XPRS.md 3: X1 person, X2 bot,
 // X3 station, X4 automated device, X5 group, X6 collection) and an open group
 // ("#name") is a balloon with a hash. The callsign decides the details: for a
-// person four in ten are a woman, four in ten a man, one in ten an animal and
-// one in ten an off-grid symbol, so somebody choosing a callsign in the vanity
+// person seven in ten are a man, one in ten a woman and two in ten an animal,
+// so somebody choosing a callsign in the vanity
 // generator can keep looking until the picture is one they like.
 //
 // Pixel art with a one-pixel dark outline and no background, so it reads on a
@@ -55,10 +55,11 @@ final _callsignRe = RegExp(r'^X[1-6][A-Z0-9]{2,5}$');
 /// The kind of picture [seed] gets.
 AvatarKind avatarKind(String seed) => _classify(seed).kind;
 
-/// For an X1 callsign: 'her', 'him', 'animal' or 'symbol'.
+/// For an X1 callsign: 'him', 'her' or 'animal' -- 70/10/20, the share of
+/// men in the audience (2026-12-02: known users were drawn as women at 40%).
 String personLook(String callsign) {
   final n = _hash(_classify(callsign).key) % 10;
-  return n < 4 ? 'her' : n < 8 ? 'him' : n < 9 ? 'symbol' : 'animal';
+  return n < 7 ? 'him' : n < 8 ? 'her' : 'animal';
 }
 
 // ---- numbers from the callsign ----------------------------------------------
@@ -207,7 +208,6 @@ const _cloth = ['#3f6b3a', '#5b7a2f', '#8a5a2e', '#2f5a78', '#7a2f45', '#4d4d5a'
 
 String _person(String key) {
   final look = personLook(key);
-  if (look == 'symbol') return _symbol(key);
   if (look == 'animal') return _animal(key);
   final her = look == 'her';
   final r = _Rng('${key}face');
@@ -371,38 +371,7 @@ String _person(String key) {
   });
 }
 
-// Off-grid symbols: one in ten people.
-const _symbols = <String, List<String>>{
-  'yagi': ['.D..D..D..D..D..', '.D..D..D..D..D..', 'DDDDDDDDDDDDDDDD', '.D..D..D..D..D..', '.D..D..D..D..D..', '.......GG.......', '.......GG.......', '.......GG.......', '.......GG.......', '.......GG.......', '......GGGG......'],
-  'mast': ['..C..........C..', '.C.....RR.....C.', 'C..C...RR...C..C', 'C.C...GGGG...C.C', 'C..C..G..G..C..C', '.C....GGGG....C.', '..C..G.GG.G..C..', '.....GG..GG.....', '....G..GG..G....', '....GGG..GGG....', '...G...GG...G...', '..GGGG....GGGG..'],
-  'walkie': ['.....D..........', '.....D..........', '.....D..........', '.....DDDDDD.....', '.....DCCCCD.....', '.....DCCCCD.....', '.....DDDDDD.....', '.....DGDGDD.....', '.....DDDDDD.....', '.....DGDGDD.....', '.....DDRDDD.....', '.....DDDDDD.....'],
-  'solar': ['.............YY.', '............YYYY', 'BBBBWBBBBWBBB.YY', 'BBBBWBBBBWBBB...', 'WWWWWWWWWWWWW...', 'BBBBWBBBBWBBB...', 'BBBBWBBBBWBBB...', 'WWWWWWWWWWWWW...', 'BBBBWBBBBWBBB...', '......GG........', '......GG........', '.....GGGG.......'],
-  'fire': ['.......F........', '......FF........', '......FYF.......', '.....FYYF..F....', '....FFYYFF.F....', '....FYYWYFFF....', '...FFYWWYYF.....', '...FYYWWYYF.....', '....FYYYYF......', '..NN.FFFF.NN....', '...NNNNNNNN.....', '..NN......NN....'],
-  'tent': ['.......D........', '......TTT.......', '.....TTTTT......', '....TTTDTTT.....', '...TTTDDDTTT....', '..TTTTDDDTTTT...', '.TTTTDDDDDTTTT..', 'TTTTTDDDDDTTTTT.', 'LLLLLLLLLLLLLLL.'],
-  'lantern': ['......GGGG......', '.....G....G.....', '.....GGGGGG.....', '......DDDD......', '.....DYYYYD.....', '.....DYWWYD.....', '.....DYWWYD.....', '.....DYYYYD.....', '......DDDD......', '.....GGGGGG.....'],
-  'battery': ['................', '..DDDDDDDDDDD...', '..DLLLLLLLYLDD..', '..DLLLLLLYLLDD..', '..DLLLLLYYYLDD..', '..DLLLLLLYLLDD..', '..DLLLLLYLLLDD..', '..DDDDDDDDDDD...'],
-  'dish': ['..........C.....', '....GGG..C......', '...GWWWGC.......', '..GWWWWWG.......', '..GWWWWWWG......', '...GWWWWWG......', '....GWWWG.......', '.....GGG........', '......G.........', '.....GGG........', '....GGGGG.......'],
-  'turbine': ['.......W........', '.......W........', '.......W........', '.......GW.......', '....WWWGGW......', '..WWW..G..WW....', '.......G........', '.......G........', '.......G........', '.......G........', '......GGG.......'],
-};
-
-String _symbol(String key, [String? force]) {
-  final r = _Rng('${key}sym');
-  final k = force ?? r.pick(_symbols.keys.toList());
-  final rows = _symbols[k]!;
-  final g = _Grid(18, 18)..sprite(rows, 1, (18 - rows.length) ~/ 2);
-  g.outline();
-  return g.svg({
-    'O': _outline, 'W': '#f4efe6', 'D': '#4a5560', 'R': '#ff3b30', 'N': '#8a5a32', 'F': '#ff7a1a',
-    'G': r.pick(const ['#9aa3ab', '#b8c0c6', '#8f969c']),
-    'C': r.pick(const ['#5ce1ff', '#7dffb0', '#ffd23f']),
-    'Y': r.pick(const ['#ffd23f', '#ffb000']),
-    'B': r.pick(const ['#2f6fd6', '#2a4fa8', '#3a86c8']),
-    'L': r.pick(const ['#4caf50', '#7cc24a']),
-    'T': r.pick(const ['#e8742a', '#3f8f4f', '#c0392b', '#d8b21a', '#2f7fc4']),
-  });
-}
-
-// Animals: one in ten people.
+// Animals: two in ten people.
 const _animals = <String, List<String>>{
   'cat': ['.A............A.', '.AA..........AA.', '.APA........APA.', '.AAAAAAAAAAAAAA.', '.AAAAAAAAAAAAAA.', '.AAYEAAAAAAYEAA.', '.AAAAAAAAAAAAAA.', 'AAAAAAAPPAAAAAAA', '.AAWWAAAAAAWWAA.', '..AAAAWWWWAAAA..', '....AAAAAAAA....'],
   'dog': ['....AAAAAAAA....', '...AAAAAAAAAA...', '..aaAAAAAAAAaa..', '.aaaAEAAAAEAaaa.', '.aaaAAAAAAAAaaa.', '.aaaAAWWWWAAaaa.', '.aa.AWWNNWWA.aa.', '....AWWWWWWA....', '.....WWPPWW.....', '......WWWW......'],

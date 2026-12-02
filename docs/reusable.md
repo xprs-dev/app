@@ -599,8 +599,7 @@ The one picture anything wears until it announces its own: a person (X1),
 bot (X2), station (X3, an antenna), device (X4), group (X5, speech
 balloons), collection (X6, a floppy with its name) or open room (`#name`, a
 balloon with a hash), drawn from the callsign and the same on every install.
-`personLook(call)` says whether an X1 is 'her', 'him', 'animal' or 'symbol'
-(40/40/10/10). Seed it with the callsign or room id, never the title. Code
+`personLook(call)` says whether an X1 is 'him', 'her' or 'animal' (70/10/20). Seed it with the callsign or room id, never the title. Code
 under `lib/profile` reaches it through `StationAvatar` (the announced
 picture, else this one), which the architecture guard allows.
 
