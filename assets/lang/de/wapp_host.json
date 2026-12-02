@@ -143,6 +143,7 @@
   "wapp_host.picker.card_n": "Speicherkarte {id}",
   "wapp_host.picker.need_access_how": "Tippe auf Zugriff gewähren, schalte „Zugriff zum Verwalten aller Dateien erlauben“ für XPRS ein und komm hierher zurück.",
   "wapp_host.collections.making": "{name} wird erstellt: {done} von {files} Dateien · {percent} %",
+  "wapp_host.collections.looking": "Ordner von {name} wird durchgesehen: bisher {files} Dateien",
   "wapp_host.collections.adding": "Zu {name} hinzufügen: {done} von {files} Dateien · {percent} %",
   "wapp_host.collections.done": "{name} ist fertig",
   "wapp_host.collections.done_body": "{files} Dateien aufgelistet; sie bleiben, wo sie sind.",

@@ -256,9 +256,15 @@ class ShareAppService {
       );
 
   void _collectionWork(CollectionJob j) {
-    final running = XprsCollectionShelf.instance.jobs;
+    final running = XprsCollectionShelf.instance.jobs.where((x) => x.state == 'running');
     if (running.isEmpty) {
       unawaited(AndroidForegroundService.instance.setWork(null));
+    } else if (running.first.phase == 'looking') {
+      // How much there is is not known yet: what was found, a moving bar.
+      final r = running.first;
+      unawaited(AndroidForegroundService.instance.setWork(
+          tr('wapp_host.collections.looking', {'name': r.name, 'files': '${r.files}'}),
+          percent: AndroidForegroundService.moving));
     } else {
       final r = running.first;
       final pct = (r.fraction * 100).floor().clamp(0, 100);
@@ -267,7 +273,7 @@ class ShareAppService {
               {'name': r.name, 'done': '${r.done}', 'files': '${r.files}', 'percent': '$pct'}),
           percent: pct));
     }
-    if (j.state == 'running') return;
+    if (j.state == 'running' || j.state == 'queued') return;
     CoreHost.notify(XprsNotification(
       level: j.state == 'done' ? NotificationLevel.success : NotificationLevel.warning,
       title: tr('wapp_host.collections.${j.state}', {'name': j.name}),

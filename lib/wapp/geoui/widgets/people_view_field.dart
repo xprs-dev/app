@@ -488,7 +488,8 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
     final tint = _tints[(it['tint'] ?? '').toString()];
     final chevron = it['chevron'] == true;
     // `progress`: work in hand on the thing the row is (0 to 1), a bar under
-    // its text; the subtitle says what the work is.
+    // its text; the subtitle says what the work is. Below 0: work whose size
+    // is not known yet (a folder still being looked at), a moving bar.
     final progress = (it['progress'] as num?)?.toDouble();
 
     return Opacity(
@@ -592,7 +593,7 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                       Padding(
                         padding: const EdgeInsets.only(top: 6, right: 4),
                         child: LinearProgressIndicator(
-                          value: progress.clamp(0.0, 1.0),
+                          value: progress < 0 ? null : progress.clamp(0.0, 1.0),
                           minHeight: 4,
                           borderRadius: BorderRadius.circular(2),
                         ),

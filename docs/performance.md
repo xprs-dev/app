@@ -2239,3 +2239,33 @@ listed in the rule's `exempt` and `exemptAt` with their reasons: ACME's
 polling (the protocol has no push), a tty's EAGAIN and drain while flashing,
 i2p's per-round collection windows, Android DownloadManager progress, and the
 archive's 40 ms between write slices.
+
+### 8.32 The biggest legitimate input is the user's card (2026-12-02)
+
+A collection made from a folder was tested with a few hundred files. Its
+owner made one from a 400 GB memory card of about 8 million files and saw
+nothing for two minutes: the folder was listed on the isolate that draws
+(every path in memory) and each file measured there before the first word
+of progress. Nobody had asked "what is the biggest legitimate input" (the
+checklist in architecture.md). The rework (`collection_job_io.dart`, plan-
+collections §2c) and what each step cost on the Pi with 10,000 files:
+
+| | before | after |
+|---|---|---|
+| first progress | after the whole folder was listed | 0.25 s |
+| stat and directory reads | asynchronous, one I/O round trip each | synchronous, on the job's worker |
+| comparing with what is listed | the whole catalog in a map | one `IN (...)` query per 500 files |
+| hashing a small file | 1.8 ms (a fresh 1 MiB buffer each) | 0.04 ms (one buffer) |
+| writing 5000 rows | one statement a row | 50 to 100 rows a statement, 5x less |
+| a version | per 200 files | per 5000 files or 30 s |
+| serving | one held-file record per file | a keyed lookup when asked |
+
+Two things worth knowing:
+
+- **Measure compiled.** `dart run` showed pauses of 500 ms on the main
+  isolate that were the JIT compiling new code; compiled ahead of time, as
+  a phone runs it, the longest pause was 27 ms. A JIT number can send you
+  after the wrong culprit (8.29).
+- **Counters first.** `perf: collection-job` (looked, read, lookMs, hashMs,
+  ackMs, indexMs) named both slow steps in one run; add them before
+  guessing.

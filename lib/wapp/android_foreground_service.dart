@@ -104,10 +104,13 @@ class AndroidForegroundService implements KeepAlive {
   /// tagline stays for a start with no profile yet (a headless boot, the
   /// welcome screen) and before the translation tables load.
   /// Work in hand that the notification shows instead of the usual line,
-  /// with a bar (0-100, or -1 for none): "Making Club archive: 120 of 900
+  /// with a bar (0-100, -1 for none, [moving]): "Making Club archive: 120 of 900
   /// files". Set by whoever does the work; null when none.
   String? _work;
   int _workPercent = -1;
+
+  /// [setWork]'s percent for work whose size is not known yet: a moving bar.
+  static const int moving = -2;
 
   Future<void> setWork(String? text, {int percent = -1}) async {
     _work = text;

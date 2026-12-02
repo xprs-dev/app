@@ -143,6 +143,7 @@
   "wapp_host.picker.card_n": "Tarjeta de memoria {id}",
   "wapp_host.picker.need_access_how": "Toca Conceder acceso, activa \"Permitir acceso para administrar todos los archivos\" para XPRS y vuelve aquí.",
   "wapp_host.collections.making": "Creando {name}: {done} de {files} archivos · {percent}%",
+  "wapp_host.collections.looking": "Revisando la carpeta de {name}: {files} archivos por ahora",
   "wapp_host.collections.adding": "Añadiendo a {name}: {done} de {files} archivos · {percent}%",
   "wapp_host.collections.done": "{name} está lista",
   "wapp_host.collections.done_body": "{files} archivos listados; se quedan donde están.",

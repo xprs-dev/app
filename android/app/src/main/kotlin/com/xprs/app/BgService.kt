@@ -355,6 +355,7 @@ class BgService : Service() {
             .setOnlyAlertOnce(true)
             .setContentIntent(pi)
         if (progress in 0..100) b.setProgress(100, progress, false)
+        else if (progress == -2) b.setProgress(0, 0, true) // size not known yet
         return b.build()
     }
 
