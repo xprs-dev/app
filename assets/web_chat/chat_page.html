@@ -482,6 +482,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 #replybar .x{margin-left:auto;background:transparent;border:0;
         color:var(--muted);cursor:pointer;font-size:14px}
 .msg .bubble .words{white-space:pre-line}
+/* A web address in somebody's words: a link, and a long one wraps. */
+.msg .bubble .words a{color:inherit;text-decoration:underline;overflow-wrap:anywhere}
 .msg .bubble .att img{display:block;max-width:100%;max-height:240px;border-radius:8px;margin-top:6px}
 .msg .author{color:var(--accent);font-weight:bold}
 .msg .time{color:var(--muted);margin-left:6px}
@@ -1810,7 +1812,7 @@ var keyDown={};
 // a one-time nonce; we sign it, and it then shows us the direct messages
 // addressed to this callsign and no one else's. Anyone can write any callsign;
 // only the key signs.
-var sess='',canSession=false;
+var sess='',canSession=false,canCard=false;
 /* A file by reference, as this visitor may have it: a file posted in a
  * private room is served to its members (XPRS.md 11.2), so the session goes
  * with the ask. */
@@ -2050,6 +2052,36 @@ function sendIdentity(){
   signAny('t:identity f:'+mycall+' ts:'+tsNow()+' k:'+npub,function(w){
     if(w)postWire(w,null);});
 }
+/* A web address in somebody's words: http(s), up to a space or a quote,
+   without the punctuation a sentence puts after it (a closing bracket the
+   address opened stays). The same rule as the app's chat box (LinkCards). */
+var URL_RE=/https?:\/\/[^\s<>"'`]+/gi;
+function urlEnd(u){
+  while(u&&'.,;:!?)]}'.indexOf(u.charAt(u.length-1))>=0){
+    if(u.charAt(u.length-1)===')'&&(u.split('(').length>=u.split(')').length))break;
+    u=u.slice(0,-1);}
+  return u;}
+/* [s] into [el] as text, its web addresses as links that open apart from
+   the chat and tell the site nothing about where they were clicked. */
+function wordsWithLinks(el,s){
+  var at=0,m;URL_RE.lastIndex=0;
+  while((m=URL_RE.exec(s))){
+    var u=urlEnd(m[0]);if(u.length<11)continue;
+    if(m.index>at)el.appendChild(document.createTextNode(s.slice(at,m.index)));
+    var a=document.createElement('a');a.href=u;a.textContent=u;a.target='_blank';
+    a.rel='noopener noreferrer nofollow';el.appendChild(a);
+    at=m.index+u.length;URL_RE.lastIndex=at;}
+  if(at<s.length)el.appendChild(document.createTextNode(s.slice(at)));
+}
+/* The first web address in [text] worth a card, or ''. */
+function firstUrl(text){
+  URL_RE.lastIndex=0;var m=URL_RE.exec(text||'');
+  var u=m?urlEnd(m[0]):'';return u.length>10?u:'';}
+/* A link card for [url] from this station (GET /api/linkcard), as the app's
+   chat box gets one from its Link cards wapp: cb(card) or cb(null). */
+function cardFor(url,cb){
+  getJSON('/api/linkcard?url='+encodeURIComponent(url)+'&session='+encodeURIComponent(sess),
+    function(r){cb(r&&r.ok&&r.line?r:null);},12000);}
 function sendMsg(){
   var t=document.getElementById('txt');
   var text=t.value.trim();
@@ -2093,6 +2125,16 @@ function sendMsg(){
   }
   function finish(sealedBody){
     var head=typ+' f:'+mycall+' ts:'+tsNow()+where+thread;
+    /* A link in words said in the open: the station makes its card, which
+       goes after the words with a blank line between and its picture as the
+       message's one file (XPRS.md 7.7.7), as the app sends it. A sealed
+       message carries none: its card would go in the clear. */
+    var url=!sealedBody&&canCard&&sess&&typ==='t:message'?firstUrl(text):'';
+    if(url){
+      snack('Making the preview\u2026');
+      cardFor(url,function(card){sendWithCard(head,text,card,peer,t);});
+      return;
+    }
     signAny(sealedBody?head+' x:'+sealedBody:head+' m:'+text,function(wire,why){
       if(!wire){snack('Not sent: '+(why||'not signed'));t.value=text;return;}
       /* The station re-airs this on its radios with its own via: (XPRS.md
@@ -2104,7 +2146,20 @@ function sendMsg(){
     });
   }
 }
-function sendOut(wire,text,sealed,peer){
+/* [text] said under [head] with [card] (or none): one packet when it fits,
+   else its parts, signed once (splitSigned, 7.6). */
+function sendWithCard(head,text,card,peer,t){
+  var full=card?text+'\u2028\u2028'+card.line:text;
+  var f=card&&/^file:[A-Za-z0-9_-]{43}\.[a-z0-9]{1,8}$/.test(card.file||'')?card.file.slice(5):'';
+  var h=head+(f?' file:'+f:'');
+  splitSigned(h,full,function(wires,why){
+    if(!wires){snack('Not sent: '+(why||'not signed'));t.value=text;return;}
+    /* Shown, and known again when the archive hands it back, as the whole
+       message the parts make (its id is the joined packet's, 7.6). */
+    sendOut(wires.length===1?wires[0]:h+' m:'+full,full,false,peer,wires);
+  });
+}
+function sendOut(wire,text,sealed,peer,wires){
   /* On the screen immediately -- the archive round trip (index writer +
    * the next poll) takes seconds, and a sender should not wait on it.
    * The wire is archived verbatim, so marking it seen dedups the echo. */
@@ -2112,7 +2167,8 @@ function sendOut(wire,text,sealed,peer){
           to:peer||(curRoom.slice(0,2)==='g:'||curRoom.slice(0,2)==='o:'?curRoom.slice(2):''),
           wire:wire,plain:text,sealed:sealed};
   var mine=render(row);
-  postWire(wire,function(ok,why){
+  var post=wires&&wires.length>1?function(cb){postWires(wires,0,cb);}:function(cb){postWire(wire,cb);};
+  post(function(ok,why){
     if(ok){quiet=0;if(THRIFTY)setTimeout(tick,4000);return;}
     /* Said on the bubble, where it stays, and not only in a snackbar that
      * is gone in three seconds: a bubble that still reads "signed" after the
@@ -3208,7 +3264,7 @@ function render(row){
   /* A line break travels as U+2028 and a paragraph break as U+2029
    * (XPRS.md 4.11): shown as the lines they are (.bubble .words). */
   var words=document.createElement('span');words.className='words';
-  words.textContent=String(corrected?modEdits[id]:text).replace(/\u2029/g,'\n\n').replace(/\u2028/g,'\n');
+  wordsWithLinks(words,String(corrected?modEdits[id]:text).replace(/\u2029/g,'\n\n').replace(/\u2028/g,'\n'));
   bub.appendChild(words);
   /* A picture the message carries (its file:, XPRS.md 7.7.7), from the
    * station by reference, as the app shows it. Other files stay a reference. */
@@ -4633,6 +4689,9 @@ function applyServices(sv){
   },0);
   if(!p)return tidyMenu();
   if(p.session){canSession=true;ensureSession(0);}
+  /* The station makes link cards (GET /api/linkcard), as the app's Link
+     cards wapp does: a board without the internet does not. */
+  canCard=!!p.linkcard;
   var tabs=p.tabs||['chat'];
   var bs=document.querySelectorAll('[data-tab],[data-view]'),i,n;
   for(i=0;i<bs.length;i++){
