@@ -42,6 +42,7 @@ import 'package:xprs_core/src/profile/device_identity.dart';
 import 'package:xprs_core/src/services/people/people_book.dart';
 import 'package:xprs_core/src/services/xprs/xprs_owned_stations.dart';
 import 'package:xprs_core/src/services/linkcards/xprs_link_cards_io.dart';
+import 'package:xprs_core/src/services/xprs/xprs_fw_update.dart';
 import 'hal_collections_stub.dart'
     if (dart.library.io) 'hal_collections_io.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bot_archive.dart';
@@ -4329,6 +4330,42 @@ class WappEngine {
       params: [ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],
     );
+    // Firmware over the air (firmware/docs/update-carriers.md): the bytes,
+    // the signing and the transfer are the core's (XprsFwUpdate); a wapp
+    // names the station and the road, watches `core.fwup`, reads one state.
+    final halFwupStart = WasmFunction(
+      (int jsonPtr, int jsonLen) {
+        if (jsonLen <= 0 || XprsFwUpdate.instance.busy) return 0;
+        Map<String, dynamic> j;
+        try {
+          j = (jsonDecode(_readStr(jsonPtr, jsonLen)) as Map).cast<String, dynamic>();
+        } catch (_) {
+          return 0;
+        }
+        unawaited(XprsFwUpdate.instance.start(j).catchError((_) => false));
+        return 1;
+      },
+      params: [ValueTy.i32, ValueTy.i32],
+      results: [ValueTy.i32],
+    );
+    final halFwupCancel = WasmFunction(
+      () {
+        unawaited(XprsFwUpdate.instance.cancel());
+        return 1;
+      },
+      params: const [],
+      results: [ValueTy.i32],
+    );
+    final halFwupState = WasmFunction(
+      (int outPtr, int outCap) {
+        if (outCap <= 0) return 0;
+        final bytes = utf8.encode(jsonEncode(XprsFwUpdate.instance.state()));
+        if (bytes.length > outCap) return -bytes.length;
+        return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
+      },
+      params: [ValueTy.i32, ValueTy.i32],
+      results: [ValueTy.i32],
+    );
     final halXprsTraffic = WasmFunction(
       (int outPtr, int outCap) {
         if (outCap <= 0) return 0;
@@ -5863,6 +5900,9 @@ class WappEngine {
       WasmImport('hal', 'flash_setup', halFlashSetup),
       WasmImport('hal', 'flash_cancel', halFlashCancel),
       WasmImport('hal', 'flash_state', halFlashState),
+      WasmImport('hal', 'fwup_start', halFwupStart),
+      WasmImport('hal', 'fwup_cancel', halFwupCancel),
+      WasmImport('hal', 'fwup_state', halFwupState),
       WasmImport('hal', 'xprs_traffic', halXprsTraffic),
       WasmImport('hal', 'xprs_status', halXprsStatus),
       WasmImport('hal', 'xprs_history', halXprsHistory),

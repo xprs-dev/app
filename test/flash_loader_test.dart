@@ -526,6 +526,27 @@ void main() {
           'https://xprs.dev/firmware/models/tdeck/prebuilt/manifest.json');
     });
 
+    test('an nRF52 board with a DFU package is flashable and fits an nRF52 port', () {
+      final nrf = parseBoards('''[
+ {"id":"sensecap-p1-pro","name":"SenseCAP Solar Node P1-Pro","silicon":{"family":"nrf52","flash_mb":1},
+  "firmware":{"flash_port":"nrf52-dfu","env":"p1pro","version":"0.7.0"}},
+ {"id":"sensecap-t1000e","name":"SenseCAP Card Tracker T1000-E","silicon":{"family":"nrf52","flash_mb":1},
+  "firmware":{"flash_port":"nrf52-dfu","env":"t1000e","version":"0.7.0"}},
+ {"id":"tdeck","name":"T-Deck","silicon":{"family":"esp32s3","flash_mb":16},
+  "firmware":{"flash_port":"native-usb","env":"tdeck","version":"0.7.0"}}]''',
+          site: 'https://xprs.dev/firmware');
+      expect(nrf.first.flashable, isTrue);
+      expect(nrf.first.isNrf52, isTrue);
+      final both = matchBoards(const FlashProbe('nrf52', 0), nrf);
+      expect(both.likely.map((b) => b.id).toSet(), {'sensecap-p1-pro', 'sensecap-t1000e'});
+      expect(both.suggested, isNull);
+      final named = matchBoards(const FlashProbe('nrf52', 0, project: 'T1000E'), nrf);
+      expect(named.suggested?.id, 'sensecap-t1000e');
+      // An ESP32 probe never lands on an nRF52 board.
+      expect(matchBoards(const FlashProbe('esp32s3', 16 * 1024 * 1024), nrf).likely.map((b) => b.id),
+          ['tdeck']);
+    });
+
     test('the manifest gives parts in offset order with absolute urls', () {
       final m = parseManifest(manifestJson,
           baseUrl: 'https://xprs.dev/firmware/models/tdongle-s3/prebuilt')!;

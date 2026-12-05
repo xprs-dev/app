@@ -732,6 +732,29 @@ class FunctionalityRegistry {
           [],
           ReturnDef('int', 'Bytes written, negated required size if too small')),
     ]),
+    'hal.fwup': FunctionalityDef('hal.fwup',
+        'Update a station\'s firmware over the air, as its owner: from this '
+        'phone over Bluetooth, or through one of the owner\'s stations that '
+        'carries it (XPRS LoRa for a station out of reach). The image, the '
+        'signing and the transfer are the core\'s; a wapp names the station '
+        'and the road, watches `core.fwup` and reads hal_fwup_state. Gated '
+        'by the device.flash permission.', [
+      EndpointDef('hal_fwup_start',
+          'Start a transfer: {"target","board","ver","channel":"stable|beta",'
+          '"via":"ble|carrier","carrier","bearer":"lora|ble","lease":bool,'
+          '"resume":bool}',
+          [ParamDef('json', 'string', 'the request')],
+          ReturnDef('int', '1 started, 0 busy or not JSON (state.error says why)')),
+      EndpointDef('hal_fwup_cancel',
+          'Stop: the phone stops sending, or the carrier is asked to stop', [],
+          ReturnDef('int', '1')),
+      EndpointDef('hal_fwup_state',
+          'Flat JSON: {phase,busy,via,target,message,error,fetchDone,'
+          'fetchTotal,send{phase,done,total,missing,code,message,...},'
+          'carry{phase,done,total,missing,air,budget,end,code,message,...}}',
+          [],
+          ReturnDef('int', 'Bytes written, negated required size if too small')),
+    ]),
     'hal.mesh': FunctionalityDef(
         'hal.mesh', 'BLE street-mesh registry (neighbors, routes, node status)', [
       EndpointDef('hal_mesh_status',

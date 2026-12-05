@@ -49,6 +49,10 @@ object UsbSerial {
     private const val VID_SILABS = 0x10C4
     private const val VID_QINHENG = 0x1A86
     private const val VID_FTDI = 0x0403
+    // nRF52 boards: CDC-ACM in the application and in the Adafruit
+    // bootloader, whose product ID differs from the application's.
+    private const val VID_ADAFRUIT = 0x239A
+    private const val VID_SEEED = 0x2886
 
     private val KNOWN = setOf(
         Pair(VID_ESPRESSIF, 0x1001), Pair(VID_ESPRESSIF, 0x0002),
@@ -176,6 +180,7 @@ object UsbSerial {
     private fun kindOf(device: UsbDevice): Kind? {
         if (device.vendorId == VID_SILABS) return Kind.CP210X
         if (device.vendorId == VID_QINHENG) return Kind.CH34X
+        if (device.vendorId == VID_ADAFRUIT || device.vendorId == VID_SEEED) return Kind.CDC
         if (device.deviceClass == CDC_COMM_CLASS) return Kind.CDC
         for (i in 0 until device.interfaceCount) {
             val c = device.getInterface(i).interfaceClass

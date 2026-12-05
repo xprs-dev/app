@@ -50,6 +50,7 @@ import 'ble_queue_service.dart';
 import 'ble_reassembler.dart';
 import 'radio_environment.dart';
 import 'package:xprs_core/src/platform/core_host.dart';
+import 'package:xprs_core/src/services/xprs/xprs_fw_update.dart';
 import 'package:xprs_core/src/services/notifications/notification.dart';
 
 /// APRS-over-BLE manufacturer id carried in advertisement manufacturer data.
@@ -278,6 +279,8 @@ class BleService {
     };
     hooks.dial = meshDial;
     hooks.dialable = meshDialable;
+    // A firmware update from this phone waits for the station link it dialled.
+    XprsFwUpdate.instance.linkUp = () => _ngClientUp || (_gatt?.isConnected ?? false);
     // Beacon sightings feed the dial registry too (the extended beacon lands
     // at fringe RSSI where the legacy presence advert is missed).
     // A beacon's `lx:` and our own are Reticulum's to handle: RnsService
@@ -804,6 +807,7 @@ class BleService {
     _applyScan();
     _flushPendingGatt();
     _wireMeshHooks();
+    XprsFwUpdate.instance.onLinkChanged();
     if (GattPeer.callsign.isNotEmpty) {
       // An explicit station dial (firmware push, 1:1 to a board). Stations
       // do not speak MSP: starting a session here meant an unanswered HELLO,

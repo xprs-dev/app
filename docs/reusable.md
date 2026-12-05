@@ -2187,3 +2187,12 @@ screen on the world map. `fixForPeer` is the headless one (never prompts).
   string for the wapp and into a whole C file the tests compile (gcc and the
   phone's compiler). Reuse the pattern for any shipped code example.
 
+
+## Firmware over the air and nRF52 on a cable (2026-12-05)
+
+The engine binds `hal_fwup_*` to the core's `XprsFwUpdate` (the transfer,
+signing, the image from the publisher's folder); `ble_service_io.dart` tells
+it whether the station link it dialled is up (`XprsFwUpdate.linkUp`). Android
+offers the app for Adafruit (0x239A) and Seeed (0x2886) USB devices
+(`device_filter.xml`, `UsbSerial.kt`), which the core's flash service writes
+by the nRF52 bootloader's serial DFU (`core/.../flash/nrf52_dfu.dart`).

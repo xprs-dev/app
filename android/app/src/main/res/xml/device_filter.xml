@@ -12,6 +12,11 @@
     <!-- QinHeng CH340 / CH9102 (generic dev boards, kv4p) -->
     <usb-device vendor-id="6790" product-id="29987" />
     <usb-device vendor-id="6790" product-id="21972" />
+    <!-- Adafruit and Seeed: the nRF52 boards (SenseCAP P1-Pro, T1000-E),
+         application and bootloader alike; their product IDs differ by board
+         and by mode, so the vendor is the match. Written by serial DFU. -->
+    <usb-device vendor-id="9114" />
+    <usb-device vendor-id="10374" />
     <!-- FTDI FT232 / FT231X -->
     <usb-device vendor-id="1027" product-id="24577" />
     <usb-device vendor-id="1027" product-id="24597" />
