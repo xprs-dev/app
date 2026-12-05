@@ -154,6 +154,11 @@ class UpdateService with WidgetsBindingObserver {
   String? _readyVersion;
   bool get betaEnabled => _betaEnabled;
 
+  /// The track this device is on: betas switched on, or a beta running. What
+  /// it shares of itself and the firmware it offers a board on a cable
+  /// follow it, so neither is older than what it runs.
+  bool get followsBeta => _betaEnabled || isBetaVersion(kAppVersion);
+
   /// Automatic updates: check every [checkInterval] while the app runs,
   /// download a newer release in the background, and say once that it is
   /// ready to install. Never while F-Droid is the updater.

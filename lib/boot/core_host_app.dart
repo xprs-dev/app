@@ -31,6 +31,7 @@ import '../services/reticulum/rns_session.dart';
 import 'core_stores_app.dart';
 import 'power_app.dart';
 import 'radio_app.dart';
+import '../services/update_service.dart';
 
 /// Which wapp shows a notification the core raised about a topic. The core
 /// says what a notification is about (`core:nostr`); which wapp handles that
@@ -69,6 +70,7 @@ void wireCoreHost() {
           every: const Duration(seconds: 2),
           holds: AndroidForegroundService.instance);
   CoreHost.anyoneLooking = () => LauncherVisibility.instance.visible.value;
+  CoreHost.followsBeta = () => UpdateService.instance.followsBeta;
   CoreHost.mediaArchive = sharedMediaArchive;
   // A phone on battery holds no public hub; the core asks for one when a
   // transfer or a directed wire needs the shared transport (RnsSession).

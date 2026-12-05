@@ -18,7 +18,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../platform/fs.dart';
-import '../version.dart';
 import 'package:xprs_core/src/platform/core_host.dart' show CoreHost;
 import 'artifact_fetch.dart';
 import 'log_service.dart';
@@ -117,7 +116,7 @@ class ShareLibrary {
   /// is not older than what it runs itself.
   Future<ReleaseInfo?> refreshRelease() async {
     final u = UpdateService.instance;
-    final beta = u.betaEnabled || isBetaVersion(kAppVersion);
+    final beta = u.followsBeta;
     final r = await u.releaseFromFeed(beta ? 'beta.json' : 'stable.json',
             prereleaseOk: beta) ??
         (beta ? (u.beta.value ?? u.stable.value) : u.stable.value);
