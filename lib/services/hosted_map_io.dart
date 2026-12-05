@@ -17,6 +17,12 @@
  * reach the last map's tiles are still shown. Deeper than the map's own
  * detail (a world map stops at zoom 10), a tile is drawn from its ancestor,
  * enlarged, as the page's map does.
+ *
+ * Just after start the archiver may not be reachable yet. While a map is on
+ * screen ([HostedMap.opened] has a listener) a failed open is tried again
+ * when Reticulum reaches somebody new, at the latest after a minute, and the
+ * views are told when the map opens so they ask again for the tiles that
+ * failed.
  */
 import 'dart:async';
 import 'dart:collection';
@@ -26,6 +32,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' show ByteStream;
@@ -36,6 +43,8 @@ import 'package:xprs_core/src/services/log_service.dart';
 import 'package:xprs_core/src/services/station/station_api.dart';
 import 'package:xprs_core/src/services/station/station_host.dart';
 import 'package:xprs_core/src/services/web_chat_api.dart';
+
+import 'reticulum/rns_service.dart';
 
 /// The one tile template every map uses: tiles from [HostedMap].
 const String kHostedTiles = 'xprs-map:{z}/{x}/{y}';
@@ -70,6 +79,12 @@ const String kHostedTiles = 'xprs-map:{z}/{x}/{y}';
   return (z: z - dz, x: x >> dz, y: y >> dz, dz: dz, sx: x % f, sy: y % f);
 }
 
+/// Rings when a map opens. [watched]: a map is on screen.
+class MapOpened extends ChangeNotifier {
+  bool get watched => hasListeners;
+  void _tell() => notifyListeners();
+}
+
 class HostedMap {
   HostedMap._();
   static final HostedMap instance = HostedMap._();
@@ -90,8 +105,13 @@ class HostedMap {
   String Function() dir = () => '${xprsRootStorage().basePath}/cache/map';
   Future<void> Function() breathe = () => SchedulerBinding.instance.endOfFrame;
 
+  /// Told when a map opens; its listeners are the maps on screen.
+  final MapOpened opened = MapOpened();
+
   _Open? _map;
   Future<_Open?>? _opening;
+  Timer? _retryAt;
+  final List<StreamSubscription<void>> _retrySubs = [];
   DateTime _failedAt = DateTime.fromMillisecondsSinceEpoch(0);
   vtr.Theme? _theme;
   Map<String, dynamic>? _themeJson;
@@ -171,17 +191,61 @@ class HostedMap {
   void reset() {
     _map = null;
     _failedAt = DateTime.fromMillisecondsSinceEpoch(0);
+    _stopRetry();
     _tiles.clear();
   }
 
   Future<_Open?> _open() {
     final m = _map;
     if (m != null) return Future.value(m);
-    if (DateTime.now().difference(_failedAt) < retryAfter) return Future.value(null);
+    if (DateTime.now().difference(_failedAt) < retryAfter) {
+      _retryLater();
+      return Future.value(null);
+    }
     return _opening ??= _find().then((m) {
-      if (m == null) _failedAt = DateTime.now();
-      return _map = m;
+      _map = m;
+      if (m == null) {
+        _failedAt = DateTime.now();
+        _retryLater();
+      } else {
+        _stopRetry();
+        opened._tell();
+      }
+      return m;
     }).whenComplete(() => _opening = null);
+  }
+
+  /// No map yet and a map on screen: try again when Reticulum reaches
+  /// somebody new (performance.md 8.31, shape 3), or at the latest after
+  /// [retryAfter] (a one-shot deadline, re-armed only by another failure).
+  void _retryLater() {
+    if (_retryAt != null || !opened.watched) return;
+    void again() {
+      _stopRetry();
+      if (_map != null || !opened.watched) return;
+      _failedAt = DateTime.fromMillisecondsSinceEpoch(0);
+      unawaited(_open());
+    }
+
+    _retryAt = Timer(retryAfter, again);
+    final rns = RnsService.instance;
+    for (final s in [rns.uplinkUps, rns.relayPeerFound]) {
+      _retrySubs.add(s.listen((_) {
+        // A busy mesh finds peers often: at most one try per few seconds.
+        if (DateTime.now().difference(_failedAt) >= _retryGap) again();
+      }));
+    }
+  }
+
+  static const Duration _retryGap = Duration(seconds: 5);
+
+  void _stopRetry() {
+    _retryAt?.cancel();
+    _retryAt = null;
+    for (final s in _retrySubs) {
+      unawaited(s.cancel());
+    }
+    _retrySubs.clear();
   }
 
   Future<_Open?> _find() async {

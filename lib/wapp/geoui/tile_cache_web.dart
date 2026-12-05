@@ -11,6 +11,9 @@ const String kHostedTiles = 'xprs-map:{z}/{x}/{y}';
 
 ImageProvider tileImageProvider(String url) => MemoryImage(_none);
 
+/// Never rings: there is no map to open here.
+final Listenable tilesChanged = ChangeNotifier();
+
 final _none = Uint8List(0);
 
 Future<int> prefetchTiles(List<String> urls,

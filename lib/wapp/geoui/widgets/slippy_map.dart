@@ -649,9 +649,17 @@ class _SlippyMapState extends State<SlippyMap>
 
   late final AnimationController _pulse;
 
+  /// The ring breathing out of a station heard in the last 15 minutes;
+  /// runs only while one is drawn ([_liveDrawn], settled after each frame).
+  late final AnimationController _breathe;
+  bool _liveDrawn = false;
+  String? _hoverId;
+
   @override
   void initState() {
     super.initState();
+    // The map opened after some tiles could not be had: draw them now.
+    tilesChanged.addListener(_onTilesChanged);
     _zoom = widget.zoom;
     _centerOn(widget.lat, widget.lon);
     // _viewSize is a guess until the first layout (the render box doesn't
@@ -675,6 +683,8 @@ class _SlippyMapState extends State<SlippyMap>
     _pulse = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1200))
       ..repeat();
+    _breathe = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 2400));
     _lvlAnim = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 300), value: 1)
       ..addListener(() => setState(() {}));
@@ -780,12 +790,18 @@ class _SlippyMapState extends State<SlippyMap>
     }
   }
 
+  void _onTilesChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    tilesChanged.removeListener(_onTilesChanged);
     _searchController.dispose();
     _searchFocus.dispose();
     _debounce?.cancel();
     _pulse.dispose();
+    _breathe.dispose();
     _ease.dispose();
     _lvlAnim.dispose();
     _spiderAnim.dispose();
@@ -929,8 +945,6 @@ class _SlippyMapState extends State<SlippyMap>
     return _cx!;
   }
 
-  static bool _isArchive(Map<String, dynamic> m) => m['kind'] == 'archive';
-
   /// The markers as the portal's map draws them: the groups of the zoom
   /// level the map is at as circles sized by how many they hold, sliding
   /// out of their group when the zoom crosses a level closer and into it
@@ -939,6 +953,16 @@ class _SlippyMapState extends State<SlippyMap>
   /// dimmed. Smaller circles lie on bigger ones, single markers on top.
   List<Widget> _clusterMarkers(double w, double h) {
     _shownAt.clear();
+    final wasLive = _liveDrawn;
+    _liveDrawn = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_liveDrawn && !_breathe.isAnimating) {
+        _breathe.repeat();
+      } else if (!_liveDrawn && wasLive) {
+        _breathe.stop();
+      }
+    });
     final cx = _index();
     final ms = widget.markers;
     final l = cx.levelFor((tiles.viewZoom(_view) + 1e-6).floor());
@@ -1069,7 +1093,7 @@ class _SlippyMapState extends State<SlippyMap>
         // on its point).
         final at = feet[k];
         _shownAt[id] = at;
-        final wgt = _buildMarker(m, at, chosen: id == _popupId);
+        final wgt = _buildMarker(m, at, chosen: id == _popupId, fan: true);
         if (id == _popupId) {
           top = wgt;
         } else {
@@ -1079,29 +1103,6 @@ class _SlippyMapState extends State<SlippyMap>
     }
     if (top != null) out.add(top);
     return out;
-  }
-
-  /// A pin label's width, measured at its 10 px bold and the screen's text
-  /// scale (a phone's larger text cut "X1WATT" to "X1W…" when it was
-  /// guessed), plus padding. The pin's box is this wide, so it takes no
-  /// taps meant for a neighbour. Measured once per label and scale.
-  final Map<String, double> _labelWs = {};
-  double _labelW(String label) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final key = '${scaler.scale(10)}|$label';
-    return _labelWs[key] ??= () {
-      final tp = TextPainter(
-        text: TextSpan(
-            text: label,
-            style: const TextStyle(fontSize: 10, height: 1.1, letterSpacing: 0.3, fontWeight: FontWeight.w800)),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
-        maxLines: 1,
-      )..layout();
-      final w = min(160.0, tp.width + 10);
-      tp.dispose();
-      return w;
-    }();
   }
 
   /// Fan out node [i] of level [lvl] around its point, or, when there are
@@ -1429,7 +1430,8 @@ class _SlippyMapState extends State<SlippyMap>
 
   /// A group: a see-through circle with a crisp rim and how many, its area
   /// growing with its count against the [busiest] group in view (the
-  /// portal's); a ring inside when an archiver is among them. A tap zooms
+  /// portal's); a white ring inside when your station (`filled`) is among
+  /// them. A tap zooms
   /// in to the level where it comes apart, centred on it, the markers
   /// sliding out as it goes; when no zoom would part it (one point, or the
   /// deepest zoom) it fans out around its point. A long press always fans
@@ -1438,7 +1440,7 @@ class _SlippyMapState extends State<SlippyMap>
     final count = n.count;
     final color = _groupColor(n);
     final sz = clusterDiameter(count, busiest);
-    final base = n.points.any((k) => _isArchive(widget.markers[k]));
+    final base = n.points.any((k) => widget.markers[k]['filled'] == true);
     final body = Container(
       decoration: BoxDecoration(
         color: color.withAlpha(77),
@@ -1490,94 +1492,105 @@ class _SlippyMapState extends State<SlippyMap>
     );
   }
 
-  /// One marker drawn at [at] (its point, or its foot in a fan), centred on
-  /// it: a small dot in its colour (the portal's), an archiver (kind
-  /// "archive") white with a ring in that colour, filled in when `filled`
-  /// (it keeps this phone's messages); its callsign above on a dark chip.
-  /// The [chosen] one (its popup open) is larger and ringed in white.
-  /// [dim]: a group is fanned out and this marker is not in it.
-  Widget _buildMarker(Map<String, dynamic> m, Offset at, {bool chosen = false, bool dim = false}) {
+  /// One marker drawn at [at] (its point, or its foot in a fan), as the
+  /// portal draws a station (chat_page.html mapDotIcon): a small solid dot
+  /// in its colour with a dark edge; `filled` (your station: the archiver
+  /// that keeps this phone's messages, the portal's "base") white, ringed in
+  /// that colour; heard in the last 15 minutes (`heard`), a thin ring
+  /// breathing out of it. Its callsign on a dark chip beside it when close
+  /// in (zoom 12), fanned out, chosen or pointed at. [dim]: a group is
+  /// fanned out and this marker is not in it.
+  Widget _buildMarker(Map<String, dynamic> m, Offset at,
+      {bool chosen = false, bool dim = false, bool fan = false}) {
     final id = m['id']?.toString() ?? '';
     final label = (m['label'] as String?) ?? id;
     final raw = m['color'];
     final color = raw is String && raw.isNotEmpty ? _markerColor(raw) : Theme.of(context).colorScheme.primary;
-    final arch = _isArchive(m);
-    final sz = chosen ? 14.0 : 10.0;
-    final labelH = label.isNotEmpty ? 16.0 : 0.0;
-    final boxW = max(sz + 26, label.isNotEmpty ? _labelW(label) : 0.0);
-    const outline = Color(0xE60A0A0B);
-    final Widget mark = Container(
-      width: sz + (arch ? 7 : 3),
-      height: sz + (arch ? 7 : 3),
-      decoration: const BoxDecoration(color: outline, shape: BoxShape.circle),
-      alignment: Alignment.center,
+    final base = m['filled'] == true;
+    final heard = (m['heard'] as num?)?.toInt();
+    final live = heard != null &&
+        DateTime.now().millisecondsSinceEpoch ~/ 1000 - heard < _liveS;
+    if (live) _liveDrawn = true;
+    final named = label.isNotEmpty &&
+        (fan || chosen || _hoverId == id || tiles.viewZoom(_view) >= _namedZoom);
+    const edge = Color(0xE60A0A0B);
+    const box = 22.0;
+    final grow = chosen || _hoverId == id ? 1.35 : 1.0;
+    final Widget dot = Transform.scale(
+      scale: grow,
       child: Container(
-        width: sz + (arch ? 4 : 0),
-        height: sz + (arch ? 4 : 0),
+        width: 10,
+        height: 10,
         decoration: BoxDecoration(
-          color: arch ? color : (chosen ? Colors.white : color),
+          color: base ? Colors.white : color,
           shape: BoxShape.circle,
+          boxShadow: base
+              ? [BoxShadow(color: color, spreadRadius: 2), const BoxShadow(color: edge, spreadRadius: 3.5)]
+              : const [BoxShadow(color: edge, spreadRadius: 1.5)],
         ),
-        alignment: Alignment.center,
-        child: arch
-            ? Container(
-                width: sz,
-                height: sz,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  border: m['filled'] == true ? Border.all(color: color, width: sz * 0.3) : null,
-                ),
-              )
-            : (chosen
-                ? Container(width: sz - 4, height: sz - 4, decoration: BoxDecoration(color: color, shape: BoxShape.circle))
-                : null),
       ),
     );
     return Positioned(
       key: ValueKey('pin_$id'),
-      left: at.dx - boxW / 2,
-      top: at.dy - sz / 2 - labelH - 4,
-      width: boxW,
+      left: at.dx - box / 2,
+      top: at.dy - box / 2,
+      width: box,
+      height: box,
       child: Opacity(
         opacity: dim ? 0.22 : 1,
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hoverId = id),
+          onExit: (_) {
+            if (_hoverId == id) setState(() => _hoverId = null);
+          },
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {
               widget.onMarkerTap?.call(id);
               setState(() => _popupId = _popupId == id ? null : id);
             },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
               children: [
-                if (labelH > 0)
-                  Container(
-                    height: labelH,
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xD1121110),
-                      borderRadius: BorderRadius.circular(8),
-                      border: chosen ? Border.all(color: color, width: 1) : null,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          color: Color(0xFFE6EDF3),
-                          fontSize: 10,
-                          height: 1.1,
-                          letterSpacing: 0.3,
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w600),
+                if (live)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: RepaintBoundary(
+                        child: CustomPaint(painter: _Breathe(_breathe, color)),
+                      ),
                     ),
                   ),
-                const SizedBox(height: 3),
-                mark,
+                dot,
+                if (named)
+                  Positioned(
+                    left: box / 2 + 11,
+                    top: (box - 18) / 2,
+                    height: 18,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7),
+                        decoration: BoxDecoration(
+                          color: const Color(0xD1121110),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                              color: Color(0xFFF2F0EE),
+                              fontSize: 10.5,
+                              height: 1.3,
+                              letterSpacing: 0.3,
+                              fontFamily: 'monospace',
+                              fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1585,6 +1598,12 @@ class _SlippyMapState extends State<SlippyMap>
       ),
     );
   }
+
+  /// Heard this recently: the breathing ring (the portal's 900 s).
+  static const int _liveS = 900;
+
+  /// From this zoom every callsign is shown (the portal's `z>=12`).
+  static const double _namedZoom = 12;
 
   Color _markerColor(dynamic raw) {
     if (raw is String && raw.isNotEmpty) {
@@ -2226,4 +2245,29 @@ class _SpiderLegs extends CustomPainter {
 
   @override
   bool shouldRepaint(_SpiderLegs o) => o.c != c || o.feet != feet || o.color != color || o.t != t;
+}
+
+/// The portal's `mapbreathe`: a ring the dot's colour grows from the dot to
+/// 2.8 times its size and fades, every 2.4 s.
+class _Breathe extends CustomPainter {
+  _Breathe(this.t, this.color) : super(repaint: t);
+  final Animation<double> t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = Curves.easeOut.transform(t.value);
+    final k = 1 + 1.8 * v;
+    canvas.drawCircle(
+      size.center(Offset.zero),
+      7 * k - k,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2 * k
+        ..color = color.withValues(alpha: 0.8 * (1 - v)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Breathe old) => old.color != color;
 }

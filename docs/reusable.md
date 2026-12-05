@@ -1025,7 +1025,16 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   (`assets/maps/black.json`) and keeps PNGs on disk. `pickWorldMap` is the
   page's mapServedPick; `hostedSource` cuts a tile deeper than the map's
   detail from its ancestor. Any map uses it through `kHostedTiles` and
-  `tileImageProvider`; no wapp names a tile server.
+  `tileImageProvider`; no wapp names a tile server. A screen drawing tiles
+  listens to `tilesChanged` (`HostedMap.opened`) and redraws when it rings:
+  a tile that failed before the map could be read is asked again under a new
+  key, and while anybody listens a failed open is retried on Reticulum's
+  `uplinkUps`/`relayPeerFound`, at the latest after a minute.
+- **The portal's station marker in Flutter (`SlippyMap._buildMarker`,
+  `_Breathe`)** — chat_page.html `mapDotIcon` and `.mapdisc`: dot, your
+  station (`filled`) white and ringed, live ring from `heard`, callsign beside
+  from zoom 12. A new map of stations reuses `SlippyMap` markers rather than
+  drawing its own.
 - **`prefetchTiles` (`lib/wapp/geoui/tile_cache.dart`)** — draws and keeps an
   area's hosted tiles for off-grid use. Wapps reach it through
   `ui.map.prefetch`.

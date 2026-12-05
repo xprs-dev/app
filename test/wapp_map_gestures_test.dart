@@ -104,7 +104,7 @@ void main() {
           {'id': 'st:CT1ABC', 'lat': 38.7223, 'lon': -9.1393, 'label': 'CT1ABC'}
         ],
         onTap: (id) => tapped = id);
-    await t.tap(find.text('CT1ABC'));
+    await t.tap(find.byKey(const ValueKey('pin_st:CT1ABC')));
     await settle(t);
     expect(tapped, 'st:CT1ABC');
   });

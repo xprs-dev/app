@@ -3,7 +3,10 @@
 // pan never regroups them), a tapped group zooms in to where it comes apart
 // with its markers sliding out, stations on one point fan out around it on
 // legs, circles sized by how many they hold, and a marker's popup
-// offering the wapp's actions.
+// offering the wapp's actions. A station is drawn as the web chat page draws
+// it (chat_page.html mapDotIcon): a small dot, its callsign beside it close
+// in, your station white and ringed, a ring breathing out of one heard in the
+// last minutes.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +16,7 @@ import 'package:xprs/wapp/geoui/widgets/slippy_map.dart';
 Finder pinsF() => find.byWidgetPredicate(
     (w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('pin_'));
 int pins() => pinsF().evaluate().length;
+Finder pin(String id) => find.byKey(ValueKey('pin_$id'));
 
 List<int> bubbles() => find
     .byType(Text)
@@ -91,17 +95,23 @@ void main() {
       {'id': 'pl:HERE', 'lat': lat0, 'lon': lon0, 'label': 'HERE'},
       {'id': 'pl:FAR', 'lat': 60.0, 'lon': 20.0, 'label': 'FAR'},
     ]);
-    expect(find.text('HERE'), findsOneWidget);
-    expect(find.text('FAR'), findsNothing);
+    expect(pin('pl:HERE'), findsOneWidget);
+    expect(pin('pl:FAR'), findsNothing);
   });
 
-  testWidgets('every pin keeps its label', (t) async {
-    await pump(t, [
-      {'id': 'pl:LEFT', 'lat': lat0, 'lon': lon0, 'label': 'LEFTSTATION'},
-      {'id': 'pl:RIGHT', 'lat': lat0, 'lon': lon0 + 70 / k, 'label': 'RIGHTSTATION'},
-    ]);
+  testWidgets('callsigns are shown close in, as on the portal (zoom 12)', (t) async {
+    final two = [
+      {'id': 'pl:LEFT', 'lat': lat0, 'lon': lon0 - 0.05, 'label': 'LEFTSTATION'},
+      {'id': 'pl:RIGHT', 'lat': lat0, 'lon': lon0 + 0.05, 'label': 'RIGHTSTATION'},
+    ];
+    await pump(t, two);
+    expect(pins(), 2);
+    expect(find.text('LEFTSTATION'), findsNothing, reason: 'further out: dots only');
+    await pump(t, two, zoom: 12);
     expect(find.text('LEFTSTATION'), findsOneWidget);
     expect(find.text('RIGHTSTATION'), findsOneWidget);
+    // Beside the dot, not over it.
+    expect(t.getCenter(find.text('LEFTSTATION')).dx, greaterThan(t.getCenter(pin('pl:LEFT')).dx + 11));
   });
 
   testWidgets("labels are whole at a phone's larger text", (t) async {
@@ -112,9 +122,10 @@ void main() {
       home: MediaQuery(
         data: const MediaQueryData(size: Size(400, 700), textScaler: TextScaler.linear(1.3)),
         child: Scaffold(
-          body: slippyMapForTest(onViewportChanged: (_, __, ___) {}, markers: [
-            {'id': 'pl:X1WATT', 'lat': lat0, 'lon': lon0, 'label': 'X1WATT'},
-            {'id': 'pl:X3PTZM', 'lat': lat0, 'lon': lon0 + 90 / k, 'label': 'X3PTZM', 'kind': 'archive'},
+          body: slippyMapForTest(zoom: 12, onViewportChanged: (_, __, ___) {}, markers: [
+            // Zoom 12: four times the pixels to a degree of zoom 10.
+            {'id': 'pl:X1WATT', 'lat': lat0, 'lon': lon0 - 100 / (4 * k), 'label': 'X1WATT'},
+            {'id': 'pl:X3PTZM', 'lat': lat0, 'lon': lon0 + 20 / (4 * k), 'label': 'X3PTZM', 'kind': 'archive'},
           ]),
         ),
       ),
@@ -141,7 +152,7 @@ void main() {
         ],
       },
     ], onTap: tapped.add, onAction: (id, a) => acted.add('$id/$a'));
-    await t.tap(find.text('X3ABC'));
+    await t.tap(pin('pl:X3ABC'));
     await settle(t);
     expect(tapped, ['pl:X3ABC']);
     await t.tap(find.text('Message'));
@@ -237,7 +248,7 @@ void main() {
         expect((centres[i] - centres[j]).distance, greaterThan(24), reason: 'no two on each other');
       }
     }
-    await t.tap(find.text('X3TWO'));
+    await t.tap(pin('pl:X3TWO'));
     await settle(t);
     expect(tapped, ['pl:X3TWO']);
     expect(find.text('X3TWO detail'), findsOneWidget, reason: 'its popup, where it is drawn');
@@ -268,7 +279,12 @@ void main() {
     expect(pins(), 20);
   });
 
-  testWidgets('an archiver is counted with the people beside it, its group ringed', (t) async {
+  Finder ringed() => find.descendant(
+      of: find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('cluster_')),
+      matching: find.byWidgetPredicate((w) =>
+          w is Container && (w.foregroundDecoration as BoxDecoration?)?.border?.top.color == Colors.white));
+
+  testWidgets('an archiver is counted with the people beside it; only your station rings the group', (t) async {
     await pump(t, [
       {'id': 'pl:X3ARCH', 'lat': lat0, 'lon': lon0, 'label': 'X3ARCH', 'kind': 'archive'},
       {'id': 'pl:X1A', 'lat': lat0, 'lon': lon0 + 3 / k, 'label': 'X1A'},
@@ -276,11 +292,13 @@ void main() {
     ]);
     expect(find.text('3'), findsOneWidget, reason: 'one group of three, nobody apart');
     expect(find.text('X3ARCH'), findsNothing);
-    final ring = find.descendant(
-        of: find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('cluster_')),
-        matching: find.byWidgetPredicate((w) =>
-            w is Container && (w.foregroundDecoration as BoxDecoration?)?.border?.top.color == Colors.white));
-    expect(ring, findsOneWidget, reason: 'an archiver among them rings the circle');
+    expect(ringed(), findsNothing, reason: 'an archiver is a station like any other on the map');
+    await pump(t, [
+      {'id': 'pl:X3ARCH', 'lat': lat0, 'lon': lon0, 'label': 'X3ARCH', 'kind': 'archive', 'filled': true},
+      {'id': 'pl:X1A', 'lat': lat0, 'lon': lon0 + 3 / k, 'label': 'X1A'},
+      {'id': 'pl:X1B', 'lat': lat0, 'lon': lon0 + 6 / k, 'label': 'X1B'},
+    ]);
+    expect(ringed(), findsOneWidget, reason: "your station among them: the portal's white ring");
     await t.tap(find.text('3'));
     await settle(t);
     expect(find.text('3'), findsNothing, reason: 'the tap parts them');
@@ -307,7 +325,7 @@ void main() {
     ]);
     await t.tap(find.text('5'));
     await settle(t);
-    await t.tap(find.text('X3TWO'));
+    await t.tap(pin('pl:X3TWO'));
     await settle(t);
     final pop = t.getRect(find.ancestor(of: find.text('X3TWO detail'), matching: find.byType(Container)).first);
     for (final c in ['X3ONE', 'X3SIX', 'X3TEN', 'X1ANA']) {
@@ -413,7 +431,7 @@ void main() {
         ],
       },
     ], onAction: (id, a) => acted.add(a));
-    await t.tap(find.text('X3PTZM'));
+    await t.tap(pin('pl:X3PTZM'));
     await settle(t);
     expect(find.text('Archiver'), findsOneWidget);
     expect(find.text('Solar'), findsOneWidget);
@@ -422,20 +440,30 @@ void main() {
     expect(acted, ['visit']);
   });
 
-  testWidgets('an archiver is a white dot, filled in when it keeps my messages', (t) async {
+  testWidgets('your station is a white dot ringed in its colour; an archiver a dot like any', (t) async {
     await pump(t, [
-      {'id': 'pl:X3MINE', 'lat': lat0, 'lon': lon0, 'label': 'X3MINE', 'kind': 'archive', 'filled': true},
-      {'id': 'pl:X3OTHR', 'lat': lat0, 'lon': lon0 + 150 / k, 'label': 'X3OTHR', 'kind': 'archive'},
+      {'id': 'pl:X3MINE', 'lat': lat0, 'lon': lon0, 'label': 'X3MINE', 'kind': 'archive', 'filled': true, 'color': '#ffa86a'},
+      {'id': 'pl:X3OTHR', 'lat': lat0, 'lon': lon0 + 150 / k, 'label': 'X3OTHR', 'kind': 'archive', 'color': '#ffa86a'},
     ]);
-    BoxDecoration? white(String id) => find
-        .descendant(of: find.byKey(ValueKey('pin_$id')), matching: find.byType(Container))
+    BoxDecoration dot(String id) => find
+        .descendant(of: pin(id), matching: find.byType(Container))
         .evaluate()
         .map((e) => (e.widget as Container).decoration)
         .whereType<BoxDecoration>()
-        .where((d) => d.color == Colors.white)
-        .firstOrNull;
-    expect(white('pl:X3MINE')?.border, isNotNull, reason: 'filled in with its colour');
-    expect(white('pl:X3OTHR'), isNotNull);
-    expect(white('pl:X3OTHR')!.border, isNull);
+        .firstWhere((d) => d.shape == BoxShape.circle);
+    expect(dot('pl:X3MINE').color, Colors.white);
+    expect(dot('pl:X3MINE').boxShadow!.first.color, const Color(0xFFFFA86A), reason: 'ringed in its colour');
+    expect(dot('pl:X3OTHR').color, const Color(0xFFFFA86A));
+  });
+
+  testWidgets('a station heard in the last minutes breathes a ring; an older one does not', (t) async {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await pump(t, [
+      {'id': 'pl:X3LIVE', 'lat': lat0, 'lon': lon0, 'label': 'X3LIVE', 'heard': now - 60},
+      {'id': 'pl:X3QUIET', 'lat': lat0, 'lon': lon0 + 150 / k, 'label': 'X3QUIET', 'heard': now - 3600},
+    ]);
+    Finder ring(String id) => find.descendant(of: pin(id), matching: find.byType(CustomPaint));
+    expect(ring('pl:X3LIVE'), findsOneWidget);
+    expect(ring('pl:X3QUIET'), findsNothing);
   });
 }

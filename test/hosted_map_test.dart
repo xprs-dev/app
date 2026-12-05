@@ -8,8 +8,12 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xprs/services/hosted_map_io.dart';
+import 'package:xprs/wapp/geoui/tile_cache_io.dart';
 import 'package:xprs_core/src/services/station/station_api.dart';
 
 void main() {
@@ -68,6 +72,11 @@ void main() {
         ..dir = (() => dir.path)
         ..breathe = (() async {})
         ..reset();
+      // A map on screen is told when the map opens (to ask again for the
+      // tiles it could not have before).
+      var told = 0;
+      void tell() => told++;
+      map.opened.addListener(tell);
       // Western Europe at its own zoom, and deeper than the map holds.
       final own = await map.tileFile(5, 15, 10);
       final deep = await map.tileFile(8, 125, 84);
@@ -78,6 +87,8 @@ void main() {
         expect(png.length, greaterThan(2000)); // land, water and lines
       }
       expect(parts, greaterThan(0));
+      expect(told, 1, reason: 'the views were told the map opened, once');
+      map.opened.removeListener(tell);
       final shot = Platform.environment['XPRS_TEST_PNG'];
       if (shot != null) {
         await File(own!).copy(shot);
@@ -89,6 +100,27 @@ void main() {
       expect(parts, before);
       expect(map.drainStats()['disk'], greaterThan(0));
       await raf.close();
+      await dir.delete(recursive: true);
+    });
+  });
+
+  testWidgets('a tile that could not be had is asked again under a new key', (tester) async {
+    await tester.runAsync(() async {
+      final dir = await Directory.systemTemp.createTemp('hosted_map_none');
+      HostedMap.instance
+        ..station = (() async => null) // no station: no map yet
+        ..dir = (() => dir.path)
+        ..reset();
+      const url = 'xprs-map:3/4/2';
+      final first = tileImageProvider(url);
+      final failed = Completer<void>();
+      first.resolve(ImageConfiguration.empty).addListener(ImageStreamListener((_, __) {}, onError: (_, __) {
+        if (!failed.isCompleted) failed.complete();
+      }));
+      await failed.future.timeout(const Duration(seconds: 10));
+      expect(tileImageProvider(url), isNot(first),
+          reason: "Flutter keeps a failed image under its key: a redraw would show the failure again");
+      HostedMap.instance.reset();
       await dir.delete(recursive: true);
     });
   });

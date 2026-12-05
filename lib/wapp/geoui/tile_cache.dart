@@ -10,6 +10,9 @@ export 'tile_cache_web.dart' if (dart.library.io) 'tile_cache_io.dart' show kHos
 /// The tile a [kHostedTiles] URL names.
 ImageProvider tileImageProvider(String url) => impl.tileImageProvider(url);
 
+/// Rings when the map becomes readable: a map on screen redraws its tiles.
+Listenable get tilesChanged => impl.tilesChanged;
+
 /// Save tiles for off-grid use (native only; see tile_cache_io.dart).
 Future<int> prefetchTiles(List<String> urls,
         {void Function(int done, int total)? onProgress,

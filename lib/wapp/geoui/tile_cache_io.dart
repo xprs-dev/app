@@ -5,14 +5,23 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:flutter/widgets.dart';
 
 import '../../services/hosted_map_io.dart';
 
 export '../../services/hosted_map_io.dart' show kHostedTiles;
 
-/// The tile a [kHostedTiles] URL names ("xprs-map:z/x/y").
-ImageProvider tileImageProvider(String url) => _HostedTile(url);
+/// The tile a [kHostedTiles] URL names ("xprs-map:z/x/y"). A tile that
+/// could not be had is asked for under a new key next time (a failed image
+/// would otherwise stay in Flutter's cache under its old one).
+ImageProvider tileImageProvider(String url) => _HostedTile(url, _tries[url] ?? 0);
+
+/// Rings when the map opens: maps on screen redraw, asking again for the
+/// tiles that failed before it could be read.
+Listenable get tilesChanged => HostedMap.instance.opened;
+
+final Map<String, int> _tries = {};
 
 (int, int, int)? _zxy(String url) {
   if (!url.startsWith('xprs-map:')) return null;
@@ -40,7 +49,8 @@ Future<int> prefetchTiles(List<String> urls,
 
 class _HostedTile extends ImageProvider<_HostedTile> {
   final String url;
-  _HostedTile(this.url);
+  final int tries;
+  _HostedTile(this.url, this.tries);
 
   @override
   Future<_HostedTile> obtainKey(ImageConfiguration configuration) =>
@@ -53,13 +63,18 @@ class _HostedTile extends ImageProvider<_HostedTile> {
   Future<ui.Codec> _load(ImageDecoderCallback decode) async {
     final t = _zxy(url);
     final path = t == null ? null : await HostedMap.instance.tileFile(t.$1, t.$2, t.$3);
-    if (path == null) throw StateError('map: no tile $url');
+    if (path == null) {
+      PaintingBinding.instance.imageCache.evict(this);
+      if (_tries.length > 4096) _tries.clear();
+      _tries[url] = tries + 1;
+      throw StateError('map: no tile $url');
+    }
     return decode(await ui.ImmutableBuffer.fromFilePath(path));
   }
 
   @override
-  bool operator ==(Object other) => other is _HostedTile && other.url == url;
+  bool operator ==(Object other) => other is _HostedTile && other.url == url && other.tries == tries;
 
   @override
-  int get hashCode => url.hashCode;
+  int get hashCode => Object.hash(url, tries);
 }
