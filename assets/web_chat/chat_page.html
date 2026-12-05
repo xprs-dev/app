@@ -2078,10 +2078,11 @@ function firstUrl(text){
   URL_RE.lastIndex=0;var m=URL_RE.exec(text||'');
   var u=m?urlEnd(m[0]):'';return u.length>10?u:'';}
 /* A link card for [url] from this station (GET /api/linkcard), as the app's
-   chat box gets one from its Link cards wapp: cb(card) or cb(null). */
+   chat box gets one from its Link cards wapp: cb(card) or cb(null). A busy
+   station takes seconds (the page, its picture, the small preview). */
 function cardFor(url,cb){
   getJSON('/api/linkcard?url='+encodeURIComponent(url)+'&session='+encodeURIComponent(sess),
-    function(r){cb(r&&r.ok&&r.line?r:null);},12000);}
+    function(r){cb(r&&r.ok&&r.line?r:null);},25000);}
 function sendMsg(){
   var t=document.getElementById('txt');
   var text=t.value.trim();
