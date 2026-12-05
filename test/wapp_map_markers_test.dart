@@ -2,7 +2,7 @@
 // map behaves on the xprs.dev portal: groups worked out per zoom level (a
 // pan never regroups them), a tapped group zooms in to where it comes apart
 // with its markers sliding out, stations on one point fan out around it on
-// legs, archivers drawn apart and above the rest, and a marker's popup
+// legs, circles sized by how many they hold, and a marker's popup
 // offering the wapp's actions.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -268,32 +268,36 @@ void main() {
     expect(pins(), 20);
   });
 
-  testWidgets("an archiver is the yellow square, never inside the others' group", (t) async {
+  testWidgets('an archiver is counted with the people beside it, its group ringed', (t) async {
     await pump(t, [
       {'id': 'pl:X3ARCH', 'lat': lat0, 'lon': lon0, 'label': 'X3ARCH', 'kind': 'archive'},
       {'id': 'pl:X1A', 'lat': lat0, 'lon': lon0 + 3 / k, 'label': 'X1A'},
       {'id': 'pl:X1B', 'lat': lat0, 'lon': lon0 + 6 / k, 'label': 'X1B'},
     ]);
-    expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
-    expect(find.text('X3ARCH'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget, reason: 'the two others, apart from it');
-    // The group steps aside so both show and both take a tap.
-    final a = t.getCenter(find.byIcon(Icons.inventory_2_outlined));
-    final b = t.getCenter(find.text('2'));
-    expect((a - b).distance, greaterThan(20));
+    expect(find.text('3'), findsOneWidget, reason: 'one group of three, nobody apart');
+    expect(find.text('X3ARCH'), findsNothing);
+    final ring = find.descendant(
+        of: find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('cluster_')),
+        matching: find.byWidgetPredicate((w) =>
+            w is Container && (w.foregroundDecoration as BoxDecoration?)?.border?.top.color == Colors.white));
+    expect(ring, findsOneWidget, reason: 'an archiver among them rings the circle');
+    await t.tap(find.text('3'));
+    await settle(t);
+    expect(find.text('3'), findsNothing, reason: 'the tap parts them');
+    expect(bubbles().fold<int>(0, (a, b) => a + b) + pins(), 3, reason: 'each counted once');
   });
 
-  testWidgets('the group beside an archiver zooms in on its stations, not on where it stepped aside to', (t) async {
+  testWidgets('a circle grows with how many it holds', (t) async {
     await pump(t, [
-      {'id': 'pl:X3ARCH', 'lat': lat0, 'lon': lon0, 'label': 'X3ARCH', 'kind': 'archive'},
-      {'id': 'pl:X1A', 'lat': lat0 - 3 / k, 'lon': lon0 + 4 / k, 'label': 'X1A'},
-      {'id': 'pl:X1B', 'lat': lat0 + 2 / k, 'lon': lon0 + 6 / k, 'label': 'X1B'},
+      for (var i = 0; i < 2; i++) {'id': 'pl:A$i', 'lat': lat0, 'lon': lon0 - 120 / k + i / k, 'label': 'A$i'},
+      for (var i = 0; i < 200; i++)
+        {'id': 'pl:B$i', 'lat': lat0 + (i % 7) / k, 'lon': lon0 + 120 / k + (i % 9) / k, 'label': 'B$i'},
     ]);
-    await t.tap(find.text('2'));
-    await settle(t);
-    expect(find.text('X1A'), findsOneWidget);
-    expect(find.text('X1B'), findsOneWidget);
-    expect(find.text('X3ARCH'), findsOneWidget, reason: 'the archiver still in view beside them');
+    Size of(String n) => t.getSize(find.ancestor(of: find.text(n), matching: find.byType(GestureDetector)).first);
+    final small = of('2'), big = of('200');
+    expect(small.width, greaterThanOrEqualTo(22), reason: 'still big enough for a finger');
+    expect(big.width, greaterThan(small.width * 3), reason: '200 against 2: ${big.width} vs ${small.width}');
+    expect(small.width, small.height);
   });
 
   testWidgets("a fanned marker's popup keeps clear of the fan", (t) async {
@@ -418,11 +422,20 @@ void main() {
     expect(acted, ['visit']);
   });
 
-  testWidgets('an archiver that keeps my messages is drawn filled', (t) async {
+  testWidgets('an archiver is a white dot, filled in when it keeps my messages', (t) async {
     await pump(t, [
       {'id': 'pl:X3MINE', 'lat': lat0, 'lon': lon0, 'label': 'X3MINE', 'kind': 'archive', 'filled': true},
+      {'id': 'pl:X3OTHR', 'lat': lat0, 'lon': lon0 + 150 / k, 'label': 'X3OTHR', 'kind': 'archive'},
     ]);
-    final icon = t.widget<Icon>(find.byIcon(Icons.inventory_2_outlined));
-    expect(icon.color, const Color(0xFF141312), reason: 'dark mark on gold');
+    BoxDecoration? white(String id) => find
+        .descendant(of: find.byKey(ValueKey('pin_$id')), matching: find.byType(Container))
+        .evaluate()
+        .map((e) => (e.widget as Container).decoration)
+        .whereType<BoxDecoration>()
+        .where((d) => d.color == Colors.white)
+        .firstOrNull;
+    expect(white('pl:X3MINE')?.border, isNotNull, reason: 'filled in with its colour');
+    expect(white('pl:X3OTHR'), isNotNull);
+    expect(white('pl:X3OTHR')!.border, isNull);
   });
 }

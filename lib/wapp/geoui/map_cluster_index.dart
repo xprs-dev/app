@@ -174,3 +174,23 @@ List<(double, double)> spiderOffsets(int n, {double sep = 60}) {
   }
   return out;
 }
+
+/// A group's circle across, in pixels: its area grows with its count [n]
+/// against the busiest group in view [top], so the crowded places stand out
+/// by size alone (the portal's mapDiscSize). [clusterTopMin] keeps a quiet
+/// view from blowing three stations up to the biggest circle.
+const double clusterRMin = 11, clusterRMax = 48;
+const int clusterTopMin = 60;
+double clusterDiameter(int n, int top) {
+  final t = max(max(top, clusterTopMin), n);
+  return (2 * (clusterRMin + (clusterRMax - clusterRMin) * sqrt((n - 1) / (t - 1)))).roundToDouble();
+}
+
+/// How many, short: 7, 840, 1.2k, 35k, 1.2M (the portal's mapCountText).
+String clusterCountText(int n) {
+  if (n < 1000) return '$n';
+  final (d, u) = n >= 1000000 ? (1e6, 'M') : (1e3, 'k');
+  final v = n / d;
+  final s = v < 10 ? v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '') : '${v.round()}';
+  return '$s$u';
+}

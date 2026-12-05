@@ -946,7 +946,7 @@ class _SlippyMapState extends State<SlippyMap>
   }
 
   /// The groups of the markers now: built again only when one was added,
-  /// moved or removed. Archivers are grouped apart from the rest.
+  /// moved or removed. Everybody is counted alike, archivers too.
   MarkerClusterIndex _index() {
     final ms = widget.markers;
     var sig = ms.length;
@@ -959,7 +959,6 @@ class _SlippyMapState extends State<SlippyMap>
         [for (final m in ms) _merc(m)],
         minZoom: widget.minZoom,
         maxZoom: widget.maxZoom,
-        group: [for (final m in ms) _isArchive(m) ? 1 : 0],
       );
       _spider = null;
       _lvlFrom = null;
@@ -969,12 +968,12 @@ class _SlippyMapState extends State<SlippyMap>
 
   static bool _isArchive(Map<String, dynamic> m) => m['kind'] == 'archive';
 
-  /// The markers as Leaflet.markercluster draws them: the groups of the
-  /// zoom level the map is at, sliding out of their group when the zoom
-  /// crosses a level closer and into it further out; a group tapped zooms
-  /// in to where it comes apart, or fans out around its point when no zoom
-  /// would part it; archivers apart from the rest and above them, with a
-  /// group under an archiver moved aside so both show.
+  /// The markers as the portal's map draws them: the groups of the zoom
+  /// level the map is at as circles sized by how many they hold, sliding
+  /// out of their group when the zoom crosses a level closer and into it
+  /// further out; a group tapped zooms in to where it comes apart, or fans
+  /// out around its point when no zoom would part it, the rest of the map
+  /// dimmed. Smaller circles lie on bigger ones, single markers on top.
   List<Widget> _clusterMarkers(double w, double h) {
     _shownAt.clear();
     final cx = _index();
@@ -1041,7 +1040,6 @@ class _SlippyMapState extends State<SlippyMap>
       }
     }
 
-    final arch = [for (final d in drawn) if (d.$3.group == 1) d.$4];
     _fanRect = null;
     final sp = moving ? null : _spider;
     final out = <Widget>[];
@@ -1058,30 +1056,30 @@ class _SlippyMapState extends State<SlippyMap>
         ),
       ));
     }
+    // The busiest group in view sets the scale of the circles.
+    var busiest = 1;
+    for (final d in drawn) {
+      busiest = max(busiest, d.$3.count);
+    }
+    final groups = [for (final d in drawn) if (d.$3.count > 1) d]
+      ..sort((a, b) => b.$3.count - a.$3.count);
+    final dim = sp != null;
     Widget? top;
-    for (final group in const [0, 1]) {
-      for (final d in drawn) {
-        final n = d.$3;
-        if (n.group != group) continue;
-        if (sp != null && sp.$1 == d.$1 && sp.$2 == d.$2) continue; // fanned below
-        var at = d.$4;
-        if (n.count == 1) {
-          final m = ms[n.points.first];
-          final id = m['id']?.toString() ?? '';
-          _shownAt[id] = at;
-          final wgt = _buildMarker(m, at, chosen: id == _popupId);
-          if (id == _popupId) {
-            top = wgt;
-          } else {
-            out.add(wgt);
-          }
-          continue;
-        }
-        // A group under an archiver steps aside, as the portal's (a tap
-        // still zooms on where its stations are).
-        final focus = at;
-        if (group == 0 && arch.any((a) => (a - at).distance < 30)) at += const Offset(22, 22);
-        out.add(_buildCluster(at, focus, d.$1, d.$2, n));
+    for (final d in groups) {
+      if (sp != null && sp.$1 == d.$1 && sp.$2 == d.$2) continue; // fanned below
+      out.add(_buildCluster(d.$4, d.$1, d.$2, d.$3, busiest, dim: dim));
+    }
+    for (final d in drawn) {
+      final n = d.$3;
+      if (n.count != 1) continue;
+      final m = ms[n.points.first];
+      final id = m['id']?.toString() ?? '';
+      _shownAt[id] = d.$4;
+      final wgt = _buildMarker(m, d.$4, chosen: id == _popupId, dim: dim);
+      if (id == _popupId) {
+        top = wgt;
+      } else {
+        out.add(wgt);
       }
     }
     // The fan: legs from the point to each marker, the markers at their feet.
@@ -1098,7 +1096,7 @@ class _SlippyMapState extends State<SlippyMap>
       _fanRect = Rect.fromCircle(center: c, radius: reach + 30);
       out.add(Positioned.fill(
         child: IgnorePointer(
-          child: CustomPaint(painter: _SpiderLegs(c, feet, n.group == 1)),
+          child: CustomPaint(painter: _SpiderLegs(c, feet, _groupColor(n), e.clamp(0.0, 1.0))),
         ),
       ));
       for (var k = 0; k < n.count; k++) {
@@ -1177,7 +1175,7 @@ class _SlippyMapState extends State<SlippyMap>
     final shown = _shownAt[id];
     if (shown == null) return const [];
     final px = shown.dx;
-    final py = shown.dy - (_isArchive(m) ? 16 : 8);
+    final py = shown.dy - 8;
     final label = (m['label'] as String?) ?? id;
     final heard = (m['heard'] as num?)?.toInt();
     final detail = (m['detail'] as String?) ?? '';
@@ -1459,168 +1457,166 @@ class _SlippyMapState extends State<SlippyMap>
     ];
   }
 
-  /// A group: a bubble with how many, in the app's accent; a group of
-  /// archivers is the archiver's dark disc with its gold rim and mark, and
-  /// how many on a gold badge (the portal's). A tap zooms in to the level
-  /// where it comes apart, centred on it, the markers sliding out as it
-  /// goes; when no zoom would part it (one point, or the deepest zoom) it
-  /// fans out around its point. A long press always fans it out.
-  Widget _buildCluster(Offset at, Offset focus, int lvl, int i, ClusterNode n) {
+  /// The colour a group is drawn in: its markers' own (the wapp's), else
+  /// the app's accent.
+  Color _groupColor(ClusterNode n) {
+    final raw = widget.markers[n.points.first]['color'];
+    return raw is String && raw.isNotEmpty ? _markerColor(raw) : Theme.of(context).colorScheme.primary;
+  }
+
+  /// A group: a see-through circle with a crisp rim and how many, its area
+  /// growing with its count against the [busiest] group in view (the
+  /// portal's); a ring inside when an archiver is among them. A tap zooms
+  /// in to the level where it comes apart, centred on it, the markers
+  /// sliding out as it goes; when no zoom would part it (one point, or the
+  /// deepest zoom) it fans out around its point. A long press always fans
+  /// it out. [dim]: another group is fanned out.
+  Widget _buildCluster(Offset at, int lvl, int i, ClusterNode n, int busiest, {bool dim = false}) {
     final count = n.count;
-    final arch = n.group == 1;
-    final cs = Theme.of(context).colorScheme;
-    final sz = arch ? 32.0 : (count > 99 ? 40.0 : count > 9 ? 34.0 : 30.0);
-    final label = count > 999 ? '${(count / 1000).toStringAsFixed(count < 9950 ? 1 : 0)}k' : '$count';
-    final Widget body = arch
-        ? Stack(clipBehavior: Clip.none, children: [
-            _archDisc(sz, filled: false),
-            Positioned(
-              right: -8,
-              bottom: -6,
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 18),
-                height: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFC107),
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: const Color(0xFF141312), width: 1.5),
-                ),
-                // 1500 is 1.5k, as the portal's map says it.
-                child: Text(label,
-                    style: const TextStyle(color: Color(0xFF141312), fontSize: 10.5, fontWeight: FontWeight.w800)),
-              ),
-            ),
-          ])
-        : Container(
-            decoration: BoxDecoration(
-              color: cs.primary,
+    final color = _groupColor(n);
+    final sz = clusterDiameter(count, busiest);
+    final base = n.points.any((k) => _isArchive(widget.markers[k]));
+    final body = Container(
+      decoration: BoxDecoration(
+        color: color.withAlpha(77),
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: 1.5),
+      ),
+      foregroundDecoration: base
+          ? BoxDecoration(
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(color: cs.primary.withAlpha(90), spreadRadius: 5),
-                const BoxShadow(color: Colors.black54, blurRadius: 5, offset: Offset(0, 1)),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: Text(label,
-                style: TextStyle(color: cs.onPrimary, fontWeight: FontWeight.w800, fontSize: count > 99 ? 11.5 : 13)),
-          );
+              border: Border.all(color: Colors.white, width: 2, strokeAlign: BorderSide.strokeAlignInside))
+          : null,
+      alignment: Alignment.center,
+      child: Text(clusterCountText(count),
+          maxLines: 1,
+          style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: sz >= 40 ? 13 : 11,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              shadows: const [Shadow(color: Color(0xE6000000), blurRadius: 2), Shadow(color: Colors.black, blurRadius: 1)])),
+    );
     return Positioned(
       key: ValueKey('cluster_${lvl}_$i'),
       left: at.dx - sz / 2,
       top: at.dy - sz / 2,
       width: sz,
       height: sz,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onLongPress: () => _openSpider(lvl, i),
-        onTap: () {
-          final ez = _cx!.expansionZoom(lvl, i);
-          if (ez == null || ez > widget.maxZoom) {
-            _openSpider(lvl, i);
-            return;
-          }
-          setState(() {
-            _popupId = null;
-            _spider = null;
-          });
-          final c = _viewSize.center(Offset.zero);
-          _easeTo(ez.toDouble(), focus, c - focus);
-        },
-        child: body,
+      child: Opacity(
+        opacity: dim ? 0.22 : 1,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onLongPress: () => _openSpider(lvl, i),
+          onTap: () {
+            final ez = _cx!.expansionZoom(lvl, i);
+            if (ez == null || ez > widget.maxZoom) {
+              _openSpider(lvl, i);
+              return;
+            }
+            setState(() {
+              _popupId = null;
+              _spider = null;
+            });
+            final c = _viewSize.center(Offset.zero);
+            _easeTo(ez.toDouble(), at, c - at);
+          },
+          child: body,
+        ),
       ),
     );
   }
 
-  /// The archiver's mark (the portal's): a dark disc with a gold rim and
-  /// the archive drawn in gold; [filled] (it keeps this phone's messages)
-  /// gold with the archive in dark.
-  Widget _archDisc(double sz, {required bool filled, bool chosen = false}) => Container(
-        width: sz,
-        height: sz,
-        decoration: BoxDecoration(
-          color: filled ? const Color(0xFFFFC107) : const Color(0xFF141312),
-          shape: BoxShape.circle,
-          border: Border.all(color: filled ? const Color(0xFF141312) : const Color(0xFFFFC107), width: 2),
-          boxShadow: [
-            if (filled) const BoxShadow(color: Color(0xFFFFC107), spreadRadius: 2),
-            BoxShadow(color: chosen ? Colors.white : Colors.black54, blurRadius: chosen ? 10 : 5, offset: const Offset(0, 1)),
-          ],
-        ),
-        child: Icon(Icons.inventory_2_outlined,
-            size: sz * 0.52, color: filled ? const Color(0xFF141312) : const Color(0xFFFFC107)),
-      );
-
   /// One marker drawn at [at] (its point, or its foot in a fan), centred on
-  /// it: a station a dot in its colour, an archiver (kind "archive") the
-  /// gold-rimmed disc, filled when `filled` (it keeps this phone's
-  /// messages); its callsign above in map lettering (white with a dark
-  /// outline, no box). The [chosen] one (its popup open) is larger and
-  /// ringed.
-  Widget _buildMarker(Map<String, dynamic> m, Offset at, {bool chosen = false}) {
+  /// it: a small dot in its colour (the portal's), an archiver (kind
+  /// "archive") white with a ring in that colour, filled in when `filled`
+  /// (it keeps this phone's messages); its callsign above on a dark chip.
+  /// The [chosen] one (its popup open) is larger and ringed in white.
+  /// [dim]: a group is fanned out and this marker is not in it.
+  Widget _buildMarker(Map<String, dynamic> m, Offset at, {bool chosen = false, bool dim = false}) {
     final id = m['id']?.toString() ?? '';
     final label = (m['label'] as String?) ?? id;
-    final color = _markerColor(m['color']);
+    final raw = m['color'];
+    final color = raw is String && raw.isNotEmpty ? _markerColor(raw) : Theme.of(context).colorScheme.primary;
     final arch = _isArchive(m);
-    final sz = arch ? (chosen ? 34.0 : 28.0) : (chosen ? 18.0 : 13.0);
+    final sz = chosen ? 14.0 : 10.0;
     final labelH = label.isNotEmpty ? 16.0 : 0.0;
-    final boxW = max(sz + 16, label.isNotEmpty ? _labelW(label) : 0.0);
-    final Widget mark = arch
-        ? _archDisc(sz, filled: m['filled'] == true, chosen: chosen)
-        : Container(
-            width: sz,
-            height: sz,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              border: Border.all(color: chosen ? Colors.white : const Color(0xFF0D1117), width: chosen ? 2.5 : 2),
-              boxShadow: [
-                BoxShadow(color: chosen ? color.withAlpha(140) : Colors.black54, blurRadius: chosen ? 10 : 3, spreadRadius: chosen ? 3 : 0),
-              ],
-            ),
-          );
-    const halo = [
-      Shadow(color: Color(0xFF0D1117), blurRadius: 2),
-      Shadow(color: Color(0xFF0D1117), blurRadius: 4),
-      Shadow(color: Color(0xFF0D1117), offset: Offset(0, 1), blurRadius: 2),
-    ];
+    final boxW = max(sz + 26, label.isNotEmpty ? _labelW(label) : 0.0);
+    const outline = Color(0xE60A0A0B);
+    final Widget mark = Container(
+      width: sz + (arch ? 7 : 3),
+      height: sz + (arch ? 7 : 3),
+      decoration: const BoxDecoration(color: outline, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: Container(
+        width: sz + (arch ? 4 : 0),
+        height: sz + (arch ? 4 : 0),
+        decoration: BoxDecoration(
+          color: arch ? color : (chosen ? Colors.white : color),
+          shape: BoxShape.circle,
+        ),
+        alignment: Alignment.center,
+        child: arch
+            ? Container(
+                width: sz,
+                height: sz,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: m['filled'] == true ? Border.all(color: color, width: sz * 0.3) : null,
+                ),
+              )
+            : (chosen
+                ? Container(width: sz - 4, height: sz - 4, decoration: BoxDecoration(color: color, shape: BoxShape.circle))
+                : null),
+      ),
+    );
     return Positioned(
       key: ValueKey('pin_$id'),
       left: at.dx - boxW / 2,
-      top: at.dy - sz / 2 - labelH - 2,
+      top: at.dy - sz / 2 - labelH - 4,
       width: boxW,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            widget.onMarkerTap?.call(id);
-            setState(() => _popupId = _popupId == id ? null : id);
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (labelH > 0)
-                SizedBox(
-                  height: labelH,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        color: chosen ? (arch ? const Color(0xFFFFC107) : Colors.white) : const Color(0xFFE6EDF3),
-                        fontSize: 10,
-                        height: 1.1,
-                        letterSpacing: 0.3,
-                        fontWeight: FontWeight.w800,
-                        shadows: halo),
+      child: Opacity(
+        opacity: dim ? 0.22 : 1,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              widget.onMarkerTap?.call(id);
+              setState(() => _popupId = _popupId == id ? null : id);
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (labelH > 0)
+                  Container(
+                    height: labelH,
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xD1121110),
+                      borderRadius: BorderRadius.circular(8),
+                      border: chosen ? Border.all(color: color, width: 1) : null,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: Color(0xFFE6EDF3),
+                          fontSize: 10,
+                          height: 1.1,
+                          letterSpacing: 0.3,
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w600),
+                    ),
                   ),
-                ),
-              const SizedBox(height: 2),
-              mark,
-            ],
+                const SizedBox(height: 3),
+                mark,
+              ],
+            ),
           ),
         ),
       ),
@@ -2305,27 +2301,28 @@ class _SearchResult {
   _SearchResult(this.name, this.type, this.lat, this.lon);
 }
 
-/// The legs of a fan: a thin line from the shared point to each marker, and
-/// a dot on the point (Leaflet.markercluster's spider legs).
+/// The legs of a fan: a thin line in the group's colour from the shared
+/// point to each marker, and a small hub on the point (the portal's).
 class _SpiderLegs extends CustomPainter {
   final Offset c;
   final List<Offset> feet;
-  final bool arch;
-  _SpiderLegs(this.c, this.feet, this.arch);
+  final Color color;
+  final double t;
+  _SpiderLegs(this.c, this.feet, this.color, this.t);
 
   @override
   void paint(Canvas canvas, Size size) {
     final leg = Paint()
-      ..color = (arch ? const Color(0xFFFFC107) : Colors.white).withAlpha(170)
+      ..color = color.withAlpha(200)
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
     for (final f in feet) {
       canvas.drawLine(c, f, leg);
     }
-    canvas.drawCircle(c, 5, Paint()..color = Colors.black54);
-    canvas.drawCircle(c, 3.5, Paint()..color = arch ? const Color(0xFFFFC107) : const Color(0xFFFB8C00));
+    canvas.drawCircle(c, 7, Paint()..color = color.withAlpha((77 * (1 - t * 0.4)).round()));
+    canvas.drawCircle(c, 7, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 1.5);
   }
 
   @override
-  bool shouldRepaint(_SpiderLegs o) => o.c != c || o.feet != feet || o.arch != arch;
+  bool shouldRepaint(_SpiderLegs o) => o.c != c || o.feet != feet || o.color != color || o.t != t;
 }

@@ -953,10 +953,13 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   A group's tap eases to its expansion zoom, centred on it; markers no zoom
   parts (one point, deepest zoom) fan out on legs (`spiderOffsets`: a
   circle up to 8, a spiral beyond), and over `spiderMax` the wapp gets
-  `onMarkersHere(ids)` to list them. Markers are the portal's: a dot,
-  the label above in map lettering; `kind: "archive"` the dark disc with a
-  gold rim and mark (`filled` gold), grouped apart and drawn above the rest
-  (a group under one steps aside). `bottomInset` keeps the buttons above a
+  `onMarkersHere(ids)` to list them. Markers are the portal's: a group a
+  see-through circle with a crisp rim whose area follows its count against
+  the busiest in view (`clusterDiameter(n, top)`, `clusterCountText(n)`:
+  1.2k, 35k), smaller ones on top, the rest dimmed while one is fanned out;
+  a single marker a small dot with its label on a dark chip above;
+  `kind: "archive"` a white dot ringed in the colour (`filled` filled in),
+  counted with everybody else (its group ringed white inside). `bottomInset` keeps the buttons above a
   drawer; `filter`/`onFilter` is the segmented filter over the map
   (`ui.map.filter`); a popup shows `tags` as chips and drops the
   coordinates for `coords: false`. `openId`/`openSeq` open a marker's popup (fanned

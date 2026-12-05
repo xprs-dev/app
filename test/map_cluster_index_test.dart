@@ -82,4 +82,15 @@ void main() {
       }
     }
   });
+
+  test('a circle area follows its count against the busiest in view', () {
+    final d = [for (final n in [2, 100, 1000, 10000]) clusterDiameter(n, 10000)];
+    for (var i = 1; i < d.length; i++) {
+      expect(d[i], greaterThan(d[i - 1]));
+    }
+    expect(d.first, greaterThanOrEqualTo(22), reason: 'a finger still finds two');
+    expect(d.last, greaterThanOrEqualTo(4 * d.first));
+    expect(clusterDiameter(3, 3), lessThan(clusterDiameter(1000, 1000) / 2), reason: 'a quiet view keeps three small');
+    expect([7, 840, 1234, 35000, 1200000].map(clusterCountText), ['7', '840', '1.2k', '35k', '1.2M']);
+  });
 }
