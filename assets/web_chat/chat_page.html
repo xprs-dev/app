@@ -2845,7 +2845,7 @@ function renderSide(){
       '</div>';}).join('')+'</div>';
   var items=el.getElementsByClassName('room');
   for(var i=0;i<items.length;i++)
-    items[i].onclick=(function(r){return function(){switchRoom(r);if(mapui){sheetIndex=false;sheetDraw();}};})(
+    items[i].onclick=(function(r){return function(){switchRoom(r);if(mapui)sheetConvo();};})(
       items[i].getAttribute('data-r'));
   drawRoomBar();
 }
@@ -3144,6 +3144,13 @@ function joinPart(row){
   o.wire=fw.slice(0,fw.indexOf(' m:')).replace(/ n:[1-9]\/[1-9]/,'')+' m:'+text.join(' ');
   return s.whole=o;
 }
+/* A quoted message: who, and the start of what they said. */
+function quoteText(par){return par.from+': '+String(par.text).replace(/[\u2028\u2029\n]+/g,' ').slice(0,60);}
+/* Replies drawn before the message they answer: filled in now it is here. */
+function quoteFill(id,from,text){
+  var qs=document.querySelectorAll('.quote[data-parent="'+id+'"]'),i;
+  for(i=0;i<qs.length;i++){qs[i].textContent=quoteText({from:from,text:text});qs[i].removeAttribute('data-parent');}
+}
 function render(row){
   var w=row.wire||'';
   if((row.type||'')==='reaction'||w.indexOf('t:reaction ')===0){
@@ -3206,6 +3213,7 @@ function render(row){
   var id=wireId(w);
   var rm=w.match(/ r:([0-9a-f]{6})/);
   var rootm=w.match(/ root:([0-9a-f]{6})/);
+  quoteFill(id,row.from,text);
   idmap[id]={from:row.from,text:text,r:rm?rm[1]:'',
              root:rootm?rootm[1]:'',
              scope:scopeRoom(w)||'global'};
@@ -3260,8 +3268,10 @@ function render(row){
     var par=idmap[rm[1]];
     var q=document.createElement('div');
     q.className='quote';
-    q.textContent=par?(par.from+': '+par.text.slice(0,60))
-                     :('replying to '+rm[1]);
+    /* Not held (yet): said in words, never as its hash, and filled in
+       when the message it answers arrives (quoteFill). */
+    q.textContent=par?quoteText(par):'Replying to an earlier message';
+    if(!par)q.setAttribute('data-parent',rm[1]);
     bub.appendChild(q);
   }
   var corrected=modEdits[id]!=null;
@@ -4303,7 +4313,8 @@ function loadGallery(force){
   if(!galCat){
     var draw=function(){
       if(!GAL_KINDS[curRoom]||galCat)return;   /* another section was opened meanwhile */
-      var list=galRooms(),h='<div class="galbar"><div class="grow galtitle">'+K.name+'</div></div><div class="galcats">';
+      /* In the drawer its header already names it (sheetDraw): said once. */
+      var list=galRooms(),h=(mapui?'':'<div class="galbar"><div class="grow galtitle">'+K.name+'</div></div>')+'<div class="galcats">';
       for(var i=0;i<list.length;i++){var hr=list[i];
         h+='<div class="galcat" onclick="galOpen(\''+esc(hr.call)+'\')">'+
           '<div class="galcat-icon">'+(galKind==='library'?galFolderIcon():galKind==='music'?'&#9835;':'&#128247;')+'</div>'+
@@ -7390,6 +7401,8 @@ function sheetGo(k){
   if(k===sheetTab&&sheetIndex&&!wideScreen()&&sheetState!=='peek'){sheetTo('peek');return;}
   if(railed){railed=false;}
   sheetTab=k;sheetIndex=true;
+  /* A station's card belongs to the map: gone when the map is left. */
+  if(k!=='stations'&&mapObj)mapObj.closePopup();
   if(k==='stations')showTab('map');
   else if(k==='more')showTab('more');
   else if(tab!=='chat')showTab('chat');
@@ -7397,10 +7410,19 @@ function sheetGo(k){
   sheetDraw();
 }
 /* Something opened from a tab's list (or from the map): shown in the drawer. */
+/* A conversation opened from a list. It is for reading: on a phone it takes
+   the whole height, as a messaging app does (the map is a swipe or Back
+   away). */
+function sheetConvo(){
+  sheetIndex=false;
+  sheetState=wideScreen()?sheetState:'full';
+  sheetDraw();
+}
 function sheetOpen(k,fn){
   if(!mapui){if(fn)fn();return;}
   sheetTab=k;sheetIndex=false;railed=false;
   if(fn)fn();
+  if(k==='msgs'&&tab==='chat')return sheetConvo();
   if(sheetState==='peek')sheetState='half';
   sheetDraw();
 }
