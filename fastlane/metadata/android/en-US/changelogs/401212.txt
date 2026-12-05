@@ -1,0 +1,2 @@
+Devices 1.5.4 bundled: a station's board from its zdiag (zb:), an nRF52 station's page without WiFi/Settings/Callsign/Administrators, 'through X3PTZM' for a station heard only by relay
+...and 4 more changes.
