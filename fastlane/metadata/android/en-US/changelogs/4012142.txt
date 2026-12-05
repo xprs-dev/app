@@ -1,0 +1,1 @@
+Map: places as see-through circles sized by how many they hold, as the portal's
