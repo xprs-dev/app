@@ -702,16 +702,50 @@ body.mapui.wide #mapbg .leaflet-bottom{bottom:0}
 .maptag{display:inline-block;font-size:10px;border:1px solid var(--border);border-radius:8px;padding:1px 7px;
   margin-right:4px;color:var(--muted)}
 .mapall{width:100%;margin-top:2px}
-.mapcnt.big{line-height:34px;font-size:11px}
-.mapcnt.corner{line-height:20px;font-size:11px;box-shadow:0 0 0 2px #141312}
-/* An archiver: a dark disc, a gold rim, the archive drawn in gold; the one
-   in use filled gold. Several: the same, with how many. */
-.maparch,.mapcnt.arch{position:relative;background:#141312;color:#FFC107;border-radius:50%;
-  box-shadow:0 0 0 2px #FFC107,0 1px 6px rgba(0,0,0,.6)}
-.maparch svg,.mapcnt.arch svg{position:absolute;left:50%;top:50%;width:16px;height:16px;transform:translate(-50%,-50%)}
-.maparch.base{background:#FFC107;color:#141312;box-shadow:0 0 0 2px #141312,0 0 0 4px #FFC107,0 1px 6px rgba(0,0,0,.6)}
-.mapcnt.arch b{position:absolute;right:-7px;bottom:-5px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;
-  background:#FFC107;color:#141312;font-size:10px;line-height:16px;text-align:center}
+/* The map's stations, no icons. A place with several: a crisp circle whose
+   AREA is how many are there (mapDiscSize), filled with the page's accent
+   half seen through, the number on it; overlaps read through each other,
+   small ones on top. One station: a small solid dot. Heard minutes ago:
+   a thin ring breathes out of it. Nothing blurred: the map stays legible. */
+.mapcnt{background:none;border:0}
+.mapdisc{position:relative;width:var(--d);height:var(--d);border-radius:50%;display:flex;align-items:center;
+  justify-content:center;background:color-mix(in srgb,var(--accent) 30%,transparent);
+  box-shadow:inset 0 0 0 1.5px var(--accent);color:#fff;
+  font:700 11px/1 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;
+  text-shadow:0 0 2px rgba(0,0,0,.9),0 0 1px #000;transition:transform .18s ease,background .18s ease,opacity .25s ease;cursor:pointer}
+.mapdisc.big{font-size:13px}
+.mapcnt:hover .mapdisc{background:color-mix(in srgb,var(--accent) 48%,transparent);box-shadow:inset 0 0 0 2px var(--accent)}
+.mapcnt.hub .mapdisc{transform:scale(.62);opacity:.55}
+.mapcnt.base .mapdisc{box-shadow:inset 0 0 0 2px #fff}
+.mapone{background:none;border:0}
+.mapdot{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;
+  background:var(--accent);box-shadow:0 0 0 1.5px rgba(10,10,11,.9);
+  transition:transform .18s ease;cursor:pointer}
+.mapone:hover .mapdot{transform:scale(1.35)}
+.mapone.base .mapdot{background:#fff;box-shadow:0 0 0 2px var(--accent),0 0 0 3.5px rgba(10,10,11,.9)}
+.mapone.live .mapdot::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--accent);
+  animation:mapbreathe 2.4s ease-out infinite}
+@keyframes mapbreathe{0%{transform:scale(1);opacity:.8}100%{transform:scale(2.8);opacity:0}}
+.maplbl{position:absolute;top:50%;left:calc(50% + 11px);transform:translateY(-50%);white-space:nowrap;
+  padding:2px 7px;border-radius:9px;background:rgba(18,17,16,.82);color:var(--text);
+  font:600 10.5px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.03em;
+  pointer-events:none}
+.mapone.left .maplbl{left:auto;right:calc(50% + 11px)}
+.mapone:not(.named) .maplbl{opacity:0;transition:opacity .15s}
+.mapone:not(.named):hover .maplbl{opacity:1}
+/* Moving between zooms and opening a place: markers glide, legs draw. */
+.mapanim .leaflet-marker-pane>.leaflet-marker-icon,.mapfan .leaflet-marker-pane>.leaflet-marker-icon{transition:transform .42s cubic-bezier(.2,.85,.25,1),opacity .32s ease,filter .3s ease}
+.mapleg{stroke:var(--accent);stroke-width:1.5;stroke-opacity:.7;fill:none;stroke-dasharray:1;stroke-dashoffset:1;
+  animation:mapleg .42s cubic-bezier(.2,.85,.25,1) forwards}
+.mapleg.out{animation:maplegout .25s ease forwards}
+@keyframes mapleg{to{stroke-dashoffset:0}}
+@keyframes maplegout{from{stroke-dashoffset:0;stroke-opacity:.7}to{stroke-dashoffset:0;stroke-opacity:0}}
+.maphull{stroke:var(--accent);stroke-width:1;stroke-opacity:.55;stroke-dasharray:3 4;fill:var(--accent);fill-opacity:.06}
+/* A place opened: the rest of the map steps back. */
+.mapfan .leaflet-marker-pane>.leaflet-marker-icon:not(.fan):not(.hub){filter:opacity(.22) grayscale(.6)}
+
+@media (prefers-reduced-motion:reduce){.mapanim .leaflet-marker-pane>.leaflet-marker-icon{transition:none}
+  .mapleg{animation:none;stroke-dashoffset:0}.mapone.live .mapdot::after{animation:none}}
 /* The filter over the map: one segmented control. */
 .mapshow{display:flex;background:rgba(20,19,18,.9);border:1px solid var(--border);border-radius:17px;padding:2px;
   box-shadow:0 1px 6px rgba(0,0,0,.5)}
@@ -729,8 +763,6 @@ body.mapui.wide #mapbg .leaflet-bottom{bottom:0}
 .maprow a,.maprow b{color:var(--accent);font-weight:600;text-decoration:none}
 .maprow em{font-style:normal;color:#43A047;font-size:11px}
 .mapmsg{min-height:28px;padding:4px 10px;font-size:12px;margin-left:8px}
-.mapcnt{background:var(--accent);color:var(--on-accent);border-radius:50%;font-weight:700;font-size:12px;
-  line-height:26px;text-align:center;box-shadow:0 0 0 2px rgba(10,10,11,.6)}
 body .leaflet-container{background:#1f1f1f;font:inherit}
 body .leaflet-popup-content-wrapper,body .leaflet-popup-tip{background:var(--bg);color:var(--text);
   border:1px solid var(--border);box-shadow:none}
@@ -6986,10 +7018,14 @@ function mapInit(box){
     mapObj.on('popupclose',function(){mapReading=false;
       if(mapWaiting){var w=mapWaiting;mapWaiting=null;mapZoomWaiting=false;mapDraw(w);}
       else if(mapZoomWaiting){mapZoomWaiting=false;mapRender();}});
-    /* Archivers above every other marker. */
-    mapObj.createPane('mapArch').style.zIndex=650;
-    mapObj.createPane('mapBadge').style.zIndex=660;
-    mapObj.on('zoomend',mapRender);
+    /* Legs and outlines in SVG of their own, to draw them growing. */
+    mapObj.createPane('mapLegs').style.zIndex=590;
+    mapLegR=L.svg({pane:'mapLegs',padding:.5});
+    mapObj.on('click',function(){mapSpiderClose();});
+    mapObj.on('zoomstart',function(){mapSpiderClose(true);mapHull();
+      mapObj.getContainer().classList.remove('mapanim');});
+    mapObj.on('zoomend',function(){mapRender(true);});
+    mapObj.on('moveend',function(){if(mapDrawn&&!mapDrawn.contains(mapObj.getBounds())&&!mapReading)mapRender();});
     var Show=L.Control.extend({onAdd:function(){var d=L.DomUtil.create('div','mapshow');d.id='mapshow';
       L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);return d;}});
     new Show({position:'topright'}).addTo(mapObj);
@@ -7090,16 +7126,57 @@ function mapDraw(rows,cachedAt){
   mapList();
   mapRender();
 }
-/* ---- the map's markers: near ones merged, archivers on top -------------
-   Stations closer on the screen than MAP_NEAR pixels are one bubble with
-   how many they are, worked out again at every zoom (mapCluster), so the
-   map reads the same from a continent to a street. Archivers (serve:archive,
-   on any kind of machine) are a layer of their own above the rest, never
-   folded into a bubble of people: the one most worth finding stays
-   visible at every zoom. A bubble opens on a tap: zoomed into while its
-   stations can still be told apart, else listed. */
-var MAP_NEAR=44,MAP_ASIDE=30,mapFocusing='',mapZoomWaiting=false;
-var ARCH_SVG='<svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 9h14v11H5zM9.5 12h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+/* ---- the map: circles sized by how many, dots; no icons ------------
+   Stations closer on the screen than MAP_NEAR pixels are one disc with how
+   many they are, worked out again at every zoom (mapCluster), so the map
+   reads the same from a continent to a street. People, boards and
+   archivers are counted alike. A circle's size is how many (mapDiscSize):
+   where the network is dense is seen from a continent to a street.
+   Moving: zooming in, a disc's stations glide out of it to their places;
+   zooming out, they glide into the disc they join (mapRender). Opening:
+   a small place fans its stations out around it on legs, each named
+   (mapSpiderOpen); a big one flies the map in; one that cannot come apart
+   (one square, or as close as the map goes) is listed. */
+/* Outlines on resting a pointer: only where there is one to rest. */
+var MAP_HOVER=!!(window.matchMedia&&matchMedia('(hover: hover)').matches);
+/* A popup kept clear of the controls over the map's top edge. */
+var MAP_POP_OPTS={offset:[0,-4],autoPanPaddingTopLeft:[16,130],autoPanPaddingBottomRight:[16,40]};
+var mapDrawn=null,MAP_NEAR=64,MAP_FAN=24,mapFocusing='',mapZoomWaiting=false,mapTop=1,mapLegR=null,mapSpider=null,mapHullL=null,
+  mapWas={z:-1,at:{}};
+/* A place's pixels at zoom [z], as the map's own project() gives them
+   (Web Mercator, 256-pixel tiles), without its objects: tens of thousands
+   of stations projected in a few milliseconds. */
+function mapMercator(z){
+  var sc=256*Math.pow(2,z),D=Math.PI/180;
+  return function(ll){var la=Math.max(-85.0511,Math.min(85.0511,ll[0]))*D;
+    return {x:(ll[1]+180)/360*sc,y:(1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*sc};};
+}
+/* How many, short enough for a disc: 7, 840, 1.2k, 35k, 1.2M. */
+function mapCountText(n){
+  if(n<1000)return String(n);
+  var m=n>=1e6?[1e6,'M']:[1e3,'k'],v=n/m[0];
+  return (v<10?v.toFixed(1).replace(/\.0$/,''):String(Math.round(v)))+m[1];
+}
+/* A place's circle: its area grows with how many are there, against the
+   busiest place in view, so where most people are is seen at a glance;
+   two stations stay a small circle beside ten thousand. MAP_TOP_MIN keeps
+   a quiet view from blowing three stations up to the largest size. */
+var MAP_R_MIN=11,MAP_R_MAX=48,MAP_TOP_MIN=60;
+function mapDiscSize(n,top){
+  var t=Math.max(top||1,MAP_TOP_MIN,n);
+  return Math.round(2*(MAP_R_MIN+(MAP_R_MAX-MAP_R_MIN)*Math.sqrt((n-1)/(t-1))));
+}
+/* [n] places around a centre, in pixels: a ring for a few, a spiral for
+   more, far enough apart for a finger. */
+function mapFanOut(n){
+  var out=[],i;
+  if(n<=9){var r=Math.max(44,n*36/(2*Math.PI));
+    for(i=0;i<n;i++){var a=-Math.PI/2+i*2*Math.PI/n;out.push({x:r*Math.cos(a),y:r*Math.sin(a)});}
+    return out;}
+  var len=26,ang=0;
+  for(i=0;i<n;i++){ang+=34/len+i*.0005;out.push({x:len*Math.cos(ang),y:len*Math.sin(ang)});len+=5*2*Math.PI/ang;}
+  return out;
+}
 /* [pts] {call, ll:[lat,lon]} into groups whose members lie within [near]
    pixels of the group's first one, [project] giving a point's pixels at the
    zoom drawn. One pass over a grid of [near]-sized cells. */
@@ -7146,67 +7223,142 @@ function mapShowDraw(){
     return '<button class="'+(mapShowKind===k[0]?'on':'')+'" onclick="mapShowSet(\''+k[0]+'\')">'+
       esc(k[1])+' <span>'+n[k[0]]+'</span></button>';}).join('');
 }
-function mapRender(){
+function mapRender(zoomed){
   mapShowDraw();
   if(!mapObj)return;
   if(mapReading){mapZoomWaiting=true;return;}
-  mapLayer.clearLayers();
   mapMarks={};mapBoxes={};
-  var z=mapObj.getZoom(),proj=function(ll){return mapObj.project(ll,z);};
-  var arch=[],rest=[],bounds=L.latLngBounds([]);
+  var z=mapObj.getZoom(),proj=mapMercator(z);
+  var pts=[],bounds=L.latLngBounds([]);
   mapAll.forEach(function(s){
     if(!s.pos||!mapFresh(s))return;
     bounds.extend(s.pos.box||[s.pos.lat,s.pos.lon]);
     if(!mapShows(s))return;
-    (mapKind(s)==='archive'?arch:rest).push({call:s.call,ll:[s.pos.lat,s.pos.lon]});
+    pts.push({call:s.call,ll:[s.pos.lat,s.pos.lon]});
   });
-  var archs=mapCluster(arch,proj,MAP_NEAR);
-  mapCluster(rest,proj,MAP_NEAR).forEach(function(c,i){
-    /* Under an archiver, the bubble moves aside at this zoom: both show. */
-    var under=null;archs.forEach(function(a){var dx=a.xy.x-c.xy.x,dy=a.xy.y-c.xy.y;if(!under&&dx*dx+dy*dy<MAP_ASIDE*MAP_ASIDE)under=a;});
-    if(under){c.ll=under.ll;c.corner=true;}
-    mapPlace(c,'c'+i,false);
+  mapSpiderClose(true);mapHull();
+  /* Counted and drawn only where they can be seen, a screen around the
+     view: a continent of stations is not thousands of markers off screen. */
+  var near=mapObj.getBounds().pad(1);mapDrawn=near;
+  var cs=mapCluster(pts.filter(function(p){return near.contains(p.ll);}),proj,MAP_NEAR),at={};
+  cs.forEach(function(c){c.pts.forEach(function(p){at[p.call]=c.ll;});});
+  mapTop=1;cs.forEach(function(c){if(c.pts.length>mapTop)mapTop=c.pts.length;});
+  /* After a zoom, the glide: in, each from the disc it was in; out, the
+     old markers into the disc they join while the new one appears. */
+  var was=mapWas,glide=zoomed&&was.z>=0&&was.z!==z&&!matchMedia('(prefers-reduced-motion: reduce)').matches,
+    zin=z>was.z,old=mapLayer,fresh=L.layerGroup(),moves=[];
+  mapLayer=fresh;
+  cs.forEach(function(c,i){
+    var mk=mapPlace(c,'c'+i);
+    if(glide){var from=zin?was.at[c.pts[0].call]:null;
+      if(from){mk.setLatLng(from);moves.push([mk,c.ll]);}mk.setOpacity(0);moves.push([mk,null]);}
   });
-  archs.forEach(function(c,i){mapPlace(c,'a'+i,true);});
+  fresh.addTo(mapObj);
+  var box=mapObj.getContainer();
+  if(glide){
+    if(!zin)old.eachLayer(function(l){if(!l.getLatLng||!l.xCalls)return;var to=at[l.xCalls[0]];if(to)moves.push([l,to,true]);});
+    void box.offsetWidth;
+    box.classList.add('mapanim');
+    requestAnimationFrame(function(){moves.forEach(function(m){if(m[1])m[0].setLatLng(m[1]);if(m[2])m[0].setOpacity(0);else if(!m[1])m[0].setOpacity(1);});
+      if(zin)old.eachLayer(function(l){if(l.setOpacity)l.setOpacity(0);});});
+    setTimeout(function(){mapObj.removeLayer(old);box.classList.remove('mapanim');},460);
+  }else if(old)mapObj.removeLayer(old);
+  mapWas={z:z,at:at};
   if(!mapFitted&&bounds.isValid()){mapFitted=true;mapObj.fitBounds(bounds,{padding:[40,40],maxZoom:10});}
-  if(mapFocusing&&mapMarks[mapFocusing]){var f=mapMarks[mapFocusing];mapFocusing='';f.xOpen();}
+  if(mapFocusing&&mapMarks[mapFocusing]){var f=mapMarks[mapFocusing],fc=mapFocusing;mapFocusing='';f.xOpen(fc);}
 }
-function mapPlace(c,key,arch){
-  var mk,s0=mapByCall(c.pts[0].call);
-  if(c.pts.length===1&&s0&&!c.corner){
-    var s=s0,ll=c.ll,base=s.call===baseCall(stationCall);
-    if(!arch&&!s.pos.box&&s.pos.metres>=20000)ll=c.pts[0].ll;
-    if(arch)
-      mk=L.marker(ll,{pane:'mapArch',icon:L.divIcon({className:'maparch'+(base?' base':''),html:ARCH_SVG,iconSize:[30,30]})});
-    else{
-      if(!s.pos.box&&s.pos.metres>=20000)
-        L.circle(ll,{radius:s.pos.metres,color:'#FFC107',weight:1,fillOpacity:.07,interactive:false}).addTo(mapLayer);
-      mk=L.circleMarker(ll,{radius:7,color:'#A5D6A7',fillColor:'#43A047',fillOpacity:s.pos.box?.55:.95,weight:2});
-    }
-    /* Popups are made when opened: a thousand stations, no thousand popups. */
-    mk.bindPopup(function(){var t=mapByCall(s.call)||s;
-      return mapPop(t)+(t.pos&&t.pos.box?'<small>Approximate: somewhere within '+esc(t.pos.range)+' of here</small>':'');});
+function mapPlace(c,key){
+  var n=c.pts.length,s0=mapByCall(c.pts[0].call),base=baseCall(stationCall),mk,z=mapObj.getZoom();
+  if(n===1&&s0){
+    var s=s0,live=Date.now()/1000-s.last<900;
+    mk=L.marker(c.ll,{icon:mapDotIcon(s,z>=12,false,s.call===base),riseOnHover:true});
+    /* Somewhere within tens of km: the area it said, faintly. */
+    if(!s.pos.box&&s.pos.metres>=20000)
+      L.circle(c.ll,{radius:s.pos.metres,color:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#ffa86a',weight:1,opacity:.35,fillOpacity:.04,interactive:false}).addTo(mapLayer);
+    mapDotPop(mk,s);
     mk.xOpen=function(){mk.openPopup();};
   }else{
-    var n=c.pts.length,b={key:key,ll:c.ll,calls:c.pts.map(function(p){return p.call;})};
+    var b={key:key,ll:c.ll,calls:c.pts.map(function(p){return p.call;})},d=mapDiscSize(n,mapTop),txt=mapCountText(n);
+    var here=b.calls.indexOf(base)>=0;
     mapBoxes[key]=b;
-    var txt=n>999?(n/1000).toFixed(n>9999?0:1).replace(/\.0$/,'')+'k':String(n);
-    /* People under an archiver: their count on its top-right corner. */
-    mk=c.corner?L.marker(c.ll,{pane:'mapBadge',icon:L.divIcon({className:'mapcnt corner',html:txt,iconSize:[20,20],iconAnchor:[-6,24]})}):
-      L.marker(c.ll,{pane:arch?'mapArch':'markerPane',icon:L.divIcon({className:'mapcnt'+(arch?' arch':'')+(n>99?' big':''),
-        html:arch?ARCH_SVG+'<b>'+txt+'</b>':txt,iconSize:n>99?[34,34]:arch?[30,30]:[26,26]})});
-    /* Zoomed into while they can still come apart; listed when they share
-       one square or the map is as close as it goes. */
-    var list=function(){L.popup({maxHeight:260}).setLatLng(c.ll).setContent(mapBoxPop(b)).openOn(mapObj);};
-    mk.on('click',function(){
-      var bb=L.latLngBounds(c.pts.map(function(p){return p.ll;}));
-      if(bb.getNorthEast().equals(bb.getSouthWest())||mapObj.getZoom()>=mapObj.getMaxZoom())list();
-      else mapObj.fitBounds(bb,{padding:[60,60]});
-    });
-    mk.xOpen=list;
+    /* Smaller ones on top, so every one stays tappable. */
+    mk=L.marker(c.ll,{zIndexOffset:-d*1000,icon:L.divIcon({className:'mapcnt'+(here?' base':''),iconSize:[d,d],
+      html:'<div class="mapdisc" style="--d:'+d+'px;font-size:'+(d>=60?13:d>=36?12:11)+'px">'+txt+'</div>'})});
+    var bb=L.latLngBounds(c.pts.map(function(p){return p.ll;}));
+    var apart=!bb.getNorthEast().equals(bb.getSouthWest())&&mapObj.getZoom()<mapObj.getMaxZoom();
+    var list=function(){L.popup(L.extend({maxHeight:260},MAP_POP_OPTS)).setLatLng(c.ll).setContent(mapBoxPop(b)).openOn(mapObj);};
+    /* A few: fanned out where they are. Many that can come apart: the map
+       flies in. Many in one square: listed. */
+    var open=function(call){
+      if(n<=MAP_FAN)mapSpiderOpen(c,mk,call);
+      else if(apart)mapObj.flyToBounds(bb,{padding:[60,60],duration:.65,maxZoom:mapObj.getMaxZoom()});
+      else list();
+    };
+    mk.on('click',function(e){L.DomEvent.stop(e);if(mapSpider&&mapSpider.mk===mk)mapSpiderClose();else open();});
+    if(MAP_HOVER)mk.on('mouseover',function(){if(n>2&&apart&&!mapSpider)mapHull(c.pts);});
+    mk.on('mouseout',function(){mapHull();});
+    mk.xOpen=function(call){if(n<=MAP_FAN)open(call);else list();};
   }
+  mk.xCalls=c.pts.map(function(p){return p.call;});
   mk.addTo(mapLayer);
   c.pts.forEach(function(p){mapMarks[p.call]=mk;});
+  return mk;
+}
+/* One station's dot, its callsign beside it when [named] (close in, or
+   fanned out), on the side away from the centre when [left]. */
+function mapDotIcon(s,named,left,base,fan){
+  var live=Date.now()/1000-s.last<900;
+  return L.divIcon({className:'mapone'+(live?' live':'')+(named?' named':'')+(left?' left':'')+(base?' base':'')+(fan?' fan':''),iconSize:[22,22],
+    html:'<div class="mapdot"></div><span class="maplbl">'+esc(s.call)+'</span>'});
+}
+/* Popups are made when opened: a thousand stations, no thousand popups. */
+function mapDotPop(mk,s){
+  mk.bindPopup(function(){var q=mapByCall(s.call)||s;
+    return mapPop(q)+(q.pos&&q.pos.box?'<small>Approximate: somewhere within '+esc(q.pos.range)+' of here</small>':'');},
+    MAP_POP_OPTS);
+}
+/* A disc's stations fanned out around it: each glides out on a leg that
+   draws itself from the disc, named; the disc dims to a hub. A tap on the
+   map, on the hub or a zoom folds them back. [call] opens that one. */
+function mapSpiderOpen(c,mk,call){
+  mapSpiderClose(true);mapHull();
+  var ctr=mapObj.latLngToLayerPoint(c.ll),fan=mapFanOut(c.pts.length),g=L.layerGroup().addTo(mapObj),dots=[];
+  var base=baseCall(stationCall);
+  if(mk._icon)mk._icon.classList.add('hub');
+  c.pts.forEach(function(p,i){
+    var s=mapByCall(p.call)||{call:p.call,last:0,pos:null},to=mapObj.layerPointToLatLng(ctr.add([fan[i].x,fan[i].y]));
+    var leg=L.polyline([c.ll,to],{renderer:mapLegR,className:'mapleg',interactive:false}).addTo(g);
+    if(leg._path)leg._path.setAttribute('pathLength','1');
+    var d=L.marker(c.ll,{icon:mapDotIcon(s,c.pts.length<=9,fan[i].x<0,s.call===base,true),zIndexOffset:1000,riseOnHover:true}).addTo(g);
+    d.setOpacity(0);mapDotPop(d,s);d.xCall=p.call;
+    dots.push([d,to,leg]);
+  });
+  var box=mapObj.getContainer();void box.offsetWidth;box.classList.add('mapanim','mapfan');
+  requestAnimationFrame(function(){dots.forEach(function(x){x[0].setLatLng(x[1]);x[0].setOpacity(1);});});
+  mapSpider={g:g,mk:mk,c:c,dots:dots};
+  setTimeout(function(){box.classList.remove('mapanim');
+    if(call&&mapSpider&&mapSpider.g===g)dots.forEach(function(x){if(x[0].xCall===call)x[0].openPopup();});},460);
+}
+function mapSpiderClose(now){
+  var sp=mapSpider;if(!sp)return;mapSpider=null;
+  if(sp.mk._icon)sp.mk._icon.classList.remove('hub');
+  if(mapObj)mapObj.getContainer().classList.remove('mapfan');
+  if(now||!mapObj){mapObj&&mapObj.removeLayer(sp.g);return;}
+  var box=mapObj.getContainer();box.classList.add('mapanim');
+  sp.dots.forEach(function(x){x[0].closePopup();x[0].setLatLng(sp.c.ll);x[0].setOpacity(0);
+    if(x[2]._path)x[2]._path.classList.add('out');});
+  setTimeout(function(){mapObj.removeLayer(sp.g);if(!mapSpider)box.classList.remove('mapanim');},440);
+}
+/* Where a disc's stations are, outlined while a pointer rests on it. */
+function mapHull(pts){
+  if(mapHullL){mapObj.removeLayer(mapHullL);mapHullL=null;}
+  if(!pts||!mapObj)return;
+  var xy=pts.map(function(p){var q=mapObj.latLngToLayerPoint(p.ll);return [q.x,q.y];}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1];});
+  var cross=function(o,a,b){return (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);},lo=[],hi=[];
+  xy.forEach(function(p){while(lo.length>=2&&cross(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);});
+  xy.slice().reverse().forEach(function(p){while(hi.length>=2&&cross(hi[hi.length-2],hi[hi.length-1],p)<=0)hi.pop();hi.push(p);});
+  var h=lo.slice(0,-1).concat(hi.slice(0,-1));if(h.length<3)return;
+  mapHullL=L.polygon(h.map(function(p){return mapObj.layerPointToLatLng(p);}),{renderer:mapLegR,className:'maphull',interactive:false}).addTo(mapObj);
 }
 var MAP_POP_MAX=6;
 function mapBoxPop(b){
@@ -7216,7 +7368,12 @@ function mapBoxPop(b){
   var sq=null;b.calls.forEach(function(c){var t=mapByCall(c);if(!sq&&t&&t.pos&&t.pos.box)sq=t.pos.range;});
   return h+(sq?'<small>Approximate: somewhere within '+esc(sq)+' of here</small>':'');
 }
-function mapByCall(c){for(var i=0;i<mapAll.length;i++)if(mapAll[i].call===c)return mapAll[i];return null;}
+/* By callsign, through an index made again whenever the list is. */
+var mapIdx={of:null,by:{}};
+function mapByCall(c){
+  if(mapIdx.of!==mapAll){var by={};mapAll.forEach(function(s){by[s.call]=s;});mapIdx={of:mapAll,by:by};}
+  return mapIdx.by[c]||null;
+}
 /* A station in a popup or a row: its page where the page can open it
    (xprs.dev), and a private message when it published a key to seal to. */
 function mapName(s){
