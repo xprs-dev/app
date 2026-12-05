@@ -1,0 +1,3 @@
+Devices 1.5.2 bundled: a board's page shows its own news, not another board's background download
+Devices 1.5.2: a board's page no longer shows another board's image being fetched in the background (the app keeps every published image), nor offers its Stop. Native test: the P1-Pro's page while the Heltec's image downloads
+...and 27 more changes.

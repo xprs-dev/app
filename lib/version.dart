@@ -4,5 +4,5 @@
 // kAppVersion is the semantic version shown in the Update Center and compared
 // against GitHub releases; kBuildNumber is the +N build (Android versionCode).
 
-const String kAppVersion = '1.16.0';
-const int kBuildNumber = 401194;
+const String kAppVersion = '1.16.1';
+const int kBuildNumber = 401206;
