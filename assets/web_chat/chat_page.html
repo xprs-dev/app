@@ -4670,6 +4670,17 @@ function applyPos(place){
   a.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" fill="currentColor"/></svg>'+
     '<span>'+(stationPos.acc>10?'~'+rangeText(stationPos.acc):'map')+'</span>';
 }
+/* What the station offers (/api/services), asked until it answers: a lost
+   or cut-off first answer (a phone on a weak link, a request dropped as the
+   page loads) is no answer, not "this station offers nothing" -- taken as
+   that, the page stayed without a session, sign-in or link cards until it
+   was reloaded. */
+function askServices(n){
+  getJSON('/api/services',function(sv){
+    if(sv&&sv.ok!==false&&(sv.page||sv.station||sv.features))return applyServices(sv);
+    setTimeout(function(){askServices(n+1);},Math.min(2000*(n+1),15000));
+  },10000);
+}
 function applyServices(sv){
   /* The maps it shares, before its name wakes the map up (mapWorld). */
   if(sv&&sv.maps)mapServed=sv.maps;
@@ -7531,7 +7542,7 @@ function sheetRoom(r){sheetOpen('more',function(){if(tab!=='chat')showTab('chat'
   if(NOMAP){var mb=document.querySelector('[onclick="openView(\'map\')"]');if(mb)mb.textContent='Stations';}
   mapLoadLeaflet(function(ok){if(ok)mapuiOn();});
   tabTimer=setInterval(function(){tick(true);},tabMs('chat'));
-  getJSON('/api/services',applyServices);
+  askServices(0);
   /* The alerts count in the tab, whatever tab is open: once, then every
      thirty seconds (one small request; an alert read late is worth less). */
   pollAlerts();loadBlogFeed();
