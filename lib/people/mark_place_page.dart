@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 
 import '../services/i18n/core_i18n.dart';
 import '../services/location_service.dart';
-import '../wapp/geoui/widgets/place_map_field.dart' show kDefaultTileUrl;
 import '../wapp/geoui/widgets/slippy_map.dart';
 import 'people_book.dart';
 
@@ -22,7 +21,7 @@ class MarkPlacePage extends StatefulWidget {
     this.heardLat,
     this.heardLon,
     this.locate,
-    this.tileUrl = kDefaultTileUrl,
+    this.tileUrl = kHostedTiles,
   });
 
   final String title;
@@ -151,7 +150,6 @@ class _MarkPlacePageState extends State<MarkPlacePage> {
               minZoom: 2,
               maxZoom: 18,
               tileUrl: widget.tileUrl,
-              tileStyle: 'dark',
               showSearch: false,
               embedChat: false,
               placeOnTap: true,

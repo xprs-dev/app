@@ -1,0 +1,626 @@
+{
+ "version": 8,
+ "id": "xprs-black",
+ "name": "XPRS black",
+ "metadata": {
+  "version": "1",
+  "about": "The web chat map's look (protomaps-leaflet flavor black, @protomaps/basemaps 5.7.2 colours) for the app's map; Protomaps v4 tiles."
+ },
+ "sources": {
+  "protomaps": {
+   "type": "vector"
+  }
+ },
+ "layers": [
+  {
+   "id": "background",
+   "type": "background",
+   "paint": {
+    "background-color": "#2b2b2b"
+   }
+  },
+  {
+   "id": "earth",
+   "type": "fill",
+   "source": "protomaps",
+   "source-layer": "earth",
+   "paint": {
+    "fill-color": "#141414"
+   }
+  },
+  {
+   "id": "landuse_green",
+   "type": "fill",
+   "source": "protomaps",
+   "source-layer": "landuse",
+   "filter": [
+    "in",
+    "kind",
+    "national_park",
+    "park",
+    "cemetery",
+    "protected_area",
+    "nature_reserve",
+    "forest",
+    "golf_course",
+    "wood",
+    "scrub",
+    "grassland",
+    "grass",
+    "glacier",
+    "sand"
+   ],
+   "paint": {
+    "fill-color": "#181818",
+    "fill-opacity": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     0,
+     11,
+     1
+    ]
+   }
+  },
+  {
+   "id": "landuse_industrial",
+   "type": "fill",
+   "source": "protomaps",
+   "source-layer": "landuse",
+   "filter": [
+    "in",
+    "kind",
+    "industrial",
+    "military",
+    "naval_base"
+   ],
+   "paint": {
+    "fill-color": "#101010"
+   }
+  },
+  {
+   "id": "landuse_runway",
+   "type": "fill",
+   "source": "protomaps",
+   "source-layer": "landuse",
+   "filter": [
+    "in",
+    "kind",
+    "runway"
+   ],
+   "paint": {
+    "fill-color": "#323232"
+   }
+  },
+  {
+   "id": "water",
+   "type": "fill",
+   "source": "protomaps",
+   "source-layer": "water",
+   "paint": {
+    "fill-color": "#333333"
+   }
+  },
+  {
+   "id": "water_river",
+   "type": "line",
+   "source": "protomaps",
+   "source-layer": "water",
+   "filter": [
+    "in",
+    "kind",
+    "river"
+   ],
+   "minzoom": 9,
+   "paint": {
+    "line-color": "#333333",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     9,
+     0,
+     9.5,
+     1.0,
+     18,
+     12
+    ]
+   }
+  },
+  {
+   "id": "buildings",
+   "type": "fill",
+   "source": "protomaps",
+   "source-layer": "buildings",
+   "filter": [
+    "in",
+    "kind",
+    "building",
+    "building_part"
+   ],
+   "paint": {
+    "fill-color": "#0a0a0a"
+   }
+  },
+  {
+   "id": "roads_other",
+   "type": "line",
+   "source": "protomaps",
+   "source-layer": "roads",
+   "filter": [
+    "in",
+    "kind",
+    "other",
+    "path"
+   ],
+   "minzoom": 14,
+   "paint": {
+    "line-color": "#1f1f1f",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     14,
+     0.5,
+     20,
+     12
+    ]
+   }
+  },
+  {
+   "id": "roads_minor",
+   "type": "line",
+   "source": "protomaps",
+   "source-layer": "roads",
+   "filter": [
+    "==",
+    "kind",
+    "minor_road"
+   ],
+   "minzoom": 11,
+   "paint": {
+    "line-color": "#292929",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     11,
+     0,
+     12.5,
+     0.5,
+     15,
+     2,
+     18,
+     11
+    ]
+   }
+  },
+  {
+   "id": "roads_link",
+   "type": "line",
+   "source": "protomaps",
+   "source-layer": "roads",
+   "filter": [
+    "has",
+    "is_link"
+   ],
+   "minzoom": 13,
+   "paint": {
+    "line-color": "#1f1f1f",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     13,
+     0,
+     13.5,
+     1,
+     18,
+     11
+    ]
+   }
+  },
+  {
+   "id": "roads_major",
+   "type": "line",
+   "source": "protomaps",
+   "source-layer": "roads",
+   "filter": [
+    "==",
+    "kind",
+    "major_road"
+   ],
+   "paint": {
+    "line-color": "#292929",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     0,
+     12,
+     1.6,
+     15,
+     3,
+     18,
+     13
+    ]
+   }
+  },
+  {
+   "id": "roads_highway",
+   "type": "line",
+   "source": "protomaps",
+   "source-layer": "roads",
+   "filter": [
+    "all",
+    [
+     "==",
+     "kind",
+     "highway"
+    ],
+    [
+     "!has",
+     "is_link"
+    ]
+   ],
+   "paint": {
+    "line-color": "#292929",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     3,
+     0,
+     6,
+     1.1,
+     12,
+     1.6,
+     15,
+     5,
+     18,
+     15
+    ]
+   }
+  },
+  {
+   "id": "roads_rail",
+   "type": "line",
+   "source": "protomaps",
+   "source-layer": "roads",
+   "filter": [
+    "==",
+    "kind",
+    "rail"
+   ],
+   "paint": {
+    "line-color": "#292929",
+    "line-opacity": 0.5,
+    "line-dasharray": [
+     0.3,
+     0.75
+    ],
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     3,
+     0,
+     6,
+     0.15,
+     18,
+     9
+    ]
+   }
+  },
+  {
+   "id": "boundaries_country",
+   "type": "line",
+   "source": "protomaps",
+   "source-layer": "boundaries",
+   "filter": [
+    "<=",
+    "kind_detail",
+    2
+   ],
+   "paint": {
+    "line-color": "#707070",
+    "line-width": 0.7,
+    "line-dasharray": [
+     2,
+     1
+    ]
+   }
+  },
+  {
+   "id": "boundaries",
+   "type": "line",
+   "source": "protomaps",
+   "source-layer": "boundaries",
+   "filter": [
+    ">",
+    "kind_detail",
+    2
+   ],
+   "paint": {
+    "line-color": "#707070",
+    "line-width": 0.4,
+    "line-dasharray": [
+     2,
+     1
+    ]
+   }
+  },
+  {
+   "id": "places_region",
+   "type": "symbol",
+   "source": "protomaps",
+   "source-layer": "places",
+   "filter": [
+    "==",
+    "kind",
+    "region"
+   ],
+   "minzoom": 5,
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:en"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     3,
+     11,
+     7,
+     16
+    ],
+    "text-transform": "uppercase",
+    "text-anchor": "center"
+   },
+   "paint": {
+    "text-color": "#3d3d3d",
+    "text-halo-color": "#141414",
+    "text-halo-width": 1
+   }
+  },
+  {
+   "id": "places_locality",
+   "type": "symbol",
+   "source": "protomaps",
+   "source-layer": "places",
+   "filter": [
+    "==",
+    "kind",
+    "locality"
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:en"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-anchor": "center",
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     2,
+     [
+      "case",
+      [
+       "<",
+       [
+        "get",
+        "population_rank"
+       ],
+       13
+      ],
+      8,
+      13
+     ],
+     6,
+     [
+      "case",
+      [
+       "<",
+       [
+        "get",
+        "population_rank"
+       ],
+       12
+      ],
+      11,
+      17
+     ],
+     10,
+     [
+      "case",
+      [
+       "<",
+       [
+        "get",
+        "population_rank"
+       ],
+       9
+      ],
+      12,
+      20
+     ],
+     15,
+     [
+      "case",
+      [
+       "<",
+       [
+        "get",
+        "population_rank"
+       ],
+       8
+      ],
+      12,
+      22
+     ]
+    ]
+   },
+   "paint": {
+    "text-color": "#999999",
+    "text-halo-color": "#141414",
+    "text-halo-width": 1
+   }
+  },
+  {
+   "id": "places_country",
+   "type": "symbol",
+   "source": "protomaps",
+   "source-layer": "places",
+   "filter": [
+    "==",
+    "kind",
+    "country"
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:en"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Medium"
+    ],
+    "text-transform": "uppercase",
+    "text-anchor": "center",
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     2,
+     [
+      "case",
+      [
+       "<",
+       [
+        "get",
+        "population_rank"
+       ],
+       10
+      ],
+      8,
+      12
+     ],
+     6,
+     [
+      "case",
+      [
+       "<",
+       [
+        "get",
+        "population_rank"
+       ],
+       8
+      ],
+      10,
+      18
+     ],
+     8,
+     [
+      "case",
+      [
+       "<",
+       [
+        "get",
+        "population_rank"
+       ],
+       7
+      ],
+      11,
+      20
+     ]
+    ]
+   },
+   "paint": {
+    "text-color": "#707070",
+    "text-halo-color": "#141414",
+    "text-halo-width": 1
+   }
+  }
+ ]
+}

@@ -1,0 +1,410 @@
+/*
+ * The map every screen draws: the hosted world map, never a tile server.
+ *
+ * XPRS works off the grid, so a map cannot depend on a website. It comes the
+ * way the web chat page gets its map (chat_page.html mapBase): this phone's
+ * own station is asked which world maps it shares (/api/services `maps`). A
+ * station that holds none already borrows the list from an archiver it
+ * hears over Reticulum (WebChatApi.borrowMaps), and reads the bytes through
+ * a visit to it, a range at a time (borrowedPart). Nothing here names a
+ * host or an archiver: the station finds one.
+ *
+ * The map is a Protomaps .pmtiles of vector tiles. A tile is read once,
+ * decoded on a worker isolate (gzip and protobuf: pure CPU, performance.md
+ * 8.1), drawn in the web map's black (assets/maps/black.json) on the UI
+ * isolate, one per frame (dart:ui cannot draw elsewhere), and kept as a PNG
+ * on disk: an area seen once is there off the grid, and with no archiver in
+ * reach the last map's tiles are still shown. Deeper than the map's own
+ * detail (a world map stops at zoom 10), a tile is drawn from its ancestor,
+ * enlarged, as the page's map does.
+ */
+import 'dart:async';
+import 'dart:collection';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:http/http.dart' show ByteStream;
+import 'package:pmtiles/pmtiles.dart' as pm;
+import 'package:vector_tile_renderer/vector_tile_renderer.dart' as vtr;
+import 'package:xprs_core/src/profile/storage_paths.dart';
+import 'package:xprs_core/src/services/log_service.dart';
+import 'package:xprs_core/src/services/station/station_api.dart';
+import 'package:xprs_core/src/services/station/station_host.dart';
+import 'package:xprs_core/src/services/web_chat_api.dart';
+
+/// The one tile template every map uses: tiles from [HostedMap].
+const String kHostedTiles = 'xprs-map:{z}/{x}/{y}';
+
+/// The newest, most detailed world map in a station's `/api/services`
+/// `maps` ({ref,name,size}): `world-z<N>-<day>.pmtiles`, N at most 14, the
+/// largest N, then the latest day (the page's mapServedPick).
+({String ref, int z})? pickWorldMap(Object? maps) {
+  final re = RegExp(r'^world-z(\d{1,2})-(\d+)\.pmtiles$');
+  ({String ref, int z, int day})? best;
+  if (maps is! List) return null;
+  for (final m in maps) {
+    if (m is! Map) continue;
+    final k = re.firstMatch('${m['name'] ?? ''}');
+    final ref = '${m['ref'] ?? ''}';
+    if (k == null || ref.isEmpty) continue;
+    final z = int.parse(k[1]!), day = int.parse(k[2]!);
+    if (z > 14) continue;
+    if (best == null || z > best.z || (z == best.z && day > best.day)) {
+      best = (ref: ref, z: z, day: day);
+    }
+  }
+  return best == null ? null : (ref: best.ref, z: best.z);
+}
+
+/// Where a map tile lives in the world: its own tile, or (deeper than the
+/// map holds) the ancestor at [maxZoom] it is cut from, and which of that
+/// ancestor's 2^dz by 2^dz parts it is.
+({int z, int x, int y, int dz, int sx, int sy}) hostedSource(int z, int x, int y, int maxZoom) {
+  final dz = z > maxZoom ? z - maxZoom : 0;
+  final f = 1 << dz;
+  return (z: z - dz, x: x >> dz, y: y >> dz, dz: dz, sx: x % f, sy: y % f);
+}
+
+class HostedMap {
+  HostedMap._();
+  static final HostedMap instance = HostedMap._();
+
+  /// How large a tile is drawn: two pixels per point, sharp on a phone.
+  static const double pixelRatio = 2;
+
+  /// How long after finding no map the station is asked again.
+  static const Duration retryAfter = Duration(seconds: 60);
+
+  /// How many tiles may wait to be drawn; past it the oldest give up (they
+  /// were asked for by a view that has moved on).
+  static const int waitingCap = 48;
+
+  /// Test seams: the station asked (this phone's own), where tiles are
+  /// kept, and the pause between two drawn tiles (a frame).
+  Future<StationVisit?> Function() station = () async => StationHost.instance.own();
+  String Function() dir = () => '${xprsRootStorage().basePath}/cache/map';
+  Future<void> Function() breathe = () => SchedulerBinding.instance.endOfFrame;
+
+  _Open? _map;
+  Future<_Open?>? _opening;
+  DateTime _failedAt = DateTime.fromMillisecondsSinceEpoch(0);
+  vtr.Theme? _theme;
+  Map<String, dynamic>? _themeJson;
+  _DecodeWorker? _worker;
+
+  /// The ancestors recently drawn from: their shapes are built once for the
+  /// many deeper tiles cut from them.
+  final LinkedHashMap<String, vtr.Tile> _tiles = LinkedHashMap();
+  static const int _tilesKept = 12;
+
+  final Map<String, Future<String?>> _pending = {};
+  final ListQueue<_Job> _waiting = ListQueue();
+  bool _drawing = false;
+
+  /// For the minute's perf line (CoreHost.perfSources 'map-tiles').
+  int _disk = 0, _drawn = 0, _read = 0, _readBytes = 0, _failed = 0, _shed = 0, _drawMs = 0;
+  Map<String, int> drainStats() {
+    final s = {
+      'disk': _disk, 'drawn': _drawn, 'draw_ms': _drawMs, 'read': _read,
+      'read_kb': _readBytes >> 10, 'failed': _failed, 'shed': _shed,
+    };
+    _disk = _drawn = _read = _readBytes = _failed = _shed = _drawMs = 0;
+    return s;
+  }
+
+  String get _dir => dir();
+
+  /// Where the map's tile [z]/[x]/[y] is kept as a PNG, drawn first when it
+  /// is not; null when there is no map and none was kept, or the tile could
+  /// not be read. A path, not bytes: the engine reads it from disk.
+  Future<String?> tileFile(int z, int x, int y) {
+    final key = '$z/$x/$y';
+    // A block, not an arrow: `remove` returns this very future, and
+    // whenComplete would wait for it, forever (as StationVisits.to notes).
+    return _pending[key] ??= _tileFile(z, x, y).whenComplete(() {
+      _pending.remove(key);
+    });
+  }
+
+  Future<String?> _tileFile(int z, int x, int y) async {
+    // Kept on disk: the current map's, else the last map's (off the grid).
+    final ref = _map?.ref ?? await _lastRef();
+    if (ref != null) {
+      final f = File(_file(ref, z, x, y));
+      try {
+        if (await f.exists() && await f.length() > 0) {
+          _disk++;
+          return f.path;
+        }
+      } catch (_) {}
+    }
+    final m = await _open();
+    if (m == null) return null;
+    final job = _Job(m, z, x, y);
+    _waiting.addLast(job);
+    while (_waiting.length > waitingCap) {
+      _shed++;
+      _waiting.removeFirst().done.complete(null);
+    }
+    unawaited(_drain());
+    return job.done.future;
+  }
+
+  String _file(String ref, int z, int x, int y) =>
+      '$_dir/${ref.split('.').first}/$z/$x/$y.png';
+
+  Future<String?> _lastRef() async {
+    try {
+      final f = File('$_dir/current');
+      if (await f.exists()) return (await f.readAsString()).trim();
+    } catch (_) {}
+    return null;
+  }
+
+  /// The map, found and opened once; asked again a minute after finding none.
+  /// Forget the map and what was drawn from it (tests; a new station).
+  void reset() {
+    _map = null;
+    _failedAt = DateTime.fromMillisecondsSinceEpoch(0);
+    _tiles.clear();
+  }
+
+  Future<_Open?> _open() {
+    final m = _map;
+    if (m != null) return Future.value(m);
+    if (DateTime.now().difference(_failedAt) < retryAfter) return Future.value(null);
+    return _opening ??= _find().then((m) {
+      if (m == null) _failedAt = DateTime.now();
+      return _map = m;
+    }).whenComplete(() => _opening = null);
+  }
+
+  Future<_Open?> _find() async {
+    final own = await station();
+    if (own == null) return null;
+    try {
+      // Asked each time (StationVisit.services keeps its first answer, which
+      // may come before the station has borrowed a map).
+      final r = await own.call('GET', '/api/services');
+      final pick = pickWorldMap(r?.json['maps']);
+      if (pick == null) {
+        LogService.instance.add('map: no world map shared or borrowed yet');
+        return null;
+      }
+      final archive =
+          // ignore: invalid_use_of_visible_for_testing_member
+          await pm.PmTilesArchive.fromReadAt(_VisitReadAt(own, pick.ref, (n) {
+        _read++;
+        _readBytes += n;
+      }));
+      _themeJson ??= jsonDecode(await rootBundle.loadString('assets/maps/black.json'))
+          as Map<String, dynamic>;
+      _theme ??= vtr.ThemeReader().read(_themeJson!);
+      _worker ??= await _DecodeWorker.spawn(_themeJson!);
+      await _keepOnly(pick.ref);
+      LogService.instance.add('map: ${pick.ref.substring(0, 8)} (z${archive.header.maxZoom})');
+      return _Open(pick.ref, archive, archive.header.maxZoom, archive.header.tileCompression);
+    } catch (e) {
+      LogService.instance.add('map: opening it failed: $e');
+      return null;
+    }
+  }
+
+  /// Tiles of an older map go when a newer one opens; its name is kept for
+  /// a start with nobody in reach.
+  Future<void> _keepOnly(String ref) async {
+    final keep = ref.split('.').first;
+    try {
+      final d = Directory(_dir);
+      await d.create(recursive: true);
+      await for (final e in d.list()) {
+        if (e is Directory && e.uri.pathSegments.where((s) => s.isNotEmpty).last != keep) {
+          await e.delete(recursive: true);
+        }
+      }
+      await File('$_dir/current').writeAsString(ref);
+    } catch (_) {}
+  }
+
+  /// One tile at a time, a frame between them: drawing is UI-isolate work.
+  Future<void> _drain() async {
+    if (_drawing) return;
+    _drawing = true;
+    try {
+      while (_waiting.isNotEmpty) {
+        // The newest first: the view that asked last is the one on screen.
+        final job = _waiting.removeLast();
+        String? png;
+        try {
+          png = await _make(job);
+        } catch (e) {
+          _failed++;
+        }
+        job.done.complete(png);
+        await breathe();
+      }
+    } finally {
+      _drawing = false;
+    }
+  }
+
+  Future<String?> _make(_Job j) async {
+    final m = j.map;
+    final s = hostedSource(j.z, j.x, j.y, m.maxZoom);
+    final key = '${s.z}/${s.x}/${s.y}';
+    var tile = _tiles.remove(key);
+    if (tile == null) {
+      final t = await m.archive.tile(pm.ZXY(s.z, s.x, s.y).toTileId());
+      final List<int> raw;
+      try {
+        raw = t.compressedBytes();
+      } on pm.TileNotFoundException {
+        return null;
+      }
+      final data = await _worker!.decode(Uint8List.fromList(raw), m.compression.index);
+      if (data == null) return null;
+      tile = data.toTile();
+    }
+    _tiles[key] = tile;
+    while (_tiles.length > _tilesKept) {
+      _tiles.remove(_tiles.keys.first);
+    }
+    final sw = Stopwatch()..start();
+    final png = await _draw(tile, s.dz, s.sx, s.sy, j.z);
+    _drawMs += sw.elapsedMilliseconds;
+    _drawn++;
+    if (png == null) return null;
+    final f = File(_file(m.ref, j.z, j.x, j.y));
+    await f.parent.create(recursive: true);
+    await f.writeAsBytes(png);
+    return f.path;
+  }
+
+  Future<Uint8List?> _draw(vtr.Tile tile, int dz, int sx, int sy, int z) async {
+    const size = 256.0;
+    final f = (1 << dz).toDouble();
+    final px = (size * pixelRatio).round();
+    final rec = ui.PictureRecorder();
+    final canvas = ui.Canvas(rec, ui.Rect.fromLTWH(0, 0, px.toDouble(), px.toDouble()));
+    canvas.scale(pixelRatio * f);
+    canvas.translate(-sx * size / f, -sy * size / f);
+    vtr.Renderer(theme: _theme!).render(
+      canvas,
+      vtr.TileSource(tileset: vtr.Tileset({'protomaps': tile})),
+      clip: ui.Rect.fromLTWH(sx * size / f, sy * size / f, size / f, size / f),
+      zoomScaleFactor: f,
+      zoom: z.toDouble(),
+      rotation: 0,
+    );
+    final img = await rec.endRecording().toImage(px, px);
+    try {
+      final b = await img.toByteData(format: ui.ImageByteFormat.png);
+      return b?.buffer.asUint8List();
+    } finally {
+      img.dispose();
+    }
+  }
+}
+
+class _Open {
+  _Open(this.ref, this.archive, this.maxZoom, this.compression);
+  final String ref;
+  final pm.PmTilesArchive archive;
+  final int maxZoom;
+  final pm.Compression compression;
+}
+
+class _Job {
+  _Job(this.map, this.z, this.x, this.y);
+  final _Open map;
+  final int z, x, y;
+  final Completer<String?> done = Completer();
+}
+
+/// The map file read through a visit to this phone's own station: its own
+/// map from disk, or a borrowed one from the archiver that holds it. A
+/// range may come back shorter than asked (a link's part); the rest is
+/// asked for until the range is whole.
+class _VisitReadAt implements pm.ReadAt {
+  _VisitReadAt(this.visit, this.ref, this.onRead);
+  final StationVisit visit;
+  final String ref;
+  final void Function(int bytes) onRead;
+
+  @override
+  Future<ByteStream> readAt(int offset, int length) async {
+    final out = BytesBuilder(copy: false);
+    var at = offset, left = length;
+    while (left > 0) {
+      final r = await visit.call('GET', '${WebChatApi.filePath}$ref', const {}, null,
+          {'Range': 'bytes=$at-${at + left - 1}'});
+      final b = r?.bytes;
+      if (r == null || (r.status != 206 && r.status != 200) || b == null || b.isEmpty) break;
+      onRead(b.length);
+      out.add(b);
+      at += b.length;
+      left -= b.length;
+      if (r.status == 200) break; // the whole file, short of the range
+    }
+    if (out.isEmpty) throw StateError('map: no bytes at $offset');
+    return ByteStream.fromBytes(out.takeBytes());
+  }
+
+  @override
+  Future<void> close() async {}
+}
+
+/// Tiles decoded off the UI isolate: one long-lived worker (performance.md
+/// 8.1), asked by id. Gunzip, protobuf, and the layers the style draws.
+class _DecodeWorker {
+  _DecodeWorker._(this._to);
+  final SendPort _to;
+  final Map<int, Completer<vtr.TileData?>> _asked = {};
+  int _id = 0;
+
+  static Future<_DecodeWorker> spawn(Map<String, dynamic> theme) async {
+    final from = ReceivePort('map-decode');
+    final ready = Completer<SendPort>();
+    _DecodeWorker? w;
+    from.listen((msg) {
+      if (msg is SendPort) {
+        ready.complete(msg);
+      } else if (msg is List && w != null) {
+        w._asked.remove(msg[0] as int)?.complete(msg[1] as vtr.TileData?);
+      }
+    });
+    await Isolate.spawn(_main, [from.sendPort, jsonEncode(theme)], debugName: 'map-decode');
+    return w = _DecodeWorker._(await ready.future);
+  }
+
+  Future<vtr.TileData?> decode(Uint8List bytes, int compression) {
+    final id = ++_id;
+    final c = _asked[id] = Completer();
+    _to.send([id, TransferableTypedData.fromList([bytes]), compression]);
+    return c.future;
+  }
+
+  static void _main(List args) {
+    final back = args[0] as SendPort;
+    final factory = vtr.TileFactory(
+        vtr.ThemeReader().read(jsonDecode(args[1] as String) as Map<String, dynamic>),
+        const vtr.Logger.noop());
+    final inbox = ReceivePort();
+    back.send(inbox.sendPort);
+    inbox.listen((msg) {
+      final m = msg as List;
+      vtr.TileData? data;
+      try {
+        final raw = (m[1] as TransferableTypedData).materialize().asUint8List();
+        final bytes = pm.Tile(0, bytes: raw, compression: pm.Compression.values[m[2] as int]).bytes();
+        data = factory.createTileData(vtr.VectorTileReader().read(Uint8List.fromList(bytes)));
+      } catch (_) {}
+      back.send([m[0], data]);
+    });
+  }
+}

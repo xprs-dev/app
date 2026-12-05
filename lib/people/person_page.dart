@@ -445,8 +445,6 @@ class _PersonPageState extends State<PersonPage> {
                     {'km': '${MarkPlacePage.radiusKm.round()} km'}),
                 zoom: 12,
                 height: 160,
-                tileUrl: kDefaultTileUrl,
-                tileStyle: 'dark',
               ),
               const SizedBox(height: 6),
             ] else if (hp != null)

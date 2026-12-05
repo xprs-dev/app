@@ -42,7 +42,7 @@ extension _WappMaps on _WappPageState {
           tiles.viewBox(_mapLat, _mapLon, _mapZoom, size.width, size.height);
     }
     final list = tiles.tilesForBox(s0, w0, n0, e0, minZ, maxZ, cap: cap);
-    final urls = [for (final t in list) tiles.tileUrl(_tileUrl, t)];
+    final urls = [for (final t in list) tiles.tileUrl(kHostedTiles, t)];
     if (urls.isEmpty) {
       _sendMapPrefetch('done', 0, 0, 0);
       return;
@@ -96,11 +96,7 @@ extension _WappMaps on _WappPageState {
       lat: _mapLat,
       lon: _mapLon,
       zoom: _mapZoom,
-      tileUrl: _tileUrl,
       showSearch: showSearch,
-      tileStyle: mapGroup.getString('tile-style') ?? '',
-      labelUrl: mapGroup.getString('label-url'),
-      labelMaxZoom: mapGroup.getNumber('label-max-zoom')?.toInt() ?? 13,
       minZoom: mapGroup.getNumber('min-zoom')?.toInt() ?? 2,
       maxZoom: mapGroup.getNumber('max-zoom')?.toInt() ?? 18,
       markers: _mapMarkers.values.toList(),

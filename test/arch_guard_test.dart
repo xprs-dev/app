@@ -53,6 +53,10 @@ void main() {
         'lib/wapp/x.dart',
         "if (_wappName == 'social') {}",
       ),
+      'no-tile-server': (
+        'lib/wapp/x.dart',
+        "const u = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';",
+      ),
       'no-core-calls-from-screen': (
         'lib/ui/x.dart',
         'RnsService.instance.publishNote(t);',

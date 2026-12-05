@@ -5,9 +5,9 @@
 // (SlippyMap), where it can be panned and zoomed.
 //
 // Value (ui.field.set): {"lat","lon","label"?,"zoom"?} or "lat,lon".
-// Attributes on the field: `zoom` (default 15), `height` (default 180),
-// `tile-url`, `tile-style` (as on a map group, §14.0.1). No value, or one
-// that is not a place, draws nothing.
+// Attributes on the field: `zoom` (default 15), `height` (default 180).
+// The tiles are the hosted map's, as on every map (tile_cache.dart): a wapp
+// names no tile server. No value, or one that is not a place, draws nothing.
 //
 // The tiles come from the same disk cache as every map (tile_cache.dart), so
 // a place once seen shows off-grid, and are decoded by the image cache off the
@@ -20,8 +20,6 @@ import '../tile_cache.dart';
 import '../tile_math.dart' as tiles;
 import 'slippy_map.dart';
 
-const String kDefaultTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-
 class PlaceMapField extends StatelessWidget {
   const PlaceMapField({
     super.key,
@@ -30,15 +28,15 @@ class PlaceMapField extends StatelessWidget {
     this.label = '',
     this.zoom = 15,
     this.height = 180,
-    this.tileUrl = kDefaultTileUrl,
-    this.tileStyle = '',
+    this.tileUrl = kHostedTiles,
   });
 
   final double lat, lon;
   final String label;
   final int zoom;
   final double height;
-  final String tileUrl, tileStyle;
+  /// The tiles: the hosted map's, or none ('', in tests).
+  final String tileUrl;
 
   /// The place a field value names, or null: a map {lat, lon, label?,
   /// zoom?} (numbers or numeric strings), or text "lat,lon".
@@ -104,14 +102,12 @@ class PlaceMapField extends StatelessWidget {
         label: label,
         zoom: zoom,
         tileUrl: tileUrl,
-        tileStyle: tileStyle,
       ),
     ));
   }
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final z = zoom.clamp(1, 19);
     return Semantics(
       button: true,
@@ -128,7 +124,7 @@ class PlaceMapField extends StatelessWidget {
               return Stack(
                 clipBehavior: Clip.hardEdge,
                 children: [
-                  Positioned.fill(child: ColoredBox(color: cs.surfaceContainerHighest)),
+                  const Positioned.fill(child: ColoredBox(color: kMapGround)),
                   for (final t in tilesFor(c, z, w, h))
                     Positioned(
                       left: t.at.dx,
@@ -136,8 +132,7 @@ class PlaceMapField extends StatelessWidget {
                       width: 256,
                       height: 256,
                       child: Image(
-                        image: tileImageProvider(tiles.tileUrl(tileUrl, t.tile),
-                            style: tileStyle),
+                        image: tileImageProvider(tiles.tileUrl(tileUrl, t.tile)),
                         fit: BoxFit.fill,
                         gaplessPlayback: true,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -208,12 +203,11 @@ class _PlacePage extends StatelessWidget {
     required this.label,
     required this.zoom,
     required this.tileUrl,
-    required this.tileStyle,
   });
   final double lat, lon;
   final String label;
   final int zoom;
-  final String tileUrl, tileStyle;
+  final String tileUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -226,7 +220,6 @@ class _PlacePage extends StatelessWidget {
         minZoom: 2,
         maxZoom: 19,
         tileUrl: tileUrl,
-        tileStyle: tileStyle,
         showSearch: false,
         embedChat: false,
         onViewportChanged: (_, _, _) {},

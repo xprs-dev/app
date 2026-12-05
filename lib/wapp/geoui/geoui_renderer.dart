@@ -547,8 +547,6 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
           label: p.label,
           zoom: p.zoom ?? field.getNumber('zoom')?.toInt() ?? 15,
           height: field.getNumber('height')?.toDouble() ?? 180,
-          tileUrl: field.getString('tile-url') ?? kDefaultTileUrl,
-          tileStyle: field.getString('tile-style') ?? '',
         ),
       ],
     );

@@ -267,6 +267,20 @@ const noSqliteRule = Rule(
   pattern: r'''^\s*(import|export)\s+'package:(sqlite3|sqlcipher_flutter_libs|sqlite3_flutter_libs|encrypted_archive)/''',
 );
 
+/// Every map is the hosted world map: no tile server, anywhere.
+const noTileServerRule = Rule(
+  id: 'no-tile-server',
+  why: 'XPRS works off the grid: a map drawn from a website is a map that is '
+      'not there. Every map is the hosted world map an archiver shares, found '
+      'over Reticulum by the device\'s own station (services/hosted_map_io.dart, '
+      'kHostedTiles), as the web chat page\'s map. The app drew '
+      'tile.openstreetmap.org (and the Maps wapp Esri) until 2026-12-05, two '
+      'weeks after the page had moved to the hosted map only.',
+  appliesTo: ['lib/**', '*/screens/*.json', '*/*.c'],
+  pattern: r'''https?://[^'"\s]*(?:\{z\}|//tiles?\.|\btile\.|arcgisonline)''',
+  message: 'Draw the hosted map (kHostedTiles); never name a tile server.',
+);
+
 /// zx is used through its public libraries only, and stores through the
 /// opener.
 const noZxInternalsRule = Rule(
@@ -703,6 +717,7 @@ const rules = <Rule>[
   webBuildRule,
   noSqliteRule,
   noZxInternalsRule,
+  noTileServerRule,
 ];
 
 /// Rules also checked in the reticulum-dart sibling (scanned with its own
@@ -716,6 +731,7 @@ const siblingRules = <Rule>[
 ];
 
 const wappRules = <Rule>[
+  noTileServerRule,
   Rule(
     id: 'no-transport-logic-in-wapps-repo',
     why: 'A wapp must not reimplement delivery: retries, custody, best-hope '
@@ -772,7 +788,8 @@ const _pollFix = 'Listen for the change instead (a stream, a listener, a '
         rel = rel.substring(2);
       }
       if (rel.contains('/.') || rel.startsWith('.')) continue;
-      if (!(rel.endsWith('.dart') || rel.endsWith('.c'))) continue;
+      // .json: a wapp's screens (a map group's tiles).
+      if (!(rel.endsWith('.dart') || rel.endsWith('.c') || rel.endsWith('.json'))) continue;
       List<String> lines;
       try {
         lines = f.readAsLinesSync();

@@ -25,6 +25,7 @@ import '../wapp/geoui/widgets/media_view.dart' show sharedMediaArchive;
 import '../connections/bluetooth/ble_rns_radio.dart';
 import '../services/files/open_path.dart';
 import '../services/flash/flash_service.dart';
+import '../services/hosted_map_io.dart';
 import '../services/flash/serial/serial_android.dart';
 import '../services/location_service.dart';
 import '../services/reticulum/rns_session.dart';
@@ -110,5 +111,7 @@ void wireCoreHost() {
   CoreHost.openFolder = openFolderOnDisk;
   CoreHost.locationFix = LocationService.instance.fixForPeer;
   CoreHost.perfSources['flash'] = FlashService.instance.drainStats;
+  // The map's tiles: kept, drawn, read from an archiver (hosted_map_io.dart).
+  CoreHost.perfSources['map-tiles'] = HostedMap.instance.drainStats;
   CoreHost.usbSerial = const AndroidUsbSerialHost();
 }

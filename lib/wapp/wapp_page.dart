@@ -427,11 +427,6 @@ class _WappPageState extends State<WappPage>
   int _mapZoom = 2;
   // An area being saved for off-grid use (ui.map.prefetch): one at a time.
   bool _mapPrefetching = false;
-  // OpenStreetMap, not Esri/ArcGIS: the default has to be a service whose data
-  // and terms are free (ODbL), because it is what every user hits without
-  // choosing anything. A wapp that wants aerial imagery can still point at its
-  // own tile service with `tile-url`.
-  String _tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   bool _hasMap = false;
   // Native graph state (generic `$type:"graph"` GeoUI group). The wapp pushes a
   // {nodes,edges} snapshot via `ui.graph.set`; the host renders it with the
@@ -1302,7 +1297,6 @@ class _WappPageState extends State<WappPage>
           _mapLat = group.getNumber('default-lat') ?? 0;
           _mapLon = group.getNumber('default-lon') ?? 0;
           _mapZoom = group.getNumber('default-zoom')?.toInt() ?? 12;
-          _tileUrl = group.getString('tile-url') ?? _tileUrl;
         }
       }
       _seedFieldDefaults(screen);

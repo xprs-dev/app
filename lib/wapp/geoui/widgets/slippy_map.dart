@@ -18,30 +18,11 @@ import '../tile_cache.dart';
 import '../tile_math.dart' as tiles;
 import 'chat_view_field.dart';
 
-/// The colour filter for a map's `tile-style`, or null to draw tiles as
-/// served. Luminance (Rec. 601 weights) with the contrast pushed 25% about the
-/// middle grey; 'mono-dark' inverts it, so land goes black and labels white.
-ColorFilter? _tileFilter(String style) {
-  const c = 1.25, o = 128 * (1 - c);
-  const r = 0.299 * c, g = 0.587 * c, b = 0.114 * c;
-  switch (style) {
-    case 'mono':
-      return const ColorFilter.matrix(<double>[
-        r, g, b, 0, o, //
-        r, g, b, 0, o,
-        r, g, b, 0, o,
-        0, 0, 0, 1, 0,
-      ]);
-    case 'mono-dark':
-      return const ColorFilter.matrix(<double>[
-        -r, -g, -b, 0, 255 - o, //
-        -r, -g, -b, 0, 255 - o,
-        -r, -g, -b, 0, 255 - o,
-        0, 0, 0, 1, 0,
-      ]);
-  }
-  return null;
-}
+export '../tile_cache.dart' show kHostedTiles;
+
+/// The map's ground where no tile is drawn (yet, or off the grid with none
+/// kept): the web map's (chat_page.html mapBase, Protomaps black).
+const Color kMapGround = Color(0xFF2B2B2B);
 
 /// Paints the coverage/filter radius circle on the map.
 class _RadiusCirclePainter extends CustomPainter {
@@ -107,27 +88,12 @@ Widget slippyMapForTest({
 class SlippyMap extends StatefulWidget {
   final double lat, lon;
   final int zoom, minZoom, maxZoom;
+  /// The tiles under the map: the hosted map ([kHostedTiles]), or none ('').
   final String tileUrl;
-
-  /// How the base tiles are coloured: '' as served, 'mono' black and white
-  /// (grey levels with a touch of contrast), 'mono-dark' the same inverted
-  /// for a dark screen, 'dark' repainted in the Protomaps dark palette
-  /// (geoui/tile_recolor.dart). A wapp picks it with `tile-style` on its map
-  /// group.
-  final String tileStyle;
 
   /// The address search box over the map (map group `search`, default on).
   final bool showSearch;
 
-  /// Optional transparent reference layer drawn over the base tiles to label
-  /// places (countries, cities, villages…). The tile service supplies the
-  /// zoom-appropriate level of detail.
-  final String? labelUrl;
-
-  /// Deepest zoom at which the label layer actually carries labels. Beyond it
-  /// the labels are fetched from this zoom and scaled up ("overzoom") so place
-  /// names stay visible when the map is zoomed in past the layer's detail.
-  final int labelMaxZoom;
   final void Function(double lat, double lon, int zoom) onViewportChanged;
 
   /// Pins to overlay on the map. Each map is {id, lat, lon, label, color?,
@@ -244,14 +210,11 @@ class SlippyMap extends StatefulWidget {
     required this.lat,
     required this.lon,
     required this.zoom,
-    required this.tileUrl,
-    this.tileStyle = '',
+    this.tileUrl = kHostedTiles,
     this.showSearch = true,
     required this.minZoom,
     required this.maxZoom,
     required this.onViewportChanged,
-    this.labelUrl,
-    this.labelMaxZoom = 13,
     this.markers = const [],
     this.onMarkerTap,
     this.onMarkerAction,
@@ -1782,9 +1745,9 @@ class _SlippyMapState extends State<SlippyMap>
       final tileYMax = ((_pxY + vh) / _tileSize).floor();
       final maxTile = pow(2, _zoom).toInt() - 1;
 
-      // Build a layer of tiles for a {z}/{x}/{y} template. `transparent`
-      // layers (the place-label overlay) fall back to nothing on error.
-      List<Widget> buildTiles(String template, {required bool transparent}) {
+      // The tiles of a {z}/{x}/{y} template; one that cannot be had shows
+      // the map's ground.
+      List<Widget> buildTiles(String template) {
         final out = <Widget>[];
         if (template.isEmpty) return out; // no tile source: background only
         for (var ty = tileYMin; ty <= tileYMax; ty++) {
@@ -1802,55 +1765,9 @@ class _SlippyMapState extends State<SlippyMap>
               width: _tileSize,
               height: _tileSize,
               child: Image(
-                image: tileImageProvider(url,
-                    style: transparent ? '' : widget.tileStyle),
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) => transparent
-                    ? const SizedBox.shrink()
-                    : Container(color: const Color(0xFF0a0e14)),
-              ),
-            ));
-          }
-        }
-        return out;
-      }
-
-      // Place-name labels (countries/cities/villages) — a transparent reference
-      // layer over the imagery. When zoomed in past the layer's detail
-      // (labelMaxZoom), fetch the labels at that zoom and SCALE them up so place
-      // names don't just disappear (the satellite imagery keeps going much
-      // deeper than the labels do).
-      List<Widget> buildLabelTiles(String template) {
-        final src = widget.labelMaxZoom;
-        if (_zoom <= src) return buildTiles(template, transparent: true);
-        final scale = pow(2, _zoom - src).toDouble();
-        final tileWorld = _tileSize * scale; // px (at _zoom) of one source tile
-        final maxTileS = pow(2, src).toInt() - 1;
-        final txMin = (_pxX / tileWorld).floor();
-        final txMax = ((_pxX + vw) / tileWorld).floor();
-        final tyMin = (_pxY / tileWorld).floor();
-        final tyMax = ((_pxY + vh) / tileWorld).floor();
-        final out = <Widget>[];
-        for (var ty = tyMin; ty <= tyMax; ty++) {
-          if (ty < 0 || ty > maxTileS) continue;
-          for (var tx = txMin; tx <= txMax; tx++) {
-            final wrappedX =
-                ((tx % (maxTileS + 1)) + (maxTileS + 1)) % (maxTileS + 1);
-            final url = template
-                .replaceAll('{z}', '$src')
-                .replaceAll('{x}', '$wrappedX')
-                .replaceAll('{y}', '$ty');
-            out.add(Positioned(
-              left: tx * tileWorld - _pxX,
-              top: ty * tileWorld - _pxY,
-              width: tileWorld,
-              height: tileWorld,
-              child: Image(
                 image: tileImageProvider(url),
                 fit: BoxFit.cover,
                 gaplessPlayback: true,
-                filterQuality: FilterQuality.medium,
                 errorBuilder: (_, __, ___) => const SizedBox.shrink(),
               ),
             ));
@@ -1859,11 +1776,7 @@ class _SlippyMapState extends State<SlippyMap>
         return out;
       }
 
-      final baseTiles = buildTiles(widget.tileUrl, transparent: false);
-      final tileFilter = _tileFilter(widget.tileStyle);
-      final labelTiles = (widget.labelUrl == null || widget.labelUrl!.isEmpty)
-          ? const <Widget>[]
-          : buildLabelTiles(widget.labelUrl!);
+      final baseTiles = buildTiles(widget.tileUrl);
       // The tiles, drawn at the pinch's scale, clipped to the map: tiles at
       // the edges reach past it, and a filter layer that let them paint there
       // covered whatever sat above the map (a screen's toolbar row). A double
@@ -1875,25 +1788,13 @@ class _SlippyMapState extends State<SlippyMap>
           onDoubleTap: () => _zoomBy(1, _doubleTapAt),
           child: ClipRect(
             child: Container(
-              color: const Color(0xFF0a0e14),
+              color: kMapGround,
               child: Transform.scale(
                 scale: _fs,
                 alignment: Alignment.topLeft,
                 child: Stack(
                   clipBehavior: Clip.none,
-                  children: [
-                    if (tileFilter == null)
-                      ...baseTiles
-                    else
-                      Positioned.fill(
-                        child: ColorFiltered(
-                          colorFilter: tileFilter,
-                          child: Stack(
-                              clipBehavior: Clip.none, children: baseTiles),
-                        ),
-                      ),
-                    ...labelTiles,
-                  ],
+                  children: baseTiles,
                 ),
               ),
             ),

@@ -1,7 +1,7 @@
 /*
  * HeroMapBackdrop: the launcher's hero cards draw on a piece of the dark mesh
- * map (OpenStreetMap tiles, recoloured "dark" and kept on disk like the Mesh
- * wapp's own) instead of a flat gradient.
+ * map (the hosted world map an archiver shares, drawn dark and kept on disk,
+ * as on every map) instead of a flat gradient.
  *
  *  - A status from somebody who said where they are shows their own area,
  *    with a soft pin where they are (the position they stated, as the monitor
@@ -19,9 +19,8 @@ import 'package:xprs_core/src/services/xprs/xprs_distance.dart';
 import 'package:xprs_core/src/services/xprs/xprs_shared_position.dart'
     show xprsPosCell;
 
-import '../wapp/geoui/tile_cache.dart' show tileImageProvider;
+import '../wapp/geoui/tile_cache.dart' show kHostedTiles, tileImageProvider;
 import '../wapp/geoui/tile_math.dart' show worldPointOf, viewAt;
-import '../wapp/geoui/widgets/place_map_field.dart' show kDefaultTileUrl;
 
 /// Where a card's map is centred, and whether that is the poster's own place.
 typedef HeroPlace = ({double lat, double lon, bool own});
@@ -114,11 +113,10 @@ class HeroMapBackdrop extends StatelessWidget {
                 height: _tile,
                 child: Image(
                   image: tileImageProvider(
-                      kDefaultTileUrl
+                      kHostedTiles
                           .replaceAll('{z}', '$zoom')
                           .replaceAll('{x}', '${tx % n}')
-                          .replaceAll('{y}', '$ty'),
-                      style: 'dark'),
+                          .replaceAll('{y}', '$ty')),
                   fit: BoxFit.fill,
                   gaplessPlayback: true,
                   filterQuality: FilterQuality.medium,

@@ -1017,16 +1017,18 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   values are appended (never a loop). First used for a new group's X5
   callsign (`hal_xprs_group_candidates`, negative count = more, +
   `hal_xprs_group_create_as`).
-- **`lib/wapp/geoui/tile_recolor.dart`** — `recolorDark(rgba)` repaints an
-  OpenStreetMap-carto raster tile in the Protomaps "dark" palette (hue picks
-  water/park/sand/road, a luminance ramp maps the rest). Pure Dart on an RGBA
-  buffer; `tileImageProvider(url, style: 'dark')` runs it off the UI isolate.
-  Another palette is another ramp and target set in the same shape.
-- **`prefetchTiles` (`lib/wapp/geoui/tile_cache.dart`)** — saves tiles into
-  the same disk cache the map reads, two at a time with a pause, with an
-  identifying User-Agent. Wapps reach it through `ui.map.prefetch`.
-- **`tile-style` on a map group** (`_tileFilter` in `wapp_maps.dart`) —
-  `mono` / `mono-dark` colour matrices over any tile source.
+- **`HostedMap` (`lib/services/hosted_map_io.dart`)** — the one source of
+  map tiles: asks this phone's own station for its world map (`/api/services`
+  `maps`; a station holding none borrows an archiver's over Reticulum), reads
+  the .pmtiles through the same visit a range at a time (`_VisitReadAt`),
+  decodes on a long-lived worker, draws in the web map's black
+  (`assets/maps/black.json`) and keeps PNGs on disk. `pickWorldMap` is the
+  page's mapServedPick; `hostedSource` cuts a tile deeper than the map's
+  detail from its ancestor. Any map uses it through `kHostedTiles` and
+  `tileImageProvider`; no wapp names a tile server.
+- **`prefetchTiles` (`lib/wapp/geoui/tile_cache.dart`)** — draws and keeps an
+  area's hosted tiles for off-grid use. Wapps reach it through
+  `ui.map.prefetch`.
 
 ## Wapp building blocks (C, `../apps`)
 
