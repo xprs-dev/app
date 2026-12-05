@@ -1876,6 +1876,9 @@ function ensureSession(tries){
 }
 
 // ---- sending: POST -> GET -> Image() (hostile WebViews) ----
+/* Taken: 200, or 202 for a part of a longer message the station holds
+   until its set is whole (7.6), which is no refusal. */
+function sentOk(x){return x.status===200||x.status===202;}
 function postWire(wire,cb){
   var done=false;
   function fin(ok,why){if(!done){done=true;if(cb)cb(ok,why);}}
@@ -1883,7 +1886,7 @@ function postWire(wire,cb){
     var x=new XMLHttpRequest();
     x.open('POST','/api/xprs/send',true);
     x.timeout=20000;
-    x.onload=function(){fin(x.status===200,x.status===200?'':replyWhy(x));};
+    x.onload=function(){fin(sentOk(x),sentOk(x)?'':replyWhy(x));};
     /* Refused outright (a WebView that blocks POST): the GET forms. No
        answer in twenty seconds is different: the station is there and
        busy, so the same packet is offered once more (it is one packet by
@@ -1895,7 +1898,7 @@ function postWire(wire,cb){
       var y=new XMLHttpRequest();
       y.open('POST','/api/xprs/send',true);
       y.timeout=30000;
-      y.onload=function(){fin(y.status===200,y.status===200?'':replyWhy(y));};
+      y.onload=function(){fin(sentOk(y),sentOk(y)?'':replyWhy(y));};
       y.onerror=y.ontimeout=function(){fin(false,'the station did not answer; try again');};
       y.send(JSON.stringify({wire:wire}));
     };
@@ -1911,7 +1914,7 @@ function getFallback(wire,fin){
     var x=new XMLHttpRequest();
     x.open('GET','/api/xprs/send?wire='+encodeURIComponent(wire),true);
     x.timeout=4000;
-    x.onload=function(){fin(x.status===200,x.status===200?'':replyWhy(x));};
+    x.onload=function(){fin(sentOk(x),sentOk(x)?'':replyWhy(x));};
     x.onerror=x.ontimeout=function(){
       try{new Image().src='/api/xprs/send?wire='+encodeURIComponent(wire);}catch(e){}
       fin(true);};
