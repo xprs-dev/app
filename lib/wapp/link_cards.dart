@@ -16,8 +16,6 @@
  */
 import 'dart:async';
 
-import '../services/media/media_preview.dart';
-import '../util/media_ref.dart';
 import 'functionality_broker.dart';
 
 /// What the wapp answered for one link.
@@ -39,8 +37,6 @@ class LinkCard {
   /// had none to give.
   final String? token;
 
-  LinkCard withToken(String? t) =>
-      LinkCard(url: url, title: title, summary: summary, site: site, token: t);
 
   static LinkCard? fromResult(Map<String, dynamic> r) {
     String s(String k) => (r[k] is String) ? (r[k] as String).trim() : '';
@@ -101,7 +97,6 @@ class LinkCards {
     final f = FunctionalityBroker.instance
         .ask(functionality, {'url': url}, caller: 'chat')
         .then(LinkCard.fromResult)
-        .then((c) async => c?.withToken(await _small(c.token)))
         .catchError((Object _) => null);
     _cards[url] = f;
     // A failure is not remembered: the page may answer in a minute.
@@ -111,29 +106,10 @@ class LinkCards {
     return f;
   }
 
-  /// The picture to attach: the small preview the media store makes of what
-  /// the wapp downloaded, so the message carries one small file like any
-  /// shared picture, and the full-size download is dropped. A picture
-  /// already small is attached as it is; one that cannot be made small is
-  /// left out.
-  static Future<String?> _small(String? token) async {
-    if (token == null) return null;
-    final ref = MediaRef.parse(token);
-    final archive = MediaPreviews.instance.archive?.call();
-    if (ref == null || archive == null) return null;
-    final preview = await MediaPreviews.instance.ensureFor(token);
-    if (preview != null) {
-      archive.delete(ref.sha256);
-      return preview;
-    }
-    final size = archive.getMeta(ref.sha256)?.size ?? 0;
-    if (size > 0 && size <= kPreviewMaxBytes) return token;
-    archive.delete(ref.sha256);
-    return null;
-  }
-
-  /// [text] with [card]'s title and summary on a line after it, cut to fit,
-  /// or [text] alone when it would not fit.
+  /// [text] with [card]'s title and summary after it, one blank line
+  /// between, cut to fit, or [text] alone when it would not fit. The blank
+  /// line keeps the card apart from the words: whatever the sender wrote,
+  /// before or after the link, comes first and whole.
   static String withCard(String text, LinkCard card) {
     String plain(String s) =>
         s.replaceAll(RegExp(r'[\u2028\u2029\r\n\t]+'), ' ').trim();
@@ -162,8 +138,8 @@ class LinkCards {
       line = build();
     }
     if (line.isEmpty || line.length > maxCardChars) return text;
-    // A line break as the composer writes one (XPRS.md 4.11).
-    final out = '$text\u2028$line';
+    // A blank line, written as the composer writes line breaks (XPRS.md 4.11).
+    final out = '$text\u2028\u2028$line';
     return out.length > maxMessageChars ? text : out;
   }
 }

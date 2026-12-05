@@ -41,6 +41,7 @@ import '../services/xprs/xprs_group_ops.dart';
 import 'package:xprs_core/src/profile/device_identity.dart';
 import 'package:xprs_core/src/services/people/people_book.dart';
 import 'package:xprs_core/src/services/xprs/xprs_owned_stations.dart';
+import 'package:xprs_core/src/services/linkcards/xprs_link_cards_io.dart';
 import 'hal_collections_stub.dart'
     if (dart.library.io) 'hal_collections_io.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bot_archive.dart';
@@ -260,6 +261,9 @@ void writeWappId(Uint8List mem, int ptr, int cap, String id) {
 }
 
 class WappEngine {
+  /// hal_link_card's answer ids, one per request.
+  int _linkCardSeq = 0;
+
   static int _nextEngineId = 0;
 
   /// Lookup table of every live engine, keyed by [engineId]. Used by
@@ -2330,6 +2334,28 @@ class WappEngine {
     // ("Name: value" lines), a byte body and its own timeout. An API that
     // takes its key in a header (every AI service does) and answers
     // slowly is reachable only this way. Polled and read like the above.
+    // hal_link_card(url, url_len) -> id: a link card for [url], made by the
+    // core (xprs_link_cards_io.dart: the page, its head read, its picture as
+    // the small preview that travels), the same maker the server edition
+    // answers the web chat page with. Answered, not polled: the wapp is
+    // handed {"type":"link.card.done","id":N,"result":{...}} and woken, the
+    // result being the `link.card` answer ({ok:true,url,title,...} or
+    // {ok:false,error}). The Link cards wapp is its one caller.
+    final halLinkCard = WasmFunction(
+      (int urlPtr, int urlLen) {
+        final url = _readStr(urlPtr, urlLen);
+        final id = ++_linkCardSeq;
+        xprsLinkCardJson(url).then((r) {
+          if (!_loaded) return;
+          sendMessage(jsonEncode({'type': 'link.card.done', 'id': id, 'result': r}));
+          handleEvent();
+        });
+        return id;
+      },
+      params: [ValueTy.i32, ValueTy.i32],
+      results: [ValueTy.i32],
+    );
+
     final halHttpRequest2 = WasmFunction(
       (int method, int urlPtr, int urlLen, int hdrPtr, int hdrLen,
           int bodyPtr, int bodyLen, int timeoutMs) {
@@ -5683,6 +5709,7 @@ class WappEngine {
       // fetch its remote catalog). Defined above; replaces the old stubs.
       WasmImport('hal', 'http_request', halHttpRequest),
       WasmImport('hal', 'http_request2', halHttpRequest2),
+      WasmImport('hal', 'link_card', halLinkCard),
       WasmImport('hal', 'http_poll', halHttpPoll),
       WasmImport('hal', 'http_read_response', halHttpReadResponse),
       WasmImport('hal', 'http_status', halHttpStatus),
