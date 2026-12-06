@@ -1,0 +1,7 @@
+Map: the app carries a z4 world map, drawn until a station has one
+Firmware mirror keeps the publisher's descriptions in its own archive
+A publisher's files without the web: XprsFileCatalog
+Bundle Devices 1.5.6: update a far station from this phone through a LoRa relay
+Map: a newly known archiver starts the search at once
+Map: "finding" while the station still asks the archivers; redrawn when its borrow lands
+...and 4 more changes.
