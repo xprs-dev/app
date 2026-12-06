@@ -572,11 +572,19 @@ class _WappPageState extends State<WappPage>
   }
 
   /// Repost a publication (kind-6): tell the wapp + reflect it immediately.
+  /// Repost, or take the repost back when it is ours already (7.5.1:
+  /// `add:repost` / `remove:repost`), the way a like toggles.
   void _repostPost(Map<String, dynamic> post) {
     final mid = (post['mid'] ?? '').toString();
-    if (mid.isEmpty || _wappReposted.contains(mid)) return;
-    _wappReposted.add(mid);
+    if (mid.isEmpty) return;
+    final on = !_wappReposted.contains(mid);
+    if (on) {
+      _wappReposted.add(mid);
+    } else {
+      _wappReposted.remove(mid);
+    }
     _fieldValues['activity_mid'] = mid;
+    _fieldValues['activity_set'] = on ? '1' : '0';
     _fieldValues['activity_author'] = (post['from'] ?? '').toString();
     _sendCommand('activity_repost');
     setState(() {});
@@ -9235,6 +9243,19 @@ class _WappPageState extends State<WappPage>
             Navigator.of(context).pop();
             _openConvoFromFeed(post);
           },
+          // Per-post Like / Reply / Repost, the feed's own wiring: a profile
+          // is the same posts, so it offers what the feed offers.
+          mentionResolver: RnsService.instance.nostrMentionName,
+          onMentionTap: _openNostrProfileByHex,
+          likeInfo: _likeInfoFor,
+          onLike: _likePost,
+          replyCount: _replyCountFor,
+          onReplyPost: (post) {
+            Navigator.of(context).pop();
+            _openActivityThread(post);
+          },
+          isReposted: (m) => _wappReposted.contains(m),
+          onRepost: _feedReposts ? _repostPost : null,
           onMessage: isSelf
               ? null
               : () {
