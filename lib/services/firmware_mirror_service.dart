@@ -51,16 +51,14 @@ import 'preferences_service.dart';
 import 'reticulum/rns_service.dart';
 import 'xprs/xprs_files.dart';
 import 'xprs/xprs_folder.dart';
+import 'package:xprs_core/src/services/xprs/xprs_file_catalog.dart';
+import 'package:xprs_core/src/services/xprs/xprs_fw_folder.dart'
+    show kXprsFirmwarePublisherKey;
 import 'xprs/xprs_packet.dart';
 import 'xprs/xprs_publisher.dart';
 import 'xprs/xprs_sig.dart';
 
-/// The project's firmware publisher: the maintainer's identity key, x-only,
-/// the same value the station firmware pins as `fwkey`
-/// (firmware/common/xprs_ota/fw_publisher.h). A description of an image
-/// that does not verify against it is not firmware, whatever site served it.
-const String kXprsFirmwarePublisherKey =
-    '7756ba1e8d04b9eea1bd7e8be8e573b93add4cbfd388abe7bb1bf6673e7b47e9';
+// kXprsFirmwarePublisherKey lives in the core (xprs_fw_folder.dart).
 
 /// One image of a channel, as the document and a verified description agree.
 class FirmwareMember {
@@ -178,6 +176,8 @@ class FirmwareMirrorService extends BackgroundService {
   Future<void> Function(String wire)? air;
   /// Leave wires with this station's archivers.
   void Function(List<String> wires)? deposit;
+  /// Keeps a verified description in this station's archive (tests).
+  void Function(String wire)? keep;
   /// The key descriptions must verify against (hex, x-only).
   String publisherKeyHex = kXprsFirmwarePublisherKey;
 
@@ -292,6 +292,14 @@ class FirmwareMirrorService extends BackgroundService {
     }
     if (hold == null) await _serveDir(dir.path);
     final wires = <String>{for (final c in feed.channels) ...c.wires}.toList();
+    // Kept in this station's own archive as well, so it answers a neighbour's
+    // `cmd:history kind:file only:<publisher>` with the descriptions of what
+    // it holds (XprsFileCatalog, 12.9.2): a phone with no web finds the
+    // firmware through the phone that mirrors it.
+    final pubKey = Uint8List.fromList(HEX.decode(publisherKeyHex));
+    for (final w in wires) {
+      (keep ?? (w) => XprsFileCatalog.instance.keep(w, pubKey))(w);
+    }
     for (final w in wires) {
       await (air ?? _air)(w);
       aired++;

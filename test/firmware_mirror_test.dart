@@ -77,6 +77,7 @@ void main() {
     final downloads = <String>[];
     final heldNames = <String>[];
     final aired = <String>[];
+    final kept = <String>[];
     List<String>? deposited;
 
     setUp(() {
@@ -101,7 +102,9 @@ void main() {
         })
         ..hold = ((m, p) => heldNames.add(m.name))
         ..air = ((w) async => aired.add(w))
-        ..deposit = ((ws) => deposited = ws);
+        ..deposit = ((ws) => deposited = ws)
+        ..keep = ((w) => kept.add(w));
+      kept.clear();
       svc.held.clear();
     });
 
@@ -117,6 +120,8 @@ void main() {
       expect(heldNames, ['tdeck-0.5.2.bin']);
       expect(aired, hasLength(3), reason: 'the folder and both members, verbatim');
       expect(deposited, aired);
+      expect(kept, aired,
+          reason: 'kept in its own archive, to answer a neighbour without web');
       expect(svc.statusJson()['held'], {'tdeck-0.5.2.bin': imgSha});
     });
 
