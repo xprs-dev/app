@@ -13,6 +13,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xprs/services/hosted_map_io.dart';
+import 'package:xprs/services/map_status.dart';
 import 'package:xprs/wapp/geoui/tile_cache_io.dart';
 import 'package:xprs_core/src/services/station/station_api.dart';
 
@@ -77,6 +78,12 @@ void main() {
       var told = 0;
       void tell() => told++;
       map.opened.addListener(tell);
+      // And the pill over the map is told what it is doing, as it happens.
+      final phases = <MapPhase>[];
+      void seen() {
+        if (phases.isEmpty || phases.last != map.status.value.phase) phases.add(map.status.value.phase);
+      }
+      map.status.addListener(seen);
       // Western Europe at its own zoom, and deeper than the map holds.
       final own = await map.tileFile(5, 15, 10);
       final deep = await map.tileFile(8, 125, 84);
@@ -89,6 +96,11 @@ void main() {
       expect(parts, greaterThan(0));
       expect(told, 1, reason: 'the views were told the map opened, once');
       map.opened.removeListener(tell);
+      map.status.removeListener(seen);
+      expect(phases.take(3), [MapPhase.finding, MapPhase.opening, MapPhase.ready]);
+      expect(phases, contains(MapPhase.drawing));
+      expect(phases.last, MapPhase.ready, reason: 'nothing to say once the tiles are drawn');
+      expect(map.status.value.bytes, greaterThan(0));
       final shot = Platform.environment['XPRS_TEST_PNG'];
       if (shot != null) {
         await File(own!).copy(shot);
@@ -118,6 +130,8 @@ void main() {
         if (!failed.isCompleted) failed.complete();
       }));
       await failed.future.timeout(const Duration(seconds: 10));
+      expect(HostedMap.instance.status.value.phase, isNot(MapPhase.ready),
+          reason: 'the pill says there is no map yet');
       expect(tileImageProvider(url), isNot(first),
           reason: "Flutter keeps a failed image under its key: a redraw would show the failure again");
       HostedMap.instance.reset();

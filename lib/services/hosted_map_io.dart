@@ -32,7 +32,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/foundation.dart' show ChangeNotifier, ValueNotifier;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' show ByteStream;
@@ -44,6 +44,7 @@ import 'package:xprs_core/src/services/station/station_api.dart';
 import 'package:xprs_core/src/services/station/station_host.dart';
 import 'package:xprs_core/src/services/web_chat_api.dart';
 
+import 'map_status.dart';
 import 'reticulum/rns_service.dart';
 
 /// The one tile template every map uses: tiles from [HostedMap].
@@ -108,6 +109,11 @@ class HostedMap {
   /// Told when a map opens; its listeners are the maps on screen.
   final MapOpened opened = MapOpened();
 
+  /// What the map is doing, for the pill over every map (map_status.dart):
+  /// set as it happens, never on a clock.
+  final ValueNotifier<MapStatus> status = ValueNotifier(MapStatus.idle);
+  void _say(MapStatus s) => status.value = s;
+
   _Open? _map;
   Future<_Open?>? _opening;
   Timer? _retryAt;
@@ -167,9 +173,13 @@ class HostedMap {
     if (m == null) return null;
     final job = _Job(m, z, x, y);
     _waiting.addLast(job);
+    final st = status.value;
+    _say(st.copyWith(phase: MapPhase.drawing, from: m.from, asked: (st.phase == MapPhase.drawing ? st.asked : 0) + 1,
+        ready: st.phase == MapPhase.drawing ? st.ready : 0));
     while (_waiting.length > waitingCap) {
       _shed++;
       _waiting.removeFirst().done.complete(null);
+      _tileDone();
     }
     unawaited(_drain());
     return job.done.future;
@@ -191,6 +201,7 @@ class HostedMap {
   void reset() {
     _map = null;
     _failedAt = DateTime.fromMillisecondsSinceEpoch(0);
+    status.value = MapStatus.idle;
     _stopRetry();
     _tiles.clear();
   }
@@ -250,21 +261,35 @@ class HostedMap {
 
   Future<_Open?> _find() async {
     final own = await station();
-    if (own == null) return null;
+    if (own == null) {
+      _say(const MapStatus(MapPhase.none));
+      return null;
+    }
+    var from = '';
     try {
       // Asked each time (StationVisit.services keeps its first answer, which
-      // may come before the station has borrowed a map).
+      // may come before the station has borrowed a map). A station holding
+      // none asks the archivers it hears first, which takes a while.
+      _say(const MapStatus(MapPhase.finding));
       final r = await own.call('GET', '/api/services');
-      final pick = pickWorldMap(r?.json['maps']);
+      final maps = r?.json['maps'];
+      final pick = pickWorldMap(maps);
       if (pick == null) {
         LogService.instance.add('map: no world map shared or borrowed yet');
+        _say(const MapStatus(MapPhase.none));
         return null;
       }
+      for (final m in maps as List) {
+        if (m is Map && m['ref'] == pick.ref) from = '${m['from'] ?? ''}';
+      }
+      _say(MapStatus(MapPhase.opening, from: from));
       final archive =
           // ignore: invalid_use_of_visible_for_testing_member
           await pm.PmTilesArchive.fromReadAt(_VisitReadAt(own, pick.ref, (n) {
         _read++;
         _readBytes += n;
+        final st = status.value;
+        _say(st.copyWith(bytes: st.bytes + n));
       }));
       _themeJson ??= jsonDecode(await rootBundle.loadString('assets/maps/black.json'))
           as Map<String, dynamic>;
@@ -272,9 +297,11 @@ class HostedMap {
       _worker ??= await _DecodeWorker.spawn(_themeJson!);
       await _keepOnly(pick.ref);
       LogService.instance.add('map: ${pick.ref.substring(0, 8)} (z${archive.header.maxZoom})');
-      return _Open(pick.ref, archive, archive.header.maxZoom, archive.header.tileCompression);
+      _say(MapStatus(MapPhase.ready, from: from, bytes: status.value.bytes));
+      return _Open(pick.ref, archive, archive.header.maxZoom, archive.header.tileCompression, from);
     } catch (e) {
       LogService.instance.add('map: opening it failed: $e');
+      _say(MapStatus(MapPhase.unreachable, from: from));
       return null;
     }
   }
@@ -310,11 +337,22 @@ class HostedMap {
           _failed++;
         }
         job.done.complete(png);
+        _tileDone();
         await breathe();
       }
     } finally {
       _drawing = false;
     }
+  }
+
+  /// One asked tile drawn (or given up): the view's share moves; all of them
+  /// ready, nothing left to tell.
+  void _tileDone() {
+    final st = status.value;
+    if (st.phase != MapPhase.drawing) return;
+    _say(_waiting.isEmpty && st.ready + 1 >= st.asked
+        ? MapStatus.idle.copyWith(from: st.from, bytes: st.bytes)
+        : st.copyWith(ready: st.ready + 1));
   }
 
   Future<String?> _make(_Job j) async {
@@ -376,8 +414,11 @@ class HostedMap {
 }
 
 class _Open {
-  _Open(this.ref, this.archive, this.maxZoom, this.compression);
+  _Open(this.ref, this.archive, this.maxZoom, this.compression, this.from);
   final String ref;
+
+  /// The station it is read from ('' when this device's own).
+  final String from;
   final pm.PmTilesArchive archive;
   final int maxZoom;
   final pm.Compression compression;

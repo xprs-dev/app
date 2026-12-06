@@ -9,6 +9,7 @@ import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:flutter/widgets.dart';
 
 import '../../services/hosted_map_io.dart';
+import '../../services/map_status.dart';
 
 export '../../services/hosted_map_io.dart' show kHostedTiles;
 
@@ -20,6 +21,9 @@ ImageProvider tileImageProvider(String url) => _HostedTile(url, _tries[url] ?? 0
 /// Rings when the map opens: maps on screen redraw, asking again for the
 /// tiles that failed before it could be read.
 Listenable get tilesChanged => HostedMap.instance.opened;
+
+/// What the map is doing: looking for it, reading it, how far the view is.
+ValueListenable<MapStatus> get mapStatus => HostedMap.instance.status;
 
 final Map<String, int> _tries = {};
 

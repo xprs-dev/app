@@ -7,10 +7,16 @@
 // it (chat_page.html mapDotIcon): a small dot, its callsign beside it close
 // in, your station white and ringed, a ring breathing out of one heard in the
 // last minutes.
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xprs/services/hosted_map_io.dart';
+import 'package:xprs/services/map_status.dart';
 import 'package:xprs/wapp/geoui/widgets/slippy_map.dart';
+import 'package:xprs_core/src/services/station/station_api.dart';
 
 // A pin is keyed pin_<id>.
 Finder pinsF() => find.byWidgetPredicate(
@@ -465,5 +471,53 @@ void main() {
     Finder ring(String id) => find.descendant(of: pin(id), matching: find.byType(CustomPaint));
     expect(ring('pl:X3LIVE'), findsOneWidget);
     expect(ring('pl:X3QUIET'), findsNothing);
+  });
+
+  testWidgets('the map says what it is doing: looking, reading, how far, then nothing', (t) async {
+    final st = HostedMap.instance.status;
+    final station = HostedMap.instance.station, dir = HostedMap.instance.dir;
+    addTearDown(() {
+      HostedMap.instance
+        ..station = station
+        ..dir = dir
+        ..reset();
+    });
+    // The tiles it asks for wait on a station that never answers: the pill
+    // shows only what the test sets.
+    HostedMap.instance
+      ..station = (() => Completer<StationVisit?>().future)
+      ..dir = (() => '${Directory.systemTemp.path}/hosted_map_pill')
+      ..reset();
+    st.value = const MapStatus(MapPhase.finding);
+    t.view.physicalSize = const Size(400, 700);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SlippyMap(
+          lat: lat0,
+          lon: lon0,
+          zoom: 10,
+          tileUrl: kHostedTiles,
+          showSearch: false,
+          minZoom: 2,
+          maxZoom: 18,
+          onViewportChanged: (_, __, ___) {},
+          embedChat: false,
+        ),
+      ),
+    ));
+    await t.pump();
+    expect(find.byKey(const ValueKey('map_status')), findsOneWidget);
+    expect(t.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, isNull,
+        reason: 'looking cannot say how far');
+    st.value = const MapStatus(MapPhase.drawing, from: 'X3N5K5', asked: 8, ready: 2);
+    await t.pump();
+    expect(t.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.25);
+    expect(find.textContaining('X3N5K5'), findsOneWidget);
+    expect(find.textContaining('25'), findsOneWidget);
+    st.value = MapStatus.idle;
+    await t.pump();
+    expect(find.byKey(const ValueKey('map_status')), findsNothing, reason: 'drawn: nothing to say');
   });
 }

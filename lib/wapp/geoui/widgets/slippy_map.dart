@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import '../../../connections/internet/http_transport.dart';
 import '../../../services/i18n/core_i18n.dart';
 import '../map_cluster_index.dart';
+import '../../../services/map_status.dart';
 import '../tile_cache.dart';
 import '../tile_math.dart' as tiles;
 import 'chat_view_field.dart';
@@ -522,6 +523,66 @@ class _SlippyMapState extends State<SlippyMap>
       ],
     );
   }
+
+  /// What the hosted map is doing, while there is something to say: looking
+  /// for a station that shares one, reading it from that station, how far
+  /// the tiles on screen are (a bar in the portal's orange). Nothing once
+  /// they are drawn. Rebuilds alone, on the map's own events.
+  Widget _mapStatusPill() => ValueListenableBuilder<MapStatus>(
+        valueListenable: mapStatus,
+        builder: (context, st, _) {
+          if (st.phase == MapPhase.ready) return const SizedBox.shrink();
+          final from = st.from.isEmpty ? tr('wapp_host.maps.status.this_station') : st.from;
+          final got = _bytesText(st.bytes);
+          final text = switch (st.phase) {
+            MapPhase.finding => tr('wapp_host.maps.status.finding'),
+            MapPhase.none => tr('wapp_host.maps.status.none'),
+            MapPhase.unreachable => tr('wapp_host.maps.status.unreachable', {'from': from}),
+            MapPhase.opening => tr('wapp_host.maps.status.opening', {'from': from, 'got': got}),
+            MapPhase.drawing => tr('wapp_host.maps.status.drawing', {'from': from, 'percent': '${st.percent}'}),
+            MapPhase.ready => '',
+          };
+          final busy = st.phase == MapPhase.finding || st.phase == MapPhase.opening || st.phase == MapPhase.drawing;
+          return Container(
+            key: const ValueKey('map_status'),
+            margin: const EdgeInsets.only(top: 6),
+            constraints: const BoxConstraints(maxWidth: 280),
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 5),
+            decoration: BoxDecoration(
+              color: Colors.black.withAlpha(170),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF30363d)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(text, style: const TextStyle(color: Colors.white70, fontSize: 10.5)),
+                if (busy) ...[
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: 120,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(
+                        // Finding and opening cannot say how far; drawing can.
+                        value: st.phase == MapPhase.drawing ? st.percent / 100 : null,
+                        minHeight: 3,
+                        color: const Color(0xFFFFA86A),
+                        backgroundColor: const Color(0x33FFA86A),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      );
+
+  static String _bytesText(int n) => n >= 1 << 20
+      ? '${(n / (1 << 20)).toStringAsFixed(1)} MB'
+      : '${(n >> 10).clamp(0, 1 << 20)} KB';
 
   /// A dark, translucent square icon button matching the map overlay style
   /// (used for the full-screen toggle).
@@ -2089,10 +2150,14 @@ class _SlippyMapState extends State<SlippyMap>
         clipBehavior: Clip.hardEdge,
         children: [
           Positioned.fill(child: mapStack),
-          if (widget.onChatSend != null) ..._buildChatOverlay(w, h)
+          if (widget.onChatSend != null) ...[
+            ..._buildChatOverlay(w, h),
+            if (widget.tileUrl.isNotEmpty) Positioned(top: 12, left: 12, child: _mapStatusPill()),
+          ]
           // A map without chat still shows its status pills (a count, an
-          // "Updated" time), at the top, under the search bar if any.
-          else if (widget.status.isNotEmpty || widget.filter.isNotEmpty)
+          // "Updated" time), at the top, under the search bar if any, and
+          // under them what the map itself is doing.
+          else
             Positioned(
                 top: widget.showSearch ? 64 : 12,
                 left: 12,
@@ -2103,6 +2168,7 @@ class _SlippyMapState extends State<SlippyMap>
                     if (widget.filter.isNotEmpty) _filterBar(),
                     if (widget.filter.isNotEmpty && widget.status.isNotEmpty) const SizedBox(height: 6),
                     if (widget.status.isNotEmpty) _statusPills(),
+                    if (widget.tileUrl.isNotEmpty) _mapStatusPill(),
                   ],
                 )),
         ],
