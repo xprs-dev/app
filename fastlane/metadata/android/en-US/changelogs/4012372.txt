@@ -1,0 +1,7 @@
+Status: the paperclip opens the picker on an empty composer
+People screens draw their text boxes: Follow a callsign has its callsign
+Profiles offer like, reply and repost on every route; a repost toggles
+Status 0.5.15: a repost can be taken back (unrepost, 7.5.1)
+Search shows its results; Edit counts the room left; deleted posts keep no buttons
+Status views agree: votes and reposts as the feed declares, own profile is ours
+...and 13 more changes.
