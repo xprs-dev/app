@@ -245,7 +245,7 @@ final Map<String, ({String nick, int retryAtMs})> _groupNickCache = {};
 
 /// An identifier written back into a wapp's buffer, ALWAYS followed by a NUL.
 ///
-/// hal_xprs_post, hal_xprs_status and hal_xprs_status_edit return a status
+/// hal_xprs_post returns a status
 /// code, not a length, so the wapp reads its id up to the NUL. Written
 /// without one, the six characters ran into whatever the buffer held before:
 /// the Chat wapp stored its own long Global post as "e46175essage", the
@@ -4432,71 +4432,9 @@ class WappEngine {
       params: [ValueTy.i32, ValueTy.i32], results: [ValueTy.i32],
     );
 
-    // hal_xprs_status: publish a short status (docs/XPRS.md §27) on every
-    // active bearer. The wapp supplies the words; the CORE chooses transports
-    // (BLE5 now, Reticulum broadcast, LoRa when a radio exists), splits long
-    // text into §6.6 parts and signs with the profile key.
-    //
-    // The §5 identifier is written to [idOut] BEFORE the airing starts, the
-    // same contract hal_xprs_post has and for the same reason: it is what
-    // the caller keys its own row on. Without it a wapp could only learn its
-    // post existed by re-reading the spool, which happens at the archive's
-    // 20-second flush — a storage cadence standing in a screen's way, and
-    // exactly why a status took that long to appear in Social.
-    //
-    // [replyTo] is the parent's identifier (§27's `r:`), empty for a new post.
-    // Airing stays fire-and-forget: 0 composed, -1 nothing to publish.
-    final halXprsStatus = WasmFunction(
-      (int textPtr, int textLen, int moodPtr, int moodLen, int rPtr, int rLen,
-          int idOut, int idCap) {
-        final text = _readStr(textPtr, textLen);
-        final mood = moodLen > 0 ? _readStr(moodPtr, moodLen) : null;
-        if (text.trim().isEmpty) return -1;
-        final built = XprsPublisher.instance.composeStatus(
-          text,
-          mood: mood,
-          replyTo: rLen > 0 ? _readStr(rPtr, rLen) : null,
-        );
-        if (built.wires.isEmpty) return -1;
-        if (idCap > 0) {
-          writeWappId(_memory!.view, idOut, idCap, built.id);
-        }
-        unawaited(XprsPublisher.instance.airStatus(built.wires));
-        return 0;
-      },
-      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32,
-        ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
-      results: [ValueTy.i32],
-    );
-
-    // hal_xprs_status_edit: correct a status this station posted (XPRS.md
-    // 7.8.1). Exactly hal_xprs_status, plus the identifier of the ORIGINAL it
-    // corrects: the core builds `edit:<id>`, splits and signs it, and airs it as
-    // a packet of its own. The written id is the EDIT's.
-    final halXprsStatusEdit = WasmFunction(
-      (int textPtr, int textLen, int origPtr, int origLen, int rPtr, int rLen,
-          int idOut, int idCap) {
-        final text = _readStr(textPtr, textLen);
-        final orig = _readStr(origPtr, origLen);
-        if (text.trim().isEmpty || orig.isEmpty) return -1;
-        // An edit repeats the whole packet (7.8.1), so a reply stays a reply.
-        final built = XprsPublisher.instance.composeStatus(text,
-            editOf: orig, replyTo: rLen > 0 ? _readStr(rPtr, rLen) : null);
-        if (built.wires.isEmpty) return -1;
-        if (idCap > 0) {
-          writeWappId(_memory!.view, idOut, idCap, built.id);
-        }
-        unawaited(XprsPublisher.instance.airStatus(built.wires));
-        return 0;
-      },
-      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32,
-        ValueTy.i32, ValueTy.i32, ValueTy.i32],
-      results: [ValueTy.i32],
-    );
-
     // hal_xprs_send: air one caller-composed XPRS wire (validated, signed
     // when it speaks as this station, scope rules applied). 0 = queued,
-    // -1 = did not parse. Fire-and-forget like hal_xprs_status.
+    // -1 = did not parse. Fire-and-forget.
     final halXprsSend = WasmFunction(
       (int ptr, int len) {
         final wire = _readStr(ptr, len).trim();
@@ -4553,7 +4491,10 @@ class WappEngine {
     //   scope    local | regional | global | ISO 3166-1 codes (9.11)
     //   text     the words (a file token in them travels as `file:`, 7.7)
     //   r        the §5 identifier they answer (7.4)
-    //   react    like | unlike: a reaction (7.5) on `r` instead of words
+    //   kind     "status": a status (XPRS.md 16) instead of a message: to
+    //            everybody in range, `r` a reply, `edit`/`withdraw` as below
+    //   react    like | unlike | repost | unrepost: a reaction (7.5, 7.5.1)
+    //            on `r` instead of words; a repost re-airs the original
     //   edit     correct one's own message (7.8.1)
     //   withdraw take one's own message back (7.8.2)
     //   want     1 seal, 2 hold for the recipient's key rather than
@@ -4599,6 +4540,7 @@ class WappEngine {
           private: (want & 1) != 0,
           holdForKey: (want & 2) != 0,
           joinRequest: (want & 4) != 0,
+          kind: f('kind').trim().toLowerCase(),
         );
         if (r.ok && idCap > 0) {
           writeWappId(_memory!.view, idOut, idCap, r.id);
@@ -4913,7 +4855,7 @@ class WappEngine {
     // page and POST /api/xprs/group/create go through (XprsGroupOps.create),
     // so the self-grant, the self-acceptance and the announcement happen for
     // every caller alike. Composing is synchronous and airing is not, the
-    // contract hal_xprs_status has: the callsign is written before anything
+    // contract hal_xprs_post has: the callsign is written before anything
     // is aired, so the wapp can open the room at once (architecture.md 4).
     // Bytes written, -1 when no group could be minted (no profile open).
     final halXprsGroupCreate = WasmFunction(
@@ -5904,7 +5846,6 @@ class WappEngine {
       WasmImport('hal', 'fwup_cancel', halFwupCancel),
       WasmImport('hal', 'fwup_state', halFwupState),
       WasmImport('hal', 'xprs_traffic', halXprsTraffic),
-      WasmImport('hal', 'xprs_status', halXprsStatus),
       WasmImport('hal', 'xprs_history', halXprsHistory),
       WasmImport('hal', 'xprs_groups', halXprsGroups),
       WasmImport('hal', 'xprs_group_roster', halXprsGroupRoster),
@@ -5929,7 +5870,6 @@ class WappEngine {
       WasmImport('hal', 'xprs_unlock', halXprsUnlock),
       WasmImport('hal', 'xprs_read', halXprsRead),
       WasmImport('hal', 'xprs_post', halXprsPost),
-      WasmImport('hal', 'xprs_status_edit', halXprsStatusEdit),
       WasmImport('hal', 'xprs_set_pref', halXprsSetPref),
       WasmImport('hal', 'xprs_archive', halXprsArchive),
       WasmImport('hal', 'xprs_archivers', halXprsArchivers),

@@ -324,23 +324,11 @@ class FunctionalityRegistry {
     ]),
     'hal.xprs': FunctionalityDef('hal.xprs',
         'What this device has heard on the air: XPRS stations and packets, '
-        'read-only \u2014 plus ONE publish verb, hal_xprs_status, where the '
-        'wapp supplies words and the core chooses every transport. Nothing '
+        'read-only \u2014 a wapp says things through hal_xprs_post, where it '
+        'supplies words and the core chooses every transport. Nothing '
         'here steers delivery. Internet traffic is not in the diagnostics: '
         'the bearer is recorded where a packet arrives and only radio/local '
         'bearers are collected, so there is nothing to filter out later.', [
-      EndpointDef(
-          'hal_xprs_status',
-          'Publish a short status (XPRS \u00a727) on every active bearer \u2014 '
-              'BLE now, Reticulum, LoRa when available. The core builds the '
-              'packet, splits long text into \u00a76.6 parts, signs with the '
-              'profile key and picks the transports; scope: in the future '
-              'gates reach. Fire-and-forget.',
-          [
-            ParamDef('text', 'string', 'the status text'),
-            ParamDef('mood', 'string', 'optional mood word (\u00a727.1), may be empty'),
-          ],
-          ReturnDef('int', '0 queued, -1 empty text')),
       EndpointDef(
           'hal_xprs_stations',
           'Stations heard over the air, as people-widget sections '
@@ -609,13 +597,13 @@ class FunctionalityRegistry {
           ReturnDef('int', '0 joined, -1 refused (no offer for this station)')),
       EndpointDef(
           'hal_xprs_post',
-          'Say anything: words, a reply, a like, a correction or a '
-          'withdrawal, to a person, a group or everybody in reach. The core '
+          'Say anything: words, a status (kind:"status"), a reply, a like or '
+          'repost, a correction or a withdrawal, to a person, a group or everybody in reach. The core '
           'composes, seals, signs, splits and airs it, the same way for every '
           'room kind (XprsSend.post)',
           [
             ParamDef('json', 'string',
-                '{to | scope, text, r, react, edit, withdraw, want, hide, pass}'),
+                '{to | scope, kind, text, r, react, edit, withdraw, want, hide, pass}'),
           ],
           ReturnDef('int',
               '1 sealed, 2 plain, 3 plain to another network, 4 held for the '

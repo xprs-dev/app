@@ -8646,7 +8646,7 @@ class _WappPageState extends State<WappPage>
           // because a post made through the wapp had once vanished. The cause
           // was a 6 KB buffer in the wapp truncating the text to empty — fixed
           // in the same commit that added this workaround, which then outlived
-          // it. The wapp asks the core to publish (hal_xprs_status), the core
+          // it. The wapp asks the core to publish (hal_xprs_post), the core
           // owns every transport decision as always, and the wapp draws its
           // own row at once from the §5 identifier the call hands back. A host
           // that publishes on a wapp's behalf is a host that knows what that
