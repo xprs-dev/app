@@ -346,7 +346,13 @@ class _ProfileViewState extends State<ProfileView> {
                         ? null
                         : () => widget.onReplyPost!(p),
                     isReposted: widget.isReposted,
-                    onRepost: widget.onRepost,
+                    // Redrawn at once: the card shows the post as reposted.
+                    onRepost: widget.onRepost == null
+                        ? null
+                        : (post) {
+                            widget.onRepost!(post);
+                            setState(() {});
+                          },
                     onTap: widget.onPostTap == null
                         ? null
                         : () => widget.onPostTap!(p),

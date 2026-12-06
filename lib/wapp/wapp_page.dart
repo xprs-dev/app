@@ -8208,6 +8208,13 @@ class _WappPageState extends State<WappPage>
     final arch = _activityArchive;
     final profileKey = from.length == 64 ? from.substring(0, 12) : from;
     final uc = profileKey.toUpperCase();
+    // Our own name (a tap on our post or on an @mention of us) opens OUR
+    // profile, with Edit, not Follow and Chat with ourselves.
+    final self = ProfileService.instance.activeProfile;
+    if (self != null && uc == self.callsign.toUpperCase()) {
+      _openProfile(self.callsign);
+      return;
+    }
     // Merge the persistent engine profile (banner/website/npub/…) under any
     // wapp-pushed one so Saved/old-thread authors get the full rich page too.
     final p = <String, String>{
@@ -8227,11 +8234,13 @@ class _WappPageState extends State<WappPage>
             builder: (_) => ProfileRoute(
               // Same publications, same card, same wiring as the stream.
               voteInfo: (mid) => RnsService.instance.nostrVotes(mid),
-              onVote: (mid, vote) {
-                final author = _activityAuthorHex(mid);
-                RnsService.instance.nostrVote(mid, author, vote);
-                setState(() {});
-              },
+              onVote: !_feedVotes
+                  ? null
+                  : (mid, vote) {
+                      final author = _activityAuthorHex(mid);
+                      RnsService.instance.nostrVote(mid, author, vote);
+                      setState(() {});
+                    },
               isSaved: (mid) => _activityArchive?.isSaved(mid) ?? false,
               onSave: (post) {
                 _activityArchive?.toggleSaved(post);
@@ -8270,7 +8279,7 @@ class _WappPageState extends State<WappPage>
                 _openActivityThread(post);
               },
               isReposted: (m) => _wappReposted.contains(m),
-              onRepost: _repostPost,
+              onRepost: _feedReposts ? _repostPost : null,
               following: _isFollowingNostr(from),
               blocked: _activityHidden.contains(uc),
               muted: RnsService.instance.isMutedCallsign(uc),
@@ -8473,6 +8482,11 @@ class _WappPageState extends State<WappPage>
   /// host's NOSTR reaction.
   bool _feedReactsInWapp = false;
 
+  /// The feed's votes and reposts, as its field declares them: every view of
+  /// its posts (the stream, a thread, a profile) offers the same buttons.
+  bool _feedVotes = true;
+  bool _feedReposts = true;
+
   Widget _buildChatFeedScreen(GeoUiBlock chat) {
     final name = chat.name ?? 'activity';
     // A wapp's `@key` hint in its own language, like every other label.
@@ -8493,8 +8507,8 @@ class _WappPageState extends State<WappPage>
       // and the widget then omits buttons that would lie).
       _feedReactsInWapp = chat.getString('reactions') == 'wapp';
       final editable = chat.getBool('edit') ?? false;
-      final votes = chat.getBool('votes') ?? true;
-      final reposts = chat.getBool('repost') ?? true;
+      final votes = _feedVotes = chat.getBool('votes') ?? true;
+      final reposts = _feedReposts = chat.getBool('repost') ?? true;
       return ActivityFeed(
         posts: posts,
         maxBytes: _activityMaxBytes,
@@ -8919,21 +8933,25 @@ class _WappPageState extends State<WappPage>
               // an upvote cast in the feed vanished the moment you opened the
               // post, which reads as a vote that was lost.
               voteInfo: (m) => RnsService.instance.nostrVotes(m),
-              onVote: (m, vote) {
-                RnsService.instance.nostrVote(m, _activityAuthorHex(m), vote);
-                _activityRev.value++;
-                setState(() {});
-              },
+              onVote: !_feedVotes
+                  ? null
+                  : (m, vote) {
+                      RnsService.instance.nostrVote(m, _activityAuthorHex(m), vote);
+                      _activityRev.value++;
+                      setState(() {});
+                    },
               isSaved: (m) => _activityArchive?.isSaved(m) ?? false,
               onSave: (p) {
                 _activityArchive?.toggleSaved(p);
                 _activityRev.value++;
               },
               isReposted: (m) => _wappReposted.contains(m),
-              onRepost: (p) {
-                _repostPost(p);
-                _activityRev.value++;
-              },
+              onRepost: !_feedReposts
+                  ? null
+                  : (p) {
+                      _repostPost(p);
+                      _activityRev.value++;
+                    },
               onReply: (parentMid, text) {
                 final body = text.trim();
                 if (body.isEmpty) return;
@@ -9126,11 +9144,13 @@ class _WappPageState extends State<WappPage>
         builder: (_) => ProfileRoute(
           // Same publications, same card, same wiring as the stream.
           voteInfo: (mid) => RnsService.instance.nostrVotes(mid),
-          onVote: (mid, vote) {
-            final author = _activityAuthorHex(mid);
-            RnsService.instance.nostrVote(mid, author, vote);
-            setState(() {});
-          },
+          onVote: !_feedVotes
+              ? null
+              : (mid, vote) {
+                  final author = _activityAuthorHex(mid);
+                  RnsService.instance.nostrVote(mid, author, vote);
+                  setState(() {});
+                },
           isSaved: (mid) => _activityArchive?.isSaved(mid) ?? false,
           onSave: (post) {
             _activityArchive?.toggleSaved(post);
@@ -9247,11 +9267,13 @@ class _WappPageState extends State<WappPage>
         builder: (_) => ProfileRoute(
           // Same publications, same card, same wiring as the stream.
           voteInfo: (mid) => RnsService.instance.nostrVotes(mid),
-          onVote: (mid, vote) {
-            final author = _activityAuthorHex(mid);
-            RnsService.instance.nostrVote(mid, author, vote);
-            setState(() {});
-          },
+          onVote: !_feedVotes
+              ? null
+              : (mid, vote) {
+                  final author = _activityAuthorHex(mid);
+                  RnsService.instance.nostrVote(mid, author, vote);
+                  setState(() {});
+                },
           isSaved: (mid) => _activityArchive?.isSaved(mid) ?? false,
           onSave: (post) {
             _activityArchive?.toggleSaved(post);

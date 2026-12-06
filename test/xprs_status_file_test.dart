@@ -89,8 +89,15 @@ void main() {
       final left = XprsPublisher.instance.statusRoom(text, replyTo: reply, callsign: 'X16JK8');
       final wires = XprsPublisher.instance.debugStatusWires('X16JK8', text, signingKey: key, replyTo: reply);
       expect(wires, hasLength(1));
-      expect(XprsPacket.maxBytes - XprsPacket.parse(wires.single)!.byteLength, left, reason: text);
+      // A picture alone has no m: yet; the room for words already counts it.
+      final noWords = !text.replaceAll('file:$_orig.jpg', '').trim().isNotEmpty;
+      expect(XprsPacket.maxBytes - XprsPacket.parse(wires.single)!.byteLength - (noWords ? 3 : 0),
+          left, reason: text);
     }
+    // The count drops by one per letter from the very first one.
+    final empty = XprsPublisher.instance.statusRoom('', callsign: 'X16JK8');
+    expect(XprsPublisher.instance.statusRoom('a', callsign: 'X16JK8'), empty - 1);
+    expect(XprsPublisher.instance.statusRoom('ab', callsign: 'X16JK8'), empty - 2);
     // Words that would not fit say so.
     expect(XprsPublisher.instance.statusRoom('x' * 300, callsign: 'X16JK8'), lessThan(0));
     // A picture leaves less room for words than none does.
