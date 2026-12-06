@@ -5239,6 +5239,10 @@ class _WappPageState extends State<WappPage>
       c.dispose();
     }
     _searchCtl.clear();
+    for (final c in _peopleInputs.values) {
+      c.dispose();
+    }
+    _peopleInputs.clear();
     _videoCurrentPath = null;
     _graphData.dispose();
     _graphHubs.dispose();
@@ -7543,6 +7547,24 @@ class _WappPageState extends State<WappPage>
               (c.name ?? '').isNotEmpty,
         )
         .toList();
+    // And its text boxes: the people body used to swallow these too, so a
+    // toolbar action that reads one ("Follow a callsign" reads the callsign)
+    // was a button that did nothing. Enter runs the first toolbar action;
+    // the box empties after any of them, the words having been acted on.
+    final inputFields = screen.children
+        .where(
+          (c) =>
+              c.keyword == 'field' &&
+              c.type == 'string' &&
+              (c.name ?? '').isNotEmpty,
+        )
+        .toList();
+    void clearInputs() {
+      for (final f in inputFields) {
+        _peopleInputs[f.name!]?.clear();
+        _fieldValues[f.name!] = '';
+      }
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -7602,9 +7624,35 @@ class _WappPageState extends State<WappPage>
               },
             ),
           ),
+        for (final f in inputFields)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: TextField(
+              controller: _peopleInputs.putIfAbsent(
+                f.name!,
+                () => TextEditingController(
+                    text: (_fieldValues[f.name!] ?? '').toString()),
+              ),
+              textInputAction: TextInputAction.done,
+              onChanged: (v) => _fieldValues[f.name!] = v.trim(),
+              onSubmitted: (v) {
+                if (toolbarActions.isEmpty || v.trim().isEmpty) return;
+                _fieldValues[f.name!] = v.trim();
+                _sendCommand(toolbarActions.first.name!);
+                setState(clearInputs);
+              },
+              decoration: InputDecoration(
+                labelText: _resolveOrNull(f.getString('label')),
+                hintText: _resolveOrNull(f.getString('hint')),
+                isDense: true,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ),
         if (toolbarActions.isNotEmpty)
           _toolbarRow(toolbarActions,
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4)),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              after: inputFields.isEmpty ? null : () => setState(clearInputs)),
         if (screen.getBool('search') == true)
           _buildSearchBar(name,
               autofocus: screen.getBool('hidden') == true),
@@ -7699,7 +7747,8 @@ class _WappPageState extends State<WappPage>
   /// and wrapped into a stack, three rows deep over a map; one row that
   /// scrolls sideways keeps the content where the person looks, and on a
   /// wide screen it is the same row it always was.
-  Widget _toolbarRow(List<GeoUiBlock> actions, {required EdgeInsets padding}) {
+  Widget _toolbarRow(List<GeoUiBlock> actions,
+      {required EdgeInsets padding, VoidCallback? after}) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: padding,
@@ -7707,14 +7756,14 @@ class _WappPageState extends State<WappPage>
         children: [
           for (var i = 0; i < actions.length; i++) ...[
             if (i > 0) const SizedBox(width: 8),
-            _toolbarButton(actions[i]),
+            _toolbarButton(actions[i], after: after),
           ],
         ],
       ),
     );
   }
 
-  Widget _toolbarButton(GeoUiBlock a) {
+  Widget _toolbarButton(GeoUiBlock a, {VoidCallback? after}) {
     final name = a.name!;
     final label = _i18n.resolve(a.getString('label') ?? name);
     final icon = a.getString('icon');
@@ -7724,7 +7773,11 @@ class _WappPageState extends State<WappPage>
     // the body (geoui_renderer `_renderAction`).
     final open = a.getString('open') ?? '';
     void onTap() {
-      if (open.isEmpty) return _sendCommand(name);
+      if (open.isEmpty) {
+        _sendCommand(name);
+        after?.call();
+        return;
+      }
       openNotificationTarget(open, navigator: Navigator.maybeOf(context))
           .then((_) {
         if (mounted) _sendCommand(name);
@@ -7781,6 +7834,11 @@ class _WappPageState extends State<WappPage>
   // command on every keystroke.
   final Map<String, TextEditingController> _searchCtl = {};
   Timer? _searchDebounce;
+
+  /// The text boxes a people screen declares (`$type:"string"` fields), by
+  /// field name: what its toolbar action acts on, e.g. the callsign Status's
+  /// "Follow a callsign" follows.
+  final Map<String, TextEditingController> _peopleInputs = {};
 
   /// A persistent search box above a people list. As the user types it sends
   /// `<field>_search` with the query in `<field>_query`; the wapp filters and
