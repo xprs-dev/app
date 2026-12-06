@@ -16,7 +16,8 @@ export '../../services/hosted_map_io.dart' show kHostedTiles;
 /// The tile a [kHostedTiles] URL names ("xprs-map:z/x/y"). A tile that
 /// could not be had is asked for under a new key next time (a failed image
 /// would otherwise stay in Flutter's cache under its old one).
-ImageProvider tileImageProvider(String url) => _HostedTile(url, _tries[url] ?? 0);
+ImageProvider tileImageProvider(String url) =>
+    _HostedTile(url, (_tries[url] ?? 0) + (HostedMap.instance.generation << 20));
 
 /// Rings when the map opens: maps on screen redraw, asking again for the
 /// tiles that failed before it could be read.

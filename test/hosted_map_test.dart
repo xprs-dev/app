@@ -123,6 +123,7 @@ void main() {
       HostedMap.instance
         ..station = (() async => null) // no station: no map yet
         ..dir = (() => dir.path)
+        ..builtinAsset = null // and none carried
         ..reset();
       const url = 'xprs-map:3/4/2';
       final first = tileImageProvider(url);
@@ -159,6 +160,7 @@ void main() {
         ..dir = (() => dir.path)
         ..borrowNews = (() => news)
         ..searching = (() => running)
+        ..builtinAsset = null
         ..reset();
       void onScreen() {}
       map.opened.addListener(onScreen); // a map is on screen
@@ -173,6 +175,33 @@ void main() {
       expect(asks, 2, reason: 'asked again at once, not after a minute');
       expect(map.status.value.phase, MapPhase.none);
       map.opened.removeListener(onScreen);
+      map.reset();
+      await dir.delete(recursive: true);
+    });
+  });
+
+  // A new device has nobody to borrow a map from yet: the world map the app
+  // carries is drawn at once, and a station's map replaces it when it opens.
+  testWidgets('the carried map is drawn until a station has one', (tester) async {
+    await tester.runAsync(() async {
+      final dir = await Directory.systemTemp.createTemp('hosted_map_builtin');
+      final map = HostedMap.instance
+        ..station = (() async => null)
+        ..dir = (() => '${dir.path}/map')
+        ..breathe = (() async {})
+        ..builtinAsset = 'assets/maps/world-z4.pmtiles'
+        ..reset();
+      final gen = map.generation;
+      final own = await map.tileFile(2, 2, 1); // Europe
+      final deep = await map.tileFile(7, 67, 43); // deeper than z4: cut
+      for (final p in [own, deep]) {
+        expect(p, isNotNull);
+        final png = await File(p!).readAsBytes();
+        expect(png.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
+        expect(png.length, greaterThan(1000));
+      }
+      expect(map.status.value.phase, isNot(MapPhase.none), reason: 'a map is on screen');
+      expect(map.generation, gen, reason: 'still the carried map');
       map.reset();
       await dir.delete(recursive: true);
     });

@@ -107,6 +107,11 @@ class HostedMap {
   String Function() dir = () => '${xprsRootStorage().basePath}/cache/map';
   Future<void> Function() breathe = () => SchedulerBinding.instance.endOfFrame;
 
+  /// The small world map the app carries (zoom 0-4, 6 MB): drawn until a
+  /// station's own or borrowed map opens, so a new device sees where the
+  /// nodes are without waiting for the mesh. Null: none (tests).
+  String? builtinAsset = 'assets/maps/world-z4.pmtiles';
+
   /// The station's borrow (WebChatApi.borrowMaps): rises when a map was
   /// borrowed or a search ended, and whether one is running now. A map that
   /// found none is told by this, not by a clock.
@@ -165,9 +170,12 @@ class HostedMap {
   }
 
   Future<String?> _tileFile(int z, int x, int y) async {
-    // Kept on disk: the current map's, else the last map's (off the grid).
-    final ref = _map?.ref ?? await _lastRef();
-    if (ref != null) {
+    // Kept on disk: the current map's, else the last station map's (off
+    // the grid), else the carried map's.
+    final m0 = _map;
+    final refs = m0 != null && !m0.builtin ? [m0.ref] : [await _lastRef(), m0?.ref];
+    for (final ref in refs) {
+      if (ref == null) continue;
       final f = File(_file(ref, z, x, y));
       try {
         if (await f.exists() && await f.length() > 0) {
@@ -207,6 +215,7 @@ class HostedMap {
   /// Forget the map and what was drawn from it (tests; a new station).
   void reset() {
     _map = null;
+    _builtin = null;
     _failedAt = DateTime.fromMillisecondsSinceEpoch(0);
     status.value = MapStatus.idle;
     _stopRetry();
@@ -215,22 +224,73 @@ class HostedMap {
 
   Future<_Open?> _open() {
     final m = _map;
-    if (m != null) return Future.value(m);
+    if (m != null && !m.builtin) return Future.value(m);
     if (DateTime.now().difference(_failedAt) < retryAfter) {
       _retryLater();
-      return Future.value(null);
+      return m != null ? Future.value(m) : _openBuiltin();
     }
-    return _opening ??= _find().then((m) {
-      _map = m;
-      if (m == null) {
+    final finding = _opening ??= _find().then((f) async {
+      if (f == null) {
         _failedAt = DateTime.now();
         _retryLater();
-      } else {
-        _stopRetry();
-        opened._tell();
+        final c = _map ?? await _openBuiltin();
+        // The carried map is on screen: "no map" would be wrong.
+        if (c != null && status.value.phase == MapPhase.none) _say(const MapStatus(MapPhase.ready));
+        return c;
       }
-      return m;
+      _map = f;
+      generation++;
+      _stopRetry();
+      opened._tell(); // the views redraw from the better map
+      return f;
     }).whenComplete(() => _opening = null);
+    // With the carried map open, a tile does not wait on the search.
+    return m != null ? Future.value(m) : finding;
+  }
+
+  Future<_Open?>? _builtin;
+
+  /// Rises when a station's map replaces the carried one: tiles drawn from
+  /// the carried map are asked again under a new key.
+  int generation = 0;
+
+  /// The carried map, copied out of the app once and read from disk.
+  Future<_Open?> _openBuiltin() => _builtin ??= () async {
+        final asset = builtinAsset;
+        if (asset == null) return null;
+        try {
+          final name = asset.split('/').last;
+          final f = File('$_dir.builtin/$name');
+          if (!await f.exists()) {
+            final data = await rootBundle.load(asset);
+            await f.parent.create(recursive: true);
+            final tmp = File('${f.path}.part');
+            await tmp.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), flush: true);
+            await tmp.rename(f.path);
+          }
+          final archive =
+              // ignore: invalid_use_of_visible_for_testing_member
+              await pm.PmTilesArchive.fromReadAt(_FileReadAt(await f.open()));
+          await _loadTheme();
+          final o = _Open(name, archive, archive.header.maxZoom, archive.header.tileCompression, '',
+              builtin: true);
+          if (_map == null) {
+            _map = o;
+            LogService.instance.add('map: the carried world map (z${o.maxZoom}) until a station has one');
+            opened._tell();
+          }
+          return _map;
+        } catch (e) {
+          LogService.instance.add('map: the carried map failed: $e');
+          return null;
+        }
+      }();
+
+  Future<void> _loadTheme() async {
+    _themeJson ??= jsonDecode(await rootBundle.loadString('assets/maps/black.json'))
+        as Map<String, dynamic>;
+    _theme ??= vtr.ThemeReader().read(_themeJson!);
+    _worker ??= await _DecodeWorker.spawn(_themeJson!);
   }
 
   /// No map yet and a map on screen: try again when Reticulum reaches
@@ -240,7 +300,7 @@ class HostedMap {
     if (_retryAt != null || !opened.watched) return;
     void again() {
       _stopRetry();
-      if (_map != null || !opened.watched) return;
+      if ((_map != null && !_map!.builtin) || !opened.watched) return;
       _failedAt = DateTime.fromMillisecondsSinceEpoch(0);
       unawaited(_open());
     }
@@ -314,10 +374,7 @@ class HostedMap {
         final st = status.value;
         _say(st.copyWith(bytes: st.bytes + n));
       }));
-      _themeJson ??= jsonDecode(await rootBundle.loadString('assets/maps/black.json'))
-          as Map<String, dynamic>;
-      _theme ??= vtr.ThemeReader().read(_themeJson!);
-      _worker ??= await _DecodeWorker.spawn(_themeJson!);
+      await _loadTheme();
       await _keepOnly(pick.ref);
       LogService.instance.add('map: ${pick.ref.substring(0, 8)} (z${archive.header.maxZoom})');
       _say(MapStatus(MapPhase.ready, from: from, bytes: status.value.bytes));
@@ -437,8 +494,11 @@ class HostedMap {
 }
 
 class _Open {
-  _Open(this.ref, this.archive, this.maxZoom, this.compression, this.from);
+  _Open(this.ref, this.archive, this.maxZoom, this.compression, this.from, {this.builtin = false});
   final String ref;
+
+  /// The world map the app carries, not a station's.
+  final bool builtin;
 
   /// The station it is read from ('' when this device's own).
   final String from;
@@ -485,6 +545,27 @@ class _VisitReadAt implements pm.ReadAt {
 
   @override
   Future<void> close() async {}
+}
+
+/// The carried map, read from its copy on disk.
+class _FileReadAt implements pm.ReadAt {
+  _FileReadAt(this.f);
+  final RandomAccessFile f;
+  Future<void> _last = Future.value();
+
+  @override
+  Future<ByteStream> readAt(int offset, int length) {
+    // One read at a time: a RandomAccessFile allows no overlapping calls.
+    final r = _last.then((_) async {
+      await f.setPosition(offset);
+      return ByteStream.fromBytes(await f.read(length));
+    });
+    _last = r.then((_) {}, onError: (_) {});
+    return r;
+  }
+
+  @override
+  Future<void> close() => f.close();
 }
 
 /// Tiles decoded off the UI isolate: one long-lived worker (performance.md
