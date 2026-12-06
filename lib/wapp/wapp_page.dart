@@ -40,6 +40,7 @@ import '../editor/code_editor_field.dart';
 import '../editor/edit_provider.dart';
 import 'geoui/widgets/route_field.dart';
 import 'geoui/widgets/xprs_md_text.dart';
+import 'geoui/widgets/compose_counter.dart';
 import '../util/xprs_md.dart' show xprsMdHasMarkup;
 import 'geoui/widgets/log_view_field.dart';
 import 'geoui/widgets/stats_grid_field.dart';
@@ -1608,16 +1609,43 @@ class _WappPageState extends State<WappPage>
     if (mid.isEmpty) return;
     final was = (post['text'] ?? '').toString();
     final box = TextEditingController(text: was);
+    // A feed that keeps a post to one packet counts the correction down the
+    // same way its composer counts a new post: the edit packet carries
+    // `edit:<id>`, so that is measured with it.
+    final room = _activityRoom == null
+        ? null
+        : (String t) => XprsPublisher.instance.statusRoom(t, editOf: mid);
+    // One width whatever the words: the dialog sized itself to its text, so
+    // it jumped narrower as the post got shorter and Save moved under the
+    // pointer.
+    final width = min(560.0, MediaQuery.sizeOf(context).width * 0.9);
     final words = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('wapp_host.post.edit')),
-        content: TextField(
-          controller: box,
-          autofocus: true,
-          minLines: 2,
-          maxLines: 8,
-          textCapitalization: TextCapitalization.sentences,
+        content: SizedBox(
+          width: width,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              TextField(
+                controller: box,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 8,
+                textCapitalization: TextCapitalization.sentences,
+              ),
+              if (room != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: box,
+                    builder: (_, v, _) => ComposeCounter(room(v.text)),
+                  ),
+                ),
+            ],
+          ),
         ),
         actions: [
           // A picture rides in the text as its `file:` token: keeping the token
@@ -1635,9 +1663,16 @@ class _WappPageState extends State<WappPage>
           ),
           TextButton(
               onPressed: () => Navigator.pop(ctx), child: Text(tr('common.cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, box.text.trim()),
-              child: Text(tr('common.save'))),
+          // Past the packet the correction would not fit: no Save, as the
+          // composer has no Post then.
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: box,
+            builder: (_, v, _) => FilledButton(
+                onPressed: room != null && room(v.text) < 0
+                    ? null
+                    : () => Navigator.pop(ctx, box.text.trim()),
+                child: Text(tr('common.save'))),
+          ),
         ],
       ),
     );
@@ -8118,20 +8153,35 @@ class _WappPageState extends State<WappPage>
   // CastMap wrapper, so identityHashCode(first/last) changed every frame and
   // the O(messages) reaction/threading walks — the exact regression that doc
   // comment says was fixed — ran per frame again. Caching by the SOURCE
-  // list's identity restores the memo: the host replaces the list object when
-  // the thread changes, so identity is the correct invalidation key.
-  final Map<String, (Object?, List<Map<String, dynamic>>)> _castCache = {};
+  // list's identity restores the memo.
+  //
+  // Identity alone is not enough: `ui.chat.append` adds to the SAME list and
+  // `ui.chat.clear` empties it in place, so a field whose list was cast while
+  // empty kept answering "empty" forever -- Search always said "No results."
+  // with the results sitting in the buffer. The key is the list plus its
+  // length and its first and last rows: an append, a clear, a refill and a
+  // trim each change one of them, and an unchanged feed still hits the memo.
+  final Map<String, (Object?, int, Object?, Object?, List<Map<String, dynamic>>)>
+      _castCache = {};
 
   List<Map<String, dynamic>> _castList(String name) {
     final raw = _fieldValues[name];
     if (raw is! List) return const <Map<String, dynamic>>[];
+    final first = raw.isEmpty ? null : raw.first;
+    final last = raw.isEmpty ? null : raw.last;
     final hit = _castCache[name];
-    if (hit != null && identical(hit.$1, raw)) return hit.$2;
+    if (hit != null &&
+        identical(hit.$1, raw) &&
+        hit.$2 == raw.length &&
+        identical(hit.$3, first) &&
+        identical(hit.$4, last)) {
+      return hit.$5;
+    }
     final out = raw
         .whereType<Map>()
         .map((m) => m.cast<String, dynamic>())
         .toList(growable: false);
-    _castCache[name] = (raw, out);
+    _castCache[name] = (raw, raw.length, first, last, out);
     return out;
   }
 

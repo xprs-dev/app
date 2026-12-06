@@ -1858,6 +1858,18 @@ in `apps/social/screens/home.ui.json`); past zero they refuse to send. Another
 limited composer should take a `"max"` from its field the same way and reuse
 these two.
 
+The post Edit dialog (`_editActivityPost` in `wapp_page.dart`) reuses
+`ComposeCounter` too, measuring with `XprsPublisher.statusRoom(text, editOf:)`
+since the correction carries `edit:`; any dialog that edits limited text should
+count the same way, with a fixed width so it does not jump as the text shrinks.
+
+## Casting a `_fieldValues` list for a widget — `_castList`
+
+`_castList(name)` in `wapp_page.dart` turns a wapp's field list into the typed
+rows a feed takes, memoised by the list's identity, length and first/last row.
+Use it rather than casting in `build`; lists that the host mutates in place
+(append, clear) still refresh.
+
 ## Walking a tree of rooms on a phone (`rooms_field.dart`, `wapp_page.dart`)
 
 `roomsKids(rows, id)`, `roomsPath(rows, id)` and `roomsLeaf(name)` read the

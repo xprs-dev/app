@@ -1415,7 +1415,9 @@ class ActivityPostCard extends StatelessWidget {
                         key: ValueKey('rm-$url'),
                       ),
                     ),
-                  if (mid.isNotEmpty) _actionRow(cs, mid),
+                  // A withdrawn post keeps its place and nothing else: no
+                  // like, reply, repost or save on words that are gone.
+                  if (mid.isNotEmpty && !activityDeleted(p)) _actionRow(cs, mid),
                 ],
               ),
             ),
