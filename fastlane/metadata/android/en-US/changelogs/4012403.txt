@@ -1,0 +1,6 @@
+activeSince leaves future-dated authors out; the archive keeps their dates
+Firmware mirror serves what is on disk from the start, without the web
+Home card and Mesh show the same two numbers: online now, active in 24 h
+Mesh 1.11.0: online now and active in 24 h, the core's numbers
+XprsActivity: one answer for who is online now and who was active in 24 h
+...and 1 more change.
