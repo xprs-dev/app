@@ -1,6 +1,6 @@
 part of 'launcher.dart';
 
-/// The wapp the home screen's devices bar ("36 XPRS devices") opens. It is on
+/// The wapp the home screen's devices bar ("36 online · 120 in 24 h") opens. It is on
 /// the front screen through that bar, so it holds no module bar
 /// (LaunchCountStore.kDefaultModuleWapps) and the dock leaves it out too,
 /// keeping that icon for another wapp; it is still in the all-apps sheet.

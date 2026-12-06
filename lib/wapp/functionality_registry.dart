@@ -347,6 +347,9 @@ class FunctionalityRegistry {
           'folders: {folders:[{id,title,count,cover}]}; items: {total, offset, '
           'items:[{id,caption,name,size,from,ts,likes,liked,preview,file}]}, '
           'preview/file/cover being media tokens for hal_media_fetch; '
+          'get:"active" (no call): who is online now and who was active in '
+          'the last 24 h, the numbers the launcher shows: {online, day, '
+          'offset, rows:[{call,ts,online?}]}, 200 rows a page, newest first; '
           'get:"ways" (a diagnostic, nothing to decide from): {self, busy, '
           'routes:[{sure, hops:[{from,to,bearer,reach,know:heard|asked|said|'
           'guess,age_s?,rssi?}]}]}',

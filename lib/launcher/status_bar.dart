@@ -96,9 +96,13 @@ class _StatusBarState extends State<_StatusBar> {
     final newPosts =
         follows.isEmpty ? 0 : rns.nostrNewPostCount(follows, since);
 
+    // The same answer the Mesh wapp's map and list show (XprsActivity):
+    // online now, and everybody active in the last 24 h.
+    final active = XprsActivity.now();
     final next = _NetStats(
       up: rns.isUp,
-      devices: reach.xprs,
+      devices: active.onlineCount,
+      day: active.dayCount,
       reachable: reach.reachable,
       others: reach.others,
       hubs: reach.hubs,
@@ -205,7 +209,8 @@ class _StatusBarState extends State<_StatusBar> {
 /// the reader to work out what the ratio even meant.
 class _NetStats {
   final bool up;
-  final int devices; // XPRS devices — the ones you can actually talk to
+  final int devices; // online now (XprsActivity) — the ones you can talk to
+  final int day; // active in the last 24 h, online ones included
   final int reachable; // of those, the ones addressable right now
   final int others; // other Reticulum peers (Sideband/NomadNet) — never shown
   final int hubs; // internet uplinks we hold
@@ -216,6 +221,7 @@ class _NetStats {
   const _NetStats({
     this.up = false,
     this.devices = 0,
+    this.day = 0,
     this.reachable = 0,
     this.others = 0,
     this.hubs = 0,
@@ -224,15 +230,17 @@ class _NetStats {
     this.newPosts = 0,
   });
 
-  /// Who we can reach. It says "XPRS devices" explicitly, because the number
-  /// people compare this against — the Reticulum wapp's badge — counts a
-  /// different population (every LXMF peer heard on the hubs). The two looked
-  /// like they contradicted each other while both just said "devices".
+  /// Who is around: "N online · M in 24 h", the same two numbers the Mesh
+  /// wapp's map shows, from the same answer (XprsActivity). It once said
+  /// "N XPRS devices" while Mesh counted every station it had ever read an
+  /// announcement of, and the two disagreed tenfold.
   String get headline {
     if (!up) return tr('launcher.status.reticulum_off');
     final parts = <String>[];
-    if (devices > 0) {
-      parts.add(trn('launcher.status.devices', devices));
+    // The two numbers the Mesh wapp shows too, from the same answer.
+    if (devices > 0 || day > 0) {
+      parts.add(tr('launcher.status.online_now', {'n': devices}));
+      parts.add(tr('launcher.status.active_day', {'n': day}));
     }
     if (bleNeighbours > 0) {
       parts.add(tr('launcher.status.over_bluetooth', {'n': bleNeighbours}));
@@ -276,6 +284,7 @@ class _NetStats {
       other is _NetStats &&
       other.up == up &&
       other.devices == devices &&
+      other.day == day &&
       other.reachable == reachable &&
       other.others == others &&
       other.hubs == hubs &&
@@ -285,6 +294,6 @@ class _NetStats {
 
   @override
   int get hashCode =>
-      Object.hash(up, devices, reachable, others, hubs, bleNeighbours, follows,
+      Object.hash(up, devices, day, reachable, others, hubs, bleNeighbours, follows,
           newPosts);
 }

@@ -41,6 +41,7 @@ import '../services/xprs/xprs_group_ops.dart';
 import 'package:xprs_core/src/profile/device_identity.dart';
 import 'package:xprs_core/src/services/people/people_book.dart';
 import 'package:xprs_core/src/services/xprs/xprs_owned_stations.dart';
+import 'package:xprs_core/src/services/xprs/xprs_activity.dart';
 import 'package:xprs_core/src/services/linkcards/xprs_link_cards_io.dart';
 import 'package:xprs_core/src/services/xprs/xprs_fw_update.dart';
 import 'hal_collections_stub.dart'
@@ -3971,6 +3972,25 @@ class WappEngine {
           case 'forget':
             b.forget(call);
             a = const {'state': 'forgotten'};
+          case 'active':
+            // Who is online now and who was active in the last 24 h: the
+            // core's one answer (xprs_activity.dart), the same numbers the
+            // launcher shows. A page of 200 rows from [offset], newest first.
+            final now = XprsActivity.now();
+            final from = q['offset'] is int ? (q['offset'] as int).clamp(0, now.dayCount) : 0;
+            a = {
+              'online': now.onlineCount,
+              'day': now.dayCount,
+              'offset': from,
+              'rows': [
+                for (final r in now.day.skip(from).take(200))
+                  {
+                    'call': r.call,
+                    'ts': r.tsMs ~/ 1000,
+                    if (now.online.contains(r.call)) 'online': true,
+                  },
+              ],
+            };
           default:
             return 0;
         }
