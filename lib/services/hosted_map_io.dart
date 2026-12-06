@@ -43,6 +43,7 @@ import 'package:xprs_core/src/services/log_service.dart';
 import 'package:xprs_core/src/services/station/station_api.dart';
 import 'package:xprs_core/src/services/station/station_host.dart';
 import 'package:xprs_core/src/services/web_chat_api.dart';
+import 'package:xprs_core/src/util/observable.dart';
 
 import 'map_status.dart';
 import 'reticulum/rns_service.dart';
@@ -105,6 +106,12 @@ class HostedMap {
   Future<StationVisit?> Function() station = () async => StationHost.instance.own();
   String Function() dir = () => '${xprsRootStorage().basePath}/cache/map';
   Future<void> Function() breathe = () => SchedulerBinding.instance.endOfFrame;
+
+  /// The station's borrow (WebChatApi.borrowMaps): rises when a map was
+  /// borrowed or a search ended, and whether one is running now. A map that
+  /// found none is told by this, not by a clock.
+  Observable<int>? Function() borrowNews = () => StationHost.instance.api?.borrowedRevision;
+  bool Function() searching = () => StationHost.instance.api?.borrowing ?? false;
 
   /// Told when a map opens; its listeners are the maps on screen.
   final MapOpened opened = MapOpened();
@@ -239,6 +246,13 @@ class HostedMap {
     }
 
     _retryAt = Timer(retryAfter, again);
+    // The station found a map, or ended a search: ask it again at once.
+    final news = borrowNews();
+    if (news != null) {
+      void heard() => again();
+      news.addListener(heard);
+      _newsOff = () => news.removeListener(heard);
+    }
     final rns = RnsService.instance;
     for (final s in [rns.uplinkUps, rns.relayPeerFound]) {
       _retrySubs.add(s.listen((_) {
@@ -250,9 +264,13 @@ class HostedMap {
 
   static const Duration _retryGap = Duration(seconds: 5);
 
+  void Function()? _newsOff;
+
   void _stopRetry() {
     _retryAt?.cancel();
     _retryAt = null;
+    _newsOff?.call();
+    _newsOff = null;
     for (final s in _retrySubs) {
       unawaited(s.cancel());
     }
@@ -275,8 +293,13 @@ class HostedMap {
       final maps = r?.json['maps'];
       final pick = pickWorldMap(maps);
       if (pick == null) {
-        LogService.instance.add('map: no world map shared or borrowed yet');
-        _say(const MapStatus(MapPhase.none));
+        // Still asking the archivers: the station tells us when it ends
+        // (borrowNews), and only then is there nothing in reach.
+        final still = searching();
+        LogService.instance.add(still
+            ? 'map: the station is still asking the archivers for a map'
+            : 'map: no world map shared or borrowed yet');
+        _say(MapStatus(still ? MapPhase.finding : MapPhase.none));
         return null;
       }
       for (final m in maps as List) {

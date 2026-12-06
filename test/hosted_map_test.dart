@@ -16,6 +16,7 @@ import 'package:xprs/services/hosted_map_io.dart';
 import 'package:xprs/services/map_status.dart';
 import 'package:xprs/wapp/geoui/tile_cache_io.dart';
 import 'package:xprs_core/src/services/station/station_api.dart';
+import 'package:xprs_core/src/util/observable.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -135,6 +136,44 @@ void main() {
       expect(tileImageProvider(url), isNot(first),
           reason: "Flutter keeps a failed image under its key: a redraw would show the failure again");
       HostedMap.instance.reset();
+      await dir.delete(recursive: true);
+    });
+  });
+
+  // 1.16.6 said "No map in reach yet" while the station was still asking
+  // its archivers, then waited a minute after the borrow had landed.
+  testWidgets('no map is said only once the search ended; its end is news', (tester) async {
+    await tester.runAsync(() async {
+      final dir = await Directory.systemTemp.createTemp('hosted_map_search');
+      var asks = 0;
+      var running = true;
+      final news = Observable<int>(0);
+      Future<StationReply?> carry(String method, String p, Map<String, String> q, Uint8List? body,
+          {Map<String, String> headers = const {}}) async {
+        if (p == '/api/services') asks++;
+        return const StationReply(200, json: {'maps': []});
+      }
+
+      final map = HostedMap.instance
+        ..station = (() async => StationVisit('X3TEST', carry))
+        ..dir = (() => dir.path)
+        ..borrowNews = (() => news)
+        ..searching = (() => running)
+        ..reset();
+      void onScreen() {}
+      map.opened.addListener(onScreen); // a map is on screen
+      expect(await map.tileFile(3, 4, 2), isNull);
+      expect(map.status.value.phase, MapPhase.finding, reason: 'still asking the archivers');
+      expect(asks, 1);
+      running = false;
+      news.value = news.value + 1; // the station: the search ended
+      for (var i = 0; i < 20 && map.status.value.phase != MapPhase.none; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(asks, 2, reason: 'asked again at once, not after a minute');
+      expect(map.status.value.phase, MapPhase.none);
+      map.opened.removeListener(onScreen);
+      map.reset();
       await dir.delete(recursive: true);
     });
   });
