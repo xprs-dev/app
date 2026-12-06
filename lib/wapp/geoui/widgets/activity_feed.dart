@@ -805,7 +805,11 @@ class _ActivityFeedState extends State<ActivityFeed> {
         ),
       );
     }
-    return Container(
+    // The whole open composer counts as the text box for its tap-outside
+    // rule: a tap on the paperclip or Post is not a tap away from it. Without
+    // this an empty composer closed under the paperclip before the picker
+    // could open, so a picture could only be added after typing words.
+    return TextFieldTapRegion(child: Container(
       margin: const EdgeInsets.fromLTRB(10, 10, 10, 10),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
       decoration: BoxDecoration(
@@ -915,7 +919,7 @@ class _ActivityFeedState extends State<ActivityFeed> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// The composer's own ("me") avatar.

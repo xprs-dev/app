@@ -86,6 +86,34 @@ void main() {
     await t.pump(const Duration(seconds: 1)); // the link wait
   });
 
+  // Found on the desktop (2026-12-06): with nothing typed, the paperclip's
+  // tap counted as a tap away from the text box and closed the composer
+  // before the picker opened.
+  testWidgets('an empty composer opens the picker, and stays open', (t) async {
+    var asked = 0;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ActivityFeed(
+          posts: const [],
+          hint: 'Say something',
+          onSend: (_) {},
+          onAttach: () async {
+            asked++;
+            return 'file:$_sha.jpg';
+          },
+          room: (text, {replyTo}) => 100 - text.length,
+        ),
+      ),
+    ));
+    await t.tap(find.text('Say something'));
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.attach_file));
+    await t.pump();
+    expect(asked, 1, reason: 'the picker was asked');
+    expect(find.byType(TextField), findsOneWidget, reason: 'the composer is still open');
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('a post names people that can be tapped, and folds when long', (t) async {
     final tapped = <String>[];
     await t.pumpWidget(MaterialApp(
