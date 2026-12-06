@@ -31,6 +31,10 @@ import 'xprs/xprs_graph.dart';
 import 'mesh/mesh_courier.dart';
 import 'mesh/mesh_custody.dart';
 import 'xprs/xprs_fetch.dart';
+import 'package:hex/hex.dart';
+import 'package:xprs_core/src/services/xprs/xprs_file_catalog.dart';
+import 'package:xprs_core/src/services/xprs/xprs_fw_folder.dart'
+    show kXprsFirmwarePublisher, kXprsFirmwarePublisherKey;
 import 'xprs/xprs_forwarder.dart';
 import 'xprs/xprs_airtime.dart';
 import 'xprs/xprs_body.dart';
@@ -1279,6 +1283,40 @@ class RemoteApiService {
           'sha256': sha,
           'size': f.lengthSync(),
           'name': name,
+        });
+      }
+      if (req.method == 'POST' && path == '/api/xprs/catalog') {
+        // {"publisher":"X1WATT","key":"<64 hex>","tag":"beta","prefix":
+        // "sensecap-p1-pro-","fetch":true} -- the newest file a publisher
+        // described (XprsFileCatalog: held, else asked of the archivers), and
+        // with fetch, its bytes from whoever holds them. Key and publisher
+        // default to the firmware publisher's.
+        final data = await _body(req);
+        final pub = '${data['publisher'] ?? kXprsFirmwarePublisher}'.trim().toUpperCase();
+        final keyHex = '${data['key'] ?? kXprsFirmwarePublisherKey}'.trim();
+        final tag = (data['tag'] as String?)?.trim();
+        final prefix = '${data['prefix'] ?? ''}';
+        final cat = XprsFileCatalog.instance;
+        final began = DateTime.now().millisecondsSinceEpoch;
+        final f = await cat.newest(pub, Uint8List.fromList(HEX.decode(keyHex)),
+            tag: (tag == null || tag.isEmpty) ? null : tag,
+            name: prefix.isEmpty ? null : (n) => n.startsWith(prefix),
+            fresh: data['fresh'] == true);
+        final found = f == null
+            ? null
+            : {'name': f.name, 'tag': f.tag, 'sha256': f.shaHex, 'size': f.size};
+        String? path;
+        if (f != null && data['fetch'] == true) {
+          path = await cat.fetch(f,
+              destDir: '${data['destDir'] ?? await UpdateNative.supportDir() ?? ''}');
+        }
+        return _json(res, {
+          'ok': f != null && (data['fetch'] != true || path != null),
+          'found': found,
+          if (data['fetch'] == true) 'path': path,
+          'holders': f == null ? const <String>[] : cat.holders(f),
+          'fetchState': XprsFetch.instance.json,
+          'elapsedMs': DateTime.now().millisecondsSinceEpoch - began,
         });
       }
       if (req.method == 'POST' && path == '/api/xprs/file') {
