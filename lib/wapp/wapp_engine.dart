@@ -263,6 +263,13 @@ void writeWappId(Uint8List mem, int ptr, int cap, String id) {
 }
 
 class WappEngine {
+  /// The hal_station_read requests about no other station, so taken without
+  /// a `call` (every other one without it is a bad request). Mesh's
+  /// {"get":"active"} was refused here for a release, and its map showed
+  /// nobody; test/station_read_no_call_test.dart checks this against the
+  /// forms apps/hal/xprs_wasm_hal.h documents.
+  static const Set<String> stationReadNoCall = {'list', 'host', 'active'};
+
   /// hal_link_card's answer ids, one per request.
   int _linkCardSeq = 0;
 
@@ -3942,7 +3949,7 @@ class WappEngine {
         }
         final call = '${q['call'] ?? ''}';
         final get = '${q['get'] ?? 'offers'}';
-        if (call.isEmpty && get != 'list' && get != 'host') return 0;
+        if (call.isEmpty && !stationReadNoCall.contains(get)) return 0;
         final room = '${q['room'] ?? ''}';
         final b = StationBrowse.instance;
         final Map<String, dynamic> a;
