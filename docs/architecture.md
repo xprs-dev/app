@@ -766,11 +766,17 @@ server did not: the device's `X3` answered `q:policy` and returned
 - `serve:` is the archiver's switch (`archive` present or not). `use:` and
   `first:` are about bridging packets onto a radio, which this kind of
   station does not do: they change nothing and the result says what is.
-- The gate is the firmware's, in the firmware's order: never carried
-  (`via:`), the signature verified, an unowned station claimed only on a
-  local bearer, then the replay rule (`ts:` later than the last accepted).
-  A repeat of a command already answered gets the same answer again and is
+- The gate is the firmware's, in the firmware's order: the signature
+  verified, an unowned station claimed only on a local bearer and never
+  relayed, then the replay rule (`ts:` later than the last accepted). A
+  repeat of a command already answered gets the same answer again and is
   acted on once.
+- Relaying is not carrying (XPRS.md 11.4, 2026-12-06). A command that came
+  through other stations (`via:`) is checked and acted on like a direct one;
+  the signature says who sent it and nothing acts on presence. Every answer
+  to it names the reverse path as `relay:` (`xprsBackRelay` in the core,
+  `xauth_back` in the firmware), so an owner reaches a station out of reach
+  by naming the stations between in the command's `relay:` (9.2.2).
 
 **Past the gate the lane does not matter.** An owner's command that arrived
 over Reticulum is as good as one from the same room, on the phone as on the
