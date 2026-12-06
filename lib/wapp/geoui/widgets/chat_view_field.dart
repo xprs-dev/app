@@ -23,11 +23,11 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../../util/media_ref.dart';
 import '../../../util/xprs_md.dart';
-import '../../link_cards.dart';
 import '../../shared_media_fetch.dart';
 import '../../../services/i18n/core_i18n.dart';
 import '../../../services/xprs/xprs_presence.dart';
 import 'chat_palette.dart';
+import 'compose_draft.dart';
 import 'media_view.dart';
 import 'message_info_page.dart';
 import 'xprs_md_text.dart';
@@ -254,7 +254,10 @@ class ChatViewField extends StatefulWidget {
 }
 
 class _ChatViewFieldState extends State<ChatViewField> {
-  final _input = TextEditingController();
+  /// The words, the staged attachments and the link's card: the same
+  /// draft every composer uses (compose_draft.dart).
+  final ComposeDraft _draft = ComposeDraft();
+  TextEditingController get _input => _draft.input;
   /// Keeps the caret in the composer after a send. Sending rebuilds the thread
   /// (new bubble, scroll to bottom) and the field lost focus with it, so every
   /// second message needed a click into the box first.
@@ -262,21 +265,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
   final _scroll = ScrollController();
   int _lastCount = 0;
 
-  /// Attachments staged for the next send, shown as thumbnails above the
-  /// composer instead of pasting their raw `file:<hash>` token into the text.
-  /// [token] is the full string returned by onAttach (may carry a `sz:` size
-  /// hint) and is appended verbatim on send; [ref] drives the thumbnail.
-  final List<({String token, MediaRef ref})> _pending = [];
-
-  /// The card of the first link in the message being written (LinkCards):
-  /// asked for once the typing pauses, shown above the box with a ✕, and
-  /// sent inside the message. [_cardUrl] is the link it is for (set while
-  /// it is still being made); [_cardDropped] holds the links whose card the
-  /// person removed, so it does not come back while they keep typing.
-  LinkCard? _card;
-  String? _cardUrl;
-  final Set<String> _cardDropped = {};
-  Timer? _cardWait;
+  List<({String token, MediaRef ref})> get _pending => _draft.pending;
 
   /// Messages whose reveal has been asked for and not yet come back (§6.2.1).
   /// The derivation is 100k rounds of PBKDF2 and takes seconds on a phone, so
@@ -387,6 +376,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
     super.initState();
     _scroll.addListener(_onScroll);
     _input.addListener(_onTyped);
+    _draft.addListener(_onDraft);
   }
 
   // ── Talking to a bot (XPRS.md 3.3) ────────────────────────────────────
@@ -490,44 +480,23 @@ class _ChatViewFieldState extends State<ChatViewField> {
   /// only, XPRS.md 7.8.1).
   void _onTyped() {
     _noteSlash();
-    _cardWait?.cancel();
-    _cardWait = Timer(const Duration(milliseconds: 700), () {
-      if (!mounted) return;
-      final url = _editing == null ? LinkCards.firstUrl(_input.text) : null;
-      if (url == _cardUrl) return;
-      if (url == null || _cardDropped.contains(url)) {
-        if (_cardUrl != null) setState(_clearCard);
-        return;
-      }
-      setState(() {
-        _cardUrl = url;
-        _card = null;
-      });
-      LinkCards.instance.cardFor(url).then((c) {
-        if (!mounted || _cardUrl != url) return;
-        if (c == null) {
-          setState(_clearCard);
-        } else {
-          setState(() => _card = c);
-        }
-      });
-    });
+    _draft.cardsOn = _editing == null;
+    _draft.typed();
   }
 
-  void _clearCard() {
-    _card = null;
-    _cardUrl = null;
+  void _onDraft() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _scroll.removeListener(_onScroll);
     _input.removeListener(_onTyped);
-    _cardWait?.cancel();
+    _draft.removeListener(_onDraft);
     _revealTimeout?.cancel();
     _flashTimer?.cancel();
     _seenWait?.cancel();
-    _input.dispose();
+    _draft.dispose();
     _inputFocus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -586,31 +555,15 @@ class _ChatViewFieldState extends State<ChatViewField> {
       }
       return;
     }
-    var text = wireLines(_input.text);
-    // The link's card: its words after the message, its picture as the
-    // message's file -- unless a picture is attached already, since a message
-    // carries one file (XPRS.md 7.7.7) and the person's own comes first.
-    final card = _card;
-    if (card != null && text.contains(card.url)) {
-      text = LinkCards.withCard(text, card);
-      if (_pending.isEmpty && card.token != null) text = '$text ${card.token}';
-    }
-    // Append any staged attachment tokens so they travel with the message.
-    if (_pending.isNotEmpty) {
-      final tokens = _pending.map((p) => p.token).join(' ');
-      text = text.isEmpty ? tokens : '$text $tokens';
-    }
+    // The link's card and the staged attachments travel with the words.
+    final text = _draft.finish(wireLines(_input.text));
     if (text.isEmpty) return;
     // Reply target: an explicit pick, else — inside a focused thread — the
     // thread itself, so a plain post stays in the thread (4chan style).
     var target = (_replyingTo?['mid'] ?? '').toString();
     if (target.isEmpty && _threadRootMid != null) target = _threadRootMid!;
     widget.onSend(text, target);
-    _input.clear();
-    _pending.clear();
-    _cardWait?.cancel();
-    _clearCard();
-    _cardDropped.clear();
+    _draft.clear();
     if (_replyingTo != null) setState(() => _replyingTo = null);
     _atBottom = true;
     // Type, Enter, type again — no click in between. Requested after the frame
@@ -2235,168 +2188,8 @@ class _ChatViewFieldState extends State<ChatViewField> {
     return _composeRow(cs);
   }
 
-  Future<void> _attach() async {
-    final token = await widget.onAttach!();
-    if (token == null || token.isEmpty) return;
-    // Stage it as a thumbnail chip rather than dumping the raw file: token into
-    // the text box (which confused users). onAttach may return the token plus a
-    // trailing "sz:<bytes>" hint, so extract the media ref with findAll but keep
-    // the FULL string to append on send.
-    final refs = MediaRef.findAll(token);
-    if (refs.isNotEmpty) {
-      _pending.add((token: token, ref: refs.first));
-    } else {
-      // Not a media token — fall back to inlining it.
-      final cur = _input.text;
-      _input.text = cur.isEmpty ? token : '$cur $token';
-      _input.selection = TextSelection.collapsed(offset: _input.text.length);
-    }
-    if (mounted) setState(() {});
-  }
-
-  /// The link card above the composer: what will go out with the message,
-  /// drawn from what the add-on put in the media store. While it is being
-  /// made, a thin line says so; ✕ sends the link without it.
-  Widget _cardPreview(ColorScheme cs) {
-    final card = _card;
-    final ref = card?.token == null ? null : MediaRef.parse(card!.token!);
-    final bytes = ref == null ? null : sharedMediaArchive()?.get(ref.sha256);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-      child: Container(
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(10),
-          border: Border(left: BorderSide(color: cs.primary, width: 3)),
-        ),
-        padding: const EdgeInsets.fromLTRB(8, 6, 0, 6),
-        child: Row(
-          children: [
-            if (bytes != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: Image.memory(bytes,
-                      width: 48,
-                      height: 48,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                      cacheWidth: 144),
-                ),
-              ),
-            Expanded(
-              child: card == null
-                  ? Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: LinearProgressIndicator(
-                          minHeight: 2, color: cs.primary),
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(card.title.isNotEmpty ? card.title : card.site,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w600, fontSize: 13)),
-                        if (card.summary.isNotEmpty)
-                          Text(card.summary,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: 12, color: cs.onSurfaceVariant)),
-                      ],
-                    ),
-            ),
-            IconButton(
-              iconSize: 18,
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.close),
-              tooltip: tr('common.remove'),
-              onPressed: () => setState(() {
-                final url = _cardUrl;
-                if (url != null) _cardDropped.add(url);
-                _clearCard();
-              }),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Thumbnails for staged attachments, shown above the composer. Images render
-  /// from the local archive; videos (and other non-images) show a typed icon —
-  /// no need to decode the file.
-  Widget _attachPreview(ColorScheme cs) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (var i = 0; i < _pending.length; i++)
-            _attachChip(cs, _pending[i].ref, i),
-        ],
-      ),
-    );
-  }
-
-  Widget _attachChip(ColorScheme cs, MediaRef ref, int index) {
-    Widget inner;
-    if (ref.kind == MediaKind.image) {
-      final bytes = sharedMediaArchive()?.get(ref.sha256);
-      inner = bytes != null
-          // 56 px chip: decode to the size it is drawn at, not the size the
-          // camera took.
-          ? Image.memory(bytes,
-              fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: 168)
-          : Container(
-              color: Colors.black26,
-              child: const Icon(Icons.image, color: Colors.white70, size: 22));
-    } else {
-      final icon = ref.kind == MediaKind.video
-          ? Icons.movie
-          : (ref.kind == MediaKind.audio ? Icons.audiotrack : Icons.insert_drive_file);
-      inner = Container(
-        color: Colors.black54,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: Colors.white, size: 22),
-            const SizedBox(height: 2),
-            Text(ref.ext.toUpperCase(),
-                style: const TextStyle(color: Colors.white70, fontSize: 8)),
-          ],
-        ),
-      );
-    }
-    return SizedBox(
-      width: 56,
-      height: 56,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ClipRRect(borderRadius: BorderRadius.circular(8), child: inner),
-          Positioned(
-            top: -6,
-            right: -6,
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              iconSize: 18,
-              icon: const Icon(Icons.cancel, color: Colors.white),
-              tooltip: tr('common.remove'),
-              onPressed: () => setState(() => _pending.removeAt(index)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  /// Stage a file as a thumbnail chip rather than pasting its raw token.
+  Future<void> _attach() => _draft.attach(widget.onAttach!);
 
   /// The one text field, kept alive by a key because the composer re-parents
   /// it when a message grows past a line (below): focus, cursor and any IME
@@ -2584,12 +2377,19 @@ class _ChatViewFieldState extends State<ChatViewField> {
       },
     );
     });
-    if (_pending.isEmpty && _cardUrl == null) return row;
+    if (_pending.isEmpty && _draft.cardUrl == null) return row;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_cardUrl != null) _cardPreview(cs),
-        if (_pending.isNotEmpty) _attachPreview(cs),
+        if (_draft.cardUrl != null)
+          Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+              child: ComposeLinkCard(_draft)),
+        if (_pending.isNotEmpty)
+          Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+              child: ComposeAttachments(_draft)),
         row,
       ],
     );

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xprs/services/xprs/xprs_file_lift.dart';
 import 'package:xprs/services/xprs/xprs_packet.dart';
 import 'package:xprs/services/xprs/xprs_publisher.dart';
+import 'package:xprs_core/src/services/xprs/xprs_sig.dart' show xprsSignNostr;
 
 const _orig = 'A6CIaMWn2YqtvxOsXv_PyxY_d7M3IJaYgeBjW5pmS-w';
 const _prev = 'nYxKzGm4vT2pQ8dW5jR7cL0aFbNs9hUe3oXiC6EkM1w';
@@ -72,5 +73,38 @@ void main() {
     final plain = one(XprsPublisher.instance
         .debugStatusWires('X16JK8', 'meet at seven', editOf: 'not-an-id'));
     expect(plain.has('edit'), isFalse, reason: 'a bad identifier is not sent');
+  });
+
+  // Status keeps a post to one packet (the person's choice, 2026-12-06): the
+  // composer counts down from what is really left once a picture takes its
+  // share, so it must agree with the signed packet byte for byte.
+  test('the room a status has left is the signed packet\'s, to the byte', () {
+    final key = BigInt.parse('1f3a5c7e9b2d4f6a8c0e1d3b5a7c9e2f4d6b8a0c1e3f5a7b9d2c4e6f8a0b1c3d', radix: 16);
+    for (final (text, reply) in [
+      ('good morning', null),
+      ('the antenna file:$_orig.jpg', null),
+      ('file:$_orig.jpg', null),
+      ('meet at the harbour', 'a1b2c3'),
+    ]) {
+      final left = XprsPublisher.instance.statusRoom(text, replyTo: reply, callsign: 'X16JK8');
+      final wires = XprsPublisher.instance.debugStatusWires('X16JK8', text, signingKey: key, replyTo: reply);
+      expect(wires, hasLength(1));
+      expect(XprsPacket.maxBytes - XprsPacket.parse(wires.single)!.byteLength, left, reason: text);
+    }
+    // Words that would not fit say so.
+    expect(XprsPublisher.instance.statusRoom('x' * 300, callsign: 'X16JK8'), lessThan(0));
+    // A picture leaves less room for words than none does.
+    expect(XprsPublisher.instance.statusRoom('hi file:$_orig.jpg', callsign: 'X16JK8'),
+        lessThan(XprsPublisher.instance.statusRoom('hi', callsign: 'X16JK8') - 50));
+  });
+
+  // A web page signs through the browser's NOSTR extension (XPRS.md 6.1.3):
+  // a BIP-340 signature, 20 bytes longer than the app's. The room says so.
+  test('a post a browser extension signs has its longer signature counted', () {
+    final key = BigInt.parse('1f3a5c7e9b2d4f6a8c0e1d3b5a7c9e2f4d6b8a0c1e3f5a7b9d2c4e6f8a0b1c3d', radix: 16);
+    final p = XprsPacket.parse(XprsPublisher.instance.debugStatusWires('X16JK8', 'good morning').single)!;
+    final signed = xprsSignNostr(p, key);
+    expect(XprsPublisher.instance.statusRoom('good morning', callsign: 'X16JK8', nostrSigned: true),
+        XprsPacket.maxBytes - signed.byteLength);
   });
 }

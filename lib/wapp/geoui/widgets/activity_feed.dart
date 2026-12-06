@@ -13,11 +13,8 @@ import 'dart:typed_data';
 
 import 'package:xprs_core/src/services/storage/activity_archive.dart'
     show activityMid;
-import 'package:flutter/gestures.dart';
-import '../../../services/social/note_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:url_launcher/url_launcher.dart';
 
 import 'dart:ui' as ui;
 
@@ -28,7 +25,6 @@ import '../../../services/i18n/core_i18n.dart';
 import '../../../services/reticulum/rns_service.dart';
 import '../../native/inline_video_player.dart';
 import '../../native/wasm_video_player.dart';
-import 'package:http/http.dart' as http;
 
 import '../../../util/blurhash.dart';
 import '../../../util/media_ref.dart';
@@ -38,6 +34,8 @@ import '../../shared_media_fetch.dart' show mediaSizeHint;
 import 'chat_palette.dart';
 import 'chat_view_field.dart' show viaTagColor;
 import 'compose_counter.dart';
+import 'compose_draft.dart';
+import 'xprs_md_text.dart';
 import 'generated_avatar.dart';
 import 'media_view.dart';
 
@@ -170,6 +168,11 @@ class ActivityFeed extends StatefulWidget {
   /// composers count down to it and refuse to post past it. Null, no limit.
   final int? maxBytes;
 
+  /// What a post really has left, measured on its packet (the wapp's
+  /// `"max": "packet"`): wins over [maxBytes], and a post then carries one
+  /// file, the words making room for it.
+  final ComposeRoom? room;
+
   const ActivityFeed({
     super.key,
     required this.posts,
@@ -212,6 +215,7 @@ class ActivityFeed extends StatefulWidget {
     this.readOnly = false,
     this.hint = "What's happening?",
     this.maxBytes,
+    this.room,
   });
 
   @override
@@ -223,9 +227,10 @@ class ActivityFeed extends StatefulWidget {
 enum _ActivityFilter { all, following, favorites }
 
 class _ActivityFeedState extends State<ActivityFeed> {
-  final _input = TextEditingController();
+  late final ComposeDraft _draft = ComposeDraft(maxFiles: widget.room != null ? 1 : null);
+  TextEditingController get _input => _draft.input;
+  List<({String token, MediaRef ref})> get _pending => _draft.pending;
   final _composeFocus = FocusNode();
-  final _pending = <({String token, MediaRef ref})>[];
   late _ActivityFilter _filter;
   bool _composing = false; // collapsed single-line composer until tapped
 
@@ -309,6 +314,7 @@ class _ActivityFeedState extends State<ActivityFeed> {
     _composeFocus.addListener(_onComposeFocus);
     // The countdown follows every keystroke.
     _input.addListener(_onTyped);
+    _draft.addListener(_onDraft);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.onFilterChanged?.call(_filterToString(_filter));
     });
@@ -338,7 +344,8 @@ class _ActivityFeedState extends State<ActivityFeed> {
 
   @override
   void dispose() {
-    _input.dispose();
+    _draft.removeListener(_onDraft);
+    _draft.dispose();
     _composeFocus.removeListener(_onComposeFocus);
     _composeFocus.dispose();
     _scroll.dispose();
@@ -358,38 +365,33 @@ class _ActivityFeedState extends State<ActivityFeed> {
   }
 
   void _onTyped() {
-    if (widget.maxBytes != null && mounted) setState(() {});
+    _draft.typed();
+    if ((widget.maxBytes != null || widget.room != null) && mounted) setState(() {});
   }
 
+  void _onDraft() {
+    if (mounted) setState(() {});
+  }
+
+  /// What would be posted now, the link's card in the largest form that fits.
+  String get _outgoing => _draft.finish(_input.text.trim(),
+      fits: (t) => (feedRoomLeft(widget.room, widget.maxBytes, t) ?? 0) >= 0);
+
   /// Room left in the composer, null when the wapp set no limit.
-  int? get _left => widget.maxBytes == null
-      ? null
-      : composeRoomLeft(widget.maxBytes!, _input.text,
-          _pending.map((p) => p.token).join(' '));
+  int? get _left => feedRoomLeft(widget.room, widget.maxBytes, _outgoing);
 
   void _post() {
     // One packet, never parts: past the limit nothing is posted.
     if ((_left ?? 0) < 0) return;
-    var text = _input.text.trim();
-    if (_pending.isNotEmpty) {
-      final tokens = _pending.map((p) => p.token).join(' ');
-      text = text.isEmpty ? tokens : '$text $tokens';
-    }
+    final text = _outgoing;
     if (text.isEmpty) return;
     widget.onSend(text);
-    _input.clear();
-    _pending.clear();
+    _draft.clear();
     _composeFocus.unfocus();
     setState(() => _composing = false);
   }
 
-  Future<void> _attach() async {
-    final token = await widget.onAttach!();
-    if (token == null || token.isEmpty) return;
-    final refs = MediaRef.findAll(token);
-    if (refs.isNotEmpty) _pending.add((token: token, ref: refs.first));
-    if (mounted) setState(() {});
-  }
+  Future<void> _attach() => _draft.attach(widget.onAttach!);
 
   /// The Activity tab is the micro-blog stream only: genuine stream posts (FEED
   /// + status) carry an empty `convo`, while group/DM messages that older builds
@@ -852,18 +854,14 @@ class _ActivityFeedState extends State<ActivityFeed> {
               ),
             ],
           ),
-          if (_pending.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(left: 50, top: 8),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (var i = 0; i < _pending.length; i++)
-                    _attachChip(cs, _pending[i].ref, i),
-                ],
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(left: 50, top: 8),
+            child: ComposeLinkCard(_draft),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 50, top: 8),
+            child: ComposeAttachments(_draft, size: 64),
+          ),
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Row(
@@ -883,7 +881,7 @@ class _ActivityFeedState extends State<ActivityFeed> {
                         minWidth: 36,
                         minHeight: 36,
                       ),
-                      onPressed: _attach,
+                      onPressed: _draft.canAttach ? _attach : null,
                     ),
                   ),
                 const Spacer(),
@@ -913,55 +911,6 @@ class _ActivityFeedState extends State<ActivityFeed> {
                   ),
                 ),
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _attachChip(ColorScheme cs, MediaRef ref, int index) {
-    Widget inner;
-    if (ref.kind == MediaKind.image) {
-      final bytes = sharedMediaArchive()?.get(ref.sha256);
-      inner = bytes != null
-          // A 64 px chip: decoding a 12-megapixel camera photo at full size
-          // costs ~48 MB of image cache for 4096 rendered pixels.
-          ? Image.memory(
-              bytes,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              cacheWidth: 192,
-            )
-          : Container(color: Colors.black26);
-    } else {
-      inner = Container(
-        color: Colors.black54,
-        child: Center(
-          child: Icon(
-            ref.kind == MediaKind.video ? Icons.movie : Icons.insert_drive_file,
-            color: Colors.white,
-            size: 22,
-          ),
-        ),
-      );
-    }
-    return SizedBox(
-      width: 64,
-      height: 64,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ClipRRect(borderRadius: BorderRadius.circular(8), child: inner),
-          Positioned(
-            top: -6,
-            right: -6,
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              iconSize: 18,
-              icon: const Icon(Icons.cancel, color: Colors.white),
-              onPressed: () => setState(() => _pending.removeAt(index)),
             ),
           ),
         ],
@@ -1413,13 +1362,20 @@ class ActivityPostCard extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 3),
                       // Long notes (some are thousands of chars) are clamped with
                       // a "More" toggle so one post can't blow up the row.
-                      child: _ExpandableText(
+                      // The chat's text: links, formatting (XPRS.md 4.11),
+                      // @CALL and NOSTR mentions, More for a long post.
+                      child: XprsMdText(
                         textBody,
                         key: ValueKey(
                           'body-${mid.isNotEmpty ? mid : '$from$body'.hashCode}',
                         ),
-                        mentionResolver: mentionResolver,
-                        onMentionTap: onMentionTap,
+                        style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.3),
+                        linkColor: ChatPalette.accent,
+                        mutedColor: ChatPalette.secondary,
+                        collapseAfter: 560,
+                        onMention: onSenderTap,
+                        noteName: mentionResolver,
+                        onNoteMention: onMentionTap,
                       ),
                     ),
                   if (refs.isNotEmpty && p['deleted'] != true)
@@ -1624,6 +1580,9 @@ class ActivityThreadPage extends StatefulWidget {
   /// The most a reply may hold, in UTF-8 bytes ([ActivityFeed.maxBytes]).
   final int? maxBytes;
 
+  /// What a reply really has left ([ActivityFeed.room]).
+  final ComposeRoom? room;
+
   const ActivityThreadPage({
     super.key,
     required this.root,
@@ -1647,6 +1606,7 @@ class ActivityThreadPage extends StatefulWidget {
     this.mentionResolver,
     this.onMentionTap,
     this.maxBytes,
+    this.room,
   });
 
   @override
@@ -1654,9 +1614,9 @@ class ActivityThreadPage extends StatefulWidget {
 }
 
 class _ActivityThreadPageState extends State<ActivityThreadPage> {
-  final _input = TextEditingController();
+  late final ComposeDraft _draft = ComposeDraft(maxFiles: widget.room != null ? 1 : null);
+  TextEditingController get _input => _draft.input;
   final _inputFocus = FocusNode();
-  final _pending = <({String token, MediaRef ref})>[];
   Map<String, dynamic>? _replyTarget; // null = reply to the publication
 
   String get _rootMid => (widget.root['mid'] ?? '').toString();
@@ -1666,22 +1626,28 @@ class _ActivityThreadPageState extends State<ActivityThreadPage> {
     super.initState();
     widget.revision?.addListener(_onRev);
     _input.addListener(_onTyped);
+    _draft.addListener(_onRev);
   }
 
   void _onTyped() {
-    if (widget.maxBytes != null && mounted) setState(() {});
+    _draft.typed();
+    if ((widget.maxBytes != null || widget.room != null) && mounted) setState(() {});
   }
 
+  String get _target => (_replyTarget?['mid'] ?? _rootMid).toString();
+
+  /// What would be sent now, the link's card in the largest form that fits.
+  String get _outgoing => _draft.finish(_input.text.trim(),
+      fits: (t) => (feedRoomLeft(widget.room, widget.maxBytes, t, replyTo: _target) ?? 0) >= 0);
+
   /// Room left in the reply, null when the wapp set no limit.
-  int? get _left => widget.maxBytes == null
-      ? null
-      : composeRoomLeft(widget.maxBytes!, _input.text,
-          _pending.map((p) => p.token).join(' '));
+  int? get _left => feedRoomLeft(widget.room, widget.maxBytes, _outgoing, replyTo: _target);
 
   @override
   void dispose() {
     widget.revision?.removeListener(_onRev);
-    _input.dispose();
+    _draft.removeListener(_onRev);
+    _draft.dispose();
     _inputFocus.dispose();
     super.dispose();
   }
@@ -1721,27 +1687,15 @@ class _ActivityThreadPageState extends State<ActivityThreadPage> {
     return out;
   }
 
-  Future<void> _attach() async {
-    final token = await widget.onAttach?.call();
-    if (token == null || token.isEmpty) return;
-    final refs = MediaRef.findAll(token);
-    if (refs.isNotEmpty) _pending.add((token: token, ref: refs.first));
-    if (mounted) setState(() {});
-  }
+  Future<void> _attach() => _draft.attach(widget.onAttach!);
 
   void _send() {
     // One packet, never parts: past the limit nothing is sent.
     if ((_left ?? 0) < 0) return;
-    var text = _input.text.trim();
-    if (_pending.isNotEmpty) {
-      final tokens = _pending.map((p) => p.token).join(' ');
-      text = text.isEmpty ? tokens : '$text $tokens';
-    }
+    final text = _outgoing;
     if (text.isEmpty) return;
-    final target = (_replyTarget?['mid'] ?? _rootMid).toString();
-    widget.onReply(target, text);
-    _input.clear();
-    _pending.clear();
+    widget.onReply(_target, text);
+    _draft.clear();
     setState(() => _replyTarget = null);
   }
 
@@ -1847,30 +1801,21 @@ class _ActivityThreadPageState extends State<ActivityThreadPage> {
                 ],
               ),
             ),
-          if (_pending.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 4),
-              child: Wrap(
-                spacing: 6,
-                children: [
-                  for (var i = 0; i < _pending.length; i++)
-                    Chip(
-                      label: Text(
-                        _pending[i].ref.ext.toUpperCase(),
-                        style: const TextStyle(fontSize: 10),
-                      ),
-                      onDeleted: () => setState(() => _pending.removeAt(i)),
-                    ),
-                ],
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 4),
+            child: ComposeLinkCard(_draft),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 4),
+            child: ComposeAttachments(_draft),
+          ),
           Row(
             children: [
               if (widget.onAttach != null)
                 IconButton(
                   icon: const Icon(Icons.attach_file),
                   color: ChatPalette.accent,
-                  onPressed: _attach,
+                  onPressed: _draft.canAttach ? _attach : null,
                 ),
               Expanded(
                 child: TextField(
@@ -1917,190 +1862,6 @@ class _ActivityThreadPageState extends State<ActivityThreadPage> {
 /// A post body that clamps very long notes (some relays carry thousands of
 /// characters) to a preview with a "More" toggle, so one post can't dominate
 /// the feed. State is keyed by the post id so it survives list rebuilds.
-class _ExpandableText extends StatefulWidget {
-  final String text;
-
-  /// A mention's display name, given its bech32 token. Null → not resolved yet.
-  final String? Function(String token)? mentionResolver;
-
-  /// Tapping @someone opens their profile. Given the mentioned author's full
-  /// 64-char pubkey hex.
-  final void Function(String pubkeyHex)? onMentionTap;
-
-  const _ExpandableText(
-    this.text, {
-    super.key,
-    this.mentionResolver,
-    this.onMentionTap,
-  });
-  @override
-  State<_ExpandableText> createState() => _ExpandableTextState();
-}
-
-class _ExpandableTextState extends State<_ExpandableText> {
-  bool _expanded = false;
-  static const int _limit = 560;
-  final List<TapGestureRecognizer> _recognizers = [];
-
-  static final _urlRe = RegExp(r'https?://[^\s]+', caseSensitive: false);
-
-  @override
-  void dispose() {
-    for (final r in _recognizers) {
-      r.dispose();
-    }
-    super.dispose();
-  }
-
-  Future<void> _openUrl(String url) async {
-    try {
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-    } catch (_) {}
-  }
-
-  /// Split [text] into plain runs, tappable http(s) links (opened in the system
-  /// browser) and tappable @mentions (which open the mentioned person).
-  ///
-  /// URLs and mentions are matched SEPARATELY and then merged in document order.
-  /// Mentions used to be substituted into the string *before* this ran, which
-  /// discarded the key — so the name was rendered and there was nothing left to
-  /// attach a tap to. The raw text arrives here now, keys and all.
-  List<InlineSpan> _linkified(String text) {
-    for (final r in _recognizers) {
-      r.dispose();
-    }
-    _recognizers.clear();
-
-    // (start, end, builder) for every thing that is not plain text.
-    final marks = <({int start, int end, InlineSpan Function() span})>[];
-
-    for (final m in _urlRe.allMatches(text)) {
-      var url = m.group(0)!;
-      String tail = '';
-      final tm = RegExp(
-        r'[.,;:!?)\]}>"'
-        r"']+$",
-      ).firstMatch(url);
-      if (tm != null) {
-        tail = url.substring(tm.start);
-        url = url.substring(0, tm.start);
-      }
-      marks.add((
-        start: m.start,
-        end: m.end,
-        span: () {
-          final rec = TapGestureRecognizer()..onTap = () => _openUrl(url);
-          _recognizers.add(rec);
-          return TextSpan(
-            children: [
-              TextSpan(
-                text: url,
-                recognizer: rec,
-                style: const TextStyle(
-                  color: ChatPalette.accent,
-                  decoration: TextDecoration.underline,
-                ),
-              ),
-              if (tail.isNotEmpty) TextSpan(text: tail),
-            ],
-          );
-        },
-      ));
-    }
-
-    for (final mention in parseNoteMentions(text)) {
-      // Inside a URL the mention loses: the link is the thing the user meant.
-      if (marks.any((k) => mention.start >= k.start && mention.start < k.end)) {
-        continue;
-      }
-      marks.add((
-        start: mention.start,
-        end: mention.end,
-        span: () {
-          final label = mentionLabel(
-            mention,
-            mention.isPerson
-                ? widget.mentionResolver?.call(mention.token)
-                : null,
-          );
-          final hex = mention.pubkeyHex;
-          final onTap = widget.onMentionTap;
-          if (!mention.isPerson || hex == null || onTap == null) {
-            // A note reference, or nowhere to go: readable, but not a lie about
-            // being tappable.
-            return TextSpan(
-              text: label,
-              style: const TextStyle(color: ChatPalette.secondary),
-            );
-          }
-          final rec = TapGestureRecognizer()..onTap = () => onTap(hex);
-          _recognizers.add(rec);
-          return TextSpan(
-            text: label,
-            recognizer: rec,
-            style: const TextStyle(
-              color: ChatPalette.accent,
-              fontWeight: FontWeight.w600,
-            ),
-          );
-        },
-      ));
-    }
-
-    if (marks.isEmpty) return [TextSpan(text: text)];
-    marks.sort((a, b) => a.start.compareTo(b.start));
-
-    final spans = <InlineSpan>[];
-    var i = 0;
-    for (final k in marks) {
-      if (k.start < i) continue; // overlapping match — first one wins
-      if (k.start > i) spans.add(TextSpan(text: text.substring(i, k.start)));
-      spans.add(k.span());
-      i = k.end;
-    }
-    if (i < text.length) spans.add(TextSpan(text: text.substring(i)));
-    return spans;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = widget.text;
-    final long = t.length > _limit;
-    final shown = (_expanded || !long)
-        ? t
-        : '${t.substring(0, _limit).trimRight()}…';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text.rich(
-          TextSpan(children: _linkified(shown)),
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 14,
-            height: 1.3,
-          ),
-        ),
-        if (long)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                _expanded ? 'Less' : 'More',
-                style: const TextStyle(
-                  color: ChatPalette.accent,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 // ── Inline remote media (plain http image/video links in post text) ──────────
 
 final _activityMediaRe = RegExp(
@@ -2350,8 +2111,6 @@ class _RemoteMediaState extends State<_RemoteMedia>
       ),
     );
   }
-
-  String get _sizeLabel => '';
 
   /// "38.6" (imeta duration, seconds) → "0:38"; null when absent/garbage.
   static String? _durLabel(String? dur) {
@@ -2639,4 +2398,13 @@ class _FullscreenImage extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Room left for [text] in a feed: measured on its packet when the feed
+/// keeps posts to one ([room]), else counted against [maxBytes]; null when
+/// there is no limit.
+int? feedRoomLeft(ComposeRoom? room, int? maxBytes, String text, {String? replyTo}) {
+  if (room != null) return room(text, replyTo: replyTo);
+  if (maxBytes != null) return composeRoomLeft(maxBytes, text);
+  return null;
 }

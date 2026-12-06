@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../services/social/note_text.dart';
 import '../../../util/xprs_md.dart';
 
 /// Open an http(s) link outside the app. False when nothing could open it.
@@ -34,6 +35,10 @@ class XprsMdText extends StatefulWidget {
     this.codeBackground = const Color(0x33FFFFFF),
     this.onLink,
     this.maxLines,
+    this.onMention,
+    this.noteName,
+    this.onNoteMention,
+    this.collapseAfter,
   });
 
   final String text;
@@ -50,18 +55,69 @@ class XprsMdText extends StatefulWidget {
   /// Cut after this many lines with an ellipsis (a card's preview); null: all.
   final int? maxLines;
 
+  /// Tapping an @CALL mention (XPRS.md 7.5.2); null: drawn bold, not tappable.
+  final void Function(String call)? onMention;
+
+  /// A NOSTR `nostr:npub…` reference's display name, given its token; null
+  /// when it is not known yet (a short form is shown).
+  final String? Function(String token)? noteName;
+
+  /// Tapping a NOSTR person reference, given its 64-hex key; null: not tappable.
+  final void Function(String pubkeyHex)? onNoteMention;
+
+  /// A text longer than this many characters shows its start and a More
+  /// that opens the rest; null: all of it.
+  final int? collapseAfter;
+
   @override
   State<XprsMdText> createState() => _XprsMdTextState();
 }
 
 class _XprsMdTextState extends State<XprsMdText> {
-  late List<XprsMdBlock> _blocks = parseXprsMd(widget.text);
+  bool _expanded = false;
+  bool get _long =>
+      widget.collapseAfter != null && widget.text.length > widget.collapseAfter!;
+  String get _shown => !_long || _expanded
+      ? widget.text
+      : '${widget.text.substring(0, widget.collapseAfter!).trimRight()}…';
+  late List<XprsMdBlock> _blocks = parseXprsMd(_shown);
   final List<TapGestureRecognizer> _taps = [];
 
   @override
   void didUpdateWidget(XprsMdText old) {
     super.didUpdateWidget(old);
-    if (old.text != widget.text) _blocks = parseXprsMd(widget.text);
+    if (old.text != widget.text || old.collapseAfter != widget.collapseAfter) {
+      _blocks = parseXprsMd(_shown);
+    }
+  }
+
+  /// Plain words with any NOSTR references in them drawn as names.
+  InlineSpan _withNotes(String text, TextStyle st) {
+    if (!text.contains('nostr:')) return TextSpan(text: text, style: st);
+    final marks = parseNoteMentions(text);
+    if (marks.isEmpty) return TextSpan(text: text, style: st);
+    final out = <InlineSpan>[];
+    var i = 0;
+    for (final m in marks) {
+      if (m.start < i) continue;
+      if (m.start > i) out.add(TextSpan(text: text.substring(i, m.start)));
+      final label = mentionLabel(m, m.isPerson ? widget.noteName?.call(m.token) : null);
+      final hex = m.pubkeyHex;
+      final tap = widget.onNoteMention;
+      if (!m.isPerson || hex == null || tap == null) {
+        out.add(TextSpan(text: label, style: st.copyWith(color: widget.mutedColor)));
+      } else {
+        final r = TapGestureRecognizer()..onTap = () => tap(hex);
+        _taps.add(r);
+        out.add(TextSpan(
+            text: label,
+            recognizer: r,
+            style: st.copyWith(color: widget.linkColor, fontWeight: FontWeight.w600)));
+      }
+      i = m.end;
+    }
+    if (i < text.length) out.add(TextSpan(text: text.substring(i)));
+    return TextSpan(style: st, children: out);
   }
 
   @override
@@ -91,7 +147,7 @@ class _XprsMdTextState extends State<XprsMdText> {
     }
   }
 
-  TextSpan _span(XprsMdSpan s, TextStyle base) {
+  InlineSpan _span(XprsMdSpan s, TextStyle base) {
     var st = base;
     if (s.bold) st = st.copyWith(fontWeight: FontWeight.w700);
     if (s.italic) st = st.copyWith(fontStyle: FontStyle.italic);
@@ -111,8 +167,16 @@ class _XprsMdTextState extends State<XprsMdText> {
       _taps.add(tap);
       return TextSpan(text: s.text, style: st, recognizer: tap);
     }
-    if (s.mention != null) {
+    final call = s.mention;
+    if (call != null) {
       st = st.copyWith(fontWeight: FontWeight.w600);
+      final f = widget.onMention;
+      if (f != null) {
+        st = st.copyWith(color: widget.linkColor);
+        final tap = TapGestureRecognizer()..onTap = () => f(call);
+        _taps.add(tap);
+        return TextSpan(text: s.text, style: st, recognizer: tap);
+      }
     }
     if (s.ref != null) {
       st = st.copyWith(color: widget.mutedColor, fontStyle: FontStyle.italic);
@@ -124,6 +188,7 @@ class _XprsMdTextState extends State<XprsMdText> {
         TextDecoration.lineThrough,
       ]));
     }
+    if (s.ref == null && !s.code) return _withNotes(s.text, st);
     return TextSpan(text: s.text, style: st);
   }
 
@@ -182,8 +247,30 @@ class _XprsMdTextState extends State<XprsMdText> {
           }
       }
     }
-    return Text.rich(TextSpan(style: base, children: children),
+    final text = Text.rich(TextSpan(style: base, children: children),
         maxLines: widget.maxLines,
         overflow: widget.maxLines == null ? null : TextOverflow.ellipsis);
+    if (!_long) return text;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        text,
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() {
+            _expanded = !_expanded;
+            _blocks = parseXprsMd(_shown);
+          }),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(_expanded ? 'Less' : 'More',
+                style: base.copyWith(
+                    color: widget.linkColor, fontSize: (base.fontSize ?? 14) - 1,
+                    fontWeight: FontWeight.w600)),
+          ),
+        ),
+      ],
+    );
   }
 }

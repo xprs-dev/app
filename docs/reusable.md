@@ -2210,3 +2210,18 @@ it whether the station link it dialled is up (`XprsFwUpdate.linkUp`). Android
 offers the app for Adafruit (0x239A) and Seeed (0x2886) USB devices
 (`device_filter.xml`, `UsbSerial.kt`), which the core's flash service writes
 by the nRF52 bootloader's serial DFU (`core/.../flash/nrf52_dfu.dart`).
+
+## One composer and one message text for chat and Status (2026-12-06)
+
+- **`ComposeDraft`** (`lib/wapp/geoui/widgets/compose_draft.dart`): the words, the staged
+  attachments and the link's card of a message being written. `typed()` on each change,
+  `attach(pick)`, `finish(words, fits:)` for what is sent (the card in the largest form
+  that fits), `clear()`. `ComposeAttachments` and `ComposeLinkCard` draw it. The chat
+  composer, the Status feed and its thread page all use it; a new composer uses it too
+  instead of keeping its own `_pending` and card timer.
+- **`ComposeRoom`** / `feedRoomLeft`: room left for a post. A feed field declaring
+  `"max": "packet"` measures each post on its real packet with the core's
+  `XprsPublisher.statusRoom` (a file takes its real share); `"max": <n>` counts bytes.
+- **`XprsMdText`** draws every message body: links, formatting (XPRS.md 4.11), tappable
+  `@CALL` (`onMention`), NOSTR references (`noteName`, `onNoteMention`), and More/Less
+  (`collapseAfter`). Do not write another linkifier.

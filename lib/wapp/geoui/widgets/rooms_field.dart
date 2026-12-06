@@ -130,16 +130,6 @@ class RoomsField extends StatefulWidget {
   /// entry, the row's bell and the header's bell draw.
   final void Function(String id)? onToggleNotify;
 
-  /// Statuses at the head of the list, the way Telegram heads it with
-  /// stories: this station's callsign, then the newest status of each person
-  /// it talks with, `{id, call, text, ts, mine, seen}`. The wapp decides who is
-  /// in it; this only draws it, posts through [onPostStatus] and reports an
-  /// opened one through [onStatusSeen]. No callback, no box.
-  final String me;
-  final List<Map<String, dynamic>> statuses;
-  final void Function(String text)? onPostStatus;
-  final void Function(String id)? onStatusSeen;
-
   /// A phone's navigation INTO a group (the narrow layout only). The list
   /// shows the groups and conversations, and nothing below them; a group
   /// that has folders opens on [browseId], its own list: the group's
@@ -188,10 +178,6 @@ class RoomsField extends StatefulWidget {
     this.onShare,
     this.onDelete,
     this.onToggleNotify,
-    this.me = '',
-    this.statuses = const [],
-    this.onPostStatus,
-    this.onStatusSeen,
     this.browseId,
     this.onBrowse,
     this.hostHeader = false,
@@ -208,14 +194,6 @@ class _RoomsFieldState extends State<RoomsField> {
   double _railW = _collapsed;
 
   bool get _railExpanded => _railW > _threshold;
-
-  final _statusInput = TextEditingController();
-
-  @override
-  void dispose() {
-    _statusInput.dispose();
-    super.dispose();
-  }
 
   void _dragUpdate(DragUpdateDetails d) {
     _userSized = true; // the user's width choice outranks the auto sizing
@@ -346,7 +324,6 @@ class _RoomsFieldState extends State<RoomsField> {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 6),
               children: [
-                if (widget.onPostStatus != null) _statusHeader(cs, expanded),
                 if (widget.archivedCount > 0 && widget.onArchived != null)
                   _archivedTile(expanded),
                 for (final r in _byRecency()) _roomTile(cs, r, expanded),
@@ -766,260 +743,6 @@ class _RoomsFieldState extends State<RoomsField> {
     // Collapsed: hovering tells the full name (desktop); the abbreviated
     // avatar label already carries the gist.
     return expanded ? pressable : Tooltip(message: name, child: pressable);
-  }
-
-  // ── Statuses ──────────────────────────────────────────────────────────
-
-  void _postStatus() {
-    final text = _statusInput.text.trim();
-    if (text.isEmpty) return;
-    widget.onPostStatus?.call(text);
-    _statusInput.clear();
-    FocusScope.of(context).unfocus();
-  }
-
-  /// The box to post one's own status, as a pill like the composer's.
-  Widget _statusBox() {
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.only(left: 14, right: 4),
-      decoration: BoxDecoration(
-        color: ChatPalette.raised,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.campaign_outlined,
-              size: 20, color: ChatPalette.secondary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: _statusInput,
-              // A message is written as a sentence: capital first letter.
-              textCapitalization: TextCapitalization.sentences,
-              maxLines: 1,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _postStatus(),
-              cursorColor: ChatPalette.accent,
-              style: TextStyle(
-                  color: ChatPalette.text,
-                  fontSize: ChatPalette.rowSubtitleSize),
-              decoration: InputDecoration(
-                hintText: tr('geoui.rooms.post_status'),
-                hintStyle: TextStyle(
-                    color: ChatPalette.secondary,
-                    fontSize: ChatPalette.rowSubtitleSize),
-                isDense: true,
-                border: InputBorder.none,
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: tr('geoui.rooms.post'),
-            icon: const Icon(Icons.send, size: 20, color: ChatPalette.accent),
-            onPressed: _postStatus,
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// One person's newest status as a ringed avatar: green while unseen, grey
-  /// once opened, the way a messenger marks a story.
-  Widget _statusCircle(ColorScheme cs, Map<String, dynamic> st) {
-    final call = '${st['call'] ?? ''}';
-    final mine = st['mine'] == true;
-    final seen = st['seen'] == true || mine;
-    return InkWell(
-      onTap: () => _openStatus(st),
-      borderRadius: BorderRadius.circular(8),
-      child: SizedBox(
-        width: 68,
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(2.5),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: seen ? ChatPalette.secondary : ChatPalette.accent,
-                  width: seen ? 1.5 : 2.5,
-                ),
-              ),
-              child: _avatar(cs, call, call, false, 48),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              mine ? tr('geoui.rooms.you') : call,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  color: ChatPalette.secondary, fontSize: ChatPalette.rowMetaSize),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _statusHeader(ColorScheme cs, bool expanded) {
-    final list = widget.statuses;
-    if (!expanded) {
-      // The collapsed rail has room for one circle: it opens the lot.
-      final fresh = list.any((s) => s['seen'] != true && s['mine'] != true);
-      return Tooltip(
-        message: 'Status',
-        child: InkWell(
-          onTap: () => _openStatusSheet(cs),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: ChatPalette.raised,
-                border: Border.all(
-                  color: fresh ? ChatPalette.accent : ChatPalette.raised,
-                  width: 2.5,
-                ),
-              ),
-              child: const Icon(Icons.campaign_outlined,
-                  color: ChatPalette.secondary),
-            ),
-          ),
-        ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-          child: _statusBox(),
-        ),
-        if (list.isNotEmpty)
-          SizedBox(
-            height: 86,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              children: [for (final st in list) _statusCircle(cs, st)],
-            ),
-          ),
-        const Divider(height: 1, color: ChatPalette.divider),
-      ],
-    );
-  }
-
-  /// The collapsed rail's way in: the box and every status, in a sheet.
-  void _openStatusSheet(ColorScheme cs) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: ChatPalette.windowBg,
-      isScrollControlled: true,
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.only(
-              bottom: MediaQuery.of(sheet).viewInsets.bottom),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: _statusBox(),
-              ),
-              for (final st in widget.statuses)
-                ListTile(
-                  leading: _avatar(cs, '${st['call']}', '${st['call']}',
-                      false, 40),
-                  title: Text(
-                      st['mine'] == true ? tr('geoui.rooms.you') : '${st['call']}',
-                      style: const TextStyle(color: ChatPalette.text)),
-                  subtitle: Text('${st['text'] ?? ''}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: ChatPalette.secondary)),
-                  onTap: () {
-                    Navigator.pop(sheet);
-                    _openStatus(st);
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// One status, opened: who, when, the words, and a way to answer them in a
-  /// private chat.
-  void _openStatus(Map<String, dynamic> st) {
-    final id = '${st['id'] ?? ''}';
-    final call = '${st['call'] ?? ''}';
-    final mine = st['mine'] == true;
-    if (!mine && st['seen'] != true && id.isNotEmpty) {
-      widget.onStatusSeen?.call(id);
-    }
-    final ts = (st['ts'] as num?)?.toInt() ?? 0;
-    final cs = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: ChatPalette.raised,
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  _avatar(cs, call, call, false, 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(mine ? tr('geoui.rooms.your_status') : call,
-                        style: TextStyle(
-                            color: ChatPalette.text,
-                            fontSize: ChatPalette.rowTitleSize,
-                            fontWeight: FontWeight.w600)),
-                  ),
-                  Text(_ago(ts * 1000),
-                      style: const TextStyle(
-                          color: ChatPalette.secondary,
-                          fontSize: ChatPalette.rowMetaSize)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              SelectableText('${st['text'] ?? ''}',
-                  style: TextStyle(
-                      color: ChatPalette.text,
-                      fontSize: ChatPalette.bodySize + 2,
-                      height: 1.35)),
-              if (!mine && widget.onDirectMessage != null) ...[
-                const SizedBox(height: 20),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: ChatPalette.accent,
-                      foregroundColor: ChatPalette.onAccent,
-                    ),
-                    icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                    label: Text(tr('geoui.rooms.message')),
-                    onPressed: () {
-                      Navigator.pop(sheet);
-                      widget.onDirectMessage!(call);
-                    },
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   /// The head of the list when anything is archived, as in WhatsApp: an icon,

@@ -49,6 +49,8 @@ import 'geoui/widgets/slippy_map.dart';
 import '../services/media/media_fetch.dart';
 import '../services/media/media_preview.dart' show kPreviewSourceMax;
 import 'geoui/widgets/activity_feed.dart';
+import '../services/xprs/xprs_publisher.dart';
+import 'geoui/widgets/compose_draft.dart' show ComposeRoom;
 import 'geoui/widgets/edit_history_list.dart';
 import 'geoui/widgets/message_info_page.dart';
 import 'geoui/widgets/micron_view.dart';
@@ -639,9 +641,6 @@ class _WappPageState extends State<WappPage>
   // many of those have unread. Render state from ui.rooms.set, not a setting,
   // so it stays out of _fieldValues (which is persisted and sent back).
   final Map<String, (int, int)> _roomsArchived = {};
-  // Per rooms field: this station's callsign and the statuses the wapp heads
-  // the list with (ui.rooms.status). Render state, like the above.
-  final Map<String, (String, List<Map<String, dynamic>>)> _roomsStatus = {};
 
   /// People-search open on the conversation list. Host-owned because the search
   /// icon sits in the AppBar (next to the ☰) while the search field renders in
@@ -2239,20 +2238,6 @@ class _WappPageState extends State<WappPage>
             );
             changed = true;
           }
-        } else if (type == 'ui.rooms.status') {
-          // The statuses at the head of a rooms list: one per person.
-          final fieldName = data['field'] as String? ?? 'rooms';
-          final items = data['items'];
-          _roomsStatus[fieldName] = (
-            (data['me'] ?? '').toString(),
-            items is List
-                ? items
-                    .whereType<Map>()
-                    .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
-                    .toList()
-                : const <Map<String, dynamic>>[],
-          );
-          changed = true;
         } else if (type == 'ui.members.set') {
           // One page of a $type:"members" panel's roster. Offset 0 replaces
           // the rows; a later offset appends only when it continues what is
@@ -4325,18 +4310,6 @@ class _WappPageState extends State<WappPage>
       archivedCount: _roomsArchived[field]?.$1 ?? 0,
       archivedUnread: _roomsArchived[field]?.$2 ?? 0,
       onArchived: () => _sendCommand('${field}_archived'),
-      me: _roomsStatus[field]?.$1 ?? '',
-      statuses: _roomsStatus[field]?.$2 ?? const [],
-      onPostStatus: (text) {
-        _fieldValues['${field}_status_input'] = text;
-        _sendCommand('${field}_status_post');
-        _fieldValues.remove('${field}_status_input');
-      },
-      onStatusSeen: (id) {
-        _fieldValues['${field}_status_id'] = id;
-        _sendCommand('${field}_status_seen');
-        _fieldValues.remove('${field}_status_id');
-      },
       // The row menu. The wapp owns the conversations, so it is the one that
       // archives or deletes; the host only lets go of the room if it was open.
       // The room's notifications switch (row menu and header bell). The
@@ -8488,6 +8461,13 @@ class _WappPageState extends State<WappPage>
   /// The Activity screen's per-post limit (its field's `"max"`), null for none.
   int? _activityMaxBytes;
 
+  /// `"max": "packet"`: a post is one packet, measured as it will be sent
+  /// (a picture takes its real share), not counted against a number.
+  ComposeRoom? _activityRoom;
+
+  static int _statusRoom(String text, {String? replyTo}) =>
+      XprsPublisher.instance.statusRoom(text, replyTo: replyTo);
+
   /// What the wapp's feed field declares (its UI file), read when the feed is
   /// built. `"reactions": "wapp"`: a like is the wapp's to send, not the
   /// host's NOSTR reaction.
@@ -8506,6 +8486,7 @@ class _WappPageState extends State<WappPage>
       // The wapp's size limit for one post (`"max"`, UTF-8 bytes), kept for
       // the thread page's reply box too.
       _activityMaxBytes = chat.getNumber('max')?.toInt();
+      _activityRoom = chat.getString('max') == 'packet' ? _statusRoom : null;
       // What this feed offers, as its field declares it: corrections and
       // withdrawals (`"edit": true`, XPRS.md 7.8), votes and reposts (on
       // unless `false`: a feed whose wire has no such packet turns them off,
@@ -8517,6 +8498,7 @@ class _WappPageState extends State<WappPage>
       return ActivityFeed(
         posts: posts,
         maxBytes: _activityMaxBytes,
+              room: _activityRoom,
         replyCount: _replyCountFor,
         onAttach: _attachImageOrVideoToChat,
         onItemTap: _openConvoFromFeed,
@@ -8924,6 +8906,7 @@ class _WappPageState extends State<WappPage>
             builder: (_) => ActivityThreadPage(
               root: post,
               maxBytes: _activityMaxBytes,
+              room: _activityRoom,
               focusReply: reply,
               revision: _activityRev,
               loadThread: (rootMid) =>
