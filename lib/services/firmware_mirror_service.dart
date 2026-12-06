@@ -53,7 +53,7 @@ import 'xprs/xprs_files.dart';
 import 'xprs/xprs_folder.dart';
 import 'package:xprs_core/src/services/xprs/xprs_file_catalog.dart';
 import 'package:xprs_core/src/services/xprs/xprs_fw_folder.dart'
-    show kXprsFirmwarePublisherKey;
+    show kXprsFirmwarePublisher, kXprsFirmwarePublisherKey;
 import 'xprs/xprs_packet.dart';
 import 'xprs/xprs_publisher.dart';
 import 'xprs/xprs_sig.dart';
@@ -168,7 +168,7 @@ class FirmwareMirrorService extends BackgroundService {
   Future<bool> Function(String url, String path)? download;
   /// sha256 hex of a file.
   Future<String> Function(String path)? hashFile;
-  /// Where the images live (a directory path). Default: <support>/firmware.
+  /// Where the images live (a directory path). Default: `<support>/firmware`.
   Future<String> Function()? dirOf;
   /// Offer a file by digest (both lanes).
   void Function(FirmwareMember m, String path)? hold;
@@ -191,6 +191,54 @@ class FirmwareMirrorService extends BackgroundService {
   final Map<String, String> held = {}; // name -> sha
   DiskFolderSource? _source;
   bool _ticking = false;
+
+  /// Serve the images already on disk as soon as the app starts, without the
+  /// web. Holding used to happen only inside [tick], six hours apart and only
+  /// once the feed was read: after a restart the mirror answered every
+  /// `cmd:file` 404 ("not held") while it had the bytes, and a mirror that
+  /// had lost the web never served again (bench 2026-12-06: TANK2 asked the
+  /// C61 for the P1 image it held and every holder came back empty).
+  @override
+  Future<void> onStart() async {
+    if (!enabled) return;
+    try {
+      await restore();
+    } catch (e) {
+      lastError = 'restore: $e';
+    }
+  }
+
+  /// The publisher's verified descriptions this station keeps (tests).
+  List<XprsFileFound> Function()? kept;
+
+  /// Hold every image on disk that a kept, verified description names with
+  /// the same size and digest; the number held. The descriptions are the
+  /// ones [tick] keeps in this station's archive, so this needs no web.
+  Future<int> restore() async {
+    final dir = await (dirOf ?? _defaultDir)();
+    final described = kept?.call() ??
+        XprsFileCatalog.instance.described(kXprsFirmwarePublisher,
+            Uint8List.fromList(HEX.decode(publisherKeyHex)));
+    var n = 0;
+    for (final f in described) {
+      if (held[f.name] == f.shaHex) continue;
+      final path = '$dir/${f.name}';
+      final file = fs.file(path);
+      if (!await file.exists() || await file.length() != f.size) continue;
+      if (await (hashFile ?? _hash)(path) != f.shaHex) continue;
+      held[f.name] = f.shaHex;
+      (hold ?? _hold)(
+          FirmwareMember(
+              name: f.name, shaHex: f.shaHex, size: f.size, url: '', wire: f.wire),
+          path);
+      n++;
+    }
+    if (n > 0) {
+      LogService.instance.add('firmware mirror: serving $n image(s) from disk');
+      if (hold == null) await _serveDir(dir);
+    }
+    return n;
+  }
 
   @override
   Future<void> onTick() async {

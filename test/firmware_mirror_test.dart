@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hex/hex.dart';
 import 'package:xprs/services/firmware_mirror_service.dart';
 import 'package:xprs/services/xprs/xprs_folder.dart';
+import 'package:xprs_core/src/services/xprs/xprs_file_catalog.dart';
 import 'package:xprs/util/nostr_crypto.dart';
 
 void main() {
@@ -123,6 +124,31 @@ void main() {
       expect(kept, aired,
           reason: 'kept in its own archive, to answer a neighbour without web');
       expect(svc.statusJson()['held'], {'tdeck-0.5.2.bin': imgSha});
+    });
+
+    test('after a restart, with no web, it serves what is on disk at once',
+        () async {
+      await svc.tick();
+      // The app restarts: nothing held in memory, the web is gone.
+      svc.held.clear();
+      heldNames.clear();
+      downloads.clear();
+      svc.fetchText = ((url) async => null);
+      XprsFileFound d(String name, String sha, int size) => XprsFileFound(
+          publisher: 'X1WATT', name: name, tag: 'beta', shaHex: sha,
+          size: size, tsMs: 1, wire: 't:file f:X1WATT');
+      svc.kept = () => [
+            d('tdeck-0.5.2.bin', imgSha, img.length),
+            // On disk under that name with other bytes: not served.
+            d('tdeck-0.5.2.bin', '00' * 32, img.length),
+            // Described, never downloaded: nothing to serve.
+            d('esp32c3-mini-0.2.2.bin', imgSha, img.length),
+          ];
+      await svc.onStart();
+      expect(heldNames, ['tdeck-0.5.2.bin']);
+      expect(svc.held, {'tdeck-0.5.2.bin': imgSha});
+      expect(downloads, isEmpty);
+      svc.kept = null;
     });
 
     test('a second tick downloads nothing it already holds', () async {
