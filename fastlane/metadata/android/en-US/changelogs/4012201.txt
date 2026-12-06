@@ -1,0 +1,4 @@
+Relayed commands are commands (XPRS.md 11.4): device admin, station API and bots act on a command that came with via: like a direct one; every answer names the reverse path as relay: (xprsBackRelay); only an unowned station's first claim must come unrelayed (11.9)
+Map: tiles come back once the map opens; stations drawn as the web chat page draws them
+Mesh 1.10.3: the deep walk goes on from where it stopped; markers say when they were heard
+...and 7 more changes.
