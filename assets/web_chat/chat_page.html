@@ -498,6 +498,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
         padding:8px 12px;word-wrap:break-word;text-align:left;
         max-width:100%}
 .msg.local{align-self:flex-end;text-align:right}
+/* The quote on one's own (orange) bubble: muted grey was unreadable there. */
+.msg.local .quote{color:inherit;opacity:.8;border-left-color:currentColor}
 .msg.local .bubble{background:var(--own);border-color:var(--own-border);color:var(--on-accent);font-weight:500;
         border-bottom-right-radius:4px}
 .msg.remote{align-self:flex-start;text-align:left}
