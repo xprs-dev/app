@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xprs/services/xprs/xprs_gossip.dart';
 import 'package:xprs/services/xprs/xprs_ingest.dart';
 import 'package:xprs/services/xprs/xprs_packet.dart';
+import 'package:xprs/services/xprs/xprs_vocab.dart';
 
 void main() {
   late Directory tmp;
@@ -66,14 +67,25 @@ void main() {
   });
 
   test('an unrelayed observation feeds both', () {
+    // Composed now: an unmarked packet older than ten minutes is a replay
+    // and witnesses nobody (XPRS.md, "Being told about a packet is not
+    // hearing its author").
     final p = XprsPacket.parse(
         't:observation f:X1VCVM link:ble peers:1 hears:X3GSLC '
-        'ts:2026-08-27_20:32:39 m:');
+        'ts:${xprsNowTs()} m:');
     XprsIngest.heard(p!, bearer: 'ble', selfCallsign: 'X16JK8');
     expect(g.refusedUnsigned, 1);
     final w = g.whereIs('X1VCVM');
     expect(w, hasLength(1));
     expect(w.first.gateway, 'X16JK8', reason: 'we are the witness');
+  });
+
+  test('an unrelayed replay of an old observation witnesses nobody', () {
+    final p = XprsPacket.parse(
+        't:observation f:X1VCVN link:ble peers:1 hears:X3GSLC '
+        'ts:2026-08-27_20:32:39 m:');
+    XprsIngest.heard(p!, bearer: 'ble', selfCallsign: 'X16JK8');
+    expect(g.whereIs('X1VCVN'), isEmpty);
   });
 
   test('edges() reads the same rows as a graph', () {
