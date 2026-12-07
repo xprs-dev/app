@@ -240,9 +240,9 @@ Streak (bar to the next goal 3, 7, 14, 30, 60, 100, 365; best; this run's
 days), Days out (week, 30 days; each day opens its places, how, the time),
 Places, Following (in reach now; each with level; Following/Follow), Visits
 (usual stay, longest, going on), Badges, Events. A place's level by days
-there: Newcomer 1, Visitor 3, Regular 7, Familiar face 15, Local 30, Fixture
-60, Legend 100, shown with what the next needs; the station's page says it
-too. Computed only while the page is open (push_log, gated on the page).
+there: Newcomer 1, Visitor 3, Regular 7, and Regular it stays (the user,
+0.12.4: your own house is not a title), shown with what the next needs; the
+station's page says it too. Computed only while the page is open (push_log, gated on the page).
 
 ## 7. Host capabilities, as verified
 
