@@ -43,6 +43,24 @@ void main() {
     expect(onDisk()['recent'], '#LOCAL=17');
   });
 
+  test('a key both engines loaded is not written back stale', () {
+    // Both start with the same file: Mesh's kept map view.
+    final seed = WappEngine(headless: true)..setStorage(storage);
+    seed.kvSet('view', '30,0,2');
+    final page = WappEngine(headless: true)..setStorage(storage);
+    final headless = WappEngine(headless: true)..setStorage(storage);
+
+    // The page keeps where the map was left; the headless engine then saves
+    // one of its own keys, from a copy that still says the old view.
+    page.kvSet('view', '45,-90,2');
+    headless.kvSet('pl_cur', '17');
+
+    expect(onDisk()['view'], '45,-90,2',
+        reason: 'an engine writes only the keys it set, not its whole copy: '
+            'the map opened on the old view after every restart');
+    expect(onDisk()['pl_cur'], '17');
+  });
+
   test('a delete still removes the key', () {
     final a = WappEngine(headless: true)..setStorage(storage);
     a.kvSet('doomed', 'x');

@@ -162,6 +162,12 @@ extension _WappDrawer on _WappPageState {
       final fullH = box.maxHeight;
       final heights = {'peek': peekH, 'half': (box.maxHeight * 0.5).clamp(peekH, fullH), 'full': fullH};
       final h = (_drawerDragH ?? heights[_drawerState] ?? peekH).clamp(peekH, fullH);
+      final full = _drawerState == 'full' && _drawerDragH == null;
+      // Settled, the list is laid out at the height that shows, so its last
+      // row scrolls into view at half too; while it moves (and folded, where
+      // only the search box shows) at full height, so a drag does not reflow
+      // the list each frame.
+      final layoutH = _drawerDragH != null || _drawerState == 'peek' ? fullH : h;
       String nearest(double v) {
         var best = 'peek';
         var d = double.infinity;
@@ -174,9 +180,71 @@ extension _WappDrawer on _WappPageState {
         return best;
       }
 
+      void dragBy(double dy) => setState(() {
+            _drawerDragH = ((_drawerDragH ?? h) - dy).clamp(peekH, fullH);
+          });
+      void settle(double velocity) {
+        final cur = _drawerDragH ?? h;
+        // A fling goes one height in its direction.
+        if (velocity.abs() > 700) {
+          const order = ['peek', 'half', 'full'];
+          var i = order.indexOf(nearest(cur));
+          if (velocity < 0 && heights[order[i]]! <= cur && i < 2) i++;
+          if (velocity > 0 && heights[order[i]]! >= cur && i > 0) i--;
+          _drawerTo(order[i]);
+        } else {
+          _drawerTo(nearest(cur));
+        }
+      }
+
+      // Below full, a drag on the list moves the drawer (its rows do not
+      // scroll: the lock below), so a swipe up opens it to the whole screen,
+      // as a map app's sheet does. At full the list scrolls, and pulling it
+      // down past its top brings the drawer down again.
+      Widget listArea = ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(
+          physics: _DrawerListPhysics(locked: !full, parent: const ClampingScrollPhysics()),
+        ),
+        child: list,
+      );
+      listArea = NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n.metrics.axis != Axis.vertical || _drawerState != 'full') return false;
+          if (n is OverscrollNotification && n.dragDetails != null && n.overscroll < 0) {
+            dragBy(-n.overscroll);
+          } else if (n is ScrollEndNotification && _drawerDragH != null) {
+            settle(n.dragDetails?.primaryVelocity ?? 0);
+          }
+          return false;
+        },
+        child: listArea,
+      );
+      listArea = GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onVerticalDragUpdate: full ? null : (d) => dragBy(d.delta.dy),
+        onVerticalDragEnd: full ? null : (d) => settle(d.primaryVelocity ?? 0),
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          // Folded, a touch on the search box (or the list's top) opens the
+          // drawer to half, as the portal's line. A mouse wheel below full
+          // opens it a height, as a swipe does.
+          onPointerUp: (_) {
+            if (_drawerState == 'peek' && _drawerDragH == null) _drawerTo('half');
+          },
+          onPointerSignal: (e) {
+            if (e is PointerScrollEvent && !full && e.scrollDelta.dy > 0) {
+              _drawerTo(_drawerState == 'peek' ? 'half' : 'full');
+            }
+          },
+          child: listArea,
+        ),
+      );
+
       return Stack(
         children: [
-          Positioned.fill(child: mapUnder(h)),
+          // Covered whole, the map is kept (its place, its tiles) but not
+          // painted.
+          Positioned.fill(child: Offstage(offstage: full, child: mapUnder(h))),
           Positioned(
             left: 0,
             right: 0,
@@ -191,8 +259,8 @@ extension _WappDrawer on _WappPageState {
               clipBehavior: Clip.antiAlias,
               child: OverflowBox(
                 alignment: Alignment.topCenter,
-                minHeight: fullH,
-                maxHeight: fullH,
+                minHeight: layoutH,
+                maxHeight: layoutH,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -204,23 +272,8 @@ extension _WappDrawer on _WappPageState {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => _drawerTo(
                           _drawerState == 'peek' ? 'half' : _drawerState == 'half' ? 'full' : 'peek'),
-                      onVerticalDragUpdate: (d) => setState(() {
-                        _drawerDragH = ((_drawerDragH ?? h) - d.delta.dy).clamp(peekH, fullH);
-                      }),
-                      onVerticalDragEnd: (d) {
-                        final v = d.primaryVelocity ?? 0;
-                        final cur = _drawerDragH ?? h;
-                        // A fling goes one height in its direction.
-                        if (v.abs() > 700) {
-                          const order = ['peek', 'half', 'full'];
-                          var i = order.indexOf(nearest(cur));
-                          if (v < 0 && heights[order[i]]! <= cur && i < 2) i++;
-                          if (v > 0 && heights[order[i]]! >= cur && i > 0) i--;
-                          _drawerTo(order[i]);
-                        } else {
-                          _drawerTo(nearest(cur));
-                        }
-                      },
+                      onVerticalDragUpdate: (d) => dragBy(d.delta.dy),
+                      onVerticalDragEnd: (d) => settle(d.primaryVelocity ?? 0),
                       child: SizedBox(
                         height: handleH,
                         child: Center(
@@ -235,17 +288,22 @@ extension _WappDrawer on _WappPageState {
                         ),
                       ),
                     ),
-                    Expanded(
-                      // Folded, a touch on the search box (or the list's
-                      // top) opens the drawer to half, as the portal's line.
-                      child: Listener(
-                        behavior: HitTestBehavior.translucent,
-                        onPointerUp: (_) {
-                          if (_drawerState == 'peek' && _drawerDragH == null) _drawerTo('half');
-                        },
-                        child: list,
+                    // Whole screen: the list is the page, and one button
+                    // brings the map back (to half, the list still beside).
+                    if (full)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: TextButton.icon(
+                            key: const ValueKey('drawer_show_map'),
+                            icon: const Icon(Icons.map_outlined, size: 20),
+                            label: Text(tr('wapp_host.drawer.show_map')),
+                            onPressed: () => _drawerTo('half'),
+                          ),
+                        ),
                       ),
-                    ),
+                    Expanded(child: listArea),
                   ],
                 ),
               ),
@@ -292,5 +350,23 @@ extension _WappDrawer on _WappPageState {
         },
       ),
     );
+  }
+}
+
+/// The drawer's lists below full: their rows do not scroll by a drag (the
+/// drawer moves instead); sideways ones (the chips) still do.
+class _DrawerListPhysics extends ScrollPhysics {
+  const _DrawerListPhysics({required this.locked, super.parent});
+
+  final bool locked;
+
+  @override
+  _DrawerListPhysics applyTo(ScrollPhysics? ancestor) =>
+      _DrawerListPhysics(locked: locked, parent: buildParent(ancestor));
+
+  @override
+  bool shouldAcceptUserOffset(ScrollMetrics position) {
+    if (locked && position.axis == Axis.vertical) return false;
+    return super.shouldAcceptUserOffset(position);
   }
 }

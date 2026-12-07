@@ -983,9 +983,14 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
 - **The map with a drawer (`lib/wapp/wapp_drawer.dart`)** — a map screen with
   `"drawer": true` on its map group draws its `$type:"people"` screen (search
   box, chips, list) in a drawer over the map, the xprs.dev portal's layout:
-  a bottom sheet of three heights on a phone (laid out at full height and
-  shown through a window, so the list never reflows while it moves; Back
-  folds it), a folding side panel on a wide screen. `ui.drawer` moves it,
+  a bottom sheet of three heights on a phone (laid out at full height while
+  it moves, at the height that shows once it settles, so the last row
+  scrolls into view; Back folds it), a folding side panel on a wide screen.
+  Below full a drag on the list moves the sheet (`_DrawerListPhysics` locks
+  vertical scrolling), so a swipe up opens it to the whole screen; at full
+  the list scrolls, a "Show the map" button brings it back to half, the map
+  under it is kept but not painted. `"drawer-state": "half"` on the map
+  group opens it there each time the page opens. `ui.drawer` moves it,
   `ui.map.locate` folds it. `_buildChipsField` there is the `$type:"chips"`
   field any list screen can carry. Mesh's Stations tab uses both.
 - **Map framing in a wapp (`fit_box` in `apps/checkin/main.c`)** — a box

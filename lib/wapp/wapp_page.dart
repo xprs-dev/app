@@ -1310,6 +1310,10 @@ class _WappPageState extends State<WappPage>
           _mapLat = group.getNumber('default-lat') ?? 0;
           _mapLon = group.getNumber('default-lon') ?? 0;
           _mapZoom = group.getNumber('default-zoom')?.toInt() ?? 12;
+          // How far its drawer is up when the page opens (peek|half|full):
+          // a wapp whose list is the point says half (Mesh).
+          final ds = group.getString('drawer-state');
+          if (ds == 'peek' || ds == 'half' || ds == 'full') _drawerState = ds!;
         }
       }
       _seedFieldDefaults(screen);

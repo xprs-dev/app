@@ -309,6 +309,10 @@ class WappEngine {
   /// Keys this engine deleted, so the merge in [_saveKv] does not read them
   /// back off disk and resurrect them.
   final Set<String> _kvDeleted = {};
+
+  /// The keys this engine wrote since it last saved: the only ones it puts
+  /// on disk (see [_saveKv]).
+  final Set<String> _kvWritten = {};
   ProfileStorage? _storage;
   bool _loaded = false;
 
@@ -553,9 +557,16 @@ class WappEngine {
     for (final k in _kvDeleted) {
       data.remove(k);
     }
-    for (final e in _kv.entries) {
-      data[e.key] = String.fromCharCodes(e.value);
+    // Only the keys written here since the last save: the rest of [_kv] is
+    // this engine's copy from when it started, and writing that back undid
+    // what the other engine had saved since (Mesh's kept map view went back
+    // each time the headless engine saved its own keys, 2026-12-07).
+    for (final k in _kvWritten) {
+      final v = _kv[k];
+      if (v != null) data[k] = String.fromCharCodes(v);
     }
+    _kvWritten.clear();
+    _kvDeleted.clear();
     storage.writeStringSync('kv.json', jsonEncode(data));
   }
 
@@ -578,6 +589,7 @@ class WappEngine {
   void kvSet(String key, String value) {
     _kv[key] = Uint8List.fromList(value.codeUnits);
     _kvDeleted.remove(key);
+    _kvWritten.add(key);
     _saveKv();
   }
 
@@ -2050,6 +2062,7 @@ class WappEngine {
         final mem = _memory!.view;
         _kv[key] = Uint8List.fromList(mem.buffer.asUint8List(vPtr, vLen));
         _kvDeleted.remove(key);
+        _kvWritten.add(key);
         _saveKv();
         return 0;
       },

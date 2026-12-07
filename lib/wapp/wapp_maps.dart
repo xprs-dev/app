@@ -139,6 +139,11 @@ extension _WappMaps on _WappPageState {
         _mapLat = lat;
         _mapLon = lon;
         _mapZoom = zoom;
+        // The map is drawn before the wapp is loaded, and reports the
+        // screen's default view: queued, that reached the wapp after its
+        // start and replaced the view it had just restored (Mesh opened on
+        // the default after every restart, 2026-12-07). Not its news.
+        if (!_engine.isLoaded) return;
         _engine.sendMessage(jsonEncode({
           'type': 'setViewport',
           'lat': lat,
