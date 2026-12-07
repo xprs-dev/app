@@ -1,0 +1,4 @@
+Boot after a reboot: never wait on the screen orientation
+timeAgo speaks the person's language
+Location page: says where the shared place comes from and how old the GPS fix is
+...and 3 more changes.
