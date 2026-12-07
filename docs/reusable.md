@@ -2254,3 +2254,11 @@ by the nRF52 bootloader's serial DFU (`core/.../flash/nrf52_dfu.dart`).
   `<field>_suggest` with `ui.chat.suggest {q, items:[{value,label}]}`), and a per-sender
   "Mute mentions" in the message menu (`<field>_mutementions`, stated back as
   `ui.chat.mutes {calls}`). The host keeps no list of its own.
+
+## "How long ago", in the person's language: `timeAgo` (2026-12-07)
+
+`lib/util/time_ago.dart`. "just now", "19 minutes ago", "yesterday", then a
+short date, from `common.ago.*` and `common.month.*` in every language once
+the tables are loaded (English words before that). Use it for any "when"
+under a row instead of writing another formatter; it was found English-only
+inside Portuguese lines on the Location, Updates and Archiver pages.
