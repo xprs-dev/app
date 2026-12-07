@@ -133,5 +133,15 @@
   "profile.ids.type.wlan": "Endereço WLAN",
   "profile.ids.type.reticulum": "Identidade Reticulum",
   "profile.ids.type.lxmf": "Endereço LXMF",
-  "profile.ids.type.licence": "Indicativo licenciado"
+  "profile.ids.type.licence": "Indicativo licenciado",
+  "profile.delete.button": "Apagar este perfil",
+  "profile.delete.replace": "Substituir por um perfil novo",
+  "profile.delete.only.title": "Este é o seu único perfil",
+  "profile.delete.only.body": "O XPRS precisa sempre de um perfil. Crie primeiro o que o substitui; depois este é apagado.",
+  "profile.delete.only.make": "Criar um perfil novo",
+  "profile.delete.title": "Apagar {callsign}?",
+  "profile.delete.body": "Isto apaga deste dispositivo o indicativo e a sua chave secreta, com as conversas, mensagens e ficheiros. Não pode ser desfeito. O que já disse na rede fica lá. Copie a chave secreta antes, se quiser voltar a ter esta identidade.",
+  "profile.delete.copied": "Chave secreta copiada",
+  "profile.delete.type": "Escreva {callsign} para confirmar",
+  "profile.delete.confirm": "Apagar"
 }

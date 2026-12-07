@@ -133,5 +133,15 @@
   "profile.ids.type.wlan": "WLAN address",
   "profile.ids.type.reticulum": "Reticulum identity",
   "profile.ids.type.lxmf": "LXMF address",
-  "profile.ids.type.licence": "Licensed callsign"
+  "profile.ids.type.licence": "Licensed callsign",
+  "profile.delete.button": "Delete this profile",
+  "profile.delete.replace": "Replace with a new profile",
+  "profile.delete.only.title": "This is your only profile",
+  "profile.delete.only.body": "XPRS always needs a profile. Make the one that replaces it first; then this one is deleted.",
+  "profile.delete.only.make": "Make a new profile",
+  "profile.delete.title": "Delete {callsign}?",
+  "profile.delete.body": "This deletes the callsign and its secret key from this device, with its chats, messages and files. It cannot be undone. What it already said on the network stays there. Copy the secret key first if you may want this identity back.",
+  "profile.delete.copied": "Secret key copied",
+  "profile.delete.type": "Type {callsign} to confirm",
+  "profile.delete.confirm": "Delete"
 }

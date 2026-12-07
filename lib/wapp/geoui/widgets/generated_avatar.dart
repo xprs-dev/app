@@ -737,7 +737,42 @@ class GeneratedAvatar extends StatelessWidget {
   final String name;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget build(BuildContext context) {
+    // A wapp page whose owner turned the drawn pictures off ([DrawnPictures]):
+    // a person with no picture of their own shows none; a room keeps plain
+    // initials, because in a collapsed rail the picture is all there is.
+    if (!DrawnPictures.of(context)) {
+      // No name to write: a list row, whose name and callsign are beside
+      // it. Nothing at all.
+      if (name.trim().isEmpty) return const SizedBox.shrink();
+      final kind = _classify(seed).kind;
+      final place = kind == AvatarKind.group ||
+          kind == AvatarKind.openGroup ||
+          kind == AvatarKind.collection;
+      // A room: its initials ("GC" for Global chat). Somebody: a plain
+      // outline, since their callsign's first letters ("X1") say nothing.
+      final letters = place ? _initials(name) : '';
+      final cs = Theme.of(context).colorScheme;
+      return SizedBox(
+        width: size,
+        height: size,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+              color: cs.surfaceContainerHighest, shape: BoxShape.circle),
+          child: Center(
+            child: letters.isEmpty
+                ? Icon(Icons.person_outline,
+                    size: size * 0.5, color: cs.onSurfaceVariant)
+                : Text(letters,
+                    style: TextStyle(
+                        color: cs.onSurfaceVariant,
+                        fontSize: size * 0.36,
+                        fontWeight: FontWeight.w600)),
+          ),
+        ),
+      );
+    }
+    return SizedBox(
         width: size,
         height: size,
         child: SvgPicture.string(
@@ -747,4 +782,37 @@ class GeneratedAvatar extends StatelessWidget {
           fit: BoxFit.contain,
         ),
       );
+  }
+}
+
+/// Up to two letters of a room's [name] ("#GLOBAL" -> "GL", "Walk club" ->
+/// "WC"), or nothing when there is no name to take them from.
+String _initials(String name) {
+  final words = name
+      .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ')
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+  if (words.isEmpty) return '';
+  if (words.length == 1) {
+    final w = words.first;
+    return w.substring(0, w.length < 2 ? w.length : 2).toUpperCase();
+  }
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+/// Whether the drawn pictures ([GeneratedAvatar]) are shown below this point.
+///
+/// A wapp page sets it from the wapp's `ui.pictures {drawn:false}` (the chat's
+/// "Drawn pictures" switch, 2026-12-07); any wapp may send it. Outside a wapp
+/// page, or until a wapp says otherwise, they are shown.
+class DrawnPictures extends InheritedWidget {
+  const DrawnPictures({required this.on, required super.child, super.key});
+  final bool on;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DrawnPictures>()?.on ?? true;
+
+  @override
+  bool updateShouldNotify(DrawnPictures old) => old.on != on;
 }

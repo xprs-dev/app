@@ -835,12 +835,11 @@ class _ProfileSwitcherState extends State<_ProfileSwitcher> {
       ],
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        // Name and callsign only, no picture (2026-12-07): the drawn
+        // pictures read as childish to some, and the bar is about who is
+        // in use, which the words already say. The menu below keeps them.
         children: [
-          if (active != null)
-            ProfileAvatar(profile: active, size: 26)
-          else
-            Icon(Icons.badge, size: 20, color: cs.primary),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
           const Icon(Icons.arrow_drop_down, size: 20),
         ],

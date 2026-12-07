@@ -38,6 +38,7 @@ import 'geoui/geoui_renderer.dart';
 import 'geoui/avatar_image.dart';
 import '../editor/code_editor_field.dart';
 import '../editor/edit_provider.dart';
+import 'geoui/widgets/generated_avatar.dart';
 import 'geoui/widgets/route_field.dart';
 import 'geoui/widgets/xprs_md_text.dart';
 import 'geoui/widgets/compose_counter.dart';
@@ -651,6 +652,9 @@ class _WappPageState extends State<WappPage>
   // many of those have unread. Render state from ui.rooms.set, not a setting,
   // so it stays out of _fieldValues (which is persisted and sent back).
   final Map<String, (int, int)> _roomsArchived = {};
+  // The wapp's `ui.pictures {drawn:false}`: no drawn pictures on this page
+  // (GeneratedAvatar, DrawnPictures). Render state, like _roomsArchived.
+  bool _drawnPictures = true;
 
   /// People-search open on the conversation list. Host-owned because the search
   /// icon sits in the AppBar (next to the ☰) while the search field renders in
@@ -2263,6 +2267,15 @@ class _WappPageState extends State<WappPage>
                 }
               }
             }
+            changed = true;
+          }
+        } else if (type == 'ui.pictures') {
+          // The wapp says whether the drawn pictures are shown on its page
+          // (the chat's "Drawn pictures" switch). A picture somebody set
+          // themselves is shown either way.
+          final on = data['drawn'] != false;
+          if (on != _drawnPictures) {
+            _drawnPictures = on;
             changed = true;
           }
         } else if (type == 'ui.rooms.set') {
@@ -5614,7 +5627,10 @@ class _WappPageState extends State<WappPage>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      DrawnPictures(on: _drawnPictures, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) {
     _reportOnScreen();
     if (_tabController == null) {
       // Give the open a voice: the wapp's status line under a spinner.

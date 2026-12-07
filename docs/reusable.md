@@ -2262,3 +2262,19 @@ short date, from `common.ago.*` and `common.month.*` in every language once
 the tables are loaded (English words before that). Use it for any "when"
 under a row instead of writing another formatter; it was found English-only
 inside Portuguese lines on the Location, Updates and Archiver pages.
+
+## Drawn pictures on or off: `DrawnPictures` (2026-12-07)
+
+`lib/wapp/geoui/widgets/generated_avatar.dart`. An InheritedWidget a page
+wraps around its body; `GeneratedAvatar` reads it and, when off, draws a
+plain circle instead (initials for rooms, an outline for people). The wapp
+page sets it from `ui.pictures` (`wapp_page.dart`), so any wapp can ask for
+it; a screen of the app's own can wrap itself the same way.
+
+## Deleting a profile: `ProfileService.deleteForever` + `deleteProfileFlow`
+
+Core `profile_service.dart`: refuses the last profile, locks its key, clears
+its device keys, removes its folder now or (when in use) at the next start
+through the `purge` list in `profiles.json`. App `lib/profile/profile_delete.dart`:
+the dialogs (a replacement first when it is the only one; copy the nsec;
+type the callsign to confirm). Call the flow from anywhere a profile is shown.

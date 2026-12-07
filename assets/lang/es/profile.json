@@ -133,5 +133,15 @@
   "profile.ids.type.wlan": "Dirección WLAN",
   "profile.ids.type.reticulum": "Identidad Reticulum",
   "profile.ids.type.lxmf": "Dirección LXMF",
-  "profile.ids.type.licence": "Indicativo con licencia"
+  "profile.ids.type.licence": "Indicativo con licencia",
+  "profile.delete.button": "Borrar este perfil",
+  "profile.delete.replace": "Sustituir por un perfil nuevo",
+  "profile.delete.only.title": "Es tu único perfil",
+  "profile.delete.only.body": "XPRS siempre necesita un perfil. Crea primero el que lo sustituye; después se borra este.",
+  "profile.delete.only.make": "Crear un perfil nuevo",
+  "profile.delete.title": "¿Borrar {callsign}?",
+  "profile.delete.body": "Esto borra de este dispositivo el indicativo y su clave secreta, con sus chats, mensajes y archivos. No se puede deshacer. Lo que ya dijo en la red se queda allí. Copia antes la clave secreta si quieres recuperar esta identidad.",
+  "profile.delete.copied": "Clave secreta copiada",
+  "profile.delete.type": "Escribe {callsign} para confirmar",
+  "profile.delete.confirm": "Borrar"
 }

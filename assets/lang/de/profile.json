@@ -133,5 +133,15 @@
   "profile.ids.type.wlan": "WLAN-Adresse",
   "profile.ids.type.reticulum": "Reticulum-Identität",
   "profile.ids.type.lxmf": "LXMF-Adresse",
-  "profile.ids.type.licence": "Lizenziertes Rufzeichen"
+  "profile.ids.type.licence": "Lizenziertes Rufzeichen",
+  "profile.delete.button": "Dieses Profil löschen",
+  "profile.delete.replace": "Durch ein neues Profil ersetzen",
+  "profile.delete.only.title": "Das ist dein einziges Profil",
+  "profile.delete.only.body": "XPRS braucht immer ein Profil. Lege zuerst das an, das es ersetzt; danach wird dieses gelöscht.",
+  "profile.delete.only.make": "Neues Profil anlegen",
+  "profile.delete.title": "{callsign} löschen?",
+  "profile.delete.body": "Das löscht das Rufzeichen und seinen geheimen Schlüssel von diesem Gerät, mit Chats, Nachrichten und Dateien. Das lässt sich nicht rückgängig machen. Was schon im Netz gesagt wurde, bleibt dort. Kopiere vorher den geheimen Schlüssel, wenn du diese Identität zurückhaben willst.",
+  "profile.delete.copied": "Geheimer Schlüssel kopiert",
+  "profile.delete.type": "Tippe {callsign} zur Bestätigung",
+  "profile.delete.confirm": "Löschen"
 }

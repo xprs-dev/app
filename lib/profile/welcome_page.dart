@@ -79,7 +79,15 @@ class _WelcomePageState extends State<WelcomePage> {
     try {
       if (!await IdentityBackup.instance.backupExists()) return;
       if (await IdentityBackup.instance.isEncrypted()) return;
-      final list = await IdentityBackup.instance.readBackup();
+      // Only identities not on this device already: when a profile is being
+      // replaced (profile_delete.dart), the one going away is still in the
+      // backup and must not be offered back.
+      final have = {
+        for (final p in ProfileService.instance.profiles) p.npub,
+      };
+      final list = (await IdentityBackup.instance.readBackup())
+          .where((r) => !have.contains(r.npub))
+          .toList();
       if (mounted && list.isNotEmpty) setState(() => _restorable = list);
     } catch (_) {
       // Best-effort — the manual "Restore from a backup" button still works.

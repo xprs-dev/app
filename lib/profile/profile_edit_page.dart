@@ -22,6 +22,7 @@ import 'identity_backup.dart';
 import 'other_identities_editor.dart';
 import 'profile_avatar.dart';
 import 'profile_crypto.dart';
+import 'profile_delete.dart';
 import 'profile_encryption.dart';
 import 'profile_service.dart';
 import '../services/android_permissions_service.dart';
@@ -1040,6 +1041,26 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               ),
             ),
           ),
+          const SizedBox(height: 24),
+          // Deleting this profile: the only one is replaced, never left
+          // without (profile_delete.dart).
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: cs.error,
+              side: BorderSide(color: cs.error.withValues(alpha: 0.6)),
+            ),
+            icon: const Icon(Icons.delete_outline),
+            label: Text(tr(ProfileService.instance.profiles.length < 2
+                ? 'profile.delete.replace'
+                : 'profile.delete.button')),
+            onPressed: () async {
+              final nav = Navigator.of(context);
+              if (await deleteProfileFlow(context, _p) && nav.mounted) {
+                nav.popUntil((r) => r.isFirst);
+              }
+            },
+          ),
+          const SizedBox(height: 16),
         ],
       ),
     );
