@@ -733,6 +733,9 @@ class _ChatViewFieldState extends State<ChatViewField> {
   void _startReply(Map<String, dynamic> m) {
     if ((m['mid'] ?? '').toString().isEmpty) return; // not threadable
     setState(() => _replyingTo = m);
+    // The words come next: the cursor is in the box, as after Edit. Without
+    // it the first keys after Reply went nowhere on the desktop.
+    _inputFocus.requestFocus();
   }
 
   /// Toggle a like on someone else's message (outgoing ones show the count

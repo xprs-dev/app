@@ -225,6 +225,17 @@ void main() {
       expect(sent, ['9eb5|OK']);
     });
 
+    // The words come right after Reply: the first keys used to go nowhere
+    // on the desktop because the box did not have the cursor.
+    testWidgets('Reply puts the cursor in the box', (tester) async {
+      await pump(tester, [msg('smth', mid: '9eb5')]);
+      final field = find.byType(TextField).last;
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isFalse);
+      await tester.tap(find.text('Reply').first);
+      await tester.pump();
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    });
+
     testWidgets('a plain message carries no marker', (tester) async {
       await pump(tester, [msg('smth', mid: '9eb5')]);
       await tester.enterText(find.byType(TextField).last, 'hello');
