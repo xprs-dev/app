@@ -280,7 +280,11 @@ class BleService {
     hooks.dial = meshDial;
     hooks.dialable = meshDialable;
     // A firmware update from this phone waits for the station link it dialled.
-    XprsFwUpdate.instance.linkUp = () => _ngClientUp || (_gatt?.isConnected ?? false);
+    // Only a link to THAT station counts: a link to anybody else (a phone
+    // that dialled us, a custody link) carried the update command to the
+    // wrong peer, which relayed it, and the image then crawled to the station
+    // as text through that relay (bench, 2026-12-07).
+    XprsFwUpdate.instance.linkUp = () => _stationLinkUp(GattPeer.callsign);
     // Beacon sightings feed the dial registry too (the extended beacon lands
     // at fringe RSSI where the legacy presence advert is missed).
     // A beacon's `lx:` and our own are Reticulum's to handle: RnsService
@@ -450,8 +454,30 @@ class BleService {
 
   /// Dial [callsign] for a mesh custody session. Returns false when the peer
   /// hasn't been seen recently, the radio is busy, or GATT is unavailable.
+  /// The client link is up and goes to [callsign]'s last seen address.
+  bool _stationLinkUp(String callsign) {
+    if (!_ble5) return _gatt?.isConnected ?? false;
+    final p = _meshPeers[callsign.toUpperCase()];
+    return _ngClientUp && p != null && _ngClientPeer == p.addr;
+  }
+
+  /// An explicit station dial waiting for the client link to someone else
+  /// to come down first (the radio holds one client link).
+  String? _dialAfterDrop;
+
   bool meshDial(String callsign) {
     final cs = callsign.toUpperCase();
+    // A firmware push to a station in reach while the client link serves
+    // another peer: that link gives way, and the station is dialled when it
+    // is down (_onNgDisconnected). The push waits in 'dialing' for it.
+    final target = _meshPeers[cs];
+    if (_ble5 && _ngClientUp && target != null && _ngClientPeer != target.addr &&
+        cs == GattPeer.callsign.toUpperCase()) {
+      _dbg('mesh dial: $cs for a station link -- the link to $_ngClientPeer gives way');
+      _dialAfterDrop = cs;
+      unawaited(Ble5Bus.instance.gattDisconnect());
+      return true;
+    }
     final p = _meshPeers[cs];
     final now = DateTime.now().millisecondsSinceEpoch;
     // SAY WHY. Every one of these used to be a bare `return false`, and the
@@ -833,6 +859,12 @@ class BleService {
     MeshSessionManager.instance.onLinkDown(serverSide: false);
     if (_ngServerCentral == null) _resumeBle5Scan();
     _applyScan();
+    final next = _dialAfterDrop;
+    _dialAfterDrop = null;
+    if (next != null) {
+      GattPeer.callsign = next;
+      if (!meshDial(next)) GattPeer.callsign = '';
+    }
   }
 
   void _onNgClientData(Uint8List data) {
