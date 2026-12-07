@@ -67,6 +67,8 @@
   "geoui.chat.menu.remove_mod": "Quitar como moderador",
   "geoui.chat.menu.hide": "Ocultar este mensaje",
   "geoui.chat.menu.dm": "Mensaje directo a {from}",
+  "geoui.chat.menu.mute_mentions": "Silenciar menciones de {from}",
+  "geoui.chat.menu.unmute_mentions": "Volver a avisar menciones de {from}",
   "geoui.chat.menu.block": "Bloquear a {from}",
   "geoui.chat.info.private": "Privado",
   "geoui.chat.info.private.detail": "Se mantuvo cifrado y se envió solo por Reticulum. Nunca se difundió en claro por la red APRS — solo el destinatario puede leerlo.",

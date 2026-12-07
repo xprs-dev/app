@@ -16,6 +16,7 @@ final _opts = XprsMdHtml(
   img: (r, a) => '<img src="$r" alt="${_esc(a, quote: true)}">',
   file: (r, l) => '<a data-ref="$r">${_esc(l)}</a>',
   mention: (c) => '<span class="at">@$c</span>',
+  group: (g) => '<span class="hash">#$g</span>',
 );
 
 List<String> line(String s) =>
@@ -43,9 +44,28 @@ void main() {
 
   test('spans: mentions and references', () {
     expect(line('hi @X1QZ3N'), ['hi ', '@X1QZ3N|@=X1QZ3N']);
+    expect(line('see #LISBOA, not #lisboa'),
+        ['see ', '#LISBOA|#=LISBOA', ', not #lisboa']);
+    expect(xprsMdHasMarkup('meet in #LISBOA'), isTrue);
+    expect(xprsMdIsGroupName('CT1ABC'), isFalse, reason: 'shaped like a callsign');
+    expect(xprsMdIsGroupName('NET2'), isTrue, reason: 'no licence reads so');
+    expect(xprsMdIsGroupName('REPEATERS'), isTrue);
     const r = 'nYxKzGm4vT2pQ8dW5jR7cL0aFbNs9hUe3oXiC6EkM1w';
     expect(line('![pic]($r.jpg) [doc]($r.pdf)'),
         ['pic|img=$r.jpg', ' ', 'doc|r=$r.pdf']);
+  });
+
+  test('a composer writes mentions and group names uppercase', () {
+    expect(xprsMdUpcaseRefs('hi @x1qz3n and @ct1abc/p, see #lisboa.'),
+        'hi @X1QZ3N and @CT1ABC/P, see #LISBOA.');
+    expect(xprsMdUpcaseRefs('me@example.com @home #1 #ct1abc https://a.org/#top'),
+        'me@example.com @home #1 #ct1abc https://a.org/#top',
+        reason: 'no callsign, no group: as typed');
+    expect(xprsMdUpcaseRefs('`#lisboa` #lisboa'), '`#lisboa` #LISBOA');
+    expect(xprsMdTypingRef('ask @x1'), '@X1');
+    expect(xprsMdTypingRef('in #'), '#');
+    expect(xprsMdTypingRef('me@ex'), isNull);
+    expect(xprsMdTypingRef('ask @x1 now'), isNull);
   });
 
   test('blocks', () {

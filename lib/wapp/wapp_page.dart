@@ -53,6 +53,7 @@ import 'geoui/widgets/activity_feed.dart';
 import '../services/xprs/xprs_publisher.dart';
 import 'geoui/widgets/compose_draft.dart' show ComposeRoom;
 import 'geoui/widgets/edit_history_list.dart';
+import 'geoui/widgets/chat_refs.dart';
 import 'geoui/widgets/message_info_page.dart';
 import 'geoui/widgets/micron_view.dart';
 import 'geoui/widgets/profile_route.dart';
@@ -2423,6 +2424,12 @@ class _WappPageState extends State<WappPage>
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _showEditHistory(data);
           });
+        } else if (type == 'ui.chat.suggest') {
+          // Completions for the @ / # word being typed (XPRS.md 7.5.2, 7.5.3).
+          ChatRefsBus.publishSuggest(data);
+        } else if (type == 'ui.chat.mutes') {
+          // The callsigns whose mentions do not notify.
+          ChatRefsBus.publishMutes(data);
         } else if (type == 'ui.convo.info') {
           // One message's details, for the Info page that asked (onInfo).
           MessageInfoBus.publish(data);
@@ -4473,6 +4480,24 @@ class _WappPageState extends State<WappPage>
       // Chat is a group client — the 1:1 lives wherever the profile's
       // "Message" button goes (the lxmf/npub thread), so route there.
       onDirectMessage: (from) => _openChatWithPeer(from),
+      // XPRS.md 7.5.2: a mention is a person, opened as "Message directly"
+      // opens one, or a closed group (its X5 callsign), opened as a room.
+      // 7.5.3: a #GROUP is an open group's room.
+      onMention: (call) => RegExp(r'^X5[A-Z0-9]{4}$').hasMatch(call)
+          ? _openConvoById('#$call')
+          : _openChatWithPeer(call),
+      onGroup: (name) => _openConvoById('#${name.toUpperCase()}'),
+      // The `@` / `#` word being typed: the wapp answers ui.chat.suggest.
+      onSuggest: (room, q) {
+        _fieldValues['${field}_convo'] = room;
+        _fieldValues['${field}_q'] = q;
+        _sendCommand('${field}_suggest');
+      },
+      onMuteMentions: (from, mute) {
+        _fieldValues['${field}_call'] = from;
+        _fieldValues['${field}_on'] = mute ? '1' : '0';
+        _sendCommand('${field}_mutementions');
+      },
       // The same host-side pick the conversations layout uses: the core reads
       // the file, stores it once and mints the reference. The wapp is handed a
       // token in the text it is about to send and never sees a byte

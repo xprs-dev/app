@@ -67,6 +67,8 @@
   "geoui.chat.menu.remove_mod": "Remove as moderator",
   "geoui.chat.menu.hide": "Hide this message",
   "geoui.chat.menu.dm": "Message {from} directly",
+  "geoui.chat.menu.mute_mentions": "Mute mentions from {from}",
+  "geoui.chat.menu.unmute_mentions": "Unmute mentions from {from}",
   "geoui.chat.menu.block": "Block {from}",
   "geoui.chat.info.private": "Private",
   "geoui.chat.info.private.detail": "Kept encrypted and sent only over Reticulum. It was never broadcast as clear text on the APRS network — only the recipient can read it.",

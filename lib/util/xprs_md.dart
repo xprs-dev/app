@@ -10,9 +10,15 @@
 // Read: `# ` `## ` `### ` headings, **bold**, *italic* / _italic_ (not inside
 // a word, so snake_case stays), ~~struck~~, `code`, lists (- * + and 1.),
 // > quotes, a --- rule, [words](https://...) and a bare https:// link, @CALL
-// mentions, and [words](<ref>) / ![words](<ref>) content references. Only
+// mentions (7.5.2), #GROUP names of open groups (7.5.3), and [words](<ref>) /
+// ![words](<ref>) content references. Only
 // http and https become links. Everything else is escaped. U+2028 is a line
 // break and U+2029 a paragraph break on the wire; a newline reads the same.
+
+import 'package:xprs_core/src/services/xprs/xprs_callsign.dart'
+    show xprsIsCallsignShaped;
+import 'package:xprs_core/src/services/xprs/xprs_group_index.dart'
+    show xprsIsOpenGroupName;
 
 const String xprsMdLineSep = ' ';
 const String xprsMdParaSep = ' ';
@@ -75,19 +81,66 @@ List<String> xprsMdRefs(String text) {
 /// so a caller can keep its plain-text path for the common message.
 bool xprsMdHasMarkup(String text) => _markup.hasMatch(text);
 final _markup = RegExp(
-    r'[*_~`\[@  \n]|https?://|^\s*(#{1,3}\s|>|[-+]\s|\d{1,3}[.)]\s|-{3,}$)',
+    r'[*_~`\[@  \n]|#[A-Z0-9]|https?://|^\s*(#{1,3}\s|>|[-+]\s|\d{1,3}[.)]\s|-{3,}$)',
     caseSensitive: false,
     multiLine: true);
 
-/// How references and mentions become HTML; each callback returns HTML and
-/// escapes what it puts in. Unset: a reference shows its words, a mention
-/// stays text .
+/// How references, mentions and group names become HTML; each callback
+/// returns HTML and escapes what it puts in. Unset: a reference shows its
+/// words, a mention and a group name stay text.
 class XprsMdHtml {
-  const XprsMdHtml({this.img, this.file, this.mention});
+  const XprsMdHtml({this.img, this.file, this.mention, this.group});
   final String Function(String ref, String alt)? img;
   final String Function(String ref, String label)? file;
   final String Function(String call)? mention;
+
+  /// An open group's name (7.5.3), without the `#`.
+  final String Function(String name)? group;
 }
+
+/// Whether [name] (no `#`) is what 7.5.3 reads as an open group: 1 to 16 of
+/// A-Z 0-9 - _, starting and ending with a letter or digit, holding a letter,
+/// and a group's name by the core's rule (7.3: never a callsign's shape).
+bool xprsMdIsGroupName(String name) =>
+    _groupName.hasMatch(name) &&
+    name.contains(RegExp(r'[A-Z]')) &&
+    xprsIsOpenGroupName(name);
+final _groupName = RegExp(r'^[A-Z0-9](?:[A-Z0-9_-]{0,14}[A-Z0-9])?$');
+
+/// What a composer sends: an `@x1abc` or `#lisboa` typed in any case is
+/// written uppercase when it reads as a callsign (7.5.2) or an open group's
+/// name (7.5.3), which is the only form either has on the wire. Anything
+/// else stays as typed: an address (`me@example.com`), a URL's fragment,
+/// `#1`, a lowercase word after `@` that is no callsign, and `code`.
+String xprsMdUpcaseRefs(String t) {
+  final parts = t.split('`');
+  for (var i = 0; i < parts.length; i += 2) {
+    // An unclosed backtick leaves the rest as typed: it may be code.
+    if (i == parts.length - 1 && parts.length.isEven) break;
+    parts[i] = parts[i].replaceAllMapped(_typedRef, (m) {
+      final sigil = m[2]!, word = m[3]!.toUpperCase();
+      final ok = sigil == '@'
+          ? xprsIsCallsignShaped(word)
+          : xprsMdIsGroupName(word);
+      return ok ? '${m[1]}$sigil$word' : m[0]!;
+    });
+  }
+  return parts.join('`');
+}
+
+final _typedRef = RegExp(
+    r'(^|[^A-Za-z0-9_@#&/:.])([@#])([A-Za-z0-9][A-Za-z0-9/_-]*[A-Za-z0-9]|[A-Za-z0-9])(?![A-Za-z0-9])');
+
+/// The `@` or `#` word being typed just before the cursor in [before] (the
+/// text up to the cursor), uppercase, or null: what a composer offers to
+/// complete. A bare `@` or `#` counts (everybody, every group).
+String? xprsMdTypingRef(String before) {
+  final m = _typingRef.firstMatch(before);
+  return m == null ? null : m[1]!.toUpperCase();
+}
+
+final _typingRef =
+    RegExp(r'(?:^|[^A-Za-z0-9_@#&/:.])([@#][A-Za-z0-9/_-]{0,16})$');
 
 // ---- inline ---------------------------------------------------------------
 
@@ -102,6 +155,8 @@ final _bare = RegExp(
     caseSensitive: false);
 final _mention = RegExp(
     r'(^|[^A-Za-z0-9_@])@([A-Z0-9][A-Z0-9/-]*[A-Z0-9]|[A-Z0-9])(?![a-z])');
+final _groupRef = RegExp(
+    r'(^|[^A-Za-z0-9_#&])#([A-Z0-9](?:[A-Z0-9_-]{0,14}[A-Z0-9])?)(?![A-Za-z0-9])');
 final _slot = RegExp(r'\u0000(\d+)\u0000');
 
 String _anchor(String url, String inner) =>
@@ -150,6 +205,14 @@ String xprsMdInlineHtml(String line, [XprsMdHtml opts = const XprsMdHtml()]) {
   final mention = opts.mention;
   if (mention != null) {
     s = s.replaceAllMapped(_mention, (m) => '${m[1]}${put(mention(m[2]!))}');
+  }
+  final group = opts.group;
+  if (group != null) {
+    s = s.replaceAllMapped(_groupRef, (m) {
+      final name = m[2]!;
+      if (!xprsMdIsGroupName(name)) return m[0]!;
+      return '${m[1]}${put(group(name))}';
+    });
   }
   s = _emph(xprsMdEscape(s));
   return s.replaceAllMapped(_slot, (m) => keep[int.parse(m[1]!)]);
@@ -278,7 +341,8 @@ class XprsMdSpan {
       this.url,
       this.ref,
       this.image = false,
-      this.mention});
+      this.mention,
+      this.group});
   final String text;
   final bool bold, italic, strike, code;
 
@@ -293,6 +357,9 @@ class XprsMdSpan {
   /// The callsign of an @CALL mention ([text] is "@CALL").
   final String? mention;
 
+  /// The name of a #GROUP (7.5.3; [text] is "#GROUP").
+  final String? group;
+
   bool _sameLook(XprsMdSpan o) =>
       bold == o.bold &&
       italic == o.italic &&
@@ -301,7 +368,8 @@ class XprsMdSpan {
       url == o.url &&
       ref == o.ref &&
       image == o.image &&
-      mention == o.mention;
+      mention == o.mention &&
+      group == o.group;
 
   XprsMdSpan withText(String t) => XprsMdSpan(t,
       bold: bold,
@@ -311,7 +379,8 @@ class XprsMdSpan {
       url: url,
       ref: ref,
       image: image,
-      mention: mention);
+      mention: mention,
+      group: group);
 
   @override
   String toString() => [
@@ -323,6 +392,7 @@ class XprsMdSpan {
         if (url != null) 'u=$url',
         if (ref != null) '${image ? 'img' : 'r'}=$ref',
         if (mention != null) '@=$mention',
+        if (group != null) '#=$group',
       ].join('|');
 }
 
@@ -340,14 +410,17 @@ const _spanOpts = XprsMdHtml(
   img: _imgTag,
   file: _fileTag,
   mention: _atTag,
+  group: _hashTag,
 );
 String _imgTag(String r, String alt) =>
     '<x-img ref="${xprsMdEscape(r)}">${xprsMdEscape(alt.isEmpty ? r : alt)}</x-img>';
 String _fileTag(String r, String label) =>
     '<x-file ref="${xprsMdEscape(r)}">${xprsMdEscape(label)}</x-file>';
 String _atTag(String c) => '<x-at>@${xprsMdEscape(c)}</x-at>';
+String _hashTag(String g) => '<x-hash>#${xprsMdEscape(g)}</x-hash>';
 
-final _tag = RegExp(r'<(/?)(strong|em|del|code|a|x-img|x-file|x-at)(?:\s([^>]*))?>');
+final _tag =
+    RegExp(r'<(/?)(strong|em|del|code|a|x-img|x-file|x-at|x-hash)(?:\s([^>]*))?>');
 final _attr = RegExp(r'(href|ref)="([^"]*)"');
 
 /// One line -> spans: [xprsMdInlineHtml] read back.
@@ -355,7 +428,7 @@ List<XprsMdSpan> parseXprsMdInline(String line) {
   final html = xprsMdInlineHtml(line, _spanOpts);
   final out = <XprsMdSpan>[];
   var bold = 0, italic = 0, strike = 0, code = 0;
-  String? url, ref, at;
+  String? url, ref, at, hash;
   var image = false;
   void text(String t) {
     if (t.isEmpty) return;
@@ -367,7 +440,8 @@ List<XprsMdSpan> parseXprsMdInline(String line) {
         url: url,
         ref: ref,
         image: image,
-        mention: at);
+        mention: at,
+        group: hash);
     if (out.isNotEmpty && out.last._sameLook(s)) {
       out[out.length - 1] = out.last.withText(out.last.text + s.text);
     } else {
@@ -402,10 +476,13 @@ List<XprsMdSpan> parseXprsMdInline(String line) {
         ref = close ? null : attrs['ref'];
       case 'x-at':
         at = close ? null : '';
+      case 'x-hash':
+        hash = close ? null : '';
     }
   }
   text(html.substring(pos));
-  // A mention's callsign is its text without the @.
+  // A mention's callsign is its text without the @, a group's name its text
+  // without the #.
   return [
     for (final s in out)
       if (s.mention != null)
@@ -414,6 +491,12 @@ List<XprsMdSpan> parseXprsMdInline(String line) {
             italic: s.italic,
             strike: s.strike,
             mention: s.text.substring(1))
+      else if (s.group != null)
+        XprsMdSpan(s.text,
+            bold: s.bold,
+            italic: s.italic,
+            strike: s.strike,
+            group: s.text.substring(1))
       else
         s
   ];

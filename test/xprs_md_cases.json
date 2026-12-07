@@ -3,7 +3,8 @@
  "options": {
   "img": "<img src=\"REF\" alt=\"ALT\"> (alt escaped & \" <)",
   "file": "<a data-ref=\"REF\">LABEL</a> (label escaped & <)",
-  "mention": "<span class=\"at\">@CALL</span>"
+  "mention": "<span class=\"at\">@CALL</span>",
+  "group": "<span class=\"hash\">#NAME</span>"
  },
  "vectors": [
   {
@@ -83,6 +84,30 @@
    "input": "thanks @X1QZ3N and @x1abc, mail me@X1WATT",
    "html": "<p>thanks <span class=\"at\">@X1QZ3N</span> and @x1abc, mail me@X1WATT</p>",
    "plain": "<p>thanks @X1QZ3N and @x1abc, mail me@X1WATT</p>"
+  },
+  {
+   "name": "group names (7.5.3)",
+   "input": "the net moved to #REPEATERS, not #lisboa or a#B; see https://x.org/#TOP",
+   "html": "<p>the net moved to <span class=\"hash\">#REPEATERS</span>, not #lisboa or a#B; see <a href=\"https://x.org/#TOP\" target=\"_blank\" rel=\"noopener nofollow\">https://x.org/#TOP</a></p>",
+   "plain": "<p>the net moved to #REPEATERS, not #lisboa or a#B; see <a href=\"https://x.org/#TOP\" target=\"_blank\" rel=\"noopener nofollow\">https://x.org/#TOP</a></p>"
+  },
+  {
+   "name": "group name rules: a letter, no callsign, punctuation after",
+   "input": "#1 in #CT1ABC, #X1ABCD and #MT0C39F654; join #LIS-BOA_2- or #ROOM_.",
+   "html": "<p>#1 in #CT1ABC, #X1ABCD and #MT0C39F654; join <span class=\"hash\">#LIS-BOA_2</span>- or <span class=\"hash\">#ROOM</span>_.</p>",
+   "plain": "<p>#1 in #CT1ABC, #X1ABCD and #MT0C39F654; join #LIS-BOA_2- or #ROOM_.</p>"
+  },
+  {
+   "name": "a heading is # and a space; a group in it is a group",
+   "input": "# Tonight in #LISBOA",
+   "html": "<h3>Tonight in <span class=\"hash\">#LISBOA</span></h3>",
+   "plain": "<h3>Tonight in #LISBOA</h3>"
+  },
+  {
+   "name": "a closed group is mentioned by its callsign",
+   "input": "ask @X5A3F2 or #GLOBAL",
+   "html": "<p>ask <span class=\"at\">@X5A3F2</span> or <span class=\"hash\">#GLOBAL</span></p>",
+   "plain": "<p>ask @X5A3F2 or #GLOBAL</p>"
   },
   {
    "name": "image ref",

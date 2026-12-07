@@ -99,6 +99,14 @@ class RoomsField extends StatefulWidget {
   /// open (or create) the 1:1 with that callsign.
   final void Function(String from)? onDirectMessage;
 
+  /// Mentions and group names in the open room (XPRS.md 7.5.2, 7.5.3): the
+  /// taps, the completions asked for while typing, and muting a sender's
+  /// mentions. Passed to the room's ChatViewField as they are.
+  final void Function(String call)? onMention;
+  final void Function(String name)? onGroup;
+  final void Function(String room, String q)? onSuggest;
+  final void Function(String from, bool mute)? onMuteMentions;
+
   /// Pick a file to send with the next message. Returns the `file:` token the
   /// core minted for it, or null when the user backed out. The rooms layout is
   /// the one most people ever see, and without this it was the only chat in
@@ -168,6 +176,10 @@ class RoomsField extends StatefulWidget {
     this.onHide,
     this.onBlock,
     this.onDirectMessage,
+    this.onMention,
+    this.onGroup,
+    this.onSuggest,
+    this.onMuteMentions,
     this.onAttach,
     this.onMarksSeen,
     this.onAround,
@@ -1086,6 +1098,12 @@ class _RoomsFieldState extends State<RoomsField> {
                         ? null
                         : (m) => widget.onBlock!((m['from'] ?? '').toString()),
                     onDirectMessage: widget.onDirectMessage,
+                    onMention: widget.onMention,
+                    onGroup: widget.onGroup,
+                    onSuggest: widget.onSuggest == null || open.isEmpty
+                        ? null
+                        : (q) => widget.onSuggest!(open, q),
+                    onMuteMentions: widget.onMuteMentions,
                     onAttach: widget.onAttach,
                     marks: open.isEmpty
                         ? const []

@@ -3,6 +3,7 @@
 // never text. Writing them into the words ("+9eb5 OK", "+like:9eb5 ...") is
 // how a reply once rendered its marker as a bubble and how an open group's
 // likes went on the air as messages.
+import 'package:xprs/wapp/geoui/widgets/chat_refs.dart';
 import 'package:xprs/wapp/geoui/widgets/chat_view_field.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -56,6 +57,89 @@ void main() {
   }
 
   setUp(() => sent = <String>[]);
+
+  // XPRS.md 7.5.2 and 7.5.3: what the words name opens, the box offers the
+  // @ / # word being typed, and what is sent is uppercase.
+  group('mentions and group names', () {
+    late List<String> did;
+    Future<void> pumpRefs(WidgetTester tester, List<Map<String, dynamic>> m) async {
+      did = <String>[];
+      tester.view.physicalSize = const Size(1000, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ChatViewField(
+            fieldName: 'chat',
+            label: 'Chat',
+            fill: true,
+            messages: m,
+            onSend: (t, p) => sent.add(t),
+            onMention: (c) => did.add('@$c'),
+            onGroup: (g) => did.add('#$g'),
+            onSuggest: (q) => did.add('q:$q'),
+          ),
+        ),
+      ));
+      await tester.pump();
+    }
+
+    bool tapSpan(WidgetTester tester, String word) {
+      for (final rt in tester.widgetList<RichText>(find.byType(RichText))) {
+        var hit = false;
+        rt.text.visitChildren((span) {
+          if (span is TextSpan && span.text == word && span.recognizer is TapGestureRecognizer) {
+            (span.recognizer as TapGestureRecognizer).onTap!();
+            hit = true;
+            return false;
+          }
+          return true;
+        });
+        if (hit) return true;
+      }
+      return false;
+    }
+
+    testWidgets('a mention and a group name in a bubble open what they name',
+        (tester) async {
+      await pumpRefs(tester, [msg('ask @X1QZ3N in #LISBOA, not #lisboa', mid: 'a1')]);
+      expect(tapSpan(tester, '@X1QZ3N'), isTrue);
+      expect(tapSpan(tester, '#LISBOA'), isTrue);
+      expect(tapSpan(tester, '#lisboa'), isFalse);
+      expect(did, ['@X1QZ3N', '#LISBOA']);
+    });
+
+    testWidgets('typing an @ word asks, the answer is offered, a pick fills it in',
+        (tester) async {
+      await pumpRefs(tester, const []);
+      await tester.enterText(find.byType(TextField), 'hi @x1');
+      await tester.pump();
+      expect(did, contains('q:@X1'));
+      ChatRefsBus.publishSuggest({
+        'q': '@X1',
+        'items': [
+          {'value': '@X1ANA', 'label': 'Ana'},
+          {'value': '@X3MAST', 'label': 'Hill mast'},
+        ],
+      });
+      await tester.pump();
+      expect(find.text('@X1ANA · Ana'), findsOneWidget);
+      expect(find.textContaining('@X3MAST'), findsNothing, reason: 'not what is typed');
+      await tester.tap(find.text('@X1ANA · Ana'));
+      await tester.pump();
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'hi @X1ANA ');
+    });
+
+    testWidgets('what is sent writes mentions and group names uppercase',
+        (tester) async {
+      await pumpRefs(tester, const []);
+      await tester.enterText(find.byType(TextField), 'ask @x1qz3n in #lisboa, mail me@x1qz3n');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.send));
+      await tester.pump();
+      expect(sent, ['ask @X1QZ3N in #LISBOA, mail me@x1qz3n']);
+    });
+  });
 
   group('the heart', () {
     // A like names the message by its id; the wapp asks the core for the

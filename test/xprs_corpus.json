@@ -310,6 +310,11 @@
 "id": "29d3ad"
 },
 {
+"wire": "t:message f:X1QZ3N d:LISBOA ts:2026-08-08_14:26:40 m:the net moved to #REPEATERS for tonight",
+"bytes": 92,
+"id": "d830c4"
+},
+{
 "wire": "t:message f:X3RLY7 d:LISBOA ts:2026-08-08_14:26:40 n:1/3 m:The repeater on the hill is down.",
 "bytes": 92,
 "id": "c3d749"
@@ -590,6 +595,11 @@
 "id": "09f1c8"
 },
 {
+"wire": "t:observation f:MTA1B2C3D4 ts:2026-09-19_12:15:00 scope:regional pos:38.72,-9.14 acc:1100m batt:87% volt:4.1V busy:12% uptime:3day zmid:a1b2c3d45e01f2aa via:X3DCK0",
+"bytes": 163,
+"id": "9cdd58"
+},
+{
 "wire": "t:mailbox f:X1QZ3N ts:2026-08-08_14:26:40 hold:X3RLY7,X32DVA sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 125,
 "id": "d2ab0b"
@@ -770,6 +780,21 @@
 "id": "92796f"
 },
 {
+"wire": "t:moderate f:X1WATT d:LISBOA ts:2026-11-28_10:01:00 grant:X1ANNA role:mod sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+"bytes": null,
+"id": "880313"
+},
+{
+"wire": "t:moderate f:X1ANNA d:LISBOA ts:2026-11-28_10:02:00 r:89a9c8 remove:message sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+"bytes": null,
+"id": "217684"
+},
+{
+"wire": "t:moderate f:X1WATT d:LISBOA ts:2026-11-28_10:09:00 revoke:X1ANNA sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+"bytes": null,
+"id": "d61d7c"
+},
+{
 "wire": "t:command f:X1QZ3N d:X3RLY7 ts:2026-08-08_14:26:40 cmd:door-open arg:north sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 139,
 "id": "747ae8"
@@ -843,6 +868,21 @@
 "wire": "t:command f:X1BOA3 d:X3RLY7 ts:2026-08-08_14:33:10 cmd:history since:2026-08-04_00:00:00 until:2026-08-06_11:02:44 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 179,
 "id": "7f577d"
+},
+{
+"wire": "t:result f:X3RLY7 d:X1BOA3 ts:2026-08-08_14:31:02 r:747ae8 code:206 until:2026-08-06_11:02:44 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+"bytes": 158,
+"id": "4577bb"
+},
+{
+"wire": "t:command f:X1QZ3N d:X3POLE ts:2026-08-08_14:26:40 relay:X32DVA,X3RLY7 via:X32DVA,X3RLY7 cmd:zdiag sig:<60>",
+"bytes": null,
+"id": "cd72f9"
+},
+{
+"wire": "t:result f:X3POLE d:X1QZ3N r:747ae8 code:200 relay:X3RLY7,X32DVA sig:<60>",
+"bytes": null,
+"id": "a8fba9"
 },
 {
 "wire": "t:command f:X1QZ3N d:X3RLY7 ts:2026-08-08_14:26:40 x:CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",

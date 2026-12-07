@@ -36,6 +36,7 @@ class XprsMdText extends StatefulWidget {
     this.onLink,
     this.maxLines,
     this.onMention,
+    this.onGroup,
     this.noteName,
     this.onNoteMention,
     this.collapseAfter,
@@ -57,6 +58,10 @@ class XprsMdText extends StatefulWidget {
 
   /// Tapping an @CALL mention (XPRS.md 7.5.2); null: drawn bold, not tappable.
   final void Function(String call)? onMention;
+
+  /// Tapping a #GROUP (XPRS.md 7.5.3), given the name without `#`; null:
+  /// drawn as a mention is, not tappable.
+  final void Function(String name)? onGroup;
 
   /// A NOSTR `nostr:npub…` reference's display name, given its token; null
   /// when it is not known yet (a short form is shown).
@@ -174,6 +179,17 @@ class _XprsMdTextState extends State<XprsMdText> {
       if (f != null) {
         st = st.copyWith(color: widget.linkColor);
         final tap = TapGestureRecognizer()..onTap = () => f(call);
+        _taps.add(tap);
+        return TextSpan(text: s.text, style: st, recognizer: tap);
+      }
+    }
+    final group = s.group;
+    if (group != null) {
+      st = st.copyWith(fontWeight: FontWeight.w600);
+      final f = widget.onGroup;
+      if (f != null) {
+        st = st.copyWith(color: widget.linkColor);
+        final tap = TapGestureRecognizer()..onTap = () => f(group);
         _taps.add(tap);
         return TextSpan(text: s.text, style: st, recognizer: tap);
       }

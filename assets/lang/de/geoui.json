@@ -67,6 +67,8 @@
   "geoui.chat.menu.remove_mod": "Als Moderator entfernen",
   "geoui.chat.menu.hide": "Diese Nachricht ausblenden",
   "geoui.chat.menu.dm": "{from} direkt schreiben",
+  "geoui.chat.menu.mute_mentions": "Erwähnungen von {from} stummschalten",
+  "geoui.chat.menu.unmute_mentions": "Erwähnungen von {from} wieder melden",
   "geoui.chat.menu.block": "{from} blockieren",
   "geoui.chat.info.private": "Privat",
   "geoui.chat.info.private.detail": "Verschlüsselt gehalten und nur über Reticulum gesendet. Nie im Klartext ins APRS-Netz gesendet — nur der Empfänger kann sie lesen.",

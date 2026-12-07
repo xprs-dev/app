@@ -2237,3 +2237,19 @@ by the nRF52 bootloader's serial DFU (`core/.../flash/nrf52_dfu.dart`).
 - **`XprsMdText`** draws every message body: links, formatting (XPRS.md 4.11), tappable
   `@CALL` (`onMention`), NOSTR references (`noteName`, `onNoteMention`), and More/Less
   (`collapseAfter`). Do not write another linkifier.
+
+## Mentions and group names in chat (XPRS.md 7.5.2, 7.5.3; 2026-12-07)
+
+- **`xprsMdIsGroupName(name)`**, **`xprsMdUpcaseRefs(text)`**, **`xprsMdTypingRef(before)`**
+  (`lib/util/xprs_md.dart`): what `#NAME` is (the core's `xprsIsOpenGroupName`, a letter in it,
+  no trailing `-`/`_`), what a composer sends (`@x1abc` / `#lisboa` uppercase when they read as a
+  callsign or a group, everything else as typed), and the `@` / `#` word before the cursor. The
+  web page has the same three in `portal/page/xprs_md.js`; both read `test/xprs_md_cases.json`.
+- **`XprsMdSpan.group`** and **`XprsMdText.onGroup`**: a `#GROUP` span and its tap, beside
+  `mention` / `onMention`.
+- **`ChatViewField.onMention` / `onGroup` / `onSuggest` / `onMuteMentions`** and
+  **`ChatRefsBus`** (`lib/wapp/geoui/widgets/chat_refs.dart`): any wapp's chat view gets tappable
+  mentions and group names, completions for the word being typed (the wapp answers
+  `<field>_suggest` with `ui.chat.suggest {q, items:[{value,label}]}`), and a per-sender
+  "Mute mentions" in the message menu (`<field>_mutementions`, stated back as
+  `ui.chat.mutes {calls}`). The host keeps no list of its own.

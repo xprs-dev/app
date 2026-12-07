@@ -240,6 +240,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .roomnote .act{min-height:28px;padding:4px 10px;margin-left:6px;font-size:12px}
 .roomnote.clear{color:#e0c060;border-color:rgba(224,192,96,.4)}
 .call.link,.pill.link{cursor:pointer}
+#refsug{display:none;gap:6px;padding:6px 8px 0;overflow-x:auto;flex-wrap:nowrap}
+#refsug button{white-space:nowrap;background:var(--panel);color:var(--text);border:1px solid var(--border);
+  border-radius:14px;padding:3px 10px;font-size:13px}
 .call.link:hover{text-decoration:underline}
 #side .room.new{color:var(--accent)}
 #dmnew .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -860,10 +863,12 @@ img.shot{max-width:100%;image-rendering:pixelated;border:1px solid var(--border)
     <div id="replybar"><span id="replyinfo"></span>
       <button class="x" onclick="cancelReply()">&#10005;</button></div>
     <div id="shutbar"></div>
+    <div id="refsug"></div>
     <div class="input-area">
       <button id="sealbtn" class="seal" style="display:none" onclick="toggleSeal()"
               title="Sealed: only they can read it"></button>
       <input id="txt" maxlength="180" placeholder="Message"
+             oninput="refSuggest()" onclick="refSuggest()"
              onkeydown="if(event.key==='Enter')sendMsg()">
       <button onclick="sendMsg()" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 20.5v-6.2L13 12 3 9.7V3.5L22 12z" fill="currentColor"/></svg></button>
     </div>
@@ -1388,8 +1393,39 @@ function mdRefs(text){
   var out=[],seen={},re=/\]\(([A-Za-z0-9_-]{43}\.[a-z0-9]{1,8}|[0-9a-f]{64}\.[a-z0-9]{1,8})\)/g,m;
   while((m=re.exec(String(text||''))))if(!seen[m[1]]){seen[m[1]]=1;out.push(m[1]);}
   return out;}
+/* A name no group may wear (7.3), as the core rules (xprsIsOpenGroupName):
+ * a self-generated callsign (X1-X5), another network's node (3.2) or what
+ * reads as a licence (prefix, numeral, letters). */
+function mdCallShaped(s){
+  var shape=/^(X[1-6][A-Z0-9]{2,5}|[A-Z0-9]{1,3}[0-9][A-Z0-9]*)(-[0-9]{1,2})?(\/[A-Z0-9]{1,4})?$/;
+  return (/^X[1-5]/.test(s)&&shape.test(s))||/^M[TC][0-9A-F]{8}$/.test(s)||
+    /^[A-Z0-9]{1,3}[0-9][A-Z]{1,4}(-[0-9]{1,2})?(\/[A-Z0-9]{1,4})?$/.test(s);}
+/* An open group's name as 7.5.3 reads it after a #: 1 to 16 of A-Z 0-9 - _,
+ * a letter or digit at each end, a letter in it, no callsign's shape. */
+function mdIsGroupName(n){
+  return /^[A-Z0-9](?:[A-Z0-9_-]{0,14}[A-Z0-9])?$/.test(n||'')&&/[A-Z]/.test(n)&&!mdCallShaped(n);}
+/* What a composer sends: an @x1abc or #lisboa typed in any case goes out
+ * uppercase when it reads as a callsign (7.5.2) or an open group's name
+ * (7.5.3), the only form either has on the wire; an address, a URL's
+ * fragment, #1 and `code` stay as typed. */
+function mdUpcaseRefs(t){
+  var parts=String(t||'').split('`'),i;
+  var shape=/^(X[1-6][A-Z0-9]{2,5}|[A-Z0-9]{1,3}[0-9][A-Z0-9]*)(-[0-9]{1,2})?(\/[A-Z0-9]{1,4})?$/;
+  for(i=0;i<parts.length;i+=2){
+    if(i===parts.length-1&&parts.length%2===0)break;
+    parts[i]=parts[i].replace(/(^|[^A-Za-z0-9_@#&\/:.])([@#])([A-Za-z0-9][A-Za-z0-9\/_-]*[A-Za-z0-9]|[A-Za-z0-9])(?![A-Za-z0-9])/g,
+      function(all,pre,sig,word){var u=word.toUpperCase();
+        return (sig==='@'?shape.test(u):mdIsGroupName(u))?pre+sig+u:all;});
+  }
+  return parts.join('`');}
+/* The @ or # word being typed just before the cursor (in `before`),
+ * uppercase, or '': what the composer offers to complete. */
+function mdTypingRef(before){
+  var m=/(?:^|[^A-Za-z0-9_@#&\/:.])([@#][A-Za-z0-9\/_-]{0,16})$/.exec(before||'');
+  return m?m[1].toUpperCase():'';}
 /* One line of text -> HTML. opts.img(ref, alt) and opts.file(ref, label) draw
- * the references; opts.mention(call) an @CALL (7.5.2). */
+ * the references; opts.mention(call) an @CALL (7.5.2), opts.group(name) a
+ * #GROUP (7.5.3). */
 function mdInline(s,opts){
   var keep=[],put=function(h){keep.push(h);return '\u0000'+(keep.length-1)+'\u0000';};
   s=String(s).replace(/\u0000/g,'');
@@ -1407,6 +1443,8 @@ function mdInline(s,opts){
     return put('<a href="'+mdEsc(u)+'" target="_blank" rel="noopener nofollow">'+mdEsc(u)+'</a>');});
   if(opts.mention)s=s.replace(/(^|[^A-Za-z0-9_@])@([A-Z0-9][A-Z0-9\/-]*[A-Z0-9]|[A-Z0-9])(?![a-z])/g,
     function(_,pre,c){return pre+put(opts.mention(c));});
+  if(opts.group)s=s.replace(/(^|[^A-Za-z0-9_#&])#([A-Z0-9](?:[A-Z0-9_-]{0,14}[A-Z0-9])?)(?![A-Za-z0-9])/g,
+    function(all,pre,g){return mdIsGroupName(g)?pre+put(opts.group(g)):all;});
   s=mdEmph(mdEsc(s));
   return s.replace(/\u0000(\d+)\u0000/g,function(_,i){return keep[+i];});
 }
@@ -2097,16 +2135,17 @@ function urlEnd(u){
     u=u.slice(0,-1);}
   return u;}
 /* [s] into [el] as text, its web addresses as links that open apart from
-   the chat and tell the site nothing about where they were clicked. */
+   the chat and tell the site nothing about where they were clicked, and its
+   mentions and group names as links within it (refWords). */
 function wordsWithLinks(el,s){
   var at=0,m;URL_RE.lastIndex=0;
   while((m=URL_RE.exec(s))){
     var u=urlEnd(m[0]);if(u.length<11)continue;
-    if(m.index>at)el.appendChild(document.createTextNode(s.slice(at,m.index)));
+    if(m.index>at)refWords(el,s.slice(at,m.index));
     var a=document.createElement('a');a.href=u;a.textContent=u;a.target='_blank';
     a.rel='noopener noreferrer nofollow';el.appendChild(a);
     at=m.index+u.length;URL_RE.lastIndex=at;}
-  if(at<s.length)el.appendChild(document.createTextNode(s.slice(at)));
+  if(at<s.length)refWords(el,s.slice(at));
 }
 /* The first web address in [text] worth a card, or ''. */
 function firstUrl(text){
@@ -2125,8 +2164,9 @@ function sendMsg(){
   sendIdentity();
   /* A forum comment is a t:blog: formatted text (XPRS.md 4.11), its lines kept. */
   if(curRoom.slice(0,2)==='f:'){t.value='';cancelReply();forumReply(mdToWire(text));return;}
-  text=text.replace(/[\x00-\x1f]/g,' ');
+  text=mdUpcaseRefs(text.replace(/[\x00-\x1f]/g,' '));
   var thread='';
+  if(el('refsug'))el('refsug').style.display='none';
   if(replyTo){
     if(replyTo.root)thread=' root:'+replyTo.root;
     thread+=' r:'+replyTo.id;
@@ -2378,7 +2418,9 @@ function showMsgMenu(ev,id,from,own){
   var items='<button onclick="menuAct(\'reply\',\''+id+'\',\''+from+'\')">Reply</button>'+
     '<button onclick="menuAct(\'like\',\''+id+'\',\''+from+'\')">'+
       (myLikes[id]?'Unlike':'Like \u2665')+'</button>';
-  if(!own)items+='<button onclick="menuAct(\'dm\',\''+id+'\',\''+from+'\')">Message '+from+'</button>';
+  if(!own)items+='<button onclick="menuAct(\'dm\',\''+id+'\',\''+from+'\')">Message '+from+'</button>'+
+    '<button onclick="menuAct(\'mute\',\''+id+'\',\''+from+'\')">'+
+      (mentionMutes[baseCall(from)]?'Unmute':'Mute')+' mentions from '+from+'</button>';
   /* A moderator of this room (XPRS.md 10.4.1), or of this station's own
      rooms (10.10) outside a hosted room. */
   if(!own&&modHere()){
@@ -2418,6 +2460,7 @@ function menuAct(act,id,from){
   if(act==='reply')startReply(id);
   else if(act==='like')sendLike(id);
   else if(act==='dm')openDm(from);
+  else if(act==='mute')muteMentions(from,!mentionMutes[baseCall(from)]);
   else if(act==='mdel')modDelete(id);
   else if(act==='pdel')pubDelete(id);
   else if(act==='odel')ogDelete(id);
@@ -3068,6 +3111,107 @@ function markDmRead(peer){
   if(dmUnread[peer]){delete dmUnread[peer];renderSide();}
   if((dmRead[peer]||0)<now){dmRead[peer]=now;stSet('xprs_dm_read',JSON.stringify(dmRead));}
 }
+// ---- mentions and group names (XPRS.md 7.5.2, 7.5.3) ---------------------
+//
+// In a bubble, @CALL opens a private conversation (a closed group's @X5...
+// opens the group) and #GROUP opens the open group. A message that names
+// this visitor tells them in any room, unless they muted whoever named them
+// (kept in this browser). The message box offers the @ / # word being typed
+// from what the page knows: who wrote lately, the private conversations and
+// the groups followed, the rooms by range; and sends both uppercase.
+var mentionMutes={};
+try{var _mm=stGet('xprs_mention_mutes');if(_mm)mentionMutes=JSON.parse(_mm);}catch(e){}
+function muteMentions(call,on){
+  var c=baseCall(call);if(!c)return;
+  if(on)mentionMutes[c]=1;else delete mentionMutes[c];
+  stSet('xprs_mention_mutes',JSON.stringify(mentionMutes));
+  snack(c+(on?': mentions muted':': mentions notify again'));}
+function mentionsMe(text){
+  var me=baseCall(mycall||'').replace(/[^A-Z0-9]/g,'');
+  return !!me&&new RegExp('(^|[^A-Za-z0-9_@])@'+me+'(?:-[0-9]+)?(?![A-Za-z0-9])').test(text||'');}
+var mentioned={};
+function noteMention(row,room){
+  var w=row.wire||'',id=wireId(w),from=baseCall(row.from||'');
+  if(mentioned[id])return;mentioned[id]=1;
+  if(!from||from===baseCall(mycall)||mentionMutes[from]||(row.ts||0)<openedAt)return;
+  var mi=w.indexOf(' m:');
+  if(mi<0||!mentionsMe(w.slice(mi+3)))return;
+  /* The room on screen beeps for every word already; elsewhere this does. */
+  if(room!==curRoom)notice();
+  var where=room.slice(0,2)==='o:'?'#'+room.slice(2):
+    (room==='local'||room==='regional'||room==='global')?'#'+room.toUpperCase():'';
+  snack(row.from+' mentioned you'+(where?' in '+where:''));}
+function openGroupNamed(g){
+  var r=g.toLowerCase();
+  if(r==='local'||r==='regional'||r==='global'){if(tab!=='chat')showTab('chat');switchRoom(r);return;}
+  followGroup(g,true);
+  if(tab!=='chat')showTab('chat');
+  switchRoom('o:'+g);}
+/* A bubble's words with its mentions and group names as links; everything
+ * else stays text (nothing typed becomes HTML). */
+function refWords(box,text){
+  var re=/(^|[^A-Za-z0-9_@#&])(?:@([A-Z0-9][A-Z0-9\/-]*[A-Z0-9]|[A-Z0-9])(?![a-z])|#([A-Z0-9](?:[A-Z0-9_-]{0,14}[A-Z0-9])?)(?![A-Za-z0-9]))/g;
+  var at=0,m,s=String(text);
+  while((m=re.exec(s))){
+    var call=m[2],g=m[3];
+    if(g&&!mdIsGroupName(g))continue;
+    var start=m.index+m[1].length;
+    box.appendChild(document.createTextNode(s.slice(at,start)));
+    var a=document.createElement('span');
+    a.textContent=s.slice(start,re.lastIndex);
+    a.className='call link';
+    if(call){
+      a.title=/^X5[A-Z0-9]{4}$/.test(call)?'Open the group':'Private message';
+      (function(c){a.onclick=function(ev){ev.stopPropagation();
+        if(/^X5[A-Z0-9]{4}$/.test(c))openGroupNamed(c);else openDm(c);};})(call);
+    }else{
+      a.title='Open the group';
+      (function(n){a.onclick=function(ev){ev.stopPropagation();openGroupNamed(n);};})(g);
+    }
+    box.appendChild(a);
+    at=re.lastIndex;
+  }
+  box.appendChild(document.createTextNode(s.slice(at)));}
+/* What the message box offers for the @ / # word being typed. */
+function refCandidates(q){
+  var out=[],seenv={},me=baseCall(mycall||''),i;
+  function add(v,l){
+    if(seenv[v]||out.length>=12)return;
+    if(v.indexOf(q)!==0&&!(q.length>1&&l&&l.toUpperCase().indexOf(q.slice(1))>=0))return;
+    seenv[v]=1;out.push({v:v,l:l||''});}
+  if(q[0]==='@'){
+    for(i=allRows.length-1;i>=0&&i>allRows.length-300;i--){
+      var f=baseCall(allRows[i].from||'');
+      if(f&&f!==me&&roomOf(allRows[i])===curRoom)add('@'+f,'');}
+    for(var p in dmPeers)if(p!==me)add('@'+p,'');
+    for(i=0;i<myGroups.length;i++)if(/^X5[A-Z0-9]{4}$/.test(myGroups[i]))add('@'+myGroups[i],roomLabel('o:'+myGroups[i]));
+  }else{
+    for(i=0;i<myGroups.length;i++)if(!/^X5[A-Z0-9]{4}$/.test(myGroups[i]))add('#'+myGroups[i],'');
+    add('#LOCAL','');add('#REGIONAL','');add('#GLOBAL','');
+  }
+  return out;}
+function refSuggest(){
+  var t=el('txt'),box=el('refsug');if(!t||!box)return;
+  var q=mdTypingRef(t.value.slice(0,t.selectionStart==null?t.value.length:t.selectionStart));
+  var c=q?refCandidates(q):[];
+  if(!c.length){box.style.display='none';box.innerHTML='';return;}
+  box.innerHTML='';
+  for(var i=0;i<c.length;i++)(function(it){
+    var b=document.createElement('button');
+    b.className='pill link';
+    b.textContent=it.l&&it.l!==it.v?it.v+' · '+it.l:it.v;
+    b.onmousedown=function(ev){ev.preventDefault();};
+    b.onclick=function(){refPick(it.v);};
+    box.appendChild(b);})(c[i]);
+  box.style.display='flex';}
+function refPick(v){
+  var t=el('txt'),at=t.selectionStart==null?t.value.length:t.selectionStart;
+  var before=t.value.slice(0,at),cut=Math.max(before.lastIndexOf('@'),before.lastIndexOf('#'));
+  if(cut<0)return;
+  var head=before.slice(0,cut)+v+' ';
+  t.value=head+t.value.slice(at);
+  t.focus();t.setSelectionRange(head.length,head.length);
+  refSuggest();}
 function openDm(call){
   var p=baseCall(call);
   if(p===baseCall(mycall))return;
@@ -3195,6 +3339,7 @@ function render(row){
   w=row.wire||'';
   var room=roomOf(row);
   if(room===null)return;
+  noteMention(row,room);
   if(room.slice(0,3)==='dm:'){dmPeers[room.slice(3)]=true;countDm(room.slice(3),row);}
   if(allRows.indexOf(row)<0)allRows.push(row);
   /* Heard in another room: the side list counts it; opening that room later

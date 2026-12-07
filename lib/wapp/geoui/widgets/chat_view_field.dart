@@ -27,6 +27,7 @@ import '../../shared_media_fetch.dart';
 import '../../../services/i18n/core_i18n.dart';
 import '../../../services/xprs/xprs_presence.dart';
 import 'chat_palette.dart';
+import 'chat_refs.dart';
 import 'compose_draft.dart';
 import 'media_view.dart';
 import 'message_info_page.dart';
@@ -186,7 +187,7 @@ class ChatViewField extends StatefulWidget {
   final String? closedNote;
   final void Function(Map<String, dynamic> m)? onBlock;
 
-  /// "Message <sender> directly" on someone else's bubble: the host opens (or
+  /// "Message (sender) directly" on someone else's bubble: the host opens (or
   /// creates) the 1:1 conversation with that callsign. Offered only when the
   /// bubble isn't already in a 1:1 with its sender.
   final void Function(String from)? onDirectMessage;
@@ -210,6 +211,19 @@ class ChatViewField extends StatefulWidget {
 
   /// The jump target is not among [messages]: ask for the rows down to it.
   final void Function(String mid)? onAround;
+
+  /// Tapping an @CALL in a message (XPRS.md 7.5.2), or a #GROUP (7.5.3, the
+  /// name without `#`). Null: drawn, not tappable.
+  final void Function(String call)? onMention;
+  final void Function(String name)? onGroup;
+
+  /// The `@` or `#` word being typed (uppercase; '' when none): the wapp
+  /// answers with `ui.chat.suggest` (ChatRefsBus). Null: no completions.
+  final void Function(String q)? onSuggest;
+
+  /// "Mute mentions from (sender)" in an incoming message's menu, and its
+  /// undoing; the wapp states the list back with `ui.chat.mutes`.
+  final void Function(String from, bool mute)? onMuteMentions;
 
   const ChatViewField({
     super.key,
@@ -247,6 +261,10 @@ class ChatViewField extends StatefulWidget {
     this.takeJump,
     this.onMarksSeen,
     this.onAround,
+    this.onMention,
+    this.onGroup,
+    this.onSuggest,
+    this.onMuteMentions,
   });
 
   @override
@@ -377,6 +395,11 @@ class _ChatViewFieldState extends State<ChatViewField> {
     _scroll.addListener(_onScroll);
     _input.addListener(_onTyped);
     _draft.addListener(_onDraft);
+    ChatRefsBus.suggest.addListener(_onRefsBus);
+  }
+
+  void _onRefsBus() {
+    if (mounted && _ref != null) setState(() {});
   }
 
   // ── Talking to a bot (XPRS.md 3.3) ────────────────────────────────────
@@ -433,6 +456,82 @@ class _ChatViewFieldState extends State<ChatViewField> {
     if (_slash) _input.clear();
   }
 
+  // ── Mentions and group names (XPRS.md 7.5.2, 7.5.3) ───────────────────
+  //
+  // An `@` or `#` word being typed asks the wapp for completions (it knows
+  // the room's people, the person's groups and the names the archivers
+  // hold); its answer comes back on ChatRefsBus. Picking one writes it in
+  // full, uppercase, as the wire has it.
+
+  /// The `@` / `#` word before the cursor, uppercase; null when none.
+  String? _ref;
+
+  void _noteRef() {
+    if (widget.onSuggest == null) return;
+    final sel = _input.selection;
+    final t = _input.text;
+    final at = sel.isValid && sel.isCollapsed ? sel.baseOffset : t.length;
+    final q = _editing == null && at >= 0 && at <= t.length
+        ? xprsMdTypingRef(t.substring(0, at))
+        : null;
+    if (q == _ref) return;
+    setState(() => _ref = q);
+    widget.onSuggest!(q ?? '');
+  }
+
+  void _pickRef(String value) {
+    final t = _input.text;
+    final sel = _input.selection;
+    final at = sel.isValid && sel.isCollapsed ? sel.baseOffset : t.length;
+    final before = t.substring(0, at);
+    final cut = before.lastIndexOf(RegExp(r'[@#]'));
+    if (cut < 0) return;
+    final head = '${before.substring(0, cut)}$value ';
+    final tail = t.substring(at);
+    _input.value = TextEditingValue(
+      text: head + tail,
+      selection: TextSelection.collapsed(offset: head.length),
+    );
+    _inputFocus.requestFocus();
+  }
+
+  /// The strip over the message box while an `@` or `#` word is typed.
+  Widget? _refStrip() {
+    final q = _ref;
+    if (q == null) return null;
+    final got = ChatRefsBus.suggest.value;
+    // An answer for another word (a reply still on its way) is not shown.
+    if (got.q != q) return null;
+    final items = [
+      for (final it in got.items)
+        if (it.value.toUpperCase().startsWith(q) ||
+            it.label.toUpperCase().contains(q.substring(1)))
+          it,
+    ];
+    if (items.isEmpty) return null;
+    return Container(
+      width: double.infinity,
+      color: ChatPalette.windowBg,
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (final it in items.take(12))
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ActionChip(
+                label: Text(it.label.isEmpty || it.label == it.value
+                    ? it.value
+                    : '${it.value} · ${it.label}'),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _pickRef(it.value),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
   /// The strip over the message box while a slash is being typed.
   Widget? _commandStrip() {
     if (!_slash) return null;
@@ -480,6 +579,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
   /// only, XPRS.md 7.8.1).
   void _onTyped() {
     _noteSlash();
+    _noteRef();
     _draft.cardsOn = _editing == null;
     _draft.typed();
   }
@@ -493,6 +593,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
     _scroll.removeListener(_onScroll);
     _input.removeListener(_onTyped);
     _draft.removeListener(_onDraft);
+    ChatRefsBus.suggest.removeListener(_onRefsBus);
     _revealTimeout?.cancel();
     _flashTimer?.cancel();
     _seenWait?.cancel();
@@ -546,7 +647,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
   void _send() {
     if (_editing != null) {
       final target = _editing!;
-      final words = wireLines(_input.text);
+      final words = xprsMdUpcaseRefs(wireLines(_input.text));
       if (words.isEmpty) return;
       _cancelEdit();
       // Unchanged is not an edit: nothing is sent and nothing is marked edited.
@@ -556,7 +657,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
       return;
     }
     // The link's card and the staged attachments travel with the words.
-    final text = _draft.finish(wireLines(_input.text));
+    final text = _draft.finish(xprsMdUpcaseRefs(wireLines(_input.text)));
     if (text.isEmpty) return;
     // Reply target: an explicit pick, else — inside a focused thread — the
     // thread itself, so a plain post stays in the thread (4chan style).
@@ -1814,11 +1915,13 @@ class _ChatViewFieldState extends State<ChatViewField> {
 
   /// A message's words: formatted text (XPRS.md 4.11, which a reader MAY
   /// apply to a t:message) with tappable links. Plain words keep a plain Text.
-  static Widget _bodyText(String t) => xprsMdHasMarkup(t)
+  Widget _bodyText(String t) => xprsMdHasMarkup(t)
       ? XprsMdText(t,
           style: _bodyStyle,
           linkColor: ChatPalette.link,
-          mutedColor: ChatPalette.secondary)
+          mutedColor: ChatPalette.secondary,
+          onMention: widget.onMention,
+          onGroup: widget.onGroup)
       : Text(t, style: _bodyStyle);
 
   /// Whether this message can be corrected or withdrawn from here: ours, or
@@ -1936,6 +2039,28 @@ class _ChatViewFieldState extends State<ChatViewField> {
                   widget.onDirectMessage!(from);
                 },
               ),
+            // Anyone may mention anyone (7.5.2), so whoever is named may
+            // stop a callsign's mentions from notifying.
+            if (widget.onMuteMentions != null && !outgoing && from.isNotEmpty)
+              () {
+                final bare = from.trim().toUpperCase().split('-').first;
+                final muted = ChatRefsBus.mutes.value.contains(bare);
+                final who = {'from': ChatViewField.senderLabel(from)};
+                return ListTile(
+                  leading: Icon(muted
+                      ? Icons.notifications_active_outlined
+                      : Icons.notifications_off_outlined),
+                  title: Text(tr(
+                      muted
+                          ? 'geoui.chat.menu.unmute_mentions'
+                          : 'geoui.chat.menu.mute_mentions',
+                      who)),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    widget.onMuteMentions!(bare, !muted);
+                  },
+                );
+              }(),
             // Block only makes sense for someone else's message.
             if (widget.onBlock != null && !outgoing && from.isNotEmpty)
               ListTile(
@@ -2179,7 +2304,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
         _composeRow(cs),
       ]);
     }
-    final commands = _commandStrip();
+    final commands = _refStrip() ?? _commandStrip();
     if (commands != null) {
       return Column(
           mainAxisSize: MainAxisSize.min,

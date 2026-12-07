@@ -67,6 +67,8 @@
   "geoui.chat.menu.remove_mod": "Retirer en tant que modérateur",
   "geoui.chat.menu.hide": "Masquer ce message",
   "geoui.chat.menu.dm": "Écrire directement à {from}",
+  "geoui.chat.menu.mute_mentions": "Ignorer les mentions de {from}",
+  "geoui.chat.menu.unmute_mentions": "Ne plus ignorer les mentions de {from}",
   "geoui.chat.menu.block": "Bloquer {from}",
   "geoui.chat.info.private": "Privé",
   "geoui.chat.info.private.detail": "Conservé chiffré et envoyé uniquement par Reticulum. Jamais diffusé en clair sur le réseau APRS — seul le destinataire peut le lire.",
