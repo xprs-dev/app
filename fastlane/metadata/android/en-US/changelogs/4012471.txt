@@ -1,0 +1,6 @@
+Mesh 1.11.3 bundled
+XprsActivity: an answer from before the archive opened is not kept
+Mesh 1.11.3: no online-now notes; every station the core names counts
+Mesh 1.11.2: a station counts only while the core names it
+Mesh 1.11.1: the core's list taken as it is, licensed callsigns too
+XprsActivity: me is the device and the profile; only callsign-shaped authors
