@@ -1,0 +1,3 @@
+Mail release trigger keeps its via:-only gate; lastDirectMs keeps its looser meaning
+LAN: a second person's beacon from one address makes it an archiver
+Far-away people listed as Nearby: replays and visitor re-airs carry via:, and only first-hand hearing places a station on a bearer
