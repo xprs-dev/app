@@ -58,6 +58,30 @@ class BackgroundWappManager {
   /// Reloads the running engines' translations when the language changes.
   EventSubscription<LocaleChangedEvent>? _localeSub;
 
+  /// A wapp installed or updated: its manifest may declare background.
+  EventSubscription<WappInstalledEvent>? _installedSub;
+
+  /// Read every installed wapp's `"background"` declaration into
+  /// [PreferencesService.declaredBackground] (wappRunsInBackground). One small
+  /// file per installed wapp, at boot and when one is installed; the default
+  /// of "Run in background" is the wapp's to declare, never a name here.
+  Future<void> refreshDeclared([PreferencesService? prefs]) async {
+    final p = prefs ?? await PreferencesService.instance();
+    final installed = installedAppsStorage();
+    if (!await installed.directoryExists('')) return;
+    final found = <String>{};
+    for (final entry in await installed.listDirectory('')) {
+      if (!entry.isDirectory) continue;
+      final pkg = wappPackageStorage(installed.getAbsolutePath(entry.path));
+      if (wappRunsInBackground(await pkg.readString('manifest.json'))) {
+        found.add(entry.name);
+      }
+    }
+    p.declaredBackground
+      ..clear()
+      ..addAll(found);
+  }
+
   static Future<void> _loadI18n(
       WappEngine engine, String wappDir, PreferencesService prefs) async {
     try {
@@ -151,6 +175,11 @@ class BackgroundWappManager {
       // permission read afterwards would be a permission that did nothing.
       final manifestJson = await pkg.readString('manifest.json');
       engine.grantedPermissions = declaredPermissions(manifestJson);
+      if (wappRunsInBackground(manifestJson)) {
+        prefs.declaredBackground.add(name);
+      } else {
+        prefs.declaredBackground.remove(name);
+      }
       await engine.load(wasm);
       // The words a headless wapp composes (a notification, a note in a
       // room) in the person's language, as its page does (WappPage.
@@ -276,6 +305,18 @@ class BackgroundWappManager {
   /// Start every installed wapp the user marked autostart. Called at boot.
   Future<void> startAutostart() async {
     final prefs = await PreferencesService.instance();
+    await refreshDeclared(prefs);
+    // A wapp installed later that declares background starts then, not at
+    // the next boot.
+    _installedSub ??= EventBus().on<WappInstalledEvent>((_) async {
+      await refreshDeclared(prefs);
+      await syncBootAutostart(prefs);
+      final installed = installedAppsStorage();
+      for (final name in prefs.declaredBackground) {
+        if (_running.containsKey(name) || !prefs.getWappAutostart(name)) continue;
+        await start(installed.getAbsolutePath(name));
+      }
+    });
     await syncBootAutostart(prefs);
     final installed = installedAppsStorage();
     if (!await installed.directoryExists('')) return;

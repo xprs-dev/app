@@ -182,6 +182,20 @@ bool wappOwnsConversations(String? manifestJson) {
   }
 }
 
+/// `"background": true` in `manifest.json`: the wapp runs headless (its
+/// `module_tick` and its events) with its page closed, unless the person
+/// turned "Run in background" off. A messenger that must receive, a seeder,
+/// Check-in counting the time near stations. Absent: only when asked.
+bool wappRunsInBackground(String? manifestJson) {
+  if (manifestJson == null || manifestJson.isEmpty) return false;
+  try {
+    final m = jsonDecode(manifestJson);
+    return m is Map && m['background'] == true;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// `"layout": "editor"` in `manifest.json`: the wapp is a wapp editor and the
 /// host draws its editor around it (Projects, then Code / UI / Translations /
 /// Settings, and opening straight onto one wapp from its Edit action).

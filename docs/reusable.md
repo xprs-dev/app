@@ -534,7 +534,7 @@ reply or a like out of the words.
 ### What a wapp declares instead of the host naming it
 
 **Files:** `lib/wapp/wapp_page.dart`, `lib/wapp/hal_permissions.dart`
-(`wappUsesEditorLayout`), `lib/launcher/wapp_manifest.dart` (`onLauncher`),
+(`wappUsesEditorLayout`, `wappRunsInBackground`), `lib/launcher/wapp_manifest.dart` (`onLauncher`),
 `../core/.../preferences_service.dart` (`wappKvDefaults`),
 `../core/.../activity_archive.dart` (`ActivityArchive.feedOf`)
 
@@ -554,6 +554,7 @@ The host never branches on a wapp's name (arch guard
 | manifest | `"layout": "editor"` | the host draws its wapp-editor scaffold (App Creator) |
 | manifest | `"launcher": false` | not a home-grid tile; still scanned, so its file handlers and functionalities register (Player, Store, Mail…) |
 | manifest | `provides.intents: ["social"]` | opening it resets the status bar's "new posts" count |
+| manifest | `"background": true` | runs headless with its page closed unless the person unticks "Run in background" (`wappRunsInBackground`; `BackgroundWappManager.refreshDeclared` fills `PreferencesService.declaredBackground`). Chat and Mail (a message lands and notifies with the page closed), Social (a reply or like is somebody talking to you), Devices (a fresh station asks to be claimed, a doorbell rings), Alerts (the warning of the place you walk into), Check-in (the time near stations in direct contact) |
 | preferences | `wapp.kvDefaults` `{"<wapp>": {"<key>": "<value>"}}` | a deployment seeds the wapp's KV on first run |
 
 Every wapp's feed opens through `ActivityArchive.feedOf` (page and headless
