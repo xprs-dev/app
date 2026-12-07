@@ -209,8 +209,19 @@ the followed station is in reach, `module_tick` keeps the day's contact, asks
 the check-in by itself (once a day for a station that never answered, again
 after `AUTO_RETRY_S` for one that gives check-ins) and counts the time
 together as visits. A station that gives no check-in still becomes a place
-("Been here over LAN", tag in person). Unfollow stops all of it. The About
-page's Follow switch is the same thing.
+("Been here over LAN", tag in person). Unfollow stops the contacts and the
+check-ins. The About page's Follow switch is the same thing.
+
+**Counted with the page closed (0.11.7, 2026-12-07).** The time near a
+station is counted for every station in direct contact, followed or not
+(each becomes a place); Follow adds the day's contact and check-in. The
+counting is `module_tick` (every 180 s) in the headless engine: the manifest
+says `"background": true`, so the host runs it with the page closed unless the
+person unticks Run in background (`wappRunsInBackground`, docs/reusable.md).
+Validated on the desktop: 8 min with the page closed added a visit and grew
+every station's time; the engine costs 10 to 17 ms a tick (`wapp.bg.checkin`
+in `perf: cpu tasks`). The Following and tag chips and the search narrow In
+reach as they narrow Places.
 
 ## 7. Host capabilities, as verified
 
