@@ -197,15 +197,20 @@ regional direct (LoRa, no relays), regional relayed.
 Discovery of ordinary stations is by trying: a station that answers is
 remembered as a check-in station. Nothing new is announced on the air for it.
 
-**In direct contact (0.11.0, 2026-12-07).** Nearby lists every station heard
-directly in the last ten minutes over Bluetooth, the LAN, WiFi or ESP-NOW,
-saying which (the freshest link wins), not only Bluetooth. A station known to
-give check-ins has Check in; any other has I was here. Both ask it (it may give
-check-ins) and both keep a contact at once, one a day per station
-(`contacts`: when, the link, the signal): the person's own record of having
-been there, without a certificate. Such a station becomes a place ("Been here
-over LAN", tag in person) and its time in contact counts as visits; its
-check-ins are not automatic until it gives a first certificate.
+**In direct contact (0.11.1, 2026-12-07).** "In reach" lists the stations
+(kind station, never people) in front of us now over Bluetooth, the LAN, WiFi
+or ESP-NOW: heard first-hand in the last ten minutes, by the core's `direct`
+map in `hal_xprs_stations` (no `via:`, and a `ts:` within ten minutes, so a
+copy another station relays or replays from its store does not count). Each
+row has one button, **Follow**: it follows the station by callsign in the
+core (`hal_xprs_follow`), keeps a contact at once (`contacts`: when, the link,
+the signal; one a day per station) and asks a check-in. From then on, while
+the followed station is in reach, `module_tick` keeps the day's contact, asks
+the check-in by itself (once a day for a station that never answered, again
+after `AUTO_RETRY_S` for one that gives check-ins) and counts the time
+together as visits. A station that gives no check-in still becomes a place
+("Been here over LAN", tag in person). Unfollow stops all of it. The About
+page's Follow switch is the same thing.
 
 ## 7. Host capabilities, as verified
 
