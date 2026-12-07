@@ -1,7 +1,8 @@
 /*
  * XprsHistoryServer tests — the cmd:history responder: 404 with the
- * command's id, 202 → byte-identical replay → 200/206 paging, only: filter,
- * metering tiers, one-replay-in-flight, and advert-echo dedup.
+ * command's id, 202 → replay (the records, via: added) → 200/206 paging, only: filter,
+ * metering tiers, one-replay-in-flight, and advert-echo dedup. A replayed
+ * record carries this station in via: (XPRS.md 11.2.1).
  */
 import 'dart:convert';
 import 'dart:io';
@@ -150,9 +151,17 @@ void main() {
           if (!e.$1.startsWith('xprs-hist:c')) e.$2
       ];
       expect(wires, hasLength(12));
-      // Newest first, and byte-identical to what was admitted.
+      // Newest first, and what was admitted with this station in via:
+      // (11.2.1): outside the signature and the identifier, so the record
+      // is the same record, and a listener does not read its author as
+      // standing here (far-away people listed as Nearby, 2026-12-07).
       expect(wires.first, contains('m:packet number 13'));
       expect(wires.last, contains('m:packet number 2'));
+      for (final w in wires) {
+        expect(_p(w)['via'], 'X1SELF');
+        expect(xprsIdentifier(_p(w)),
+            xprsIdentifier(_p(w).without({'via'})));
+      }
       expect(results().last['code'], '206');
       // And it says where the page stopped (11.2.1): the asker hears other
       // stations' replays too and cannot tell them from this one's.
@@ -958,7 +967,7 @@ void main() {
       expect(lan.sent.first, contains('code:202'));
     });
 
-    test('a replayed record keeps the author\'s bytes and is not refiled',
+    test('a replayed record keeps the author\'s words, says who replayed it, and is not refiled',
         () async {
       seed(1, from: 'X1AAA');
       final stored = a
@@ -970,15 +979,20 @@ void main() {
           XprsHistoryServer.interPacket + const Duration(milliseconds: 250));
 
       final record = lan.sent.firstWhere((w) => w.contains('packet number'));
-      // Byte for byte: no signature added, so the identifier still matches
-      // the row the asker will page against with until: (25.2.1, 12.2).
-      expect(record, equals(stored['wire']));
+      // The author's bytes with this station in via: (11.2.1) and nothing
+      // else: via: is outside the identifier, so it still matches the row
+      // the asker will page against with until: (25.2.1, 12.2), and a
+      // listener does not read X1AAA as standing here.
+      final stored0 = stored['wire'] as String;
+      expect(_p(record).without({'via'}).encode(), equals(stored0));
+      expect(_p(record)['via'], 'X1SELF');
+      expect(xprsIdentifier(_p(record)), xprsIdentifier(_p(stored0)));
       expect(record, contains('f:X1AAA'));
       // Re-airing another station's packet must not file a second copy of it
       // under our own name.
       final copies = a
           .query(limit: 50)
-          .where((r) => r['wire'] == record)
+          .where((r) => r['wire'] == stored0)
           .toList();
       expect(copies, hasLength(1));
       expect(copies.single['own'], isFalse);
