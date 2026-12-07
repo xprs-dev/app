@@ -197,6 +197,16 @@ regional direct (LoRa, no relays), regional relayed.
 Discovery of ordinary stations is by trying: a station that answers is
 remembered as a check-in station. Nothing new is announced on the air for it.
 
+**In direct contact (0.11.0, 2026-12-07).** Nearby lists every station heard
+directly in the last ten minutes over Bluetooth, the LAN, WiFi or ESP-NOW,
+saying which (the freshest link wins), not only Bluetooth. A station known to
+give check-ins has Check in; any other has I was here. Both ask it (it may give
+check-ins) and both keep a contact at once, one a day per station
+(`contacts`: when, the link, the signal): the person's own record of having
+been there, without a certificate. Such a station becomes a place ("Been here
+over LAN", tag in person) and its time in contact counts as visits; its
+check-ins are not automatic until it gives a first certificate.
+
 ## 7. Host capabilities, as verified
 
 1. Confirmed: every heard command reaches wapps on `xprs.command` with
