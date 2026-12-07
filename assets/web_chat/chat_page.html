@@ -3133,12 +3133,29 @@ function mentionsMe(text){
   var me=baseCall(mycall||'').replace(/[^A-Z0-9]/g,'');
   return !!me&&new RegExp('(^|[^A-Za-z0-9_@])@'+me+'(?:-[0-9]+)?(?![A-Za-z0-9])').test(text||'');}
 var mentioned={};
+/* The words of [row] as far as this page can read them now: the plain text,
+ * a sealed body opened with the sender's key (6.2), undefined while that key
+ * is being fetched (again() runs when it is here), null when unreadable (a
+ * body only the NOSTR extension opens is read when the room is drawn). */
+function mentionText(row,again){
+  if(row.plain!=null)return row.plain;
+  var w=row.wire||'',mi=w.indexOf(' m:');
+  if(mi>=0)return w.slice(mi+3);
+  var xm=w.match(/ x:(\S+)/);
+  if(!xm||!canSign()||extMode)return null;
+  var from=baseCall(row.from||''),k=keys[from];
+  if(!k){fetchKey(from,function(kk){if(kk)again();});return undefined;}
+  return openBody(priv,k,xm[1]);}
 function noteMention(row,room){
   var w=row.wire||'',id=wireId(w),from=baseCall(row.from||'');
-  if(mentioned[id])return;mentioned[id]=1;
-  if(!from||from===baseCall(mycall)||mentionMutes[from]||(row.ts||0)<openedAt)return;
-  var mi=w.indexOf(' m:');
-  if(mi<0||!mentionsMe(w.slice(mi+3)))return;
+  if(mentioned[id])return;
+  /* A live row may come without ts: the time the message says it was said. */
+  var said=row.ts||parseTs(headField(w,'ts'));
+  if(!from||from===baseCall(mycall)||mentionMutes[from]||said<openedAt){mentioned[id]=1;return;}
+  var text=mentionText(row,function(){noteMention(row,room);});
+  if(text===undefined)return;
+  mentioned[id]=1;
+  if(!text||!mentionsMe(text))return;
   /* The room on screen beeps for every word already; elsewhere this does. */
   if(room!==curRoom)notice();
   var where=room.slice(0,2)==='o:'?'#'+room.slice(2):
@@ -3163,7 +3180,9 @@ function refWords(box,text){
     var a=document.createElement('span');
     a.textContent=s.slice(start,re.lastIndex);
     a.className='call link';
-    if(call){
+    if(call&&baseCall(call)===baseCall(mycall||'')){
+      a.className='call';     /* one's own name: no conversation with oneself */
+    }else if(call){
       a.title=/^X5[A-Z0-9]{4}$/.test(call)?'Open the group':'Private message';
       (function(c){a.onclick=function(ev){ev.stopPropagation();
         if(/^X5[A-Z0-9]{4}$/.test(c))openGroupNamed(c);else openDm(c);};})(call);
