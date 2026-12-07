@@ -487,6 +487,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .msg .bubble .words{white-space:pre-line}
 /* A web address in somebody's words: a link, and a long one wraps. */
 .msg .bubble .words a{color:inherit;text-decoration:underline;overflow-wrap:anywhere}
+/* @CALL and #GROUP (refWords): the bubble's own colour, bold, so they read on
+   every theme's bubble, the visitor's own orange one too. */
+.msg .bubble .words .call{color:inherit;font-weight:700;font-family:inherit}
 .msg .bubble .att img{display:block;max-width:100%;max-height:240px;border-radius:8px;margin-top:6px}
 .msg .author{color:var(--accent);font-weight:bold}
 .msg .time{color:var(--muted);margin-left:6px}
