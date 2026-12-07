@@ -471,7 +471,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .msg .reply:hover{color:var(--accent)}
 /* Where nobody may write, there is nothing to reply with. */
 #chatcol:has(#txt:disabled) .msg .reply{display:none}
-.msg .likes{background:transparent;border:0;cursor:pointer;font:inherit;font-size:12px;color:var(--muted);margin-left:6px;padding:0 3px;opacity:.6}
+.msg .likes{background:transparent;border:0;cursor:pointer;font:inherit;font-size:12px;color:var(--muted);margin-left:6px;padding:0 3px}
+.msg .likes:hover{color:#ff5a6e}
+.msg .likes.mine{cursor:default}.msg .likes.mine:hover{color:var(--muted)}
 .msg .likes.some{opacity:1}.msg .likes.on,.likebtn.on{color:#ff5a6e;opacity:1}
 .likebtn{padding:2px 8px;min-width:40px}
 #msgmenu{position:fixed;background:var(--panel);border:1px solid var(--border);
@@ -2361,8 +2363,15 @@ function likeBtn(id){
 }
 function refreshLikes(id){
   var e=domById[id],i;
-  if(e){e.textContent=likeMark(id);e.title=likeTitle(id);
-    e.className='likes'+(likeCount(id)?' some':'')+(myLikes[id]?' on':'');}
+  if(e){
+    /* A message's own Like, a button like Reply beside it: "Like" until
+       somebody does, then the count. One's own message is not liked by its
+       author (as in the app): it shows how many did, and nothing at none. */
+    var n=likeCount(id),own=!!(e.closest&&e.closest('.msg.local'));
+    e.textContent=own?(n?'\u2665 '+n:''):(myLikes[id]?'\u2665':'\u2661')+' '+(n||'Like');
+    e.title=own?(n?n+(n===1?' person likes this':' people like this'):''):likeTitle(id);
+    e.disabled=own;
+    e.className='likes'+(n?' some':'')+(myLikes[id]?' on':'')+(own?' mine':'');}
   var bs=document.querySelectorAll('[data-like="'+id+'"]');
   for(i=0;i<bs.length;i++){bs[i].textContent=likeMark(id);bs[i].title=likeTitle(id);
     bs[i].className='act quiet likebtn'+(myLikes[id]?' on':'');}
@@ -2427,8 +2436,8 @@ function loadLikes(name,q){
 function showMsgMenu(ev,id,from,own){
   var m=document.getElementById('msgmenu');
   var items='<button onclick="menuAct(\'reply\',\''+id+'\',\''+from+'\')">Reply</button>'+
-    '<button onclick="menuAct(\'like\',\''+id+'\',\''+from+'\')">'+
-      (myLikes[id]?'Unlike':'Like \u2665')+'</button>';
+    (own?'':'<button onclick="menuAct(\'like\',\''+id+'\',\''+from+'\')">'+
+      (myLikes[id]?'Unlike':'Like \u2665')+'</button>');
   if(!own)items+='<button onclick="menuAct(\'dm\',\''+id+'\',\''+from+'\')">Message '+from+'</button>'+
     '<button onclick="menuAct(\'mute\',\''+id+'\',\''+from+'\')">'+
       (mentionMutes[baseCall(from)]?'Unmute':'Mute')+' mentions from '+from+'</button>';
