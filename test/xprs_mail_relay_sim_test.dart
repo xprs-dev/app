@@ -287,8 +287,10 @@ void main() {
         'X1ARKL',
         reason: 'an empty list is no evidence, and nothing to move to');
 
-    // Silence is still not forever: with a live volunteer there to take over,
-    // an archiver unheard past the forget window is replaced.
+    // Nor after a long silence with a live volunteer there: an adopted
+    // archiver is never replaced automatically, only by the operator
+    // (2026-12-07). Copies of mail go to the stations in reach as well, so
+    // the new volunteer gets one without becoming the archiver.
     expect(
         XprsArchiverChoice.pick(
           [
@@ -302,7 +304,7 @@ void main() {
           nowMs: now,
           current: 'X1ARKL',
         ),
-        'X3NEWR');
+        'X1ARKL');
 
     // And a station that never had one still adopts nobody from nothing.
     expect(
@@ -571,6 +573,9 @@ void main() {
       late String dm;
       await sim2.as(a2, () async {
         dm = await sim2.send(a2, 't:message f:X1AAAA d:X1VIS ts:$_ts m:hello visitor');
+        // One copy, with A's archiver: A has not heard the visitor's
+        // declaration (only its archiver has), so there is no mailbox of
+        // theirs to leave the one more copy with (12.8.3 step 1).
         expect(await XprsMailbox.instance.depositIfUnanswered(dm), 1);
         await XprsMailbox.instance.declare();
       });
@@ -625,7 +630,11 @@ void main() {
           hasLength(1), reason: 'toward the sender\'s holder, as custody');
       expect(d2.inbox.where((w) => w.startsWith('t:receipt') && !w.contains('via:')),
           hasLength(1), reason: 'deposited verbatim with the serving station\'s archiver');
-      expect(XprsMailboxCounters.deposited, 1);
+      // And the one more copy, with the sender's own declared mailbox
+      // (12.8.3 step 1, 9.12): verbatim, besides the custody copy above.
+      expect(c2.inbox.where((w) => w.startsWith('t:receipt') && !w.contains('via:')),
+          hasLength(1), reason: 'the extra copy, with the recipient\'s mailbox');
+      expect(XprsMailboxCounters.deposited, 2);
 
       // ── 7. The visitor writes back (12.8.3 step 1 on their behalf): parked
       //    for A, forwarded toward A's holder, and deposited verbatim with
@@ -649,7 +658,11 @@ void main() {
       final copies = d2.inbox.where((w) => w.contains('thanks, got it')).toList();
       expect(copies, hasLength(1));
       expect(copies.single, isNot(contains('via:')), reason: 'a deposit is not a relay');
-      expect(XprsMailboxCounters.deposited, 2);
+      expect(
+          c2.inbox.where((w) => w.contains('thanks, got it') && !w.contains('via:')),
+          hasLength(1),
+          reason: 'the one more copy, with A\'s declared mailbox');
+      expect(XprsMailboxCounters.deposited, 4);
       await sim2.as(d2, () async {
         sim2.drain(d2);
         expect(MeshStore.instance.heldWiresFor('X1AAAA').where((w) => w.contains('thanks')),

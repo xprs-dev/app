@@ -35,6 +35,7 @@ import 'package:xprs/services/xprs/xprs_receipt.dart';
 import 'package:xprs/services/xprs/xprs_sig.dart';
 import 'package:xprs/services/xprs/xprs_vocab.dart';
 import 'package:xprs/util/nostr_crypto.dart';
+import 'package:xprs_core/src/services/xprs/xprs_copy_ledger.dart';
 
 BigInt _scalar(String hex) {
   var r = BigInt.zero;
@@ -209,6 +210,8 @@ class MailRelaySim {
     XprsGossip.instance.close();
     XprsGossip.instance.init('${s.dir}/gossip.db');
     XprsForwarder.instance.debugReset();
+    // Who already has a copy of our mail is per device too.
+    XprsCopyLedger.instance.debugReset();
     XprsForwarder.instance
       ..sendTo = ((call, wire) async => air.sendTo(call, wire))
       // The device's test (XprsMailbox.reachable): a directed path, or heard
@@ -272,6 +275,8 @@ class MailRelaySim {
       ..receiptSeen = ((id) => MeshStore.instance.wasReceived(id))
       ..holdersOf = ((call) => XprsArchive.instance.holdersFor(call))
       ..reachable = ((call) => air.reachable(call))
+      // A directed lane to the station now (XprsPublisher.canHandTo).
+      ..canHand = ((call) => air.reachable(call))
       ..held = (() => [
             for (final target in MeshStore.instance.heldTargets())
               for (final row in MeshStore.instance
