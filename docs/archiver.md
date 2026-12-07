@@ -45,6 +45,17 @@ mistake this file exists to prevent (spec 12, 12.9.6).
   follow** (kept while followed), and **public archiver** (strangers' packets,
   under a byte cap and a maximum age). Only the third announces `serve:archive`.
   **Always on** is a further promise that can only be made on top of the third.
+- **Copies of mail go to more than the chosen archivers (12.8.3 step 1).**
+  `XprsMailbox.depositIfUnanswered`, 30 s after a directed packet got no
+  receipt: every chosen archiver reachable now; one out of reach waits for
+  the socket or uplink that brings it back (`flushWaiting`, at most 3 days),
+  and is never dropped. Plus ONE more copy with a station in reach, the
+  recipient's `t:mailbox hold:` first, then the best archiver heard on
+  Reticulum or the LAN (`XprsArchiverChoice.ranked`). Over Bluetooth every
+  station met carries our own mail, once each (`MeshStore.mayMule`,
+  store-and-forward.md 5.5 rule 8). `XprsCopyLedger` is the one record of
+  who has a copy, so no lane hands the same packet to a station twice. The
+  adopted archiver is never replaced automatically (only by the operator).
 - **Chosen on both ends (12.3).** The publisher picks where it pushes, the reader
   picks whom it asks, and the two lists need not overlap. Zero archivers is a
   valid and private setup. A station with none SHOULD adopt one it can reach and

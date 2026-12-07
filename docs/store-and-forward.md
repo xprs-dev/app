@@ -583,6 +583,16 @@ ESP32s, 2026-11-27). Do not change one without running the bench test below.
 7. **Bounded, per sender.** Somebody else's mail is limited per sender and
    per hour (section 4, "One sender cannot fill the store"), so a flood of
    made-up callsigns cannot push out the mail already waiting.
+8. **Every station met carries our message, once each (2026-12-07).** Our
+   own mail whose recipient is out of reach is handed over a Bluetooth
+   session to every station met, not only the first: after a carrier takes
+   it the row stays in transit (`MeshCustodyDelegate.custodyTransferred`)
+   and `XprsCopyLedger` keeps the same station from getting it twice. The
+   bearer is shared, so `MeshStore.mayMule` (wired in `MeshService._mayMule`)
+   hands over only what `XprsMailbox.worthKeeping` keeps and `scope:` lets
+   travel, at most `XprsCopyLedger.bluetoothPerHour` copies to one station
+   an hour, and nothing to a station that has it on the LAN. The row ends
+   on the receipt, on reaching the recipient, or when the store ages it out.
 
 **The bench test** is `tool/bench_left_with_a_station.py`: it puts every
 phone and board on Bluetooth only and runs phone → phone with a board in the

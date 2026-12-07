@@ -9,6 +9,7 @@ import 'package:xprs/services/mesh/mesh_beacon.dart';
 import 'package:xprs/services/mesh/mesh_bloom.dart';
 import 'package:xprs/services/mesh/mesh_store.dart';
 import 'package:xprs/services/mesh/mesh_table.dart';
+import 'package:xprs_core/src/services/xprs/xprs_copy_ledger.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Uint8List _wire(String from, String to, String text) =>
@@ -487,6 +488,34 @@ void main() {
         store.pendingFor('BBB', table, selfCallsign: 'ME');
     expect(forB.length, 1);
     expect(store.ownPendingTargets('ME'), ['ZZZ']);
+  });
+
+  // Every station met over Bluetooth carries our message, once each: the row
+  // stays in transit after the first carrier, and the ledger keeps the second
+  // hand-over to the same station from happening (store-and-forward.md 5.5).
+  test('mule custody: each station met gets our message once', () {
+    final ledger = XprsCopyLedger.instance..debugReset();
+    final table = MeshTable('ME');
+    for (final c in ['BBB', 'CCC']) {
+      table.ingest(MeshBeacon(
+        callsign: c,
+        deviceClass: MeshDeviceClass.phone,
+        cond: const MeshConditions(),
+        dv: [MeshDvEntry(meshHash('ME'), 1)],
+      ));
+    }
+    store.offer(
+        target: 'ZZZ', sender: 'ME', wire: _wire('ME', 'ZZZ', 'x'), am: 'm1');
+    store.mayMule = (key, wire, peer) => !ledger.has(key, peer);
+    addTearDown(() => store.mayMule = null);
+
+    expect(store.pendingFor('BBB', table, selfCallsign: 'ME').single.key, 'm1');
+    ledger.note('m1', 'BBB'); // BBB took it (custodyTransferred)
+    expect(store.pendingFor('BBB', table, selfCallsign: 'ME'), isEmpty,
+        reason: 'not twice to the same station');
+    expect(store.pendingFor('CCC', table, selfCallsign: 'ME').single.key, 'm1',
+        reason: 'the next station met gets it too');
+    expect(store.pendingCount(), 1, reason: 'still in transit');
   });
 
   test('bulk handover records', () {
