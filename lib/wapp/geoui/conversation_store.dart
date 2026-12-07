@@ -815,11 +815,15 @@ class ConversationStore {
   /// or one they have muted, the notification is a dead end and is not shown.
   /// An id this store has never heard of is allowed: the notification may be
   /// the thing that creates the conversation.
-  bool mayNotifyFor(String? id) {
+  ///
+  /// [personal]: the wapp says the notification is for the person themself,
+  /// not the room's traffic (a mention, XPRS.md 7.5.2): a muted room lets it
+  /// through; an unopenable one still does not.
+  bool mayNotifyFor(String? id, {bool personal = false}) {
     if (id == null || id.isEmpty) return true;
     final it = items[id];
     if (it == null) return true;
-    return it.declared && !it.muted;
+    return it.declared && (personal || !it.muted);
   }
 
   /// Total unread across all conversations — drives the Messages tab/app-icon

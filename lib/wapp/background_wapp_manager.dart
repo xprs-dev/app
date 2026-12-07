@@ -424,10 +424,10 @@ class _WappBackgroundService extends BackgroundService {
 
   /// Whether any of this wapp's conversation stores objects to notifying
   /// about [convo]. A wapp with no stores has nothing to object with.
-  bool _mayNotifyFor(String? convo) {
+  bool _mayNotifyFor(String? convo, {bool personal = false}) {
     if (convo == null || convo.isEmpty) return true;
     for (final s in _convStores.values) {
-      if (!s.mayNotifyFor(convo)) return false;
+      if (!s.mayNotifyFor(convo, personal: personal)) return false;
     }
     return true;
   }
@@ -672,7 +672,7 @@ class _WappBackgroundService extends BackgroundService {
         // end: dropped before it reaches the bell, the Android shade or the
         // tile badge (see ConversationStore.mayNotifyFor).
         final convo = data['convo']?.toString();
-        if (!_mayNotifyFor(convo)) continue;
+        if (!_mayNotifyFor(convo, personal: data['personal'] == true)) continue;
         final levelStr = (data['level'] as String? ?? 'info').toLowerCase();
         final level = switch (levelStr) {
           'success' => NotificationLevel.success,

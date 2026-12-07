@@ -2755,7 +2755,8 @@ class _WappPageState extends State<WappPage>
           final convoId = data['convo']?.toString();
           if (convoId != null &&
               convoId.isNotEmpty &&
-              _convStores.values.any((s) => !s.mayNotifyFor(convoId))) {
+              _convStores.values.any((s) => !s.mayNotifyFor(convoId,
+                  personal: data['personal'] == true))) {
             continue;
           }
           // A message for the thread already on screen is not raised: that is

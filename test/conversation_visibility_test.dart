@@ -77,6 +77,9 @@ void main() {
     store.upsert({'id': '#GLOBAL', 'title': 'Global chat', 'muted': true});
     store.addMessage({'id': '#GLOBAL', 'dir': 'in', 'text': 'chatter'});
     expect(store.mayNotifyFor('#GLOBAL'), isFalse);
+    expect(store.mayNotifyFor('#GLOBAL', personal: true), isTrue,
+        reason: 'a mention is for the person, not the room (XPRS.md 7.5.2)');
+    expect(store.mayNotifyFor('ghost-never-listed', personal: true), isTrue);
     expect(store.totalUnread, 0);
     expect(store.items['#GLOBAL']!.unread, 1,
         reason: 'the row still counts what is waiting');
