@@ -465,6 +465,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .msg .meta.under{margin-bottom:0;margin-top:2px}
 .msg .dots{background:transparent;border:0;color:var(--muted);
         cursor:pointer;font-size:13px;padding:0 5px}
+/* Reply, like and the menu stay together when a row of badges wraps. */
+.msg .meta .acts{white-space:nowrap;display:inline-block}
+.msg .reply{background:transparent;border:0;cursor:pointer;font:inherit;font-size:12px;color:var(--muted);margin-left:6px;padding:0 3px}
+.msg .reply:hover{color:var(--accent)}
+/* Where nobody may write, there is nothing to reply with. */
+#chatcol:has(#txt:disabled) .msg .reply{display:none}
 .msg .likes{background:transparent;border:0;cursor:pointer;font:inherit;font-size:12px;color:var(--muted);margin-left:6px;padding:0 3px;opacity:.6}
 .msg .likes.some{opacity:1}.msg .likes.on,.likebtn.on{color:#ff5a6e;opacity:1}
 .likebtn{padding:2px 8px;min-width:40px}
@@ -2595,19 +2601,39 @@ function groupTree(g,depth){
 function joinAsked(g){var t=+(stGet('xprs_joinreq_'+g)||0);return Date.now()-t<86400000?t:0;}
 function askToJoin(g){
   g=groupRoot(g);
+  joinAsk(g,roomLabel('o:'+g),function(){drawGroupNote(g);});
+}
+/* The request itself, for a group with a callsign anywhere (askToJoin) or
+   a room this station keeps (askToJoinRoom): asked for in a dialog that says
+   who reads it, sent as an ordinary message to [dest] (10.3), remembered for
+   a day. */
+function joinAsk(dest,label,done){
   if(!canSign())return snack('Not ready yet');
-  if(joinAsked(g))return snack('You already asked today');
-  var why=prompt('Ask to join '+roomLabel('o:'+g)+'. Say who you are (its moderators read this):','');
+  if(joinAsked(dest))return snack('You already asked today');
+  var why=prompt('Ask to join '+label+'. Say who you are (its moderators read this):','');
   if(why===null)return;
   why=(why.replace(/[\x00-\x1f]/g,' ').trim()||'Asks to join').slice(0,120);
   sendIdentity();
-  signAny('t:message f:'+mycall+' ts:'+tsNow()+' d:'+g+' m:'+why,function(w,err){
+  signAny('t:message f:'+mycall+' ts:'+tsNow()+' d:'+dest+' m:'+why,function(w,err){
     if(!w)return snack('Not sent: '+(err||'not signed'));
     postWire(w,function(ok,e2){
       if(!ok)return snack('Not sent'+(e2?' ('+e2+')':''));
-      stSet('xprs_joinreq_'+g,''+Date.now());
-      snack('Request sent');drawGroupNote(g);});
+      stSet('xprs_joinreq_'+dest,''+Date.now());
+      snack('Request sent to the moderators of '+label);if(done)done();});
   });
+}
+/* A room this station keeps that only members post in (10.3): the message
+   box is shut and says so before anything is typed, with the way in. */
+function roomJoinBar(hr){
+  var q="'"+esc(hr.call)+"'",n=esc(hr.name||roomLabel('g:'+hr.call));
+  return joinAsked(hr.call)?
+    '<span>You asked to join '+n+'. Its moderators answer with an invitation, shown here.</span>':
+    '<span>Only members post in '+n+'.</span><button class="act primary" onclick="askToJoinRoom('+q+')">Ask to join</button>';
+}
+function askToJoinRoom(call){
+  var hr=hostedByCall[call];if(!hr)return;
+  joinAsk(call,hr.name||roomLabel('g:'+call),function(){
+    if(curRoom==='g:'+call)shutBar(roomJoinBar(hr));});
 }
 /* A link to a group, for sharing: xprs.dev/in/<name>, an X5 callsign for a
    closed group, the name for an open one. An open group is never named like a
@@ -3044,14 +3070,16 @@ function switchRoom(r){
     var hr=hostedByCall[r.slice(2)];
     if(hr){
       if(hr.about)note+='<div class="roomnote">'+esc(hr.about)+'</div>';
-      if(hr.role==='invited'&&hr.offer)
-        note+='<div class="roomnote">You were invited to '+esc(hr.name)+'. '+
-          '<button class="act" onclick="acceptRoom(\''+esc(hr.call)+'\',\''+esc(hr.offer)+
-          '\',\''+esc(hr.offer_role||'member')+'\')">Join</button></div>';
+      if(hr.role==='invited'&&hr.offer){
+        /* Invited is not in yet: the way in is where the message box was. */
+        canPost=false;
+        shutBar('<span>You were invited to '+esc(hr.name)+'.</span>'+
+          '<button class="act primary" onclick="acceptRoom(\''+esc(hr.call)+'\',\''+esc(hr.offer)+
+          '\',\''+esc(hr.offer_role||'member')+'\')">Join</button>');}
       else if(!hr.can_post&&mayAsk(hr)){
-        /* 10.3: asking to join is an ordinary message, read by the staff. */
-        note+='<div class="roomnote">Only members post in '+esc(hr.name)+
-          '. Write here to ask to join: only its moderators read it.</div>';}
+        /* 10.3: asking to join is an ordinary message, read by the staff;
+           said before anything is typed, where the message box was. */
+        canPost=false;shutBar(roomJoinBar(hr));}
       else if(!hr.can_post){canPost=false;
         note+='<div class="roomnote">'+(hr.state==='closed'?
           esc(hr.name)+' is closed to new posts.':
@@ -3059,6 +3087,9 @@ function switchRoom(r){
           'Only members post in '+esc(hr.name)+'.':'You cannot post here.')+'</div>';}
       note+=roomActions(hr);
     }
+    /* Not listed yet: shut until the station says who posts here
+       (loadRooms opens the room again when it answers). */
+    else canPost=false;
   }
   if(ROOM_NAMES[r]){var rb=roomBar(r);if(rb){canPost=false;shutBar(rb);}}
   el('txt').disabled=!canPost;
@@ -3076,9 +3107,7 @@ function switchRoom(r){
     r==='global'?'Message (goes everywhere)':
     r==='social'?'Status update (published to everyone)':
     r.slice(0,2)==='o:'?'Message to '+roomLabel(r):
-    r.slice(0,2)==='g:'?(hostedByCall[r.slice(2)]&&!hostedByCall[r.slice(2)].can_post&&
-      mayAsk(hostedByCall[r.slice(2)])?'Ask to join '+roomLabel(r):
-      'Message to '+roomLabel(r)+' (stays on this station)'):
+    r.slice(0,2)==='g:'?'Message to '+roomLabel(r)+' (stays on this station)':
     'Message to '+r.slice(3);
   /* A group with a callsign: shut until the station says we are a member. */
   if(r.slice(0,4)==='o:X5')drawGroupNote(r.slice(2));
@@ -3441,8 +3470,11 @@ function render(row){
   /* mood: (27.1) is decoration: one italic word beside the post. */
   var mm=w.match(/ mood:([a-z]+) /);
   if(mm)badge+='<span class="mood">'+mm[1]+'</span>';
-  var extras='<button class="likes"></button>'+
-    '<button class="dots" title="Message options">&#8942;</button>';
+  /* Somebody else's words get a Reply of their own, beside the like: the
+     commonest answer is one tap, not a trip through the menu. */
+  var extras='<span class="acts">'+(own?'':'<button class="reply" title="Reply to '+esc(row.from||'')+'">&#8617; Reply</button>')+
+    '<button class="likes"></button>'+
+    '<button class="dots" title="Message options">&#8942;</button></span>';
   if(own){
     d.innerHTML='<div class="bubble"></div>'+
       '<div class="meta under"><span class="time" title="'+(row.ts?esc(new Date(row.ts*1000).toLocaleString()):'')+'">'+when+'</span>'+badge+extras+'</div>';
@@ -3458,6 +3490,10 @@ function render(row){
     if(!noticed[sk]){noticed[sk]=1;   /* somebody else spoke: beep, vibrate, count in the title */
       if((row.ts||0)>=openedAt)notice();}
   }
+  var rb=d.querySelector('.reply');
+  if(rb)rb.onclick=function(ev){ev.stopPropagation();
+    if(el('txt').disabled)return snack('You cannot write here');
+    startReply(id);};
   domById[id]=d.querySelector('.likes');
   domById[id].onclick=function(ev){ev.stopPropagation();sendLike(id);};
   refreshLikes(id);
