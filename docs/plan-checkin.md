@@ -223,6 +223,27 @@ every station's time; the engine costs 10 to 17 ms a tick (`wapp.bg.checkin`
 in `perf: cpu tasks`). The Following and tag chips and the search narrow In
 reach as they narrow Places.
 
+**The score (0.12, 2026-12-07).** A check-in is a day at a place: signed by
+the station (`log`) or kept by following it while it was in direct contact
+(`contacts`), one row per station per local day in `cdays` (`signed` says
+which; a followed station that also signs counts once; removing a signed one
+keeps the day only if a contact holds it). Made once from `contacts` and
+`log` (kv `cdays1`). Following is what makes check-ins: time is counted at
+every station in reach, check-ins only at followed ones, and every page
+offers the stations in reach that are not followed, with Follow.
+
+Cards, each opening its own page with cards of its own and a ranked list:
+Time at places (wide, 14-day chart; today, week, month as an average per day
+out, all time; places by time with rank and share; day by day), Check-ins
+(today, places, signed; where most with rank and level, latest, how),
+Streak (bar to the next goal 3, 7, 14, 30, 60, 100, 365; best; this run's
+days), Days out (week, 30 days; each day opens its places, how, the time),
+Places, Following (in reach now; each with level; Following/Follow), Visits
+(usual stay, longest, going on), Badges, Events. A place's level by days
+there: Newcomer 1, Visitor 3, Regular 7, Familiar face 15, Local 30, Fixture
+60, Legend 100, shown with what the next needs; the station's page says it
+too. Computed only while the page is open (push_log, gated on the page).
+
 ## 7. Host capabilities, as verified
 
 1. Confirmed: every heard command reaches wapps on `xprs.command` with
