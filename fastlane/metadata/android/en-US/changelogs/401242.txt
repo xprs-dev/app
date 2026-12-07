@@ -1,1 +1,1 @@
-Mesh gets the core's activity answer: get:active needs no call
+Mesh shows who was on in the last 24 h and who is online now, the same numbers as the home card
