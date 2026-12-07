@@ -56,8 +56,10 @@ Future<int> _querySdkInt() async {
   }
 }
 
-/// Whether this engine has a view to draw into. False on the headless engine
-/// the boot receiver starts, where UI-only platform channels have no handler.
+/// Whether this engine has a view to draw into. Not a headless test on
+/// Android: the engine the boot receiver starts reports an implicit view too
+/// (measured 2026-12-07), and its UI-only platform channels never answer. A
+/// call made under this guard must not be awaited (see main.dart).
 bool get hasImplicitView => PlatformDispatcher.instance.implicitView != null;
 
 /// Show the OS notification. Returns true when the person ACTED on it --

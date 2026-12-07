@@ -104,17 +104,20 @@ Future<void> _boot() async {
   // disorienting on phones (the manifest also pins screenOrientation=portrait,
   // which is what makes skipping this safe when there is no view).
   //
-  // ONLY with a view. `flutter/platform` is served by PlatformPlugin, and
-  // PlatformPlugin is built by the Activity delegate — never by a bare
-  // FlutterEngine. On the engine the boot receiver starts there is no Activity,
-  // so this call threw MissingPluginException here, uncaught, BEFORE the first
-  // runApp: no splash, no log line, no services, and MainActivity then attached
-  // the UI to that rootless engine and showed a black screen until force-stop.
+  // ONLY with a view, and NEVER awaited. `flutter/platform` is served by
+  // PlatformPlugin, and PlatformPlugin is built by the Activity delegate --
+  // never by a bare FlutterEngine. On the engine the boot receiver starts
+  // there is no Activity, yet Android still reports an implicit view there,
+  // so the guard below lets the call through and the message is never
+  // answered. Awaited, that left boot parked on this line forever: no log,
+  // no services, nothing said on any radio until somebody opened the app,
+  // which then threw the engine away (2026-12-07, TANK2: a rebooted phone
+  // silent for hours). The manifest pins portrait anyway; this is a hint.
   if (hasImplicitView) {
-    await SystemChrome.setPreferredOrientations(const [
+    unawaited(SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
-    ]);
+    ]).catchError((_) {}));
   }
 
   // Mirror everything the app prints into the in-memory log buffer so the
