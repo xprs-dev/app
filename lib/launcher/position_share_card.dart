@@ -16,6 +16,7 @@ import '../services/i18n/core_i18n.dart';
 import '../services/location_service.dart';
 import '../services/notification_service.dart';
 import '../services/preferences_service.dart';
+import '../util/time_ago.dart';
 
 /// The ranges offered, coarsest first (the core's list): each is one more
 /// decimal everyone may read. 100 km, the default, says "this region".
@@ -140,6 +141,20 @@ class _PositionShareCardState extends State<PositionShareCard> {
   Future<void> _rehide() async {
     await XprsSharedPosition.instance.refresh();
     if (mounted) setState(() {});
+  }
+
+  /// Where the shared place comes from, and how old the fix is: a GPS fix
+  /// is taken only while the app is in use, and the last one is said until
+  /// the next.
+  String? _sourceLine() {
+    final st = XprsSharedPosition.instance.status();
+    return switch (st.source) {
+      'gps' => tr('settings.position.source_gps', {
+          'when': timeAgo(DateTime.fromMillisecondsSinceEpoch(st.fixMs)),
+        }),
+      'fixed' => tr('settings.position.source_fixed'),
+      _ => null,
+    };
   }
 
   void _copyCode() {
@@ -339,6 +354,17 @@ class _PositionShareCardState extends State<PositionShareCard> {
                 ).textTheme.bodySmall?.copyWith(color: cs.primary),
               ),
             ),
+            if (_sourceLine() case final line?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Text(
+                  line,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ),
           ],
           const Divider(height: 1),
           Padding(

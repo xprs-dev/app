@@ -85,6 +85,8 @@
   "settings.position.code_new": "Nouveau code",
   "settings.position.code_copied": "Code copié",
   "settings.position.aired_hidden": "Partagé : {pos} (dans un rayon de {radius}), endroit exact pour les amis",
+  "settings.position.source_gps": "Pris du GPS {when}. Une nouvelle position est prise pendant que vous utilisez l'application ; d'ici là, la dernière est partagée.",
+  "settings.position.source_fixed": "Pris de l'endroit défini ci-dessus.",
   "settings.position.friend": "Le code d'un ami",
   "settings.position.friend_call": "Indicatif",
   "settings.position.friend_code": "Son code",

@@ -85,6 +85,8 @@
   "settings.position.code_new": "New code",
   "settings.position.code_copied": "Code copied",
   "settings.position.aired_hidden": "Shared: {pos} (within {radius}), exact spot for friends",
+  "settings.position.source_gps": "Taken from the GPS {when}. A new fix is taken while you use the app; until then the last one is shared.",
+  "settings.position.source_fixed": "Taken from the place set above.",
   "settings.position.friend": "A friend's code",
   "settings.position.friend_call": "Callsign",
   "settings.position.friend_code": "Their code",
