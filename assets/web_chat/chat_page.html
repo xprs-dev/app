@@ -3180,9 +3180,12 @@ function refCandidates(q){
     if(v.indexOf(q)!==0&&!(q.length>1&&l&&l.toUpperCase().indexOf(q.slice(1))>=0))return;
     seenv[v]=1;out.push({v:v,l:l||''});}
   if(q[0]==='@'){
-    for(i=allRows.length-1;i>=0&&i>allRows.length-300;i--){
+    /* the room's last 300 messages, newest writer first */
+    for(var n=0,i=allRows.length-1;i>=0&&n<300;i--){
+      if(roomOf(allRows[i])!==curRoom)continue;
+      n++;
       var f=baseCall(allRows[i].from||'');
-      if(f&&f!==me&&roomOf(allRows[i])===curRoom)add('@'+f,'');}
+      if(f&&f!==me)add('@'+f,'');}
     for(var p in dmPeers)if(p!==me)add('@'+p,'');
     for(i=0;i<myGroups.length;i++)if(/^X5[A-Z0-9]{4}$/.test(myGroups[i]))add('@'+myGroups[i],roomLabel('o:'+myGroups[i]));
   }else{
