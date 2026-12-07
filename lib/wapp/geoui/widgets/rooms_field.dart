@@ -103,6 +103,9 @@ class RoomsField extends StatefulWidget {
   /// taps, the completions asked for while typing, and muting a sender's
   /// mentions. Passed to the room's ChatViewField as they are.
   final void Function(String call)? onMention;
+
+  /// This person's callsign (ChatViewField.self).
+  final String self;
   final void Function(String name)? onGroup;
   final void Function(String room, String q)? onSuggest;
   final void Function(String from, bool mute)? onMuteMentions;
@@ -177,6 +180,7 @@ class RoomsField extends StatefulWidget {
     this.onBlock,
     this.onDirectMessage,
     this.onMention,
+    this.self = '',
     this.onGroup,
     this.onSuggest,
     this.onMuteMentions,
@@ -1099,6 +1103,7 @@ class _RoomsFieldState extends State<RoomsField> {
                         : (m) => widget.onBlock!((m['from'] ?? '').toString()),
                     onDirectMessage: widget.onDirectMessage,
                     onMention: widget.onMention,
+                    self: widget.self,
                     onGroup: widget.onGroup,
                     onSuggest: widget.onSuggest == null || open.isEmpty
                         ? null

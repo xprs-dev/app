@@ -4484,6 +4484,7 @@ class _WappPageState extends State<WappPage>
       // XPRS.md 7.5.2: a mention is a person, opened as "Message directly"
       // opens one, or a closed group (its X5 callsign), opened as a room.
       // 7.5.3: a #GROUP is an open group's room.
+      self: ProfileService.instance.wireCallsignNotifier.value,
       onMention: (call) => RegExp(r'^X5[A-Z0-9]{4}$').hasMatch(call)
           ? _openConvoById('#$call')
           : _openChatWithPeer(call),

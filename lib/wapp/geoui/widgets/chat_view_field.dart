@@ -215,6 +215,9 @@ class ChatViewField extends StatefulWidget {
   /// Tapping an @CALL in a message (XPRS.md 7.5.2), or a #GROUP (7.5.3, the
   /// name without `#`). Null: drawn, not tappable.
   final void Function(String call)? onMention;
+
+  /// This person's callsign: their own mention is not a link.
+  final String self;
   final void Function(String name)? onGroup;
 
   /// The `@` or `#` word being typed (uppercase; '' when none): the wapp
@@ -262,6 +265,7 @@ class ChatViewField extends StatefulWidget {
     this.onMarksSeen,
     this.onAround,
     this.onMention,
+    this.self = '',
     this.onGroup,
     this.onSuggest,
     this.onMuteMentions,
@@ -1921,6 +1925,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
           linkColor: ChatPalette.link,
           mutedColor: ChatPalette.secondary,
           onMention: widget.onMention,
+          self: widget.self,
           onGroup: widget.onGroup)
       : Text(t, style: _bodyStyle);
 

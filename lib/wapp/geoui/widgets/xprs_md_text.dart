@@ -36,6 +36,7 @@ class XprsMdText extends StatefulWidget {
     this.onLink,
     this.maxLines,
     this.onMention,
+    this.self = '',
     this.onGroup,
     this.noteName,
     this.onNoteMention,
@@ -58,6 +59,10 @@ class XprsMdText extends StatefulWidget {
 
   /// Tapping an @CALL mention (XPRS.md 7.5.2); null: drawn bold, not tappable.
   final void Function(String call)? onMention;
+
+  /// This person's own callsign: their own @CALL is drawn bold, never a link
+  /// (it would open a conversation with themselves).
+  final String self;
 
   /// Tapping a #GROUP (XPRS.md 7.5.3), given the name without `#`; null:
   /// drawn as a mention is, not tappable.
@@ -138,6 +143,11 @@ class _XprsMdTextState extends State<XprsMdText> {
     _taps.clear();
   }
 
+  bool _isSelf(String call) {
+    String bare(String c) => c.toUpperCase().split('/').first.split('-').first;
+    return widget.self.isNotEmpty && bare(call) == bare(widget.self);
+  }
+
   void _open(String url) {
     final f = widget.onLink;
     if (f != null) {
@@ -176,7 +186,7 @@ class _XprsMdTextState extends State<XprsMdText> {
     if (call != null) {
       st = st.copyWith(fontWeight: FontWeight.w600);
       final f = widget.onMention;
-      if (f != null) {
+      if (f != null && !_isSelf(call)) {
         st = st.copyWith(color: widget.linkColor);
         final tap = TapGestureRecognizer()..onTap = () => f(call);
         _taps.add(tap);

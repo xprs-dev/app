@@ -62,7 +62,8 @@ void main() {
   // @ / # word being typed, and what is sent is uppercase.
   group('mentions and group names', () {
     late List<String> did;
-    Future<void> pumpRefs(WidgetTester tester, List<Map<String, dynamic>> m) async {
+    Future<void> pumpRefs(WidgetTester tester, List<Map<String, dynamic>> m,
+        {String self = ''}) async {
       did = <String>[];
       tester.view.physicalSize = const Size(1000, 800);
       tester.view.devicePixelRatio = 1.0;
@@ -75,6 +76,7 @@ void main() {
             fill: true,
             messages: m,
             onSend: (t, p) => sent.add(t),
+            self: self,
             onMention: (c) => did.add('@$c'),
             onGroup: (g) => did.add('#$g'),
             onSuggest: (q) => did.add('q:$q'),
@@ -107,6 +109,13 @@ void main() {
       expect(tapSpan(tester, '#LISBOA'), isTrue);
       expect(tapSpan(tester, '#lisboa'), isFalse);
       expect(did, ['@X1QZ3N', '#LISBOA']);
+    });
+
+    testWidgets('your own mention is drawn but opens nothing', (tester) async {
+      await pumpRefs(tester, [msg('hi @X1TEST-2 and @X1QZ3N', mid: 'a2')], self: 'X1TEST');
+      expect(tapSpan(tester, '@X1TEST-2'), isFalse);
+      expect(tapSpan(tester, '@X1QZ3N'), isTrue);
+      expect(did, ['@X1QZ3N']);
     });
 
     testWidgets('typing an @ word asks, the answer is offered, a pick fills it in',
