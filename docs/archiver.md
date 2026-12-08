@@ -105,6 +105,7 @@ What crosses between archivers:
 | `t:observation hears:` | who is at a gateway's ear now |
 | `t:mailbox hold:` | who chose whom to hold their mail |
 | `t:identity` (bulk, `kind:identity`) | who is called what: people, stations, groups |
+| `t:file f:<holder> file: size: [tag:collection]` | who holds which file or collection: handed on at once (12.9.8), pulled with `kind:file` as the repair, so asking any archiver finds the holders another one heard |
 
 **Advertising an archiver (13.0.5).** What it offers rides `t:service`
 (`serve:`, `count:`, `room:`, `size:` = free space still offered, stepped
@@ -179,6 +180,26 @@ but an always-on archiver answers many askers at once on directed lanes.
 | `xprs_archiver_choice.dart` | which archivers this station uses (named, adopted, always-on) |
 | `xprs_line_io.dart` | the `dial:` socket lane (13.0.2): at most two sockets; the archiver delivers on it unasked |
 | `xprs_observation.dart` | deposits this station's `hears:` observations and identity with its archivers (12.1, 12.8.1) |
+
+### Who holds which file (12.9.2, `plan-collections.md` §2d)
+
+The archiver is the index, people are the holders: like a tracker, it knows
+who has a file and never keeps the file. Same code on the phone, the desktop
+and the server (`XprsCollectionIndexer.instance.start()` in the app's
+`hostBoot` and in the server's `station.dart`).
+
+| File | Role |
+|---|---|
+| `xprs/xprs_holder_index.dart` | `file_holders.zx`: `holders`, `loose` (hash, holder, size, ext, partial/text flags, seen), `colls` (ref, name, files, bytes, indexed version), `coll_holders`, `members` (hash, collection, size, ext, flags). A collection's members are kept once whatever the number of its holders. Writes on a worker; bounded per holder; soft state, a holder not confirmed in 7 days leaves (`prune`). Answers `holdersOf`, `sizeOf`, `collection(ref)`, `offeredBy(holder)` |
+| `collections/collection_index_io.dart` | `XprsCollectionIndexer`: every verified `t:file` (`XprsFileIndex.onRecord`, on every lane: heard, deposited, handed on, caught up) notes its holder; a `tag:collection` one has its catalog fetched (an index-only follow, checked against its id) and indexed version by version (`membersAt`). A holder not reached is asked again after 1, 5, 30 minutes, then every 2 hours while it is listed |
+| `collections/collection_served_io.dart` | the holder's side: a collection is announced on each new version, again a day on (the lease), and at once to an archiver the device starts leaning on (`MeshService.archiversChanged`) |
+| `xprs/xprs_files.dart` | a miss answers `404 m:try <holders>` from the index; `q:have` adds `size:`; no holder known: `m:try` names up to 3 other archivers (`triesFor`, `otherArchivers`: those handing records here, then the known ones), never the asker |
+| `collections/collection_index_io.dart` (keepers) | a catalog whose holder is out of reach (a client of another hub) is read from the archivers in the record's `via:`, nearest first, then the known ones (`keepersOf`); checked against its ref either way. The catalogs kept here are served by ref on the Reticulum files lane, as a holder serves its own: index data, never files |
+| `reticulum/rns_service.dart` | `reachIdentity`: a holder known only by its stated `idtype:reticulum` hash is reached by a path request for its files destination (the answer carries the key), 15 s at most |
+| `media/media_fetch.dart` | no holder known: asks up to 3 archivers, who name the holders |
+
+Read on any station: `GET /api/xprs/files` (`holder_index`), with `?sha256=`,
+`?ref=`, `?holder=`.
 
 ### ESP32 station (`firmware/common/xprs_index/`)
 

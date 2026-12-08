@@ -31,6 +31,7 @@ import 'update_models.dart';
 import 'package:xprs_core/src/services/preferences_service.dart';
 import 'package:xprs_core/src/services/station/station_host.dart';
 import 'package:xprs_core/src/services/collections/collection_follow_io.dart';
+import 'package:xprs_core/src/services/collections/collection_index_io.dart';
 import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
 import 'web_chat_api.dart';
 import 'package:xprs_core/src/services/station/rns_gateway_io.dart';
@@ -298,7 +299,10 @@ class ShareAppService {
     XprsCollectionFollows.instance.self = StationHost.instance.selfCall;
     unawaited(XprsCollectionFollows.instance
         .start()
-        .then((_) => XprsCollectionShelf.instance.start()));
+        .then((_) => XprsCollectionShelf.instance.start())
+        // The archiver's index of who holds which file (XPRS.md 12.9.2),
+        // working while this device is a public archiver.
+        .then((_) => XprsCollectionIndexer.instance.start()));
     // Work on a collection (made from a folder of gigabytes on a phone) goes
     // on with the screen off; its progress is the foreground notification's
     // text and bar, and its end is told (performance.md 8.2).

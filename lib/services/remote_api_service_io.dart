@@ -60,6 +60,7 @@ import '../util/media_archive.dart';
 import '../util/media_ref.dart';
 import '../util/nostr_crypto.dart';
 import '../wapp/background_wapp_manager.dart';
+import '../wapp/hal_collections_io.dart' show halCollectionsRequest;
 import '../wapp/shared_media_fetch.dart' show resolveSharedMedia;
 import '../wapp/wapp_page.dart';
 import 'blossom_server.dart';
@@ -2105,6 +2106,13 @@ class RemoteApiService {
       // --- headless wapp control (drive a wapp's wasm engine with no UI) ---
       // Runs the wapp as a background service, then injects flat
       // {"command":…} messages and pumps ticks — generic, works for any wapp.
+      if (req.method == 'POST' && path == '/api/collections') {
+        // One hal_collections request, as the Collections wapp sends it
+        // ({"op":"create","req":"r1","name":"..","folder":"/.."}): a bench
+        // drives the same host code without the wapp's screens.
+        final r = halCollectionsRequest(await _body(req));
+        return await _json(res, {'code': r.code, 'value': r.value});
+      }
       if (req.method == 'POST' && path == '/api/wapp/start') {
         final name = (await _body(req))['wapp']?.toString() ?? '';
         final dir = await _wappDirFor(name);
