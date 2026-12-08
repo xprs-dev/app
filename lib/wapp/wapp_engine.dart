@@ -72,6 +72,7 @@ import 'package:xprs_core/src/services/station/station_share.dart';
 import 'package:xprs_core/src/services/station/station_routes.dart';
 import 'package:xprs_core/src/services/xprs/xprs_shared_position.dart';
 import '../services/xprs/xprs_presence.dart';
+import '../services/xprs/xprs_id.dart';
 import '../services/xprs/xprs_packet.dart';
 import '../services/xprs/xprs_receipt.dart';
 import '../services/xprs/xprs_send.dart';
@@ -674,6 +675,36 @@ class WappEngine {
     }
     return null;
   }
+
+  /// A packet a wapp hands over (hal_xprs_send, hal_bot_say): its JSON form
+  /// (XPRS.md 4.10), which the core's codec turns into a wire. A wapp never
+  /// writes the wire text (2026-12-08: one codec, in the core). Null for
+  /// anything that is not a JSON object naming a valid packet.
+  static XprsPacket? _packetIn(String s) {
+    try {
+      final j = jsonDecode(s);
+      if (j is! Map) return null;
+      return XprsPacket.of({
+        for (final e in j.entries)
+          if (e.value is String) '${e.key}': e.value as String,
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Archive rows as a wapp reads them: the stored wire replaced by the
+  /// packet the core parsed from it, in its JSON form (4.10).
+  static List<Map<String, dynamic>> _packetRows(
+      Iterable<Map<String, dynamic>> rows) => [
+        for (final r in rows)
+          {
+            for (final e in r.entries)
+              if (e.key != 'wire') e.key: e.value,
+            'packet': XprsPacket.parse('${r['wire'] ?? ''}')?.toJson() ??
+                const <String, String>{},
+          }
+      ];
 
   String _readStr(int ptr, int len) {
     final mem = _memory!.view;
@@ -4244,13 +4275,12 @@ class WappEngine {
     // -4 the answer to a sealed message could not be sealed.
     final halBotSay = WasmFunction(
       (int ptr, int len) {
-        final wire = _readStr(ptr, len).trim();
-        final p = XprsPacket.parse(wire);
+        final p = _packetIn(_readStr(ptr, len));
         if (p == null) return -1;
         if (XprsBots.instance.bot(p['f'] ?? '')?.runner != (_appId ?? '')) {
           return -2;
         }
-        final said = XprsBots.instance.say(wire);
+        final said = XprsBots.instance.say(p.encode());
         if (said == 0) {
           BotRunner.instance.noteSaid(p['f'] ?? '', p['d'] ?? '', p['m'] ?? '');
         }
@@ -4475,20 +4505,27 @@ class WappEngine {
     // hal_xprs_send: air one caller-composed XPRS wire (validated, signed
     // when it speaks as this station, scope rules applied). 0 = queued,
     // -1 = did not parse. Fire-and-forget.
+    // hal_xprs_send(json, len, id_out, id_cap): air one packet a wapp names
+    // in its JSON form (XPRS.md 4.10). The core builds the wire, signs it as
+    // this station, splits it, airs it, and writes the packet's section 5
+    // identifier into id_out (a C string, NUL included; pass at least 7
+    // bytes, or 0/0 when not wanted) so the wapp can tie an answer's r: to
+    // it without ever encoding a wire itself. 0 queued, -1 invalid, -2 not a
+    // member of that closed group (26.7).
     final halXprsSend = WasmFunction(
-      (int ptr, int len) {
-        final wire = _readStr(ptr, len).trim();
-        final p = XprsPacket.parse(wire);
+      (int ptr, int len, int idPtr, int idCap) {
+        final p = _packetIn(_readStr(ptr, len));
         if (p == null) return -1;
+        final wire = p.encode();
+        if (idCap > 0) {
+          writeWappId(_memory!.view, idPtr, idCap, xprsIdentifier(p));
+        }
         // A packet whose `m:` does not fit is the core's to split (6.6):
         // publishWire airs it as parts, signed once over the whole (9.1.1),
         // and every receiver rejoins it before a wapp sees it. Only an
         // envelope that does not fit on its own is refused.
         if (!p.fits) {
-          final head = p.fields.where((f) => f.key != 'm' && f.key != 'sig');
-          final env = XprsPacket.parse(
-              [for (final f in head) '${f.key}:${f.value}'].join(' '));
-          if (!p.has('m') || env == null || !env.fits) return -1;
+          if (!p.has('m') || !p.without(const {'m', 'sig'}).fits) return -1;
         }
         // The core's answer, given at once: -2 is "not a member of that
         // closed group" (26.7). publishWire applies the same rule for every
@@ -4500,7 +4537,7 @@ class WappEngine {
         unawaited(XprsPublisher.instance.publishWire(wire));
         return 0;
       },
-      params: [ValueTy.i32, ValueTy.i32],
+      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],
     );
 
@@ -4692,7 +4729,7 @@ class WappEngine {
         }
         final bytes = utf8.encode(jsonEncode(badKind
             ? const []
-            : XprsArchive.instance.query(
+            : _packetRows(XprsArchive.instance.query(
                 sinceMs: sinceMs,
                 untilMs: untilMs,
                 only: only,
@@ -4702,7 +4739,7 @@ class WappEngine {
                 fromKind: kind,
                 room: room,
                 id: id,
-                limit: limit.clamp(1, 200))));
+                limit: limit.clamp(1, 200)))));
         if (bytes.length > outCap) return -bytes.length;
         return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
       },

@@ -140,7 +140,7 @@ void main() {
       final row = jsonDecode(bus.recv('firmwares')!.data) as Map<String, dynamic>;
       expect(row['type'], 'request');
       expect(row['from'], call);
-      expect(row['wire'], contains('k:$npub'));
+      expect(row['packet']['k'], npub);
 
       final id = xprsSign(_p('t:identity f:$call ts:2026-09-11_18:00:02 k:$npub'), d);
       WappDelivery.instance.deliverPacket(id, bearer: 'ble', forUs: false);

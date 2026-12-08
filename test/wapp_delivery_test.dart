@@ -47,14 +47,21 @@ void main() {
   // depending on which way it arrived, and Social had exactly that: the spool
   // door and the live door disagreed about a field and the live post was
   // dropped as malformed.
-  test('the row carries the packet as one string, like a spool row', () {
+  test('the row carries the packet parsed, like a history row', () {
     bus.registerEngine('feed');
     bus.subscribe('feed', rxTopicFor('status'));
     const wire = 't:status f:X1QZ3N ts:2026-09-03_11:04:00 m:hello';
     WappDelivery.instance
         .deliverPacket(XprsPacket.parse(wire)!, bearer: 'lan', forUs: false);
     final row = jsonDecode(bus.recv('feed')!.data) as Map<String, dynamic>;
-    expect(row['wire'], wire);
+    expect(row['packet'], XprsPacket.parse(wire)!.toJson());
+    expect(row.containsKey('wire'), isFalse,
+        reason: 'a wapp never reads the wire text (one codec, in the core)');
+    // The packet's keys share names with the row's (`sig` the signature vs
+    // the row's verdict, `ts`, `via`, `scope`): wapps that read the row's
+    // own keys by scanning the JSON must meet those first. Devices dropped
+    // every station answer as unverified while `packet` came first.
+    expect(row.keys.last, 'packet');
     expect(row['id'], xprsIdentifier(XprsPacket.parse(wire)!),
         reason: 'and is named the same way both doors name it');
   });
@@ -268,8 +275,9 @@ void main() {
     expect(row['rssi'], -61);
     expect(row['link'], 'ble');
     expect(row['id'], isNotEmpty, reason: 'section 5 identifier, for dedup');
-    // Every field, in order, so a wapp can read a type the core never parsed.
-    expect(row['fields'], contains(equals(['m', 'on the hill'])));
+    // Every field, parsed by the core, so a wapp reads a type it never
+    // parses itself.
+    expect(row['packet']['m'], 'on the hill');
   });
 
   test('a packet reaches a subscriber on EVERY link, Reticulum included', () {
@@ -370,10 +378,9 @@ void main() {
 
     expect(bus.queueDepth('chat'), 1, reason: 'one message, not three');
     final row = jsonDecode(bus.recv('chat')!.data) as Map<String, dynamic>;
-    expect(row['fields'],
-        contains(equals(['m', 'the quick brown fox the lazy dog'])),
+    expect(row['packet']['m'], 'the quick brown fox the lazy dog',
         reason: 'joined in order, one space between parts');
-    expect(row['fields'].any((f) => (f as List).first == 'n'), isFalse,
+    expect((row['packet'] as Map).containsKey('n'), isFalse,
         reason: 'the reassembled packet carries no n:');
     expect(row['scope'], 'local');
     expect(WappDelivery.partsJoined, 1);

@@ -522,12 +522,10 @@ class BotRunner {
 
   BotUsage _use(String call) => _usage.putIfAbsent(call, () => BotUsage());
 
-  /// A packet field from a row's "fields" ([[key, value], ...]).
+  /// A packet field from a row's "packet" (its JSON form, XPRS.md 4.10).
   static String _fieldOf(Map<String, dynamic> row, String key) {
-    for (final f in (row['fields'] as List? ?? const [])) {
-      if (f is List && f.length > 1 && f[0] == key) return '${f[1]}';
-    }
-    return '';
+    final p = row['packet'];
+    return p is Map ? '${p[key] ?? ''}' : '';
   }
 
   /// Packets for a scripted bot whose engine was not running yet, oldest

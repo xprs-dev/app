@@ -267,6 +267,24 @@ const noSqliteRule = Rule(
   pattern: r'''^\s*(import|export)\s+'package:(sqlite3|sqlcipher_flutter_libs|sqlite3_flutter_libs|encrypted_archive)/''',
 );
 
+/// One packet codec, in the core (the owner's rule, 2026-12-08): a packet is
+/// built and read ONLY by XprsPacket (`of`/`parse`/`encode`/`toJson`).
+const onePacketCodecRule = Rule(
+  id: 'one-packet-codec',
+  why: 'Packets are built and parsed in one place, the core\'s XprsPacket '
+      '(lib/src/services/xprs/xprs_packet.dart). When m:, sig: and via: '
+      'changed order on 2026-12-08, every wire glued by hand (\'t:command '
+      'f:\$me ...\', \' m:\$text\') and every hand split (indexOf(\' m:\')) '
+      'had to be found across the core, the app, the wapps and the page; '
+      'some were not, and broke. Build with XprsPacket.of({...}).encode(), '
+      'read with XprsPacket.parse(w)?[key].',
+  appliesTo: ['lib/**'],
+  exempt: ['lib/services/xprs/xprs_packet.dart'],
+  pattern: r"""(?:\b(?:indexOf|lastIndexOf|split|contains|startsWith|endsWith|substring)\(\s*' (?:m|sig|via):'|' (?:m|sig|via):\$|['"]t:[a-z]+ [a-z0-9]+:|StringBuffer\(\s*'t:|'\s+[a-z][a-z0-9]{0,15}:\$\{?\w)""",
+  message: 'XprsPacket.of({\'t\': ..., ...}).encode() to build; '
+      'XprsPacket.parse(wire)?[key] to read.',
+);
+
 /// Every map is the hosted world map: no tile server, anywhere.
 const noTileServerRule = Rule(
   id: 'no-tile-server',
@@ -718,6 +736,7 @@ const rules = <Rule>[
   noSqliteRule,
   noZxInternalsRule,
   noTileServerRule,
+  onePacketCodecRule,
 ];
 
 /// Rules also checked in the reticulum-dart sibling (scanned with its own
@@ -732,6 +751,19 @@ const siblingRules = <Rule>[
 
 const wappRules = <Rule>[
   noTileServerRule,
+  Rule(
+    id: 'one-packet-codec-wapp',
+    why: 'A wapp never reads or writes XPRS wire text (2026-12-08): the host '
+        'hands every packet parsed, as the "packet" object (XPRS.md 4.10), '
+        'and hal_xprs_send / hal_bot_say take that JSON form back; the core '
+        'places t:, m:, sig:, via:, signs and airs. Hand-made wires and '
+        'hand splits in alerts, devices, checkin, chat and the SDK all broke '
+        'when m:, sig:, via: changed order.',
+    appliesTo: ['*/*.c', '*/*.h'],
+    pattern: r'''"t:[a-z]+ |" (?:m|sig|via|f|d|ts|r):"''',
+    message: 'pkt_get(row, key, ...) to read; pkt_put / pkt_end and '
+        'hal_xprs_send(json, n, id, sizeof id) to send (sdk/wapp_xprs.h).',
+  ),
   Rule(
     id: 'no-transport-logic-in-wapps-repo',
     why: 'A wapp must not reimplement delivery: retries, custody, best-hope '

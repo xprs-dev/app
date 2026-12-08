@@ -105,6 +105,16 @@ class RemoteApiService {
   /// Standard XPRS device-API port.
   static const int defaultPort = 3456;
 
+  /// [XprsPacket.of], or null when a value cannot be a field (a space in
+  /// it): the endpoint answers "malformed" rather than throw.
+  static XprsPacket? _packetOrNull(Map<String, String?> json) {
+    try {
+      return XprsPacket.of(json);
+    } on ArgumentError {
+      return null;
+    }
+  }
+
   HttpServer? _server;
   int _port = defaultPort;
   GlobalKey<NavigatorState>? _navigatorKey;
@@ -1546,7 +1556,7 @@ class RemoteApiService {
                 status: HttpStatus.badRequest);
           }
         }
-        final relayField = relay.isEmpty ? '' : ' relay:${relay.join(',')}';
+        final relayField = relay.isEmpty ? null : relay.join(',');
         // Every hop appends to `via:`, and the sender never sees the packet
         // that arrives. Leave room for it or the last hop silently refuses to
         // relay a packet that no longer fits (13.2.2's byte note).
@@ -1554,8 +1564,9 @@ class RemoteApiService {
             (relay.isEmpty ? 0 : 4);
 
         if (wantPrivate) {
-          var head =
-              XprsPacket.parse('t:$type f:$self d:$dest ts:$ts$relayField');
+          var head = _packetOrNull({
+            't': type, 'f': self, 'd': dest, 'ts': ts, 'relay': relayField,
+          });
           if (head == null) {
             return _json(res, {'ok': false, 'error': 'malformed'},
                 status: HttpStatus.badRequest);
@@ -1628,8 +1639,10 @@ class RemoteApiService {
           });
         }
 
-        var p = XprsPacket.parse('t:$type f:$self'
-            '${dest.isEmpty ? '' : ' d:$dest'} ts:$ts$relayField m:$text');
+        var p = _packetOrNull({
+          't': type, 'f': self, 'd': dest, 'ts': ts, 'relay': relayField,
+          'm': text,
+        });
         if (p == null || !p.fits) {
           return _json(res, {'ok': false, 'error': 'malformed or too long'},
               status: HttpStatus.badRequest);
@@ -2030,12 +2043,11 @@ class RemoteApiService {
         String two(int n) => n.toString().padLeft(2, '0');
         final ts = '${now.year}-${two(now.month)}-${two(now.day)}_'
             '${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
-        var wire = 't:command f:$self d:$dest ts:$ts cmd:history';
-        for (final k in ['since', 'until', 'only']) {
-          final v = (data[k] ?? '').toString().trim();
-          if (v.isNotEmpty) wire += ' $k:$v';
-        }
-        var p = XprsPacket.parse(wire);
+        var p = _packetOrNull({
+          't': 'command', 'f': self, 'd': dest, 'ts': ts, 'cmd': 'history',
+          for (final k in ['since', 'until', 'only'])
+            k: (data[k] ?? '').toString().trim(),
+        });
         if (p == null || !p.fits) {
           return _json(res, {'ok': false, 'error': 'malformed or too long'},
               status: HttpStatus.badRequest);

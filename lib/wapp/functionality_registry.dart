@@ -613,13 +613,14 @@ class FunctionalityRegistry {
               'key, -1 no key, -2 not a member, -3 cannot be sealed, 0 malformed')),
       EndpointDef(
           'hal_xprs_send',
-          'Air one caller-composed XPRS wire: section 4 validated, signed '
-          'when it speaks as this station, scope rules applied, own copy '
-          'spooled',
+          'Air one packet named in its JSON form (XPRS.md 4.10): the core '
+          'builds the wire, signs it as this station, splits and airs it, '
+          'and writes its section 5 identifier back',
           [
-            ParamDef('wire', 'string', 'the packet, verbatim'),
+            ParamDef('json', 'string', 'the packet as a JSON object'),
+            ParamDef('id_out', 'buffer', 'its identifier'),
           ],
-          ReturnDef('int', '0 queued, -1 invalid')),
+          ReturnDef('int', '0 queued, -1 invalid, -2 not a member')),
       EndpointDef('hal_xprs_set_pref',
           'Set a spool tunable "key=value" (archive, archiveMaxMb, '
           'archiveMaxDays, serveHistory)', [
@@ -672,10 +673,10 @@ class FunctionalityRegistry {
               'bytes written, 0 queued, -1 malformed, -2 not this wapp\'s bot')),
       EndpointDef(
           'hal_bot_say',
-          'Air one XPRS wire as a running bot of this wapp: f: names the '
+          'Air one packet (its JSON form) as a running bot of this wapp: f: names the '
           'bot, the core signs with its key and delivers. A t:result is '
           'remembered and said again if its command is repeated.',
-          [ParamDef('wire', 'string', 'the packet, unsigned')],
+          [ParamDef('json', 'string', 'the packet as a JSON object, unsigned')],
           ReturnDef('int',
               '0 queued, -1 does not parse, -2 not a running bot of this '
               'wapp, -3 not a bot\'s to say')),

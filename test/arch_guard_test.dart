@@ -37,6 +37,10 @@ void main() {
       ),
       'no-sqlite': ('lib/services/x.dart', "import 'package:sqlite3/sqlite3.dart';"),
       'no-zx-internals': ('lib/services/x.dart', "import 'package:zx/src/db.dart';"),
+      'one-packet-codec': (
+        'lib/services/x.dart',
+        "final w = 't:command f:\$me d:\$x cmd:history';",
+      ),
       'no-blocking-io-on-ui': ('lib/ui/x.dart', 'final s = f.readAsStringSync();'),
       'one-receive-door': ('lib/services/x.dart', 'XprsIngest.heard(p);'),
       'no-platform-channel-off-main': (
@@ -100,6 +104,10 @@ void main() {
       ),
       'no-raw-ui-string': ('lib/launcher/x.dart', "Text('Hello there')"),
       'no-transport-logic-in-wapps-repo': ('chat/main.c', 'bh_arm(peer);'),
+      'one-packet-codec-wapp': (
+        'devices/wire.c',
+        'snprintf(w, n, "t:command f:%s d:%s", me, st);',
+      ),
     };
 
     test('a sample exists for every rule', () {
@@ -110,6 +118,30 @@ void main() {
       test(e.key, () {
         expect(_hits(e.value.$1, e.value.$2), contains(e.key));
       });
+    }
+  });
+
+  group('a packet is built and read only by the codec', () {
+    const path = 'lib/services/x.dart';
+    const bad = <String, String>{
+      'a glued wire': "final w = 't:message f:\$me ts:\$ts';",
+      'a field glued on': "line += ' d:\$dest';",
+      'the words glued on': "final w = head + ' m:\$text';",
+      'a hand split': "final head = wire.split(' m:').first;",
+      'a hand search': "final i = wire.indexOf(' sig:');",
+      'a StringBuffer wire': "final b = StringBuffer('t:file f:\$me');",
+    };
+    for (final e in bad.entries) {
+      test(e.key, () => expect(_hits(path, e.value), contains('one-packet-codec')));
+    }
+    const good = <String, String>{
+      'the codec': "XprsPacket.of({'t': 'message', 'f': me, 'm': text}).encode()",
+      'a read': "final r = XprsPacket.parse(wire)?['r'];",
+      'a sentence': "Text(tr('chat.sent'))",
+    };
+    for (final e in good.entries) {
+      test('not: ${e.key}',
+          () => expect(_hits(path, e.value), isNot(contains('one-packet-codec'))));
     }
   });
 

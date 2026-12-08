@@ -1,3 +1,4 @@
+import '../xprs/xprs_packet.dart';
 import 'dart:convert';
 
 import '../../profile/storage_paths.dart';
@@ -173,20 +174,10 @@ class XprsStatusHeroSource implements HeroSource {
 
   /// Everything after ` m:` — a status body runs to the end of the packet
   /// (section 2), spaces and colons included.
-  static String messageOf(String wire) {
-    const key = ' m:';
-    final i = wire.indexOf(key);
-    if (i < 0) return '';
-    return wire.substring(i + key.length).trim();
-  }
+  static String messageOf(String wire) =>
+      (XprsPacket.parse(wire)?['m'] ?? '').trim();
 
-  /// One space-delimited `key:value` out of a wire, before any ` m:`.
-  static String _field(String wire, String key) {
-    final head = wire.split(' m:').first;
-    for (final tok in head.split(' ')) {
-      final c = tok.indexOf(':');
-      if (c > 0 && tok.substring(0, c) == key) return tok.substring(c + 1);
-    }
-    return '';
-  }
+  /// One field of a wire, '' when absent (read by the core's codec).
+  static String _field(String wire, String key) =>
+      XprsPacket.parse(wire)?[key] ?? '';
 }

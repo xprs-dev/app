@@ -1104,6 +1104,77 @@ function sha256Final(st){
 }
 
 
+// ---- the XPRS packet, read and written in ONE place (XPRS.md 4, 4.10) ----
+// The page's only packet codec, the browser's twin of the core's XprsPacket
+// (a page cannot run the Dart core, and a board serves it offline). Nothing
+// else in the page splits a wire on ' m:', runs a regex over one, or glues
+// 't:'+... by hand: it calls these, so a change of the format is one change
+// here (2026-12-08: the m:, sig:, via: order). test/packet_test.js holds it to
+// every packet in the specification.
+//
+// A packet is handled as its JSON form: a plain object, keys in wire order,
+// every value a string, `m` the words alone.
+var XP_KEY=/^[a-z][a-z0-9]{0,15}$/;
+var XP_VIA_TAIL=/ via:([A-Za-z0-9\/-]+(?:,[A-Za-z0-9\/-]+)*)$/;
+var XP_SIG_TAIL=/ sig:(\S{40,})$/;
+/* Wire -> JSON form, or null when it is not XPRS (no leading t:). Malformed
+ * tokens are skipped (design rule 8); where a key repeats the first wins.
+ * The message runs from m: to a closing ` sig:` and then ` via:`, each read
+ * off the end in its own shape; a packet of the earlier order (sig:/via:
+ * ahead of m:) reads the same. */
+function xpParse(w){
+  w=String(w==null?'':w);
+  if(w.slice(0,2)!=='t:')return null;
+  var o={},i=0,put=function(k,v){if(!(k in o))o[k]=v;};
+  while(i<w.length){
+    if(w.slice(i,i+2)==='m:'){
+      var rest=w.slice(i+2),x,sig=null,via=null;
+      if((x=XP_VIA_TAIL.exec(rest))){via=x[1];rest=rest.slice(0,x.index);}
+      if((x=XP_SIG_TAIL.exec(rest))){sig=x[1];rest=rest.slice(0,x.index);}
+      put('m',rest);if(sig!=null)put('sig',sig);if(via!=null)put('via',via);
+      break;
+    }
+    var e=w.indexOf(' ',i);if(e<0)e=w.length;
+    var tok=w.slice(i,e);i=e+1;
+    var c=tok.indexOf(':');
+    if(c<=0||!XP_KEY.test(tok.slice(0,c)))continue;
+    put(tok.slice(0,c),tok.slice(c+1));
+  }
+  return 't' in o?o:null;
+}
+/* JSON form -> wire: t first, the other keys in order, then m, sig, via
+ * (section 4). Empty and null values are left out. Null when there is no t:
+ * or a value other than m's holds a space (it would read back as something
+ * else). */
+function xpEncode(o){
+  if(!o||!o.t)return null;
+  var head=['t:'+o.t],k,v,tail={m:null,sig:null,via:null};
+  for(k in o){
+    v=o[k];
+    if(k==='t'||v==null||v==='')continue;
+    v=String(v);
+    if(!XP_KEY.test(k))return null;
+    if(k in tail){tail[k]=v;continue;}
+    if(v.indexOf(' ')>=0)return null;
+    head.push(k+':'+v);
+  }
+  if(tail.sig!=null&&tail.sig.indexOf(' ')>=0)return null;
+  if(tail.via!=null&&tail.via.indexOf(' ')>=0)return null;
+  if(tail.m!=null)head.push('m:'+tail.m);
+  if(tail.sig!=null)head.push('sig:'+tail.sig);
+  if(tail.via!=null)head.push('via:'+tail.via);
+  return head.join(' ');
+}
+/* The JSON form without some keys (a copy). */
+function xpWithout(o,keys){
+  var r={},k;for(k in o)if(keys.indexOf(k)<0)r[k]=o[k];return r;}
+/* The text a signature and the section 5 identifier cover: the packet with
+ * sig: and via: left out, whichever order it came in. '' for a non-packet. */
+function xpCanon(w){
+  var o=xpParse(w);return o?xpEncode(xpWithout(o,['sig','via'])):'';}
+/* One value of a wire, '' when absent (m: is the words alone). */
+function xpGet(w,k){var o=xpParse(w);return o&&o[k]!=null?o[k]:'';}
+
 // Sealed bodies for the web chat (XPRS.md 6.2): AES-256-CBC with PKCS#7
 // padding under the X coordinate of (our scalar x their public point), the
 // vector first, base64url without padding. Pure JS because a page served over
@@ -1297,16 +1368,18 @@ function tsEpoch(ts){
 /* The event the extension is asked to sign for [canonical] (the packet without
  * sig: and via:), and the id the verifier will compute for it. */
 function nostrEventFor(pubHex,canonical){
-  var m=canonical.match(/ ts:(\S+)/),created=tsEpoch(m&&m[1]);
+  var created=tsEpoch(xpGet(canonical,'ts'));
   if(!created)return null;
   var content=hex(sha256(u8(canonical)));
   var ser='[0,"'+pubHex+'",'+created+',24767,[],"'+content+'"]';
   return {event:{kind:24767,created_at:created,tags:[],content:content},
           id:hex(sha256(u8(ser)))};}
 
-/* Sign [canonical] through the extension: cb(wire) with sig: after the message (XPRS.md 4)
- * as the other form does, or cb(null,why). */
-function nostrSignWire(canonical,pubHex,cb){
+/* Sign the packet [o] (its JSON form) through the extension: cb(wire) with
+ * sig: after the message (XPRS.md 4) as the other form does, or cb(null,why). */
+function nostrSignWire(o,pubHex,cb){
+  var canonical=xpEncode(o);
+  if(canonical==null){cb(null,'this is not a packet');return;}
   var ev=nostrEventFor(pubHex,canonical);
   if(!ev){cb(null,'this packet has no time to sign');return;}
   var done=function(signed){
@@ -1316,7 +1389,7 @@ function nostrSignWire(canonical,pubHex,cb){
        (signed.id&&signed.id!==ev.id)||
        (signed.pubkey&&signed.pubkey!==pubHex)){cb(null,'the signer returned something else');return;}
     var sig=b85enc(unhexBytes(signed.sig));
-    cb(canonical+' sig:'+sig);};
+    cb(xpEncode(Object.assign({},o,{sig:sig})));};
   nostrQueue(function(next){
     var no=function(e){next();cb(null,(e&&e.message)||'the signer refused');};
     try{
@@ -1740,8 +1813,12 @@ function tsNow(){
 function aux32(){var b=new Uint8Array(32);
   if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(b);
   else for(var i=0;i<32;i++)b[i]=Math.floor(Math.random()*256);return b;}
-function signWire(canonical){
-  return canonical+' sig:'+b85enc(xprsSign(canonical,b2n(priv),aux32()));}
+/* Sign the packet [o] (its JSON form): the wire with sig: (xpEncode puts it
+ * after the message), or null when [o] is no packet. */
+function signWire(o){
+  var canonical=xpEncode(o);
+  if(canonical==null)return null;
+  return xpEncode(Object.assign({},o,{sig:b85enc(xprsSign(canonical,b2n(priv),aux32()))}));}
 
 // ---- the account in a NOSTR extension ---------------------------------------
 //
@@ -1751,10 +1828,12 @@ function signWire(canonical){
 // are sealed and opened by its nip04. Its key never reaches this page.
 var extMode=false,extPub='';
 function canSign(){return extMode||!!priv;}
-/* Sign [canonical] with whatever holds the key: cb(wire) or cb(null,why). */
-function signAny(canonical,cb){
-  if(extMode)nostrSignWire(canonical,extPub,cb);
-  else cb(signWire(canonical));
+/* Sign the packet [o] (its JSON form) with whatever holds the key: cb(wire)
+ * or cb(null,why). */
+function signAny(o,cb){
+  if(extMode){nostrSignWire(o,extPub,cb);return;}
+  var w=signWire(o);
+  if(w)cb(w);else cb(null,'this is not a packet');
 }
 function showExtButton(){
   var b=el('extbtn');
@@ -1871,8 +1950,8 @@ function fetchKey(call,cb){
         var k=null,rows=(d&&d.rows)||[],i,m;
         for(i=0;i<rows.length&&!k;i++){
           if(rows[i].sig!=='verified')continue;
-          m=(rows[i].wire||'').match(/ k:(npub1[0-9a-z]+)/);
-          if(m)k=npubDecode(m[1]);
+          m=xpGet(rows[i].wire||'','k');
+          if(/^npub1[0-9a-z]+$/.test(m))k=npubDecode(m);
         }
         /* Not found is not remembered as a fact: the identity may arrive next. */
         if(k){keys[c]=k;keyKeep(c,k);}else keyMiss[c]=Date.now();
@@ -1921,7 +2000,7 @@ function ensureSession(tries){
   sendIdentity();
   getJSON('/api/session',function(d){
     if(!d||!d.nonce)return again();
-    signAny('t:session f:'+mycall+' ts:'+tsNow()+' m:'+d.nonce,function(w,why){
+    signAny({t:'session',f:mycall,ts:tsNow(),m:d.nonce},function(w,why){
       /* Unsigned: said, and asked once more (a signer popup can be closed
          or lost behind another window). */
       if(!w){
@@ -2121,7 +2200,7 @@ function ackOnce(row,id){
   if(ackedIds.indexOf(id)>=0)return;
   ackedIds.push(id);while(ackedIds.length>200)ackedIds.shift();
   stSet('xprs_acked',JSON.stringify(ackedIds));
-  signAny('t:receipt f:'+mycall+' d:'+baseCall(row.from)+' ts:'+tsNow()+' r:'+id+' s:ack',function(w){
+  signAny({t:'receipt',f:mycall,d:baseCall(row.from),ts:tsNow(),r:id,s:'ack'},function(w){
     if(!w)return;
     postWire(w,null);
     /* Every archiver keeping this account's mail releases its copy. */
@@ -2131,7 +2210,7 @@ function sendIdentity(){
   var now=Date.now();
   if(now-identSent<86400000)return;
   identSent=now;
-  signAny('t:identity f:'+mycall+' ts:'+tsNow()+' k:'+npub,function(w){
+  signAny({t:'identity',f:mycall,ts:tsNow(),k:npub},function(w){
     if(w)postWire(w,null);});
 }
 /* A web address in somebody's words: http(s), up to a space or a quote,
@@ -2174,20 +2253,20 @@ function sendMsg(){
   /* A forum comment is a t:blog: formatted text (XPRS.md 4.11), its lines kept. */
   if(curRoom.slice(0,2)==='f:'){t.value='';cancelReply();forumReply(mdToWire(text));return;}
   text=mdUpcaseRefs(text.replace(/[\x00-\x1f]/g,' '));
-  var thread='';
+  var thread={};
   if(el('refsug'))el('refsug').style.display='none';
   if(replyTo){
-    if(replyTo.root)thread=' root:'+replyTo.root;
-    thread+=' r:'+replyTo.id;
+    if(replyTo.root)thread.root=replyTo.root;
+    thread.r=replyTo.id;
   }
-  var where='';
-  if(curRoom==='local')where=' scope:local';
-  else if(curRoom==='regional')where=' scope:regional';
-  else if(curRoom.slice(0,3)==='dm:')where=' d:'+curRoom.slice(3);
-  else if(curRoom.slice(0,2)==='g:'||curRoom.slice(0,2)==='o:')where=' d:'+curRoom.slice(2);
+  var where={};
+  if(curRoom==='local')where.scope='local';
+  else if(curRoom==='regional')where.scope='regional';
+  else if(curRoom.slice(0,3)==='dm:')where.d=curRoom.slice(3);
+  else if(curRoom.slice(0,2)==='g:'||curRoom.slice(0,2)==='o:')where.d=curRoom.slice(2);
   /* The Social feed publishes a status (27): kept and read later, not a
    * conversation. A reply to a status is itself a status carrying r:. */
-  var typ=curRoom==='social'?'t:status':'t:message';
+  var typ=curRoom==='social'?'status':'message';
   var peer=curRoom.slice(0,3)==='dm:'?curRoom.slice(3):'';
   t.value='';
   cancelReply();
@@ -2209,18 +2288,18 @@ function sendMsg(){
     else finish(sealBody(priv,k,text));
   }
   function finish(sealedBody){
-    var head=typ+' f:'+mycall+' ts:'+tsNow()+where+thread;
+    var head=Object.assign({t:typ,f:mycall,ts:tsNow()},where,thread);
     /* A link in words said in the open: the station makes its card, which
        goes after the words with a blank line between and its picture as the
        message's one file (XPRS.md 7.7.7), as the app sends it. A sealed
        message carries none: its card would go in the clear. */
-    var url=!sealedBody&&canCard&&sess&&typ==='t:message'?firstUrl(text):'';
+    var url=!sealedBody&&canCard&&sess&&typ==='message'?firstUrl(text):'';
     if(url){
       snack('Making the preview\u2026');
       cardFor(url,function(card){sendWithCard(head,text,card,peer,t);});
       return;
     }
-    signAny(sealedBody?head+' x:'+sealedBody:head+' m:'+text,function(wire,why){
+    signAny(Object.assign({},head,sealedBody?{x:sealedBody}:{m:text}),function(wire,why){
       if(!wire){snack('Not sent: '+(why||'not signed'));t.value=text;return;}
       /* The station re-airs this on its radios with its own via: (XPRS.md
          9, 12.8.3 step 4): leave it the room, or a full packet goes out
@@ -2236,12 +2315,12 @@ function sendMsg(){
 function sendWithCard(head,text,card,peer,t){
   var full=card?text+'\u2028\u2028'+card.line:text;
   var f=card&&/^file:[A-Za-z0-9_-]{43}\.[a-z0-9]{1,8}$/.test(card.file||'')?card.file.slice(5):'';
-  var h=head+(f?' file:'+f:'');
+  var h=Object.assign({},head,{file:f||undefined});
   splitSigned(h,full,function(wires,why){
     if(!wires){snack('Not sent: '+(why||'not signed'));t.value=text;return;}
     /* Shown, and known again when the archive hands it back, as the whole
        message the parts make (its id is the joined packet's, 7.6). */
-    sendOut(wires.length===1?wires[0]:h+' m:'+full,full,false,peer,wires);
+    sendOut(wires.length===1?wires[0]:xpEncode(Object.assign({},h,{m:full})),full,false,peer,wires);
   });
 }
 function sendOut(wire,text,sealed,peer,wires){
@@ -2281,30 +2360,10 @@ function notSent(d,text){
 
 // ---- receiving ----
 var seen={};
-/* XPRS.md 4: a packet ends with the message, then sig:, then via: (the one
- * field nobody signs, which every relay appends to). Those two are read off
- * the end; a packet of the earlier order (sig:/via: ahead of m:, the message
- * running to the end) reads the same. {head, text (null without m:), sig, via};
- * head is every other field, sig: and via: left out. */
-function wireParts(w){
-  var mi=w.indexOf(' m:'),head=mi>=0?w.slice(0,mi):w,text=mi>=0?w.slice(mi+3):null,
-      sig='',via='',x;
-  if(text!=null){
-    x=/ via:([A-Za-z0-9\/-]+(?:,[A-Za-z0-9\/-]+)*)$/.exec(text);
-    if(x){via=x[1];text=text.slice(0,x.index);}
-    x=/ sig:(\S{40,})$/.exec(text);
-    if(x){sig=x[1];text=text.slice(0,x.index);}
-  }
-  head=head.replace(/ (sig|via):(\S+)/g,function(_,k,v){
-    if(k==='sig'&&!sig)sig=v;else if(k==='via'&&!via)via=v;return '';});
-  return {head:head,text:text,sig:sig,via:via};}
-/* The message of a wire, '' without one. */
-function msgText(w){var t=wireParts(w).text;return t==null?'':t;}
 // Section 5 identifier: sha256 over the wire with sig: and via: removed,
 // first six hex characters. What r: and root: point at.
 function wireId(w){
-  var p=wireParts(w),canon=p.head+(p.text!=null?' m:'+p.text:'');
-  return hex(sha256(u8(canon))).slice(0,6);}  /* UTF-8, as every station hashes it */
+  return hex(sha256(u8(xpCanon(w)))).slice(0,6);}  /* UTF-8, as every station hashes it */
 
 // Replying (XPRS 6.4): r: names the parent; below the first level root:
 // names the thread. idmap lets the quote show who said what.
@@ -2394,10 +2453,10 @@ function refreshLikes(id){
 /* A reaction heard: counted once per callsign, the newest word of each
    winning, in whatever order the rows arrive. */
 function applyReaction(row){
-  var w=row.wire||'';
-  var rm=w.match(/ r:([0-9a-f]{6})/);
+  var o=xpParse(row.wire||'')||{};
+  var rm=/^([0-9a-f]{6})/.exec(o.r||'');
   if(!rm)return;
-  var add=/ add:like/.test(w),rem=/ remove:like/.test(w);
+  var add=o.add==='like',rem=o.remove==='like';
   if(!add&&!rem)return;
   var id=rm[1],from=baseCall(row.from||''),k=id+'|'+from,ts=row.ts||0;
   if((likeAt[k]||0)>ts)return;
@@ -2410,8 +2469,8 @@ function applyReaction(row){
    conversation is named in d:, as a post to it is. */
 function likeDest(){
   var p=curRoom.slice(0,2);
-  if(p==='g:'||p==='o:'||p==='f:')return ' d:'+curRoom.slice(2);
-  if(curRoom.slice(0,3)==='dm:')return ' d:'+curRoom.slice(3);
+  if(p==='g:'||p==='o:'||p==='f:')return curRoom.slice(2);
+  if(curRoom.slice(0,3)==='dm:')return curRoom.slice(3);
   return '';
 }
 function likeSet(id,on,ts){
@@ -2427,8 +2486,10 @@ function sendLike(id){
   sendIdentity();
   likeSet(id,on,now);
   var par=idmap[id];
-  var sc=par&&par.scope&&par.scope!=='global'&&!likeDest()?' scope:'+par.scope:'';
-  signAny('t:reaction f:'+mycall+likeDest()+' ts:'+tsNow()+sc+' '+(on?'add':'remove')+':like r:'+id,function(wire){
+  var sc=par&&par.scope&&par.scope!=='global'&&!likeDest()?par.scope:'';
+  var o={t:'reaction',f:mycall,d:likeDest(),ts:tsNow(),scope:sc};
+  o[on?'add':'remove']='like';o.r=id;
+  signAny(o,function(wire){
     if(!wire){likeSet(id,!on,now);return snack('Not signed');}
     postWire(wire,function(ok,why){
       if(ok)return;
@@ -2501,7 +2562,7 @@ function menuAct(act,id,from){
   else if(act==='odel')ogDelete(id);
   else if(act==='omod')ogAppoint(from);
   else if(act==='ounmod')ogDismiss(from);
-  else if(act==='mhide')modAct('r:'+id+' hide:message',function(){
+  else if(act==='mhide')modAct({r:id,hide:'message'},function(){
     applyModeration({removed:[id],away:Object.keys(modAway)});snack('Hidden');});
   else if(act==='medit')modCorrect(id);
   else if(act==='mout1')modSendAway(from,3600);
@@ -2530,10 +2591,10 @@ function baseCall(c){var i=c.indexOf('-');return i<0?c:c.slice(0,i);}
 /* The scope word before m:, as the room it files into. An unknown lowercase
  * word is in no room: a station does not pass it on (9.11). */
 function scopeRoom(w){
-  var m=w.split(' m:')[0].match(/ scope:(\S+)/);
-  if(!m||m[1]==='global')return 'global';
-  if(m[1]==='local'||m[1]==='regional')return m[1];
-  return /[a-z]/.test(m[1])?null:'global';      /* PT,ES: a country */
+  var m=xpGet(w,'scope');
+  if(!m||m==='global')return 'global';
+  if(m==='local'||m==='regional')return m;
+  return /[a-z]/.test(m)?null:'global';      /* PT,ES: a country */
 }
 /* Groups this visitor follows by name (XPRS.md 7.3 open groups, 10 closed
    ones): a list kept on this browser, read from the station by name. */
@@ -2638,7 +2699,7 @@ function joinAsk(dest,label,done){
   if(why===null)return;
   why=(why.replace(/[\x00-\x1f]/g,' ').trim()||'Asks to join').slice(0,120);
   sendIdentity();
-  signAny('t:message f:'+mycall+' ts:'+tsNow()+' d:'+dest+' m:'+why,function(w,err){
+  signAny({t:'message',f:mycall,ts:tsNow(),d:dest,m:why},function(w,err){
     if(!w)return snack('Not sent: '+(err||'not signed'));
     postWire(w,function(ok,e2){
       if(!ok)return snack('Not sent'+(e2?' ('+e2+')':''));
@@ -2731,14 +2792,13 @@ function groupActs(g,info,done){
   getJSON('/api/xprs/history?kind=moderate&room='+encodeURIComponent(g)+'&limit=200',function(d){
     if(!d||!d.rows)return;
     var me=baseCall(mycall),acts=d.rows.slice().reverse(),offer='',role='none',offerRole='member';
-    var gp=function(w,k){var m=w.match(new RegExp(' '+k+':(\\S+)'));return m?m[1]:'';};
     for(var i=0;i<acts.length;i++){
-      var w=' '+(acts[i].wire||'')+' ',f=baseCall(acts[i].from||'');
-      var grants=gp(w,'grant').split(','),revs=gp(w,'revoke').split(',');
-      if(grants.indexOf(me)>=0&&role!=='member'&&role!=='mod'){offer=acts[i].id||wireId(acts[i].wire||'');role='invited';offerRole=gp(w,'role')==='mod'?'mod':'member';}
-      if(revs.indexOf(me)>=0&&!gp(w,'until')){role='none';offer='';}
-      if(f===me&&gp(w,'accept')&&gp(w,'r')===offer){role=gp(w,'accept')==='mod'&&offerRole==='mod'?'mod':'member';offer='';}
-      if(f===me&&gp(w,'leave')){role='none';offer='';}
+      var o=xpParse(acts[i].wire||'')||{},f=baseCall(acts[i].from||'');
+      var grants=(o.grant||'').split(','),revs=(o.revoke||'').split(',');
+      if(grants.indexOf(me)>=0&&role!=='member'&&role!=='mod'){offer=acts[i].id||wireId(acts[i].wire||'');role='invited';offerRole=o.role==='mod'?'mod':'member';}
+      if(revs.indexOf(me)>=0&&!o.until){role='none';offer='';}
+      if(f===me&&o.accept&&o.r===offer){role=o.accept==='mod'&&offerRole==='mod'?'mod':'member';offer='';}
+      if(f===me&&o.leave){role='none';offer='';}
     }
     info.role=role;if(offer){info.offer=offer;info.offer_role=offerRole;}
     info.guessed=true;
@@ -2816,14 +2876,14 @@ function acceptGroup(g){
 }
 function acceptOne(c,say){
   var info=groupInfo[c];
-  modAct('r:'+info.offer+' accept:'+(info.offer_role==='mod'?'mod':'member'),function(){
+  modAct({r:info.offer,accept:info.offer_role==='mod'?'mod':'member'},function(){
     if(say)snack('Joined '+roomLabel('o:'+c));
     info.role=info.offer_role==='mod'?'mod':'member';info.offer='';
     drawGroupNote(c);},c);
 }
 function leaveGroupAct(g){
   if(!confirm('Leave '+roomLabel('o:'+g)+'?'))return;
-  modAct('leave:group',function(){snack('You left '+roomLabel('o:'+g));
+  modAct({leave:'group'},function(){snack('You left '+roomLabel('o:'+g));
     (groupInfo[g]||{}).role='none';drawGroupNote(g);},g);
 }
 function loadGroup(){
@@ -2842,7 +2902,7 @@ function loadGroup(){
       info.loaded=true;
       if(noteSubs(g,sg.subs))renderSide();
       if(sg.role){info.guessed=false;if(!sg.offer)delete info.offer;}
-      info.sealed=d.rows.some(function(r){return / x:/.test(r.wire||'')&&!/ m:/.test(r.wire||'');});
+      info.sealed=d.rows.some(function(r){var o=xpParse(r.wire||'');return !!o&&o.x!=null&&o.m==null;});
       var now=Date.now();
       if(!sg.role&&mycall&&now-(info.askedAt||0)>60000){info.askedAt=now;groupActs(g,info);}
       drawGroupNote(g);
@@ -2859,9 +2919,9 @@ function roomOf(row){
   var to=row.to||'';
   if(row.out)return null;
   /* A status (27) is a feed post, not a conversation: its own timeline. */
-  if((row.type||'')==='status'||w.indexOf('t:status ')===0)return 'social';
+  if((row.type||'')==='status'||xpGet(w,'t')==='status')return 'social';
   /* A post (18) is listed by the Blog feed as a card, never as a bubble. */
-  if((row.type||'')==='blog'||w.indexOf('t:blog ')===0)return null;
+  if((row.type||'')==='blog'||xpGet(w,'t')==='blog')return null;
   if(to&&hostedByCall[baseCall(to)])return 'g:'+baseCall(to);
   if(to&&(myGroups.indexOf(to.toUpperCase())>=0||groupUp[to.toUpperCase()]))return 'o:'+to.toUpperCase();
   if(to&&to[0]!=='#'){
@@ -3194,18 +3254,17 @@ var mentioned={};
  * body only the NOSTR extension opens is read when the room is drawn). */
 function mentionText(row,again){
   if(row.plain!=null)return row.plain;
-  var w=row.wire||'',mi=w.indexOf(' m:');
-  if(mi>=0)return msgText(w);
-  var xm=w.match(/ x:(\S+)/);
-  if(!xm||!canSign()||extMode)return null;
+  var o=xpParse(row.wire||'')||{};
+  if(o.m!=null)return o.m;
+  if(!o.x||!canSign()||extMode)return null;
   var from=baseCall(row.from||''),k=keys[from];
   if(!k){fetchKey(from,function(kk){if(kk)again();});return undefined;}
-  return openBody(priv,k,xm[1]);}
+  return openBody(priv,k,o.x);}
 function noteMention(row,room){
   var w=row.wire||'',id=wireId(w),from=baseCall(row.from||'');
   if(mentioned[id])return;
   /* A live row may come without ts: the time the message says it was said. */
-  var said=row.ts||parseTs(headField(w,'ts'));
+  var said=row.ts||parseTs(xpGet(w,'ts'));
   if(!from||from===baseCall(mycall)||mentionMutes[from]||said<openedAt){mentioned[id]=1;return;}
   var text=mentionText(row,function(){noteMention(row,room);});
   if(text===undefined)return;
@@ -3381,15 +3440,15 @@ function callLink(c){
  * redraws, so a part heard on a later poll completes its set. */
 var partSets={};
 function joinPart(row){
-  var w=row.wire||'',n=headField(w,'n');
+  var po=xpParse(row.wire||'')||{},n=po.n||'';
   if(!n)return row;
-  var nm=/^([1-9])\/([1-9])$/.exec(n),mi=w.indexOf(' m:');
-  if(!nm||mi<0)return row;                   /* sealed parts: as before */
+  var nm=/^([1-9])\/([1-9])$/.exec(n);
+  if(!nm||po.m==null)return row;             /* sealed parts: as before */
   var idx=+nm[1],of=+nm[2];if(idx>of)return null;
-  var key=baseCall(row.from||'')+'|'+headField(w,'ts')+'|'+of;
+  var key=baseCall(row.from||'')+'|'+(po.ts||'')+'|'+of;
   var s=partSets[key]||(partSets[key]={parts:{},got:0,first:null,whole:null});
   if(s.whole)return s.whole;
-  if(s.parts[idx]===undefined){s.parts[idx]=msgText(w);s.got++;}
+  if(s.parts[idx]===undefined){s.parts[idx]=po.m;s.got++;}
   if(idx===1)s.first=row;
   if(idx===of)s.sig=row.sig;
   if(s.got<of||!s.first)return null;
@@ -3397,7 +3456,7 @@ function joinPart(row){
   for(k=1;k<=of;k++)text.push(s.parts[k]);
   var o={};for(k in s.first)o[k]=s.first[k];
   if(s.sig!=null)o.sig=s.sig;
-  o.wire=wireParts(fw).head.replace(/ n:[1-9]\/[1-9]/,'')+' m:'+text.join(' ');
+  o.wire=xpEncode(Object.assign(xpWithout(xpParse(fw)||{},['n','sig','via']),{m:text.join(' ')}));
   return s.whole=o;
 }
 /* A quoted message: who, and the start of what they said. */
@@ -3409,7 +3468,7 @@ function quoteFill(id,from,text){
 }
 function render(row){
   var w=row.wire||'';
-  if((row.type||'')==='reaction'||w.indexOf('t:reaction ')===0){
+  if((row.type||'')==='reaction'||xpGet(w,'t')==='reaction'){
     var rk=wireId(w);
     if(!seen[rk]){seen[rk]=1;applyReaction(row);}
     return;
@@ -3431,13 +3490,13 @@ function render(row){
   if(seen[sk])return;
   if(room.slice(0,3)==='dm:'&&baseCall(row.to||'')===baseCall(mycall)&&
      baseCall(row.from)!==baseCall(mycall))ackOnce(row,sk);
-  var mi=w.indexOf(' m:');
-  var text=msgText(w);
+  var po=xpParse(w)||{};
+  var text=po.m==null?'':po.m;
   var sealed=false;
   if(row.plain!=null){text=row.plain;sealed=!!row.sealed;}
-  else if(mi<0){
+  else if(po.m==null){
     /* x: is a body sealed to one key (6.2): open it with the peer's. */
-    var xm=w.match(/ x:(\S+)/);
+    var xm=po.x;
     if(xm&&canSign()){
       var other=baseCall(row.from===mycall?(row.to||''):row.from);
       var k=keys[other];
@@ -3452,12 +3511,12 @@ function render(row){
         var pc=plainCache[sk];
         if(pc===undefined){
           plainCache[sk]=null;
-          nostrOpen(hex(k),xm[1],function(t2){plainCache[sk]=t2===null?false:t2;rerender();});
+          nostrOpen(hex(k),xm,function(t2){plainCache[sk]=t2===null?false:t2;rerender();});
           return;
         }
         if(pc===null)return;
         text=pc===false?null:pc;
-      }else text=openBody(priv,k,xm[1]);
+      }else text=openBody(priv,k,xm);
       if(text===null)text='(a sealed message that could not be opened)';
       sealed=true;
     }
@@ -3468,8 +3527,8 @@ function render(row){
   if(clearedBefore&&(row.ts||0)<clearedBefore)return;   /* user hit Clear */
   var own=row.from===mycall;
   var id=wireId(w);
-  var rm=w.match(/ r:([0-9a-f]{6})/);
-  var rootm=w.match(/ root:([0-9a-f]{6})/);
+  var rm=/^([0-9a-f]{6})/.exec(po.r||'');
+  var rootm=/^([0-9a-f]{6})/.exec(po.root||'');
   quoteFill(id,row.from,text);
   idmap[id]={from:row.from,text:text,r:rm?rm[1]:'',
              root:rootm?rootm[1]:'',
@@ -3492,8 +3551,8 @@ function render(row){
       badge+='<button class="act small" data-grant="'+esc(rc)+'">Invite</button>';
   }
   /* mood: (27.1) is decoration: one italic word beside the post. */
-  var mm=w.match(/ mood:([a-z]+) /);
-  if(mm)badge+='<span class="mood">'+mm[1]+'</span>';
+  var mm=/^[a-z]+$/.test(po.mood||'')?po.mood:'';
+  if(mm)badge+='<span class="mood">'+mm+'</span>';
   /* Somebody else's words get a Reply of their own, beside the like: the
      commonest answer is one tap, not a trip through the menu. */
   var extras='<span class="acts">'+(own?'':'<button class="reply" title="Reply to '+esc(row.from||'')+'">&#8617; Reply</button>')+
@@ -3546,7 +3605,7 @@ function render(row){
   bub.appendChild(words);
   /* A picture the message carries (its file:, XPRS.md 7.7.7), from the
    * station by reference, as the app shows it. Other files stay a reference. */
-  var att=headField(w,'file');
+  var att=po.file||'';
   if(att&&/\.(jpg|jpeg|png|gif|webp)$/i.test(att))
     bub.insertAdjacentHTML('beforeend','<div class="att">'+mdImgHtml(att,'')+'</div>');
   if(corrected){var mt0=d.querySelector('.meta');
@@ -3871,8 +3930,9 @@ function feedPut(f,rows,replace){
     if((r.ts||0)>f.newest)f.newest=r.ts;
   }
   for(i=0;i<f.rows.length;i++){r=f.rows[i];
-    var m=/^t:(?!reaction )\S+ .*? r:([0-9a-f]{6}) remove:(blog|message|status|warning|info|file)( |$)/.exec((r.wire||'').split(' m:')[0]);
-    if(m)gone[m[1]]=baseCall(r.from||'');
+    var o=xpParse(r.wire||'');
+    if(o&&o.t!=='reaction'&&/^[0-9a-f]{6}$/.test(o.r||'')&&
+       /^(blog|message|status|warning|info|file)$/.test(o.remove||''))gone[o.r]=baseCall(r.from||'');
   }
   for(id in gone){
     for(j=f.rows.length-1;j>=0;j--)
@@ -4456,12 +4516,6 @@ var GAL_KINDS={
 };
 var canGallery=false,galKind='gallery',galCat=null,galEvent=null,galRows=null,galAt=0;
 function galK(){return GAL_KINDS[galKind];}
-function wf(w,k){
-  var m=(' '+w).match(new RegExp(' '+k+':(\\S*)'));
-  if(!m)return '';
-  if(k==='m')return msgText(w);
-  return m[1];
-}
 function galStaff(hr){return !!hr&&(hr.role==='mod'||hr.role==='admin'||isStationAdmin);}
 function galRooms(){return hostedRooms.filter(function(hr){return hr.kind===galKind;});}
 function galOpen(call){galCat=call;galEvent=null;galRows=null;loadGallery(true);}
@@ -4472,15 +4526,15 @@ function galTitle(t){return String(t||'').replace(/-/g,' ');}
 /* The room's items, their files and the likes, newest 500, as a tree. */
 function galTree(rows){
   var t={pics:{},byEvent:{},orig:{},likes:{},mine:{}};
-  for(var i=rows.length-1;i>=0;i--){var r=rows[i],w=r.wire||'',id=r.id||wireId(w);
-    if(r.type==='message'&&wf(w,'r')){
-      var ev=wf(w,'r');
-      t.pics[id]={id:id,ev:ev,prev:wf(w,'file'),from:r.from,ts:r.ts,cap:wf(w,'m')};
+  for(var i=rows.length-1;i>=0;i--){var r=rows[i],w=r.wire||'',id=r.id||wireId(w),o=xpParse(w)||{};
+    if(r.type==='message'&&o.r){
+      var ev=o.r;
+      t.pics[id]={id:id,ev:ev,prev:o.file||'',from:r.from,ts:r.ts,cap:o.m||''};
       (t.byEvent[ev]=t.byEvent[ev]||[]).push(id);
-    }else if(r.type==='file'&&wf(w,'r')){
-      t.orig[wf(w,'r')]={ref:wf(w,'file'),size:wf(w,'size'),name:wf(w,'name')};
-    }else if(r.type==='reaction'&&wf(w,'add')==='like'){
-      var to=wf(w,'r');(t.likes[to]=t.likes[to]||{})[r.from]=1;
+    }else if(r.type==='file'&&o.r){
+      t.orig[o.r]={ref:o.file||'',size:o.size||'',name:o.name||''};
+    }else if(r.type==='reaction'&&o.add==='like'){
+      var to=o.r;(t.likes[to]=t.likes[to]||{})[r.from]=1;
       if(r.from===mycall)t.mine[to]=1;
     }
   }
@@ -4757,10 +4811,10 @@ function galView(id){
     if(e.key==='Escape')galClose();else if(e.key==='ArrowLeft'&&k>0)galView(order[k-1]);else if(e.key==='ArrowRight'&&k<order.length-1)galView(order[k+1]);};
 }
 function galClose(){var b=el('galbox');if(b)b.parentNode.removeChild(b);document.onkeydown=null;}
-function galSign(wire,cb){
+function galSign(o,cb){
   if(!canSign())return snack('Not ready');
   sendIdentity();
-  signAny(wire,function(w){if(!w)return snack('Not signed');cb(w);});
+  signAny(o,function(w){if(!w)return snack('Not signed');cb(w);});
 }
 /* Post and learn the identifier the station filed it under. */
 function galPost(w,cb){
@@ -4776,7 +4830,7 @@ function galLike(id){
   var hr=galRoom();if(!hr)return;
   if(galRows&&galRows.mine[id])return;
   if(!sess)return snack('Prove your key to like (menu, top right)');
-  galSign('t:reaction f:'+mycall+' d:'+hr.call+' ts:'+tsNow()+' r:'+id+' add:like',function(w){
+  galSign({t:'reaction',f:mycall,d:hr.call,ts:tsNow(),r:id,add:'like'},function(w){
     galPost(w,function(ok){if(ok)galRefresh();});
   });
 }
@@ -4787,13 +4841,13 @@ function galNewEvent(){
   var hr=galRoom(),K=galK();if(!hr)return;
   var title=slugOf(el('ge-title').value),about=(el('ge-about').value||'').trim()||galTitle(title);
   if(!title)return snack('A '+K.folder+' needs a name');
-  galSign('t:blog f:'+mycall+' d:'+hr.call+' ts:'+tsNow()+' title:'+title+' m:'+about,function(w){
+  galSign({t:'blog',f:mycall,d:hr.call,ts:tsNow(),title:title,m:about},function(w){
     galPost(w,function(id){if(id){snack(K.Folder+' created');galOpenEvent(id,title);}});
   });
 }
 function galRemove(id){
   var hr=galRoom();if(!hr||!confirm('Delete this '+galK().item+' for everyone?'))return;
-  galSign('t:moderate f:'+mycall+' d:'+hr.call+' ts:'+tsNow()+' r:'+id+' remove:message',function(w){
+  galSign({t:'moderate',f:mycall,d:hr.call,ts:tsNow(),r:id,remove:'message'},function(w){
     galPost(w,function(ok){if(ok)galRefresh();});
   });
 }
@@ -4859,11 +4913,11 @@ function galUpload(f,hr,ev,say,cb){
       galPut(oref,f,false,function(p){say('sending '+Math.round(p*100)+'%');},function(ok,why){
         if(!ok){snack('The station did not keep '+f.name+': '+why);return cb();}
         var cap=slugOf((f.name||'').replace(/\.[^.]*$/,''));
-        galSign('t:message f:'+mycall+' d:'+hr.call+' ts:'+tsNow()+' r:'+ev.id+(pref?' file:'+pref:'')+(cap?' m:'+cap:''),function(w){
+        galSign({t:'message',f:mycall,d:hr.call,ts:tsNow(),r:ev.id,file:pref,m:cap},function(w){
           galPost(w,function(pid){
             if(!pid)return cb();
-            galSign('t:file f:'+mycall+' d:'+hr.call+' ts:'+tsNow()+' r:'+pid+' file:'+oref+' size:'+galSize(f.size)+
-              ' name:'+(slugOf((f.name||'file').replace(/\.[^.]*$/,''))||'file')+'.'+ext,function(w2){
+            galSign({t:'file',f:mycall,d:hr.call,ts:tsNow(),r:pid,file:oref,size:galSize(f.size),
+              name:(slugOf((f.name||'file').replace(/\.[^.]*$/,''))||'file')+'.'+ext},function(w2){
               galPost(w2,function(){cb();});
             });
           });
@@ -5356,7 +5410,7 @@ function grantMember(from){
   var call=curRoom.slice(2),c=baseCall(from),hr=hostedByCall[call];
   if(!hr)return;
   var done=function(){snack(c+' is invited: they join when they accept');roomRefresh();};
-  if(hr.role==='mod'||hr.role==='admin')modAct('grant:'+c,done,call);
+  if(hr.role==='mod'||hr.role==='admin')modAct({grant:c},done,call);
   else roomPost({action:'add',call:call,member:c},done);
 }
 /* Public groups ranked across the station's archivers (XPRS.md 12.9.7):
@@ -5391,19 +5445,19 @@ function roomRefresh(){loadRooms(function(){switchRoom(curRoom);if(tab==='admin'
 function roomState(call,state){
   var hr=hostedByCall[call];
   if(hr&&(hr.role==='mod'||hr.role==='admin'))
-    return modAct('state:'+state,function(){
+    return modAct({state:state},function(){
       snack(state==='closed'?'Closed to new posts':'Open to posts');roomRefresh();},call);
   roomPost({action:'update',call:call,state:state},function(){
     snack(state==='closed'?'Closed to new posts':'Open to posts');switchRoom(curRoom);});
 }
 function leaveRoom(call){
   if(!confirm('Leave '+roomLabel('g:'+call)+'?'))return;
-  modAct('leave:group',function(){snack('You left '+roomLabel('g:'+call));roomRefresh();},call);
+  modAct({leave:'group'},function(){snack('You left '+roomLabel('g:'+call));roomRefresh();},call);
 }
 function acceptRoom(call,offer,role){
   sendIdentity();
-  signAny('t:moderate f:'+mycall+' d:'+call+' ts:'+tsNow()+' r:'+offer+
-          ' accept:'+(role==='mod'?'mod':'member'),function(w){
+  signAny({t:'moderate',f:mycall,d:call,ts:tsNow(),r:offer,
+          accept:role==='mod'?'mod':'member'},function(w){
     if(!w)return snack('Not signed');
     postWire(w,function(ok,why){
       if(!ok)return snack(why||'The station refused it');
@@ -5591,7 +5645,7 @@ function blogForm(){
     '<div class="frow"><span class="sp"></span><button class="act quiet" onclick="closeComposer()">Cancel</button>'+
     '<button class="act primary" id="bl-go" onclick="blogPublish()">Publish</button></div></div>';
 }
-function blogHead(){return 't:blog f:'+mycall+' ts:'+tsNow()+' title:'+(slugOf((el('bl-title')||{}).value)||'x');}
+function blogHead(){return {t:'blog',f:mycall,ts:tsNow(),title:slugOf((el('bl-title')||{}).value)||'x'};}
 function blogPublish(){
   var title=slugOf(el('bl-title').value),text=mdToWire(el('bl-text').value);
   if(!title)return snack('A post needs a title');
@@ -5599,7 +5653,7 @@ function blogPublish(){
   if(mdUploading)return snack('An image is still on its way to the station');
   if(!canSign())return snack('Not ready');
   sendIdentity();
-  var head='t:blog f:'+mycall+' ts:'+tsNow()+' title:'+title;
+  var head={t:'blog',f:mycall,ts:tsNow(),title:title};
   splitSigned(head,text,function(wires,why){
     if(!wires)return snack(why||'Not signed');
     closeComposer();
@@ -5677,14 +5731,14 @@ function slugOf(t){return (t||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').repla
 function splitSigned(head,text,cb){
   var sp=splitParts(head,text);
   if(sp.why)return cb(null,sp.why);
-  var canonical=head+' m:'+text;
-  if(!sp.parts){signAny(canonical,function(w,why){cb(w?[w]:null,why);});return;}
-  signAny(canonical,function(signed,why){
+  var whole=Object.assign({},head,{m:text});
+  if(!sp.parts){signAny(whole,function(w,why){cb(w?[w]:null,why);});return;}
+  signAny(whole,function(signed,why){
     if(!signed)return cb(null,why);
-    var sig=wireParts(signed).sig;
+    var sig=xpGet(signed,'sig');
     if(!sig)return cb(null,'Not signed');
     var k=sp.parts.length,out=[],j;
-    for(j=0;j<k;j++)out.push(head+' n:'+(j+1)+'/'+k+' m:'+sp.parts[j]+(j===k-1?' sig:'+sig:''));
+    for(j=0;j<k;j++)out.push(xpEncode(Object.assign({},head,{n:(j+1)+'/'+k,m:sp.parts[j],sig:j===k-1?sig:null})));
     cb(out);
   });
 }
@@ -5692,8 +5746,10 @@ function splitSigned(head,text,cb){
  * packet holds it, {parts:[...]} for a split, {why} when it cannot go, and
  * {count, per} either way for the composer's counter. */
 function splitParts(head,text){
-  if(u8(head+' m:'+text).length+65<=250)return {parts:null,count:1,per:0};
-  var per=250-u8(head).length-6-65-3;        /* n:i/k, sig:, m: */
+  var hw=xpEncode(head);
+  if(hw==null)return {why:'Not a packet',count:0,per:0};
+  if(u8(xpEncode(Object.assign({},head,{m:text}))).length+65<=250)return {parts:null,count:1,per:0};
+  var per=250-u8(hw).length-6-65-3;        /* n:i/k, sig:, m: */
   if(per<24)return {why:'Too long a head for a split post',count:0,per:per};
   var words=text.split(' '),parts=[],cur='',i;
   for(i=0;i<words.length;i++){
@@ -5718,7 +5774,7 @@ function forumNewTopic(){
   if(mdUploading)return snack('An image is still on its way to the station');
   if(!canSign())return snack('Not ready');
   sendIdentity();
-  var head='t:blog f:'+mycall+' d:'+hr.call+' ts:'+tsNow()+' title:'+title;
+  var head={t:'blog',f:mycall,d:hr.call,ts:tsNow(),title:title};
   splitSigned(head,text,function(wires,why){
     if(!wires)return snack(why||'Not signed');
     el('ft-title').value='';el('ft-text').value='';mdLive('ft');
@@ -5726,10 +5782,10 @@ function forumNewTopic(){
   });
 }
 function forumHead(){var hr=forumRoom();
-  return 't:blog f:'+mycall+' d:'+(hr?hr.call:'X')+' ts:'+tsNow()+' title:'+(slugOf((el('ft-title')||{}).value)||'x');}
+  return {t:'blog',f:mycall,d:hr?hr.call:'X',ts:tsNow(),title:slugOf((el('ft-title')||{}).value)||'x'};}
 function forumReply(text){
   var hr=forumRoom();if(!hr||!forumTopic)return;
-  var head='t:blog f:'+mycall+' d:'+hr.call+' ts:'+tsNow()+' r:'+forumTopic.id;
+  var head={t:'blog',f:mycall,d:hr.call,ts:tsNow(),r:forumTopic.id};
   splitSigned(head,text,function(wires,why){
     if(!wires)return snack(why||'Not signed');
     pendingPost({room:hr.call,r:forumTopic.id,title:'',text:text},head,wires);
@@ -5739,7 +5795,7 @@ function forumReply(text){
 function forumWithdraw(id){
   var hr=forumRoom();if(!hr)return;
   if(!confirm('Withdraw this post?'))return;
-  signAny('t:blog f:'+mycall+' d:'+hr.call+' ts:'+tsNow()+' r:'+id+' remove:blog',function(w){
+  signAny({t:'blog',f:mycall,d:hr.call,ts:tsNow(),r:id,remove:'blog'},function(w){
     if(!w)return snack('Not signed');
     postWire(w,function(ok,why){
       if(!ok)return snack(why||'The station refused it');
@@ -5750,7 +5806,7 @@ function forumWithdraw(id){
 function forumRemove(id){
   var hr=forumRoom();if(!hr)return;
   if(!confirm('Delete this post for everyone? This cannot be undone.'))return;
-  signAny('t:moderate f:'+mycall+' d:'+hr.call+' ts:'+tsNow()+' r:'+id+' remove:message',function(w){
+  signAny({t:'moderate',f:mycall,d:hr.call,ts:tsNow(),r:id,remove:'message'},function(w){
     if(!w)return snack('Not signed');
     postWire(w,function(ok,why){
       if(!ok)return snack(why||'The station refused it');
@@ -5854,7 +5910,7 @@ try{pendingPosts=JSON.parse(localStorage.getItem(PEND_KEY)||'[]')||[];}catch(e){
 function pendSave(){try{localStorage.setItem(PEND_KEY,JSON.stringify(pendingPosts));}catch(e){}}
 /* post: {room, r, title, text}; head the wire's head without n:/sig:/m:. */
 function pendingPost(post,head,wires){
-  var p={pend:1,id:wireId(wires.length===1?wires[0]:head+' m:'+post.text),
+  var p={pend:1,id:wireId(wires.length===1?wires[0]:xpEncode(Object.assign({},head,{m:post.text}))),
     room:post.room||'',r:post.r||'',from:mycall,ts:Math.floor(Date.now()/1000),
     title:post.title||'',tags:'',file:'',text:post.text,sig:'verified',
     state:'sending',why:'',at:Date.now(),wires:wires};
@@ -6077,37 +6133,33 @@ function mdFileHtml(ref,label){
 // earlier one (18.1): that is how a post is corrected.
 var blogs=[],blogSeen={},blogAt=0;
 try{var _bs=stGet('xprs_blog_seen');if(_bs)blogSeen=JSON.parse(_bs);}catch(e){}
-/* One value from a wire's head (before m:), or ''. */
-function headField(w,key){
-  var mi=w.indexOf(' m:'),head=(mi>=0?w.slice(0,mi):w)+' ';
-  var m=head.match(new RegExp(' '+key+':([^ ]+) '));return m?m[1]:'';}
 /* History rows -> posts: parts joined, the newest edition per author and
  * title, newest first. Each: {id,from,ts,title,tags,file,text,edited,sig}. */
 function blogPosts(rows){
-  var sets={},order=[],i,r,w;
-  for(i=0;i<rows.length;i++){r=rows[i];w=r.wire||'';
-    if(w.indexOf('t:blog ')!==0||/ remove:/.test(w))continue;
-    var n=headField(w,'n'),idx=1,of=1;
+  var sets={},order=[],i,r,o;
+  for(i=0;i<rows.length;i++){r=rows[i];o=xpParse(r.wire||'');
+    if(!o||o.t!=='blog'||o.remove!=null)continue;
+    var n=o.n||'',idx=1,of=1;
     if(n){var nm=/^([1-9])\/([1-9])$/.exec(n);if(!nm)continue;idx=+nm[1];of=+nm[2];if(idx>of)continue;}
-    var key=baseCall(r.from||'')+'|'+headField(w,'ts');
+    var key=baseCall(r.from||'')+'|'+(o.ts||'');
     if(!sets[key]){sets[key]={row:r,of:of,parts:{},got:0};order.push(key);}
     var s=sets[key];
     /* The whole, filed by a station that joined the parts itself, outranks them. */
     if(!n&&s.of>1){s.of=1;s.parts={};s.got=0;s.row=r;}
     if(of!==s.of||s.parts[idx])continue;      /* a mixed or repeated part */
-    s.parts[idx]=msgText(w);s.got++;
+    s.parts[idx]=o.m==null?'':o.m;s.got++;
     if(idx===1)s.row=r;                        /* the head carries title:, tag:, file: */
   }
   var byTitle={},list=[];
   for(i=0;i<order.length;i++){var st=sets[order[i]];
     if(st.got<st.of||!st.parts[1])continue;    /* a hole: never shown (6.6) */
     var text=[],k;for(k=1;k<=st.of;k++)text.push(st.parts[k]);
-    w=st.row.wire||'';
+    var w=st.row.wire||'';o=xpParse(w)||{};
     /* The identifier is the packet the parts reassemble into (7.6): the head
      * without n:, the joined text. A comment names that, never a part. */
-    var wholeW=st.of>1?wireParts(w).head.replace(/ n:[1-9]\/[1-9]/,'')+' m:'+text.join(' '):w;
+    var wholeW=st.of>1?xpEncode(Object.assign(xpWithout(o,['n','sig','via']),{m:text.join(' ')})):w;
     var p={id:wireId(wholeW),from:st.row.from||'',ts:st.row.ts||0,
-           title:headField(w,'title'),tags:headField(w,'tag'),file:headField(w,'file'),
+           title:o.title||'',tags:o.tag||'',file:o.file||'',
            text:text.join(' '),edited:false,sig:st.row.sig||''};
     if(p.title){var tk=baseCall(p.from)+'|'+p.title,q=byTitle[tk];
       if(q){if(q.ts>=p.ts){q.edited=true;continue;}
@@ -6179,15 +6231,15 @@ function parseTs(s){
   if(!m)return 0;
   return Math.floor(Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6])/1000);}
 /* Active from ts: until until:, or for a day without one. */
-function alertUntil(w,ts){var m=w.match(/ until:(\S+)/);var u=m?parseTs(m[1]):0;return u||((ts||0)+86400);}
+function alertUntil(w,ts){var u=parseTs(xpGet(w,'until'));return u||((ts||0)+86400);}
 function pollAlerts(cb){
   feedRead('alerts','/api/xprs/history?kind=warning,info',100,function(d){
     if(!d||!d.rows)return;
     var now=Math.floor(Date.now()/1000),withdrawn={},active={},i,r,w;
+    for(i=0;i<d.rows.length;i++){var o=xpParse(d.rows[i].wire||'')||{};
+      if(/^[0-9a-f]{6}$/.test(o.r||'')&&/^(warning|info)$/.test(o.remove||''))withdrawn[o.r]=1;}
     for(i=0;i<d.rows.length;i++){r=d.rows[i];w=r.wire||'';
-      var rm=w.match(/ r:([0-9a-f]{6}) remove:(warning|info)/);if(rm)withdrawn[rm[1]]=1;}
-    for(i=0;i<d.rows.length;i++){r=d.rows[i];w=r.wire||'';
-      if(/ remove:/.test(w))continue;
+      if(xpGet(w,'remove'))continue;
       var id=r.id||wireId(w);
       if(withdrawn[id]||alertUntil(w,r.ts)<now)continue;
       active[id]={id:id,row:r};}
@@ -6232,18 +6284,17 @@ function alertCards(){
   if(!list.length)return '<div class="card"><div class="empty">No active alerts.</div></div>';
   {
     for(i=0;i<list.length;i++){
-      var r=list[i].row,w=r.wire||'';
-      var f=function(key){var m=w.match(new RegExp(' '+key+':(\\S+)'));return m?m[1]:'';};
-      var typ=w.indexOf('t:info ')===0?'info':'warning',sev=typ==='info'?'notice':(f('sev')||'watch');
-      var text=msgText(w);
+      var r=list[i].row,o=xpParse(r.wire||'')||{};
+      var typ=o.t==='info'?'info':'warning',sev=typ==='info'?'notice':(o.sev||'watch');
+      var text=o.m||'';
       var own=baseCall(r.from||'')===baseCall(mycall);
       h+='<div class="alert sev-'+esc(sev)+'" data-id="'+esc(list[i].id)+'">'+
-        '<div class="l1"><span>'+esc(f('kind')||typ)+'</span><span class="pill sev-'+esc(sev)+'">'+esc(sev)+'</span>'+
+        '<div class="l1"><span>'+esc(o.kind||typ)+'</span><span class="pill sev-'+esc(sev)+'">'+esc(sev)+'</span>'+
         '<span class="sp"></span><span class="when">'+(r.ts?esc(ago(now-r.ts))+' ago':'')+'</span></div>'+
         (text?'<div class="body">'+esc(text)+'</div>':'')+
         '<div class="l2">'+callLink(r.from||'')+
-        (f('until')?'<span>until '+esc(f('until').replace('_',' '))+' UTC</span>':'')+
-        (f('pos')?'<span>at '+esc(f('pos'))+(f('rad')?', '+esc(f('rad')):'')+'</span>':'')+
+        (o.until?'<span>until '+esc(o.until.replace('_',' '))+' UTC</span>':'')+
+        (o.pos?'<span>at '+esc(o.pos)+(o.rad?', '+esc(o.rad):'')+'</span>':'')+
         '<span class="sp"></span>'+
         (own?'<button class="act quiet" onclick="withdrawAlert(\''+esc(list[i].id)+'\',\''+typ+'\')">Withdraw</button>':'')+
         '</div></div>';
@@ -6268,9 +6319,9 @@ function postAlert(){
   var text=(el('al-text').value||'').trim().replace(/[\x00-\x1f]/g,' ');
   if(!canSign())return snack('Not ready');
   sendIdentity();
-  var head='t:'+typ+' f:'+mycall+' kind:'+kind+(typ==='warning'?' sev:'+sev:'')+
-           ' ts:'+tsNow()+' until:'+tsAt(Date.now()+hours*3600000);
-  signAny(text?head+' m:'+text:head,function(w,why){
+  var head={t:typ,f:mycall,kind:kind,sev:typ==='warning'?sev:'',
+            ts:tsNow(),until:tsAt(Date.now()+hours*3600000),m:text};
+  signAny(head,function(w,why){
     if(!w)return snack('Not sent: '+(why||'not signed'));
     if(u8(w).length>250)return snack('Too long');
     postWire(w,function(ok,why2){
@@ -6282,7 +6333,7 @@ function postAlert(){
 }
 function withdrawAlert(id,typ){
   if(!confirm('Withdraw this alert?'))return;
-  signAny('t:'+typ+' f:'+mycall+' ts:'+tsNow()+' r:'+id+' remove:'+typ,function(w){
+  signAny({t:typ,f:mycall,ts:tsNow(),r:id,remove:typ},function(w){
     if(!w)return snack('Not signed');
     postWire(w,function(ok,why){
       if(!ok)return snack(why||'The station refused it');
@@ -6452,7 +6503,7 @@ function ogModHere(){
   var g=ogName();
   return !!g&&canSign()&&(ogListed()||ogIsMod(g,mycall));}
 function ogAct(g,body,done){
-  signAny('t:moderate f:'+mycall+' d:'+g+' ts:'+tsNow()+' '+body,function(w){
+  signAny(Object.assign({t:'moderate',f:mycall,d:g,ts:tsNow()},body),function(w){
     if(!w)return snack('Not signed');
     postWire(w,function(ok,why){
       if(!ok)return snack(why||'The station refused it');
@@ -6463,14 +6514,14 @@ function ogAct(g,body,done){
 function ogDelete(id){
   var g=ogName();if(!g)return;
   if(!confirm('Delete this message for everyone? This cannot be undone.'))return;
-  ogAct(g,'r:'+id+' remove:message',function(){
+  ogAct(g,{r:id,remove:'message'},function(){
     applyModeration({removed:[id],away:Object.keys(modAway)});
     snack('Deleted');});
 }
 function ogAppoint(call){
   var g=ogName();if(!g)return;
   if(!confirm('Make '+call+' a moderator of #'+g+'? They can delete messages here and add other moderators.'))return;
-  ogAct(g,'grant:'+call+' role:mod',function(){
+  ogAct(g,{grant:call,role:'mod'},function(){
     (ogMods[g]=ogMods[g]||[]).push({call:call,by:ogListed()?'*':mycall});
     snack(call+' is now a moderator here');});
 }
@@ -6480,7 +6531,7 @@ function ogDismiss(call){
   for(i=0;i<l.length;i++)if(l[i].call!==call&&ogUnder(g,l[i].call,call))line.push(l[i].call);
   if(!confirm('Remove '+call+' as moderator of #'+g+'?'+
       (line.length?' Everybody they named goes too ('+line.join(', ')+'), and gets a private message from you saying so.':'')))return;
-  ogAct(g,'revoke:'+call,function(){
+  ogAct(g,{revoke:call},function(){
     ogMods[g]=l.filter(function(m){return m.call!==call&&line.indexOf(m.call)<0;});
     /* Each of the line is written to: their role ended because of
        somebody else's, and they may ask for it again. */
@@ -6488,13 +6539,13 @@ function ogDismiss(call){
     snack(call+' is no longer a moderator here');});
 }
 function ogNote(to,g){
-  signAny('t:message f:'+mycall+' d:'+to+' ts:'+tsNow()+' m:Your role as moderator of #'+g+
-    ' has ended, because the moderator who appointed you was dismissed. If you would like to be a moderator again, write to me.',
+  signAny({t:'message',f:mycall,d:to,ts:tsNow(),m:'Your role as moderator of #'+g+
+    ' has ended, because the moderator who appointed you was dismissed. If you would like to be a moderator again, write to me.'},
     function(w){if(w)postWire(w,function(){});});
 }
 function pubDelete(id){
   if(!confirm('Delete this message for everyone? This cannot be undone.'))return;
-  signAny('t:moderate f:'+mycall+' ts:'+tsNow()+' r:'+id+' remove:message',function(w){
+  signAny({t:'moderate',f:mycall,ts:tsNow(),r:id,remove:'message'},function(w){
     if(!w)return snack('Not signed');
     postWire(w,function(ok,why){
       if(!ok)return snack(why||'The station refused it');
@@ -6505,7 +6556,7 @@ function pubDelete(id){
 }
 function modAct(body,done,to){
   if(!stationCall||!canSign())return snack('Not ready yet');
-  signAny('t:moderate f:'+mycall+' d:'+(to||modTarget())+' ts:'+tsNow()+' '+body,function(w){
+  signAny(Object.assign({t:'moderate',f:mycall,d:to||modTarget(),ts:tsNow()},body),function(w){
     if(!w)return snack('Not signed');
     postWire(w,function(ok,why){
       if(!ok){snack(why||'The station refused it');return;}
@@ -6521,20 +6572,20 @@ function modCorrect(id){
   if(t===null)return;
   t=t.replace(/[\x00-\x1f]/g,' ').trim();
   if(!t)return;
-  modAct('edit:'+id+' m:'+t,function(){var e={};e[id]=t;
+  modAct({edit:id,m:t},function(){var e={};e[id]=t;
     applyModeration({removed:[],away:Object.keys(modAway),edits:e});snack('Corrected');});
 }
 function modDelete(id){
   if(!confirm('Delete this message for everyone? This cannot be undone.'))return;
-  modAct('r:'+id+' remove:message',function(){
+  modAct({r:id,remove:'message'},function(){
     applyModeration({removed:[id],away:Object.keys(modAway)});
     snack('Deleted');
   });
 }
 function modSendAway(call,secs){
   var c=baseCall(call);
-  var until=secs?' until:'+tsAt(Date.now()+secs*1000):'';
-  modAct('revoke:'+c+until,function(){
+  var until=secs?tsAt(Date.now()+secs*1000):'';
+  modAct({revoke:c,until:until},function(){
     var a=Object.keys(modAway);a.push(c);
     applyModeration({removed:[],away:a});
     snack(c+' was sent away'+(secs?'':' until lifted'));
@@ -6543,7 +6594,7 @@ function modSendAway(call,secs){
 }
 function acceptModerator(){
   if(!myOffer)return;
-  modAct('r:'+myOffer+' accept:mod',function(){
+  modAct({r:myOffer,accept:'mod'},function(){
     snack('You moderate '+stationCall+' now');
     myOffer='';loadMyRole();setTimeout(loadAdmin,500);
   },stationCall);
@@ -6727,13 +6778,13 @@ function remoteEach(fn,list){
   if(!remote())return;
   (list||accHold()).forEach(function(c){if(c!==stationCall)fn(c);});
 }
-function signP(text){return new Promise(function(ok,no){signAny(text,function(w,why){if(w)ok(w);else no(new Error(why||'not signed'));});});}
+function signP(o){return new Promise(function(ok,no){signAny(o,function(w,why){if(w)ok(w);else no(new Error(why||'not signed'));});});}
 /* A wire handed to station [c], our identity first so it can check the
    signature (a mailbox or receipt is refused from an unknown key). */
 function remoteSend(c,w){return remote().ask(c,'POST','/api/xprs/send',{},JSON.stringify({wire:w}));}
 function remoteIdent(c){
   if(told[c])return Promise.resolve();
-  return signP('t:identity f:'+mycall+' ts:'+tsNow()+' k:'+npub).then(function(w){return remoteSend(c,w);})
+  return signP({t:'identity',f:mycall,ts:tsNow(),k:npub}).then(function(w){return remoteSend(c,w);})
     .then(function(){told[c]=1;});
 }
 function remotePost(c,w){
@@ -6748,7 +6799,7 @@ function remoteSession(c){
   function once(again){
     return R.ask(c,'GET','/api/session',{}).then(function(r){
       var n=r.json&&r.json.nonce;if(!n)throw new Error('no nonce');
-      return signP('t:session f:'+mycall+' ts:'+tsNow()+' m:'+n);
+      return signP({t:'session',f:mycall,ts:tsNow(),m:n});
     }).then(function(w){
       return R.ask(c,'POST','/api/session',{},JSON.stringify({wire:w}));
     }).then(function(r){
@@ -6795,7 +6846,7 @@ function declareHold(list){
   /* The list is the account's from now: what is added next builds on it. */
   accSet({hold:list});
   declaring=true;
-  signAny('t:mailbox f:'+mycall+' ts:'+tsNow()+' hold:'+list.join(',')+' until:'+tsPlus(30*86400),function(w){
+  signAny({t:'mailbox',f:mycall,ts:tsNow(),hold:list.join(','),until:tsPlus(30*86400)},function(w){
     if(!w){declaring=false;return;}
     postWire(w,function(ok){
       declaring=false;
@@ -6917,7 +6968,6 @@ function holdAdd(c){
 var NOMAP=false;
 var mapMarks={},mapObj=null,mapLayer=null,mapRows=null,mapFitted=false,mapReading=false,mapWaiting=null,mapShown=50;
 var MAP_CACHE='xprs.in.map';
-function mapField(w,k){return headField(' '+w,k);}
 function mapPos(p){
   if(!p)return null;
   var parts=p.split(','),half=0;
@@ -6947,18 +6997,18 @@ function mapPos(p){
 function mapStations(rows){
   var st={};
   rows.forEach(function(r){
-    var w=r.wire||'',c=baseCall((mapField(w,'f')||'').toUpperCase());
+    var o=xpParse(r.wire||'')||{},c=baseCall((o.f||'').toUpperCase());
     if(!/^X[1-5][A-Z0-9]{2,6}$/.test(c))return;
     var s=st[c]||(st[c]={call:c,last:0,nick:'',pos:null,posTs:0,key:'',keyTs:0,serve:[],source:'',svcTs:0});
     if(r.ts>s.last)s.last=r.ts;
-    var t=w.slice(0,2)==='t:'?w.slice(2).split(' ')[0]:'';
-    if(t==='identity'){var n=mapField(w,'nick');if(n&&n!=='-'&&!s.nick)s.nick=n;}
+    var t=o.t||'';
+    if(t==='identity'){var n=o.nick||'';if(n&&n!=='-'&&!s.nick)s.nick=n;}
     /* What it serves and runs on (XPRS.md 12.9 t:service): its newest word. */
-    if(t==='service'&&r.ts>=s.svcTs){s.svcTs=r.ts;var sv=mapField(w,'serve');
-      s.serve=sv?sv.split(','):[];s.source=mapField(w,'source')||'';}
-    var k=t==='identity'&&r.sig==='verified'?mapField(w,'k'):'';
+    if(t==='service'&&r.ts>=s.svcTs){s.svcTs=r.ts;var sv=o.serve||'';
+      s.serve=sv?sv.split(','):[];s.source=o.source||'';}
+    var k=t==='identity'&&r.sig==='verified'?o.k||'':'';
     if(k&&r.ts>=s.keyTs){s.key=k;s.keyTs=r.ts;}
-    var pf=t==='identity'||t==='service'?mapField(w,'pos'):'';
+    var pf=t==='identity'||t==='service'?o.pos||'':'';
     if(pf&&r.ts>=s.posTs){var p=pf==='-'?null:mapPos(pf);s.pos=p;s.posTs=r.ts;}
   });
   return Object.keys(st).map(function(k){return st[k];}).sort(function(a,b){return b.last-a.last;});
@@ -7033,7 +7083,7 @@ function mapScripts(urls,cb){
 var MAP_WORLD='xprs.in.mapworld',MAP_WORLD_PAGES=10;
 function mapWorldPick(rows,best){
   (rows||[]).forEach(function(r){
-    var w=r.wire||'',m=/^world-z(\d{1,2})-\d+\.pmtiles$/.exec(mapField(w,'name')||''),f=mapField(w,'file');
+    var o=xpParse(r.wire||'')||{},m=/^world-z(\d{1,2})-\d+\.pmtiles$/.exec(o.name||''),f=o.file||'';
     if(!m||!f)return;var z=+m[1];
     if(z<=14&&(!best||z>best.z||(z===best.z&&(r.ts||0)>best.ts)))best={ref:f,z:z,ts:r.ts||0};
   });
