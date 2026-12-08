@@ -28,6 +28,7 @@ object NativeBridgeRegistry {
             UpdateBridge.attach(appContext, flutterEngine)
             UsbSerial.attach(appContext, flutterEngine)
             ShareBridge.attach(appContext, flutterEngine)
+            FileHashBridge.attach(flutterEngine)
             return
         }
 
@@ -45,6 +46,9 @@ object NativeBridgeRegistry {
         // Share's APK path and hotspot screen: the web portal can come back at
         // boot on the headless engine, so its channel lives here too.
         ShareBridge.attach(appContext, flutterEngine)
+        // A collection's files hashed by the platform: the job runs with the
+        // screen off, on the headless engine too.
+        FileHashBridge.attach(flutterEngine)
         ble5 = Ble5(appContext, flutterEngine.dartExecutor.binaryMessenger)
         wifiDirect = WifiDirect(appContext, flutterEngine.dartExecutor.binaryMessenger)
         engine = flutterEngine
@@ -74,6 +78,7 @@ object NativeBridgeRegistry {
         engine?.let { UpdateBridge.dispose(it) }
         engine?.let { UsbSerial.dispose(it) }
         engine?.let { ShareBridge.dispose(it) }
+        engine?.let { FileHashBridge.dispose(it) }
         ble5 = null
         wifiDirect = null
         engine = null

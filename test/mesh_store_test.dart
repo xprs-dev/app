@@ -518,6 +518,29 @@ void main() {
     expect(store.pendingCount(), 1, reason: 'still in transit');
   });
 
+  // Hotwav 2026-12-08: our own mail routed through a neighbour stayed in
+  // transit after the hand-over and went to that neighbour again at every
+  // session, ~100 times each in five minutes.
+  test('routed own mail goes to the next hop once, not at every session', () {
+    final ledger = XprsCopyLedger.instance..debugReset();
+    final table = MeshTable('ME');
+    table.ingest(MeshBeacon(
+      callsign: 'BBB',
+      deviceClass: MeshDeviceClass.phone,
+      cond: const MeshConditions(),
+      dv: [MeshDvEntry(meshHash('ME'), 1), MeshDvEntry(meshHash('CCC'), 1)],
+    ));
+    store.offer(
+        target: 'CCC', sender: 'ME', wire: _wire('ME', 'CCC', 'r'), am: 'r1');
+    store.mayMule = (key, wire, peer) => !ledger.has(key, peer);
+    addTearDown(() => store.mayMule = null);
+
+    expect(store.pendingFor('BBB', table, selfCallsign: 'ME').single.key, 'r1');
+    ledger.note('r1', 'BBB');
+    expect(store.pendingFor('BBB', table, selfCallsign: 'ME'), isEmpty,
+        reason: 'BBB has it already');
+  });
+
   test('bulk handover records', () {
     expect(store.bulkHandedOver('sha1', 'BBB'), false);
     store.recordBulkHandover('sha1', 'BBB', 'CCC');

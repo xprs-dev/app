@@ -23,6 +23,7 @@ import '../services/notification_service.dart';
 import '../wapp/android_foreground_service.dart';
 import '../wapp/geoui/widgets/media_view.dart' show sharedMediaArchive;
 import '../connections/bluetooth/ble_rns_radio.dart';
+import '../services/files/file_hash.dart';
 import '../services/files/open_path.dart';
 import '../services/flash/flash_service.dart';
 import '../services/hosted_map_io.dart';
@@ -109,6 +110,9 @@ void wireCoreHost() {
   CoreHost.newGattRnsRadio = BleServiceRnsRadio.new;
   CoreHost.openFile = openFileWithSystem;
   CoreHost.openFolder = openFolderOnDisk;
+  // A collection's files are hashed by Android, in the phone's crypto
+  // instructions (FileHashBridge.kt); elsewhere the core hashes them.
+  if (platform.isAndroid) CoreHost.hashFiles = hashFilesOnPlatform;
   CoreHost.locationFix = LocationService.instance.fixForPeer;
   CoreHost.perfSources['flash'] = FlashService.instance.drainStats;
   // The map's tiles: kept, drawn, read from an archiver (hosted_map_io.dart).

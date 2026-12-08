@@ -2269,3 +2269,32 @@ Two things worth knowing:
 - **Counters first.** `perf: collection-job` (looked, read, lookMs, hashMs,
   ackMs, indexMs) named both slow steps in one run; add them before
   guessing.
+
+### 8.33 A collection on battery, and a carrier handed the same copy all night (2026-12-08)
+
+A Hotwav making a collection from a folder lost 12% of its battery an hour,
+1.6 cores busy on average with the screen off. Three costs, none of them a
+copy of the files (a folder collection lists hashes, nothing else):
+
+- **Dart's SHA-256 over every byte.** The phone has SHA-256 in its crypto
+  instructions; Dart does not use them. `CoreHost.hashFiles` now hands a
+  group of files (at most 64 or 256 MiB) to the platform: on Android
+  `FileHashBridge.kt` (MessageDigest, BoringSSL), one background-priority
+  thread. The job worker asks the main isolate per group, so a channel trip
+  is paid per group, not per file; without the seam the worker hashes in
+  Dart as before.
+- **No limit on battery.** A job reads `batteryBytes` (256 MiB) on battery
+  between charges, then waits for the charger (`waits: charger` on the
+  job, saved, so a restart waits too) and goes on from where it was when
+  `PowerState.powered` turns true. The decision is taken when the worker
+  asks for the next group, so the group in flight is not hashed and is read
+  first after charging.
+- **A signed version every 30 s.** Each version is signed, counted, served
+  again and may be announced. A batch is now 20,000 files or 10 minutes.
+
+Not a collection cost but found beside it: our own mail routed through a
+neighbour stayed in transit after the hand-over (custodyTransferred keeps
+it for the next carrier) and the routed branch of `MeshStore.pendingFor`
+never asked the copy ledger, so the same six messages went to that
+neighbour about 100 times each in five minutes. The routed branch now asks
+`mayMule` like the mule branch: once per station.
