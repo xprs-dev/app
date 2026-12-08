@@ -138,4 +138,38 @@ void main() {
     );
     expect(path, isNull, reason: 'no internet, no answer — unchanged behaviour');
   });
+
+  test('a holder an archiver names is reached on Reticulum by its identity',
+      () async {
+    // Bench 2026-12-08: the archiver answered `404 m:try X3XZTZ`, the
+    // device holding the file, but the reader knew no message address for a
+    // device callsign and the XPRS ask went nowhere. The bytes come on a
+    // Reticulum link, which only needs the holder's stated identity: that is
+    // asked of the archiver that named it, and the link is started.
+    final named = <String>[];
+    final pulled = <String>[];
+    XprsFileFetch.instance.holderNamed = (h, by) => named.add('$h<-$by');
+    XprsFileFetch.instance.internetFetch = (sha, ext, from, dir) async {
+      pulled.add(from);
+      return from == 'X3HOLD' ? '/tmp/$sha.$ext' : null;
+    };
+    addTearDown(() => XprsFileFetch.instance.holderNamed = null);
+    final fut = XprsFileFetch.instance.fetch(
+      archiver: 'X3GSLC',
+      shaHex: _sha,
+      selfCallsign: 'X1SELF',
+      ext: 'bin',
+      timeout: const Duration(seconds: 5),
+      acceptWithin: const Duration(seconds: 2),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    XprsFileFetch.instance.onResult(XprsPacket.parse(
+        't:result f:X3GSLC d:X1SELF ts:2026-08-30_08:00:00 r:${askId()} '
+        'code:404 m:try X3HOLD')!);
+    expect(await fut, '/tmp/$_sha.bin');
+    expect(named, ['X3HOLD<-X3GSLC']);
+    expect(pulled, contains('X3HOLD'));
+    expect(air.sent.where((w) => w.contains('d:X3HOLD')), isNotEmpty,
+        reason: 'the XPRS ask still goes, for a holder that has an address');
+  });
 }
