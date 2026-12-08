@@ -29,12 +29,7 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
       final r = shelf.takeResult(tag);
       return r == null ? (code: -3, value: null) : (code: 0, value: r);
     case 'create':
-      // Private unless the wapp says `"public":true` (an older wapp never
-      // does: a folder of somebody's own files is not published by default).
-      shelf.create(tag, s('name'), s('folder'), public: s('public') == 'true');
-      return queued;
-    case 'share':
-      shelf.share(tag, s('id'));
+      shelf.create(tag, s('name'), s('folder'));
       return queued;
     case 'add':
       shelf.add(tag, s('id'), s('from'), at: s('at'));
