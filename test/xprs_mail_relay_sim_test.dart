@@ -22,6 +22,7 @@ import 'package:xprs/services/social/retention_tier.dart';
 import 'package:xprs/services/web_chat_api.dart';
 import 'package:xprs/services/xprs/xprs_archive.dart';
 import 'package:xprs/services/xprs/xprs_gossip.dart';
+import 'package:xprs/services/xprs/xprs_vocab.dart';
 import 'package:xprs/services/xprs/xprs_monitor.dart';
 import 'package:xprs/services/xprs/xprs_archive_policy.dart';
 import 'package:xprs/services/xprs/xprs_history_server.dart';
@@ -479,7 +480,8 @@ void main() {
 
     test('held protected, shown through the page, released by the visitor\'s receipt, '
         'and the visitor\'s own mail deposited on their behalf', () async {
-      const until = '2026-12-08_00:00:00';
+      // A week from now: a fixed date expired under the test on 2026-12-08.
+      final until = xprsFmtTs(DateTime.now().add(const Duration(days: 7)));
       const browser = '203.0.113.7'; // across the internet, not on X3SERV's LAN
       late WebChatApi api;
       // The page's engine at X3SERV, wired as the hosts wire it: a wire is

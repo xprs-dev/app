@@ -79,6 +79,22 @@ void main() {
       expect(PacketGateway.xprsFrames, 1);
     });
 
+    test('the same datagram again from the same sender is dropped at once',
+        () {
+      // The LAN bearer sends each packet to the broadcast address, each
+      // subnet's and every peer: a listener hears it two to five times.
+      final w = _b('t:message f:X1QZ3N d:X1RD89 ts:$_ts m:once');
+      RxVerdict from(String peer) => PacketGateway.instance
+          .receive(w, bearer: 'lan', lane: RxLane.advert, peer: peer);
+      expect(from('192.168.1.5'), RxVerdict.xprs);
+      expect(from('192.168.1.5'), RxVerdict.ignored);
+      expect(from('192.168.1.5'), RxVerdict.ignored);
+      expect(PacketGateway.echoes, 2);
+      expect(PacketGateway.xprsFrames, 1, reason: 'one copy reached the funnel');
+      // Another sender's identical bytes are another hearing.
+      expect(from('192.168.1.6'), RxVerdict.xprs);
+    });
+
     test('a legacy compact frame is not mistaken for XPRS', () {
       final v = PacketGateway.instance.receive(
         Uint8List.fromList([...utf8.encode('X1QZ3N'), 0x1F,
