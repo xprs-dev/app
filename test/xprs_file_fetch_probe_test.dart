@@ -1,6 +1,8 @@
 // A `cmd:file` ask to a station that never answers must not hold the caller
 // for the transfer's hour. Measured on the C61: the updater asked the ESP32 for
 // a release it could not hold and sat at 0% for as long as anyone watched.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xprs/services/xprs/xprs_files.dart';
 import 'package:xprs/services/xprs/xprs_id.dart';
@@ -148,7 +150,10 @@ void main() {
     // asked of the archiver that named it, and the link is started.
     final named = <String>[];
     final pulled = <String>[];
-    XprsFileFetch.instance.holderNamed = (h, by) => named.add('$h<-$by');
+    XprsFileFetch.instance.holderNamed = (h, by) async {
+      named.add('$h<-$by');
+      return true;
+    };
     XprsFileFetch.instance.internetFetch = (sha, ext, from, dir) async {
       pulled.add(from);
       return from == 'X3HOLD' ? '/tmp/$sha.$ext' : null;
@@ -171,5 +176,40 @@ void main() {
     expect(pulled, contains('X3HOLD'));
     expect(air.sent.where((w) => w.contains('d:X3HOLD')), isNotEmpty,
         reason: 'the XPRS ask still goes, for a holder that has an address');
+  });
+
+  test('the holder is tried again the moment its identity lands, not a '
+      'minute later', () async {
+    // Bench 2026-12-08: the identity came 5 s after the ask, but the first
+    // run had already failed without it and the retry waited 60 s.
+    final identity = Completer<bool>();
+    var runs = 0;
+    XprsFileFetch.instance.holderNamed = (h, by) => identity.future;
+    XprsFileFetch.instance.internetFetch = (sha, ext, from, dir) async {
+      if (from != 'X3HOLD') return null;
+      runs++;
+      return identity.isCompleted ? '/tmp/$sha.$ext' : null;
+    };
+    addTearDown(() => XprsFileFetch.instance.holderNamed = null);
+    final fut = XprsFileFetch.instance.fetch(
+      archiver: 'X3GSLC',
+      shaHex: _sha,
+      selfCallsign: 'X1SELF',
+      ext: 'bin',
+      timeout: const Duration(seconds: 10),
+      acceptWithin: const Duration(seconds: 5),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    XprsFileFetch.instance.onResult(XprsPacket.parse(
+        't:result f:X3GSLC d:X1SELF ts:2026-08-30_08:00:00 r:${askId()} '
+        'code:404 m:try X3HOLD')!);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(runs, 1, reason: 'the first run, without the identity, failed');
+    identity.complete(true);
+    final sw = Stopwatch()..start();
+    expect(await fut, '/tmp/$_sha.bin');
+    expect(runs, 2);
+    expect(sw.elapsed, lessThan(const Duration(seconds: 2)),
+        reason: 'not on the 60 s retry timer');
   });
 }
