@@ -71,6 +71,34 @@ void main() {
     await settle(t);
   }
 
+  testWidgets('a view panned a whole turn round the world still shows its markers',
+      (t) async {
+    // The tiles repeat east and west; the markers must too. A map left
+    // after panning across the date line opened with every marker one
+    // world away, off the screen (2026-12-08).
+    t.view.physicalSize = const Size(400, 700);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    for (final turn in [360.0, -360.0, 720.0]) {
+      await t.pumpWidget(MaterialApp(
+        key: ValueKey(turn),
+        home: Scaffold(
+          body: slippyMapForTest(
+            lon: lon0 + turn,
+            onViewportChanged: (_, __, ___) {},
+            markers: const [
+              {'id': 'pl:X1NEAR', 'lat': lat0, 'lon': lon0, 'label': 'X1NEAR'},
+            ],
+          ),
+        ),
+      ));
+      await settle(t);
+      expect(pins(), 1, reason: 'view at ${lon0 + turn}');
+      final c = t.getCenter(pin('pl:X1NEAR'));
+      expect(c.dx, inInclusiveRange(0, 400), reason: 'on the screen, turn $turn');
+    }
+  });
+
   testWidgets('1500 stations in one town are a few bubbles, drawn fast', (t) async {
     final markers = [
       for (var i = 0; i < 1500; i++)

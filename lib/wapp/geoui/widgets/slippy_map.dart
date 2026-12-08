@@ -787,8 +787,22 @@ class _SlippyMapState extends State<SlippyMap>
     _lvlAnim.forward(from: 0);
   }
 
+  /// Width of the view at the last layout, in screen pixels.
+  double _vw = 0;
+
+  /// A world x (pixels at [_zoom]) moved to the copy of the world nearest
+  /// the middle of the view. The tiles repeat east and west, so a view
+  /// panned across the date line is still a map, but [_pxX] keeps counting:
+  /// without this every marker sat one world away, off the screen, and a
+  /// map left there opened empty (2026-12-08).
+  double _near(double px) {
+    final world = _tileSize * pow(2, _zoom);
+    final mid = _pxX + _vw / (2 * _fs);
+    return px - world * ((px - mid) / world).roundToDouble();
+  }
+
   /// Screen position of a longitude / latitude, and back.
-  double _sx(double lon) => (_lon2px(lon, _zoom) - _pxX) * _fs;
+  double _sx(double lon) => (_near(_lon2px(lon, _zoom)) - _pxX) * _fs;
   double _sy(double lat) => (_lat2px(lat, _zoom) - _pxY) * _fs;
   double _lonAt(double sx) => _px2lon(_pxX + sx / _fs, _zoom);
   double _latAt(double sy) => _px2lat(_pxY + sy / _fs, _zoom);
@@ -982,7 +996,7 @@ class _SlippyMapState extends State<SlippyMap>
   /// A Mercator point on the screen now.
   Offset _scr(ClusterNode n) {
     final world = _tileSize * pow(2, _zoom);
-    return Offset((n.x * world - _pxX) * _fs, (n.y * world - _pxY) * _fs);
+    return Offset((_near(n.x * world) - _pxX) * _fs, (n.y * world - _pxY) * _fs);
   }
 
   /// The groups of the markers now: built again only when one was added,
@@ -1816,6 +1830,7 @@ class _SlippyMapState extends State<SlippyMap>
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
       final w = constraints.maxWidth, h = constraints.maxHeight;
+      _vw = w;
       // The world pixels on screen: more of them while a pinch draws the
       // tiles smaller, fewer while it draws them larger.
       final vw = w / _fs, vh = h / _fs;
