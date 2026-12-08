@@ -1,0 +1,7 @@
+Requests and Resources as Reticulum: request ids, response flags, bz2, metadata
+Answer Reticulum link keepalives: a Python peer's idle link no longer closes
+Announces can be stamped for Reticulum 1.6 nodes (RnsStamps.stampAnnounces)
+Link keepalives as Reticulum: plaintext 0xFF, answered with 0xFE
+Stamped link requests, as Reticulum 1.6
+Stamped path requests, as Reticulum 1.6
+...and 23 more changes.
