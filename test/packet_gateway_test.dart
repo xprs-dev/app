@@ -95,6 +95,24 @@ void main() {
       expect(from('192.168.1.6'), RxVerdict.xprs);
     });
 
+    test('a signed packet relayed again is known by its signature', () {
+      // Every relay's copy carries the author's signature unchanged and
+      // differs only in via:, the field nobody signs.
+      const sig = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01234567';
+      const head = 't:message f:X1QZ3N d:X1RD89 ts:$_ts m:relayed sig:$sig';
+      final repeats = <String>[];
+      PacketGateway.onRepeat = (p, bearer, wire) => repeats.add(p['via'] ?? '');
+      RxVerdict hear(String w, String peer) => PacketGateway.instance
+          .receive(_b(w), bearer: 'lan', lane: RxLane.advert, peer: peer);
+      expect(hear('$head via:X3AAAA', '10.0.0.2'), RxVerdict.xprs);
+      expect(hear('$head via:X3AAAA,X3BBBB', '10.0.0.3'), RxVerdict.ignored);
+      expect(repeats, ['X3AAAA,X3BBBB'],
+          reason: 'the repeater still hears it relayed (13.2.1)');
+      expect(hear(head, '10.0.0.4'), RxVerdict.xprs,
+          reason: "the author's own copy says it is in range");
+      expect(hear(head, '10.0.0.4'), RxVerdict.ignored);
+    });
+
     test('a legacy compact frame is not mistaken for XPRS', () {
       final v = PacketGateway.instance.receive(
         Uint8List.fromList([...utf8.encode('X1QZ3N'), 0x1F,
