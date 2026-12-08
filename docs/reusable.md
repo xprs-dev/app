@@ -4,6 +4,11 @@ Shared, Flutter-free components moved to the `core` sibling repo
 (`xprs-dev/core`, package `xprs_core`); its own `docs/reusable.md` lists them.
 Check there first; code that both the app and the server need belongs there.
 
+**Packets:** build with `XprsPacket.of({...})`, read with `XprsPacket.parse`
+(core `docs/reusable.md`); never glue or split a wire here. Wapps get
+`"packet"` (`toJson()`) on every row and hand the JSON form back to
+`hal_xprs_send`; `tool/arch_guard.dart` (`one-packet-codec`) refuses the rest.
+
 Catalog of reusable libraries inside the xprs Flutter launcher (`iwi/`).
 Each entry should describe what the component does, where it lives, and the
 non-obvious constraints a future caller needs to know.
