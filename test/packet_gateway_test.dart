@@ -95,6 +95,16 @@ void main() {
       expect(from('192.168.1.6'), RxVerdict.xprs);
     });
 
+    test('on Bluetooth a frame heard again still goes in (rotation, custody)',
+        () {
+      final w = _b('t:message f:X1QZ3N d:X1RD89 ts:$_ts m:rotating');
+      RxVerdict hear() => PacketGateway.instance
+          .receive(w, bearer: 'ble', lane: RxLane.advert, peer: 'AA:BB');
+      expect(hear(), RxVerdict.xprs);
+      expect(hear(), RxVerdict.xprs);
+      expect(PacketGateway.echoes, 0);
+    });
+
     test('a signed packet relayed again is known by its signature', () {
       // Every relay's copy carries the author's signature unchanged and
       // differs only in via:, the field nobody signs.
