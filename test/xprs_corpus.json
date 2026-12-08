@@ -50,7 +50,7 @@
 "id": "6ad6e3"
 },
 {
-"wire": "t:message f:MTA1B2C3D4 ts:2026-09-19_12:04:00 scope:regional zmid:a1b2c3d44683c668 via:X3DCK0 m:anyone on the XPRS side?",
+"wire": "t:message f:MTA1B2C3D4 ts:2026-09-19_12:04:00 scope:regional zmid:a1b2c3d44683c668 m:anyone on the XPRS side? via:X3DCK0",
 "bytes": 120,
 "id": "f92489"
 },
@@ -58,6 +58,11 @@
 "wire": "t:message f:X1QZ3N d:MTA1B2C3D4 ts:2026-09-19_12:05:10 m:yes, on the quay",
 "bytes": 73,
 "id": "7108b6"
+},
+{
+"wire": "t:message f:X1QZ3N d:LISBOA ts:2026-08-08_14:26:40 m:net starts in ten minutes sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK via:X3DCK0",
+"bytes": null,
+"id": "399227"
 },
 {
 "wire": "t:message f:X1QZ3N d:LISBOA ts:2026-08-08_14:26:40 tag:vacation m:back on Monday, radio off until then",
@@ -125,7 +130,7 @@
 "id": "d77f4f"
 },
 {
-"wire": "t:blog f:X1QZ3N ts:2026-08-08_14:26:40 title:antenna-notes sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:## The dipole\u2029Rebuilt and **measured** at last.\u2029![the feed point](nYxKzGm4vT2pQ8dW5jR7cL0aFbNs9hUe3oXiC6EkM1w.jpg)",
+"wire": "t:blog f:X1QZ3N ts:2026-08-08_14:26:40 title:antenna-notes m:## The dipole\u2029Rebuilt and **measured** at last.\u2029![the feed point](nYxKzGm4vT2pQ8dW5jR7cL0aFbNs9hUe3oXiC6EkM1w.jpg) sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": null,
 "id": "f7719f"
 },
@@ -145,7 +150,7 @@
 "id": "68dbd1"
 },
 {
-"wire": "t:message f:X1QZ3N d:LISBOA ts:2026-08-08_14:26:40 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:net starts in ten minutes",
+"wire": "t:message f:X1QZ3N d:LISBOA ts:2026-08-08_14:26:40 m:net starts in ten minutes sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 143,
 "id": "399227"
 },
@@ -160,7 +165,7 @@
 "id": "21e98e"
 },
 {
-"wire": "t:message f:X1QZ3N d:LISBOA ts:2026-08-08_14:26:40 sig:V<-(s&U-xL(hjs8hbML0<8nw[A)a<YeW+5_1BYlWzX.)fQYP&LeI[ZC<n4Yl m:net starts in ten minutes",
+"wire": "t:message f:X1QZ3N d:LISBOA ts:2026-08-08_14:26:40 m:net starts in ten minutes sig:V<-(s&U-xL(hjs8hbML0<8nw[A)a<YeW+5_1BYlWzX.)fQYP&LeI[ZC<n4Yl",
 "bytes": 143,
 "id": "399227"
 },
@@ -190,17 +195,17 @@
 "id": "34399a"
 },
 {
-"wire": "t:identity f:X1QZ3N ts:2026-08-08_14:26:40 nick:joao file:nYxKzGm4vT2pQ8dW5jR7cL0aFbNs9hUe3oXiC6EkM1w.jpg sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:sailing the Algarve coast",
+"wire": "t:identity f:X1QZ3N ts:2026-08-08_14:26:40 nick:joao file:nYxKzGm4vT2pQ8dW5jR7cL0aFbNs9hUe3oXiC6EkM1w.jpg m:sailing the Algarve coast sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 198,
 "id": "e1e55c"
 },
 {
-"wire": "t:identity f:X1QZ3N ts:2026-08-09_09:00:00 nick:joao file:- sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:-",
+"wire": "t:identity f:X1QZ3N ts:2026-08-09_09:00:00 nick:joao file:- m:- sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": null,
 "id": "37f564"
 },
 {
-"wire": "t:identity f:X3PTZM ts:2026-11-05_17:00:00 nick:XPRS-server file:- url:https://178-202-105-29.nip.io/ sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:-",
+"wire": "t:identity f:X3PTZM ts:2026-11-05_17:00:00 nick:XPRS-server file:- url:https://178-202-105-29.nip.io/ m:- sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": null,
 "id": "4a7829"
 },
@@ -245,7 +250,7 @@
 "id": "52f750"
 },
 {
-"wire": "t:message f:CT1ABC d:G0XYZ ts:2026-08-08_14:26:40 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:net starts at eight on the repeater",
+"wire": "t:message f:CT1ABC d:G0XYZ ts:2026-08-08_14:26:40 m:net starts at eight on the repeater sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 152,
 "id": "ef0b05"
 },
@@ -340,12 +345,12 @@
 "id": "4d4685"
 },
 {
-"wire": "t:file f:X1QZ3N ts:2026-08-08_14:26:40 file:nYxKzGm4vT2pQ8dW5jR7cL0aFbNs9hUe3oXiC6EkM1w.jpg size:240kB ph:qA7dTf2mWx9bK4pZcV0yLuJ3gRhN8sE5iDoQ6vXaB1M.xpl tag:radio sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:the finished dipole",
+"wire": "t:file f:X1QZ3N ts:2026-08-08_14:26:40 file:nYxKzGm4vT2pQ8dW5jR7cL0aFbNs9hUe3oXiC6EkM1w.jpg size:240kB ph:qA7dTf2mWx9bK4pZcV0yLuJ3gRhN8sE5iDoQ6vXaB1M.xpl tag:radio m:the finished dipole sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 250,
 "id": "f172e9"
 },
 {
-"wire": "t:file f:X1QZ3N ts:2026-08-08_14:26:40 file:qA7dTf2mWx9bK4pZcV0yLuJ3gRhN8sE5iDoQ6vXaB1M.xfl kind:folder count:34 size:210MB sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:Trip photos 2026",
+"wire": "t:file f:X1QZ3N ts:2026-08-08_14:26:40 file:qA7dTf2mWx9bK4pZcV0yLuJ3gRhN8sE5iDoQ6vXaB1M.xfl kind:folder count:34 size:210MB m:Trip photos 2026 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 207,
 "id": "44a7e2"
 },
@@ -365,7 +370,7 @@
 "id": "2604c5"
 },
 {
-"wire": "t:file f:X1QZ3N ts:2026-08-17_10:00:00 n:3/3 file:Uc3nRw8kFa5xPd1qGz7mYb0tJe6vHs2iLoA9XfCqK4E.png size:240B sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK b:i4PzJ59FHz5r1pY4OjE2jBMptUsGr7CmY-uCu3ZR",
+"wire": "t:file f:X1QZ3N ts:2026-08-17_10:00:00 n:3/3 file:Uc3nRw8kFa5xPd1qGz7mYb0tJe6vHs2iLoA9XfCqK4E.png size:240B b:i4PzJ59FHz5r1pY4OjE2jBMptUsGr7CmY-uCu3ZR sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 215,
 "id": "d34bd0"
 },
@@ -400,7 +405,7 @@
 "id": "e4e94c"
 },
 {
-"wire": "t:message f:X1QZ3N d:X1RD89 ts:2026-08-08_14:31:02 edit:766d3e sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:are you still in Athens in October?",
+"wire": "t:message f:X1QZ3N d:X1RD89 ts:2026-08-08_14:31:02 edit:766d3e m:are you still in Athens in October? sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 165,
 "id": "158264"
 },
@@ -465,17 +470,17 @@
 "id": "de9780"
 },
 {
-"wire": "t:message f:X1QZ3N d:X1RD89 ts:2026-08-08_14:26:40 via:X32DVA q:ack m:meet at the bridge at six",
+"wire": "t:message f:X1QZ3N d:X1RD89 ts:2026-08-08_14:26:40 q:ack m:meet at the bridge at six via:X32DVA",
 "bytes": 95,
 "id": "de9780"
 },
 {
-"wire": "t:message f:X1QZ3N d:X1RD89 ts:2026-08-08_14:26:40 via:X32DVA,CT1ABC-9 q:ack m:meet at the bridge at six",
+"wire": "t:message f:X1QZ3N d:X1RD89 ts:2026-08-08_14:26:40 q:ack m:meet at the bridge at six via:X32DVA,CT1ABC-9",
 "bytes": 104,
 "id": "de9780"
 },
 {
-"wire": "t:message f:X1QZ3N d:X1RD89 ts:2026-08-08_14:26:40 via:X32DVA,CT1ABC-9,X3RLY7 q:ack m:meet at the bridge at six",
+"wire": "t:message f:X1QZ3N d:X1RD89 ts:2026-08-08_14:26:40 q:ack m:meet at the bridge at six via:X32DVA,CT1ABC-9,X3RLY7",
 "bytes": 111,
 "id": "de9780"
 },
@@ -485,12 +490,12 @@
 "id": "ccd6ce"
 },
 {
-"wire": "t:message f:X1VCVM d:X16JK8 ts:2026-08-28_09:40:00 relay:X3ARK,X3GSLC via:X3ARK m:two hops",
+"wire": "t:message f:X1VCVM d:X16JK8 ts:2026-08-28_09:40:00 relay:X3ARK,X3GSLC m:two hops via:X3ARK",
 "bytes": 90,
 "id": "ccd6ce"
 },
 {
-"wire": "t:message f:X1VCVM d:X16JK8 ts:2026-08-28_09:40:00 relay:X3ARK,X3GSLC via:X3ARK,X3GSLC m:two hops",
+"wire": "t:message f:X1VCVM d:X16JK8 ts:2026-08-28_09:40:00 relay:X3ARK,X3GSLC m:two hops via:X3ARK,X3GSLC",
 "bytes": 97,
 "id": "ccd6ce"
 },
@@ -535,12 +540,12 @@
 "id": "98954b"
 },
 {
-"wire": "t:message f:X1QZ3N d:X1RD89 ts:2026-08-08_14:26:40 dest:37.98,23.73 near:50km until:2026-09-08_00:00:00 q:sign via:X32DVA,CT1ABC-9,SV1XYZ m:are you still in Athens in September?",
+"wire": "t:message f:X1QZ3N d:X1RD89 ts:2026-08-08_14:26:40 dest:37.98,23.73 near:50km until:2026-09-08_00:00:00 q:sign m:are you still in Athens in September? via:X32DVA,CT1ABC-9,SV1XYZ",
 "bytes": 177,
 "id": "766d3e"
 },
 {
-"wire": "t:message f:X1QZ3N d:X1RD89 ts:2026-08-08_14:26:40 dest:37.98,23.73 near:50km until:2026-09-08_00:00:00 q:sign via:X3RLY7,IT9ABC,SV2QRP m:are you still in Athens in September?",
+"wire": "t:message f:X1QZ3N d:X1RD89 ts:2026-08-08_14:26:40 dest:37.98,23.73 near:50km until:2026-09-08_00:00:00 q:sign m:are you still in Athens in September? via:X3RLY7,IT9ABC,SV2QRP",
 "bytes": 175,
 "id": "766d3e"
 },
@@ -560,7 +565,7 @@
 "id": "deedff"
 },
 {
-"wire": "t:message f:X16JK8 ts:2026-08-19_14:37:08 scope:local sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:hello from the Chat wapp, locally",
+"wire": "t:message f:X16JK8 ts:2026-08-19_14:37:08 scope:local m:hello from the Chat wapp, locally sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": null,
 "id": "81ed04"
 },
@@ -575,7 +580,7 @@
 "id": "86be1b"
 },
 {
-"wire": "t:message f:X1QZ3N ts:2026-08-19_15:02:10 scope:local root:399227 r:8536fb sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:replying inside the local room",
+"wire": "t:message f:X1QZ3N ts:2026-08-19_15:02:10 scope:local root:399227 r:8536fb m:replying inside the local room sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": null,
 "id": "d8373e"
 },
@@ -590,7 +595,7 @@
 "id": "b42027"
 },
 {
-"wire": "t:message f:MTA1B2C3D4 d:X1QZ3N ts:2026-09-19_12:06:00 scope:regional r:7108b6 zmid:a1b2c3d4bc4c2495 via:X3DCK0 m:thanks, see you there",
+"wire": "t:message f:MTA1B2C3D4 d:X1QZ3N ts:2026-09-19_12:06:00 scope:regional r:7108b6 zmid:a1b2c3d4bc4c2495 m:thanks, see you there via:X3DCK0",
 "bytes": 135,
 "id": "09f1c8"
 },
@@ -710,7 +715,7 @@
 "id": "7f83f8"
 },
 {
-"wire": "t:moderate f:X32DVA d:X5A3F2 ts:2026-08-08_15:02:11 edit:89a9c8 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:[address removed by a moderator]",
+"wire": "t:moderate f:X32DVA d:X5A3F2 ts:2026-08-08_15:02:11 edit:89a9c8 m:[address removed by a moderator] sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 163,
 "id": "1f802f"
 },
@@ -765,7 +770,7 @@
 "id": "9ac516"
 },
 {
-"wire": "t:warning f:X1RD89 kind:outage sev:watch ts:2026-11-06_18:00:00 until:2026-11-06_22:00:00 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:power cut in block C",
+"wire": "t:warning f:X1RD89 kind:outage sev:watch ts:2026-11-06_18:00:00 until:2026-11-06_22:00:00 m:power cut in block C sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 177,
 "id": "07961c"
 },
@@ -810,7 +815,7 @@
 "id": "41c2e4"
 },
 {
-"wire": "t:result f:X3RLY7 d:X1QZ3N ts:2026-08-08_14:26:40 r:747ae8 code:403 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:not on the allow list",
+"wire": "t:result f:X3RLY7 d:X1QZ3N ts:2026-08-08_14:26:40 r:747ae8 code:403 m:not on the allow list sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 156,
 "id": "95ee92"
 },
@@ -875,7 +880,7 @@
 "id": "4577bb"
 },
 {
-"wire": "t:command f:X1QZ3N d:X3POLE ts:2026-08-08_14:26:40 relay:X32DVA,X3RLY7 via:X32DVA,X3RLY7 cmd:zdiag sig:<60>",
+"wire": "t:command f:X1QZ3N d:X3POLE ts:2026-08-08_14:26:40 relay:X32DVA,X3RLY7 cmd:zdiag sig:<60> via:X32DVA,X3RLY7",
 "bytes": null,
 "id": "cd72f9"
 },
@@ -900,7 +905,7 @@
 "id": "58fbb0"
 },
 {
-"wire": "t:command f:X1QZ3N d:X3RLY7 ts:2026-08-08_14:26:40 cmd:interpret n:3/3 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:start the pump for ten minutes and tell me what the level was",
+"wire": "t:command f:X1QZ3N d:X3RLY7 ts:2026-08-08_14:26:40 cmd:interpret n:3/3 m:start the pump for ten minutes and tell me what the level was sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 199,
 "id": "fd24a5"
 },
@@ -940,7 +945,7 @@
 "id": "498c72"
 },
 {
-"wire": "t:result f:X1DOOR d:X1RD89 ts:2026-08-19_18:30:05 r:498c72 code:403 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:not on the allow list",
+"wire": "t:result f:X1DOOR d:X1RD89 ts:2026-08-19_18:30:05 r:498c72 code:403 m:not on the allow list sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 156,
 "id": "1d2841"
 },
@@ -1020,7 +1025,7 @@
 "id": "6f5604"
 },
 {
-"wire": "t:result f:X3P7QK d:X1RD89 ts:2026-08-20_14:33:12 r:9f2c41 code:500 fw:1.4.1 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:rolled back",
+"wire": "t:result f:X3P7QK d:X1RD89 ts:2026-08-20_14:33:12 r:9f2c41 code:500 fw:1.4.1 m:rolled back sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 155,
 "id": "f4f0f1"
 },
@@ -1067,7 +1072,7 @@
 {
 "wire": "t:command f:X1QZ3N d:X3RLY7 ts:2026-11-28_18:00:00 cmd:set tag:checkin,park,in-person file:qA7dTf2mWx9bK4pZcV0yLuJ3gRhN8sE5iDoQ6vXaB1M.png m:Welcome to the north gate sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 231,
-"id": "f878c0"
+"id": "ae2c5d"
 },
 {
 "wire": "t:result f:X3RLY7 d:X1QZ3N ts:2026-11-28_18:00:01 r:4c1e0a code:200 tag:checkin,park,in-person file:qA7dTf2mWx9bK4pZcV0yLuJ3gRhN8sE5iDoQ6vXaB1M.png sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
@@ -1090,7 +1095,7 @@
 "id": "3aead0"
 },
 {
-"wire": "t:result f:X3RLY7 d:X1QZ3N ts:2026-08-08_14:31:31 r:b4a13e code:500 wifi:failed ap:on zone:auto sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:wrong password",
+"wire": "t:result f:X3RLY7 d:X1QZ3N ts:2026-08-08_14:31:31 r:b4a13e code:500 wifi:failed ap:on zone:auto m:wrong password sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 177,
 "id": "173e3b"
 },
@@ -1115,7 +1120,7 @@
 "id": "91eeb6"
 },
 {
-"wire": "t:result f:X3RLY7 d:X1QZ3N ts:2026-09-19_20:00:01 r:5c19e2 code:501 wifi:up ip:192.168.1.40 ap:off lora:meshtastic nick:roof-north zone:+01:00 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:meshcore is not in this firmware",
+"wire": "t:result f:X3RLY7 d:X1QZ3N ts:2026-09-19_20:00:01 r:5c19e2 code:501 wifi:up ip:192.168.1.40 ap:off lora:meshtastic nick:roof-north zone:+01:00 m:meshcore is not in this firmware sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 242,
 "id": "b9d6f7"
 },
@@ -1175,7 +1180,7 @@
 "id": "009446"
 },
 {
-"wire": "t:result f:X3ARC1 d:X1QZ3N ts:2026-08-17_15:04:10 r:5fd021 code:404 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:try X3ARC2,X3ARC7",
+"wire": "t:result f:X3ARC1 d:X1QZ3N ts:2026-08-17_15:04:10 r:5fd021 code:404 m:try X3ARC2,X3ARC7 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 152,
 "id": "5b868d"
 },
@@ -1227,7 +1232,7 @@
 {
 "wire": "t:service f:X3PTZM d:X3KEEP ts:2026-11-09_10:00:00 dial:178.202.105.29 k:npub1... m:3f9a1c2e4b7d6a80 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": null,
-"id": "e48b19"
+"id": "172ace"
 },
 {
 "wire": "t:observation f:X3ARC1 link:lan serve:archive source:solar backup:battery uplink:satellite plan:unlimited ts:2026-11-26_09:00:00 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
@@ -1330,7 +1335,7 @@
 "id": "f5f36b"
 },
 {
-"wire": "t:receipt f:X1RD89 d:X1QZ3N r:d8b7be s:no sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:no espnow hardware",
+"wire": "t:receipt f:X1RD89 d:X1QZ3N r:d8b7be s:no m:no espnow hardware sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 127,
 "id": "92f1c3"
 },
@@ -1505,7 +1510,7 @@
 "id": "e80b2b"
 },
 {
-"wire": "t:status f:X1QZ3N d:X5A3F2 ts:2026-08-08_14:26:40 mood:stormbound sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:staying put another day",
+"wire": "t:status f:X1QZ3N d:X5A3F2 ts:2026-08-08_14:26:40 mood:stormbound m:staying put another day sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 156,
 "id": "c5832a"
 },
@@ -1560,17 +1565,17 @@
 "id": "01cd38"
 },
 {
-"wire": "t:blog f:X1RD89 ts:2026-08-08_16:02:10 r:5f2c1a sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:Three centimetres is a lot. Which balun?",
+"wire": "t:blog f:X1RD89 ts:2026-08-08_16:02:10 r:5f2c1a m:Three centimetres is a lot. Which balun? sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 155,
 "id": "053ff7"
 },
 {
-"wire": "t:blog f:X1QZ3N ts:2026-08-08_16:40:00 root:5f2c1a r:9b7e44 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:A 1:1 current balun. It was the wire, not the balun.",
+"wire": "t:blog f:X1QZ3N ts:2026-08-08_16:40:00 root:5f2c1a r:9b7e44 m:A 1:1 current balun. It was the wire, not the balun. sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 179,
 "id": "5328f5"
 },
 {
-"wire": "t:blog f:X1RD89 d:X5F0RM ts:2026-08-08_16:02:10 title:balun-question tag:radio sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:Which balun did the dipole get, and did it matter?",
+"wire": "t:blog f:X1RD89 d:X5F0RM ts:2026-08-08_16:02:10 title:balun-question tag:radio m:Which balun did the dipole get, and did it matter? sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 196,
 "id": "a1dca4"
 },
@@ -1590,7 +1595,7 @@
 "id": "56cb98"
 },
 {
-"wire": "t:report f:X32DVA ts:2026-08-08_14:26:40 r:399227 kind:abuse sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:same text to every group all morning",
+"wire": "t:report f:X32DVA ts:2026-08-08_14:26:40 r:399227 kind:abuse m:same text to every group all morning sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 164,
 "id": "7cdd43"
 },
@@ -1620,7 +1625,7 @@
 "id": "00b5dc"
 },
 {
-"wire": "t:place f:X1BOA3 ts:2026-08-08_14:26:40 kind:water pos:37.0194,-7.9304 title:sagres-tap sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:tap by the harbour office, potable",
+"wire": "t:place f:X1BOA3 ts:2026-08-08_14:26:40 kind:water pos:37.0194,-7.9304 title:sagres-tap m:tap by the harbour office, potable sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 189,
 "id": "9f52f6"
 },
@@ -1760,7 +1765,7 @@
 "id": "e52b73"
 },
 {
-"wire": "t:result f:X3RLY7 d:X1BOA3 ts:2026-08-08_14:26:40 r:747ae8 code:429 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK m:try X32DVA,CT1ABC-9",
+"wire": "t:result f:X3RLY7 d:X1BOA3 ts:2026-08-08_14:26:40 r:747ae8 code:429 m:try X32DVA,CT1ABC-9 sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 154,
 "id": "7b4c43"
 },

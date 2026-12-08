@@ -223,15 +223,18 @@ void main() {
       expect(bad, isEmpty, reason: 'identifiers disagree:\n${bad.join('\n')}');
     });
 
-    test('m: is last wherever it appears', () {
-      // Everything after `m:` is the message, so a field after it would be
-      // swallowed. Five packets in the document once had `sig:` there.
+    test('a packet ends m:, sig:, via: wherever they appear (section 4)', () {
+      // The message, then the signature, then the one unsigned field every
+      // relay appends to. Every example is written so, and reads back so.
+      const order = ['m', 'sig', 'via'];
       for (final c in corpus) {
-        final p = XprsPacket.parse(c['wire'] as String)!;
-        final at = p.fields.indexWhere((f) => f.key == 'm');
-        if (at >= 0) {
-          expect(at, p.fields.length - 1, reason: c['wire'] as String);
-        }
+        final w = c['wire'] as String;
+        final p = XprsPacket.parse(w)!;
+        final keys = [for (final f in p.fields) f.key];
+        final tail = keys.where(order.contains).toList();
+        expect(tail, [for (final k in order) if (tail.contains(k)) k], reason: w);
+        expect(keys.sublist(keys.length - tail.length), tail, reason: w);
+        expect(p.encode(), w, reason: 'written in that order, it round-trips');
       }
     });
 

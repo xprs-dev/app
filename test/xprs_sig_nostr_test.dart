@@ -10,7 +10,7 @@ import 'package:xprs/util/xprs_crypto.dart';
 
 // The spec's worked example: toy key d = 7, aux fixed to zeros.
 const _spec =
-    't:message f:X1QZ3N d:LISBOA ts:2026-08-08_14:26:40 sig:QPxg^#t7^xDBU\$s1pg.d.u^UZ\$B0qYj%c.(I[)FY?%WouV6?)^xS[jf,ftorZ=\$fRs>JwXM_GfY&bYO@ m:net starts in ten minutes';
+    't:message f:X1QZ3N d:LISBOA ts:2026-08-08_14:26:40 m:net starts in ten minutes sig:QPxg^#t7^xDBU\$s1pg.d.u^UZ\$B0qYj%c.(I[)FY?%WouV6?)^xS[jf,ftorZ=\$fRs>JwXM_GfY&bYO@';
 const _plain =
     't:message f:X1QZ3N d:LISBOA ts:2026-08-08_14:26:40 m:net starts in ten minutes';
 final _d = BigInt.from(7);

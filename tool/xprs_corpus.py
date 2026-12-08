@@ -35,6 +35,8 @@ EXPAND = {"<60 characters>": "K" * 60, "<64 characters>": "C" * 64,
           "<U+2029>": "\u2029"}
 
 KEY = re.compile(r"[a-z][a-z0-9]{0,15}")
+VIA_TAIL = re.compile(r" via:([A-Za-z0-9/-]+(?:,[A-Za-z0-9/-]+)*)$")
+SIG_TAIL = re.compile(r" sig:(\S{40,})$")
 
 
 def expand(t):
@@ -47,8 +49,21 @@ def fields(wire):
     """Parse a packet the way section 4 says to. Mirrors XprsPacket.parse."""
     out, i = [], 0
     while i < len(wire):
-        if wire.startswith("m:", i):  # `m:` is last and runs to the end
-            out.append(("m", wire[i + 2:]))
+        if wire.startswith("m:", i):
+            # The message, then `sig:`, then `via:` (section 4): those two
+            # are read off the end; a packet of the earlier order has them
+            # ahead of `m:` and the message runs to the end.
+            rest, tail = wire[i + 2:], []
+            v = VIA_TAIL.search(rest)
+            if v:
+                tail.insert(0, ("via", v.group(1)))
+                rest = rest[:v.start()]
+            g = SIG_TAIL.search(rest)
+            if g:
+                tail.insert(0, ("sig", g.group(1)))
+                rest = rest[:g.start()]
+            out.append(("m", rest))
+            out.extend(tail)
             break
         end = wire.find(" ", i)
         end = len(wire) if end < 0 else end
@@ -67,6 +82,7 @@ def identifier(wire):
     """Section 5: sha256 of the packet with sig: and via: removed, first 6 hex."""
     canon = " ".join(
         f"{k}:{v}" for k, v in fields(wire) if k not in ("sig", "via"))
+    # (the canonical text is the same whichever order the packet came in)
     return hashlib.sha256(canon.encode()).hexdigest()[:6]
 
 

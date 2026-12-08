@@ -1304,7 +1304,7 @@ function nostrEventFor(pubHex,canonical){
   return {event:{kind:24767,created_at:created,tags:[],content:content},
           id:hex(sha256(u8(ser)))};}
 
-/* Sign [canonical] through the extension: cb(wire) with sig: placed before m:
+/* Sign [canonical] through the extension: cb(wire) with sig: after the message (XPRS.md 4)
  * as the other form does, or cb(null,why). */
 function nostrSignWire(canonical,pubHex,cb){
   var ev=nostrEventFor(pubHex,canonical);
@@ -1316,8 +1316,7 @@ function nostrSignWire(canonical,pubHex,cb){
        (signed.id&&signed.id!==ev.id)||
        (signed.pubkey&&signed.pubkey!==pubHex)){cb(null,'the signer returned something else');return;}
     var sig=b85enc(unhexBytes(signed.sig));
-    var i=canonical.indexOf(' m:');
-    cb(i>=0?canonical.slice(0,i)+' sig:'+sig+canonical.slice(i):canonical+' sig:'+sig);};
+    cb(canonical+' sig:'+sig);};
   nostrQueue(function(next){
     var no=function(e){next();cb(null,(e&&e.message)||'the signer refused');};
     try{
@@ -1742,10 +1741,7 @@ function aux32(){var b=new Uint8Array(32);
   if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(b);
   else for(var i=0;i<32;i++)b[i]=Math.floor(Math.random()*256);return b;}
 function signWire(canonical){
-  var sig=' sig:'+b85enc(xprsSign(canonical,b2n(priv),aux32()));
-  var i=canonical.indexOf(' m:');
-  if(i>=0)return canonical.slice(0,i)+sig+canonical.slice(i);
-  return canonical+sig;}
+  return canonical+' sig:'+b85enc(xprsSign(canonical,b2n(priv),aux32()));}
 
 // ---- the account in a NOSTR extension ---------------------------------------
 //
@@ -2285,10 +2281,29 @@ function notSent(d,text){
 
 // ---- receiving ----
 var seen={};
+/* XPRS.md 4: a packet ends with the message, then sig:, then via: (the one
+ * field nobody signs, which every relay appends to). Those two are read off
+ * the end; a packet of the earlier order (sig:/via: ahead of m:, the message
+ * running to the end) reads the same. {head, text (null without m:), sig, via};
+ * head is every other field, sig: and via: left out. */
+function wireParts(w){
+  var mi=w.indexOf(' m:'),head=mi>=0?w.slice(0,mi):w,text=mi>=0?w.slice(mi+3):null,
+      sig='',via='',x;
+  if(text!=null){
+    x=/ via:([A-Za-z0-9\/-]+(?:,[A-Za-z0-9\/-]+)*)$/.exec(text);
+    if(x){via=x[1];text=text.slice(0,x.index);}
+    x=/ sig:(\S{40,})$/.exec(text);
+    if(x){sig=x[1];text=text.slice(0,x.index);}
+  }
+  head=head.replace(/ (sig|via):(\S+)/g,function(_,k,v){
+    if(k==='sig'&&!sig)sig=v;else if(k==='via'&&!via)via=v;return '';});
+  return {head:head,text:text,sig:sig,via:via};}
+/* The message of a wire, '' without one. */
+function msgText(w){var t=wireParts(w).text;return t==null?'':t;}
 // Section 5 identifier: sha256 over the wire with sig: and via: removed,
 // first six hex characters. What r: and root: point at.
 function wireId(w){
-  var canon=w.replace(/ sig:[!-~]{60}/,'').replace(/ via:[A-Za-z0-9,\-]+/,'');
+  var p=wireParts(w),canon=p.head+(p.text!=null?' m:'+p.text:'');
   return hex(sha256(u8(canon))).slice(0,6);}  /* UTF-8, as every station hashes it */
 
 // Replying (XPRS 6.4): r: names the parent; below the first level root:
@@ -3180,7 +3195,7 @@ var mentioned={};
 function mentionText(row,again){
   if(row.plain!=null)return row.plain;
   var w=row.wire||'',mi=w.indexOf(' m:');
-  if(mi>=0)return w.slice(mi+3);
+  if(mi>=0)return msgText(w);
   var xm=w.match(/ x:(\S+)/);
   if(!xm||!canSign()||extMode)return null;
   var from=baseCall(row.from||''),k=keys[from];
@@ -3374,7 +3389,7 @@ function joinPart(row){
   var key=baseCall(row.from||'')+'|'+headField(w,'ts')+'|'+of;
   var s=partSets[key]||(partSets[key]={parts:{},got:0,first:null,whole:null});
   if(s.whole)return s.whole;
-  if(s.parts[idx]===undefined){s.parts[idx]=w.slice(mi+3);s.got++;}
+  if(s.parts[idx]===undefined){s.parts[idx]=msgText(w);s.got++;}
   if(idx===1)s.first=row;
   if(idx===of)s.sig=row.sig;
   if(s.got<of||!s.first)return null;
@@ -3382,7 +3397,7 @@ function joinPart(row){
   for(k=1;k<=of;k++)text.push(s.parts[k]);
   var o={};for(k in s.first)o[k]=s.first[k];
   if(s.sig!=null)o.sig=s.sig;
-  o.wire=fw.slice(0,fw.indexOf(' m:')).replace(/ n:[1-9]\/[1-9]/,'')+' m:'+text.join(' ');
+  o.wire=wireParts(fw).head.replace(/ n:[1-9]\/[1-9]/,'')+' m:'+text.join(' ');
   return s.whole=o;
 }
 /* A quoted message: who, and the start of what they said. */
@@ -3417,7 +3432,7 @@ function render(row){
   if(room.slice(0,3)==='dm:'&&baseCall(row.to||'')===baseCall(mycall)&&
      baseCall(row.from)!==baseCall(mycall))ackOnce(row,sk);
   var mi=w.indexOf(' m:');
-  var text=mi>=0?w.slice(mi+3):'';
+  var text=msgText(w);
   var sealed=false;
   if(row.plain!=null){text=row.plain;sealed=!!row.sealed;}
   else if(mi<0){
@@ -4444,7 +4459,7 @@ function galK(){return GAL_KINDS[galKind];}
 function wf(w,k){
   var m=(' '+w).match(new RegExp(' '+k+':(\\S*)'));
   if(!m)return '';
-  if(k==='m'){var i=(' '+w).indexOf(' m:');return (' '+w).slice(i+3);}
+  if(k==='m')return msgText(w);
   return m[1];
 }
 function galStaff(hr){return !!hr&&(hr.role==='mod'||hr.role==='admin'||isStationAdmin);}
@@ -5666,10 +5681,10 @@ function splitSigned(head,text,cb){
   if(!sp.parts){signAny(canonical,function(w,why){cb(w?[w]:null,why);});return;}
   signAny(canonical,function(signed,why){
     if(!signed)return cb(null,why);
-    var m=signed.match(/ sig:([!-~]{60})/);
-    if(!m)return cb(null,'Not signed');
+    var sig=wireParts(signed).sig;
+    if(!sig)return cb(null,'Not signed');
     var k=sp.parts.length,out=[],j;
-    for(j=0;j<k;j++)out.push(head+' n:'+(j+1)+'/'+k+(j===k-1?' sig:'+m[1]:'')+' m:'+sp.parts[j]);
+    for(j=0;j<k;j++)out.push(head+' n:'+(j+1)+'/'+k+' m:'+sp.parts[j]+(j===k-1?' sig:'+sig:''));
     cb(out);
   });
 }
@@ -6080,8 +6095,7 @@ function blogPosts(rows){
     /* The whole, filed by a station that joined the parts itself, outranks them. */
     if(!n&&s.of>1){s.of=1;s.parts={};s.got=0;s.row=r;}
     if(of!==s.of||s.parts[idx])continue;      /* a mixed or repeated part */
-    var mi=w.indexOf(' m:');
-    s.parts[idx]=mi>=0?w.slice(mi+3):'';s.got++;
+    s.parts[idx]=msgText(w);s.got++;
     if(idx===1)s.row=r;                        /* the head carries title:, tag:, file: */
   }
   var byTitle={},list=[];
@@ -6091,7 +6105,7 @@ function blogPosts(rows){
     w=st.row.wire||'';
     /* The identifier is the packet the parts reassemble into (7.6): the head
      * without n:, the joined text. A comment names that, never a part. */
-    var wholeW=st.of>1?w.replace(/ n:[1-9]\/[1-9]/,'').replace(/ m:[\s\S]*$/,'')+' m:'+text.join(' '):w;
+    var wholeW=st.of>1?wireParts(w).head.replace(/ n:[1-9]\/[1-9]/,'')+' m:'+text.join(' '):w;
     var p={id:wireId(wholeW),from:st.row.from||'',ts:st.row.ts||0,
            title:headField(w,'title'),tags:headField(w,'tag'),file:headField(w,'file'),
            text:text.join(' '),edited:false,sig:st.row.sig||''};
@@ -6221,7 +6235,7 @@ function alertCards(){
       var r=list[i].row,w=r.wire||'';
       var f=function(key){var m=w.match(new RegExp(' '+key+':(\\S+)'));return m?m[1]:'';};
       var typ=w.indexOf('t:info ')===0?'info':'warning',sev=typ==='info'?'notice':(f('sev')||'watch');
-      var mi=w.indexOf(' m:'),text=mi>=0?w.slice(mi+3):'';
+      var text=msgText(w);
       var own=baseCall(r.from||'')===baseCall(mycall);
       h+='<div class="alert sev-'+esc(sev)+'" data-id="'+esc(list[i].id)+'">'+
         '<div class="l1"><span>'+esc(f('kind')||typ)+'</span><span class="pill sev-'+esc(sev)+'">'+esc(sev)+'</span>'+
