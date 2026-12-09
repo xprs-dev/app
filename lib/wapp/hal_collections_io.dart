@@ -43,7 +43,7 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     // A torrent's reference to a path in it, and where one leads
     // (collection_ref.dart): written and read by the same best match.
     case 'reference':
-      shelf.reference(tag, s('id'), s('path'));
+      shelf.reference(tag, s('id'), s('path'), version: s('version') == '1');
       return queued;
     case 'resolve':
       shelf.resolve(tag, s('id'), s('ref'));
