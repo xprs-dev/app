@@ -327,6 +327,7 @@ broken part. XPRS.md 12.8.3 is the whole loop; here is where each join lives:
 | hold anything that is mail, not only chat | `xprsIsMail` at the carry gate (`XprsIngest.reticulum`) |
 | deliver when the recipient becomes REACHABLE | `XprsMailbox.sweepHeld`, once a minute |
 | tell the holders they can stop | `XprsMailbox.receiptFanout`, from `MeshCourier._acknowledge` |
+| tell them AGAIN when a copy comes back (XPRS.md 9.3: the copy proves the first receipt was lost) | `MeshCourier._reacknowledge`, on every already-delivered copy, backed off 20 s / 2 min / 10 min per message |
 | carry the receipt to the sender who is still away | the receipt is mail like anything else |
 
 Four things this got wrong on the way, each of which looked like it worked:
