@@ -29,7 +29,7 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
       final r = shelf.takeResult(tag);
       return r == null ? (code: -3, value: null) : (code: 0, value: r);
     case 'create':
-      shelf.create(tag, s('name'), s('folder'));
+      shelf.create(tag, s('name'), s('folder'), private: s('private') == 'true');
       return queued;
     case 'add':
       shelf.add(tag, s('id'), s('from'), at: s('at'));
@@ -51,6 +51,7 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
       unawaited(follows.follow(s('id'), s('holder').toUpperCase(),
           prefix: s('prefix'),
           name: s('name'),
+          private: s('private') == 'true',
           mode: CollectionFetchMode.values.firstWhere((m) => m.name == s('mode'),
               orElse: () => CollectionFetchMode.notify)));
       return queued;
@@ -59,7 +60,7 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
       unawaited(shelf.keep(s('id'), s('holder').toUpperCase()));
       return queued;
     case 'unfollow':
-      unawaited(follows.unfollow(key()));
+      unawaited(shelf.unfollow(key()));
       return queued;
     case 'ask':
       unawaited(follows.askNow(key()));
@@ -100,6 +101,16 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
       return queued;
     case 'dismiss':
       unawaited(shelf.dismiss(s('id'), s('who')));
+      return queued;
+    // Who an own private collection is shared with (plan-collections §2e).
+    case 'members':
+      return (code: 0, value: shelf.members(s('id')));
+    case 'invite':
+      if (s('id').isEmpty || s('who').isEmpty) break;
+      unawaited(shelf.invite(s('id'), s('who')).then((e) => shelf.note(tag, e)));
+      return queued;
+    case 'uninvite':
+      unawaited(shelf.removeMember(s('id'), s('who')));
       return queued;
     case 'answer':
       unawaited(shelf.answerAsked(s('id'), s('yes') == 'true'));
