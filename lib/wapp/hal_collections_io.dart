@@ -128,7 +128,15 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
       return (code: 0, value: shelf.members(s('id')));
     case 'invite':
       if (s('id').isEmpty || s('who').isEmpty) break;
-      unawaited(shelf.invite(s('id'), s('who')).then((e) => shelf.note(tag, e)));
+      unawaited(shelf.invite(s('id'), s('who'), under: s('under')).then((e) => shelf.note(tag, e)));
+      return queued;
+    case 'link':
+      // An invitation link: whoever opens it in a browser becomes a member
+      // (the whole torrent, or folder `under`), until it is cancelled.
+      shelf.link(tag, s('id'), under: s('under'));
+      return queued;
+    case 'unlink':
+      unawaited(shelf.cancelLink(s('id'), s('link')).then((ok) => shelf.note(tag, ok ? null : 'no such link')));
       return queued;
     case 'uninvite':
       unawaited(shelf.removeMember(s('id'), s('who')));

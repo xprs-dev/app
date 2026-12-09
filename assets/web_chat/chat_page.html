@@ -2018,6 +2018,8 @@ function ensureSession(tries){
         if(x.status===200&&j&&j.session){
           end();sess=j.session;chatLoaded=false;chatDeep=false;load();
           onSession(j);
+          /* A torrent asked before there was a session: asked again with it. */
+          if(tor.x6&&curRoom==='library')torLoad(true);
           if(tab==='admin')loadAdmin();
           if(canModerate||roomAccess)loadMyRole();
           if(canRooms)loadRooms();
@@ -4622,6 +4624,7 @@ function loadGallery(force){
      (el('gal-player')&&!el('gal-player').paused)))return;
   /* Not "this one has none" before the station said what it has. */
   if(!svcKnown){look(K.name.toLowerCase());return;}
+  if(galKind==='library'&&tor.x6){torLoad(force);return;}
   if(!canGallery){
     lookDone();
     v.innerHTML='<div class="galempty">'+(galKind==='music'?'&#9835;':galKind==='library'?'&#128218;':'&#128247;')+
@@ -4724,6 +4727,85 @@ function loadGallery(force){
     v.innerHTML=h;
     if(galKind==='music')galPlayerBar();
   });
+}
+// ---- a torrent, in the Library (XPRS.md 10.11) ---------------------------
+//
+// A link to a torrent (xprs.dev/in/<holder>/<x6>, or #t=<x6> on a station's
+// own page) opens it here: its folders and files, as the holder answers
+// /api/xprs/history?room=<X6>. A private one is read with this page's
+// session, and an invitation link's secret (#invite=) is handed over once:
+// the holder lets this page's callsign in, the part it was made for.
+var tor={x6:'',invite:'',rows:null,name:'',at:'',why:'',asked:0};
+function torFromAddress(){
+  var h=location.hash||'',m=/[#&]t=(x6[a-z0-9]{2,5})/i.exec(h),i=/[#&]invite=([A-Za-z0-9_-]{8,64})/.exec(h);
+  var x=m?m[1]:(window.XPRS_REMOTE&&window.XPRS_REMOTE.torrent)||'';
+  if(!x)return false;
+  tor.x6=x.toUpperCase();tor.invite=i?i[1]:'';
+  return true;
+}
+function torUrl(){
+  return '/api/xprs/history?room='+tor.x6+(sess?'&session='+encodeURIComponent(sess):'')+
+    (tor.invite&&sess?'&invite='+encodeURIComponent(tor.invite):'');
+}
+function torLoad(force){
+  if(!force&&tor.rows&&Date.now()-tor.asked<every(60000))return torDraw();
+  if(!sess&&canSign())ensureSession();
+  tor.asked=Date.now();
+  getJSON(torUrl(),function(d){
+    if(d&&d.rows){
+      var files=[];tor.name='';
+      for(var i=0;i<d.rows.length;i++){var o=xpParse(d.rows[i].wire||'')||{};
+        if(o.t!=='file')continue;
+        if(o.tag==='collection'){tor.name=o.m||'';continue;}
+        if(o.m&&o.file)files.push({path:o.m,ref:o.file,size:+(o.size||0)});
+      }
+      tor.rows=files;tor.why='';
+      /* The secret was for coming in: in now, it leaves the address. */
+      if(tor.invite&&sess){tor.invite='';try{history.replaceState(null,'',location.pathname+location.search+'#t='+tor.x6.toLowerCase());}catch(e){}}
+      /* Let into one folder: it opens there. */
+      if(!tor.at&&files.length){var c=files[0].path.split('/').slice(0,-1);
+        for(var k=1;k<files.length&&c.length;k++){var q=files[k].path.split('/');
+          var n=0;while(n<c.length&&n<q.length-1&&c[n]===q[n])n++;c=c.slice(0,n);}
+        tor.at=c.length?c.join('/')+'/':'';}
+    }else{
+      tor.rows=null;
+      tor.why=!sess?'Signing in…':'Not shared with '+mycall+'. Ask whoever sent you the link to share it with you, or for a new link.';
+    }
+    torDraw();
+  },25000);
+}
+function torOpen(at){tor.at=at;torDraw();}
+function torClose(){tor.x6='';tor.rows=null;tor.at='';galRows=null;loadGallery(true);}
+function torDraw(){
+  var v=el('msgs');if(!v||curRoom!=='library'||!tor.x6)return;
+  lookDone();
+  var title=tor.name||tor.x6,back=tor.at?tor.at.slice(0,-1).split('/').slice(0,-1).join('/'):'';
+  var h='<div class="galbar"><button class="act quiet" onclick="'+(tor.at?'torOpen(\''+esc(back?back+'/':'')+'\')':'torClose()')+'">&larr; '+
+    (tor.at?esc(back.split('/').pop()||title):'Library')+'</button><div class="grow galtitle">'+esc(tor.at?tor.at.slice(0,-1).split('/').pop():title)+'</div></div>';
+  if(!tor.rows){v.innerHTML=h+'<div class="galempty">&#128274;<p>'+esc(tor.why||'Asking…')+'</p></div>';return;}
+  var dirs={},files=[];
+  for(var i=0;i<tor.rows.length;i++){var f=tor.rows[i];
+    if(f.path.indexOf(tor.at)!==0)continue;
+    var rest=f.path.slice(tor.at.length),sl=rest.indexOf('/');
+    if(sl<0)files.push(f);
+    else{var d=rest.slice(0,sl),e=dirs[d]=dirs[d]||{n:0,b:0};e.n++;e.b+=f.size;}
+  }
+  h+='<div class="gallist gallist-library">';
+  Object.keys(dirs).sort(function(a,b){return a.localeCompare(b);}).forEach(function(d){
+    h+='<div class="galrow" style="cursor:pointer" onclick="torOpen(\''+esc((tor.at+d+'/').replace(/'/g,"\\'"))+'\')">'+galFolderIcon().replace('class="galfolder"','class="ficon"')+
+      '<div class="grow galname"><b>'+esc(d)+'</b><span>'+dirs[d].n+' file'+(dirs[d].n===1?'':'s')+'</span></div>'+
+      '<span class="galsize">'+galSize(dirs[d].b)+'</span></div>';
+  });
+  files.sort(function(a,b){return a.path.localeCompare(b.path);}).forEach(function(f){
+    var nm=f.path.split('/').pop(),href=esc(fileUrl(f.ref));
+    h+='<div class="galrow">'+fileIcon(f.ref)+
+      '<div class="grow galname">'+(galViewable(f.ref)?'<a href="'+href+'" target="_blank" rel="noopener">'+esc(nm)+'</a>':'<b>'+esc(nm)+'</b>')+
+      '<span>'+esc(galType(f.ref))+'</span></div><span class="galsize">'+galSize(f.size)+'</span>'+
+      '<a class="act quiet" href="'+href+'" download="'+esc(nm)+'" title="Download">&#8681;</a></div>';
+  });
+  h+='</div>';
+  if(!files.length&&!Object.keys(dirs).length)h+='<div class="galempty"><p>Nothing in it yet.</p></div>';
+  v.innerHTML=h;
 }
 function galFolderIcon(){
   return '<svg class="galfolder" viewBox="0 0 48 40" aria-hidden="true"><path d="M2 6a3 3 0 0 1 3-3h13l4 5h21a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="var(--accent)" opacity=".85"/>'+
@@ -7996,6 +8078,7 @@ function sheetRoom(r){sheetOpen('more',function(){if(tab!=='chat')showTab('chat'
   /* A link to a group opens on it; anything else on the usual room. */
   var asked=groupFromAddress(true),peer=asked?'':dmFromAddress();
   if(asked){followGroup(asked,true);curRoom='o:'+asked;addrAsked=true;}
+  else if(torFromAddress()){curRoom='library';addrAsked=true;}
   else if(peer&&peer!==baseCall(mycall)){dmPeers[peer]=true;curRoom='dm:'+peer;addrAsked=true;}
   switchRoom(curRoom);
   navStart();
