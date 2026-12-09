@@ -43,6 +43,18 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     case 'search':
       shelf.search(tag, s('id'), s('q'));
       return queued;
+    // What a file of an own collection is: title, description, tags
+    // (comma-separated), in a new signed version.
+    case 'describe_as':
+      if (s('id').isEmpty || s('path').isEmpty) break;
+      shelf.describeAs(tag, s('id'), s('path'),
+          title: s('title'),
+          description: s('description'),
+          tags: s('tags').split(','));
+      return queued;
+    // What this device shares and what it cost (CollectionStats).
+    case 'stats':
+      return (code: 0, value: shelf.stats());
     case 'open':
       shelf.open(tag, s('id'), s('path'));
       return queued;
