@@ -2298,3 +2298,51 @@ it for the next carrier) and the routed branch of `MeshStore.pendingFor`
 never asked the copy ledger, so the same six messages went to that
 neighbour about 100 times each in five minutes. The routed branch now asks
 `mayMule` like the mule branch: once per station.
+
+### 8.34 A profile, not a guess: what made 1.16.18 sluggish (2026-12-09)
+
+The owner's Hotwav on 1.16.18 had its main isolate busy 71 to 82% of every
+minute; on Android that is also the thread that draws and takes input
+(Flutter 3.47 merges them), so the UI crawled. The stall watch named the
+roots (`XprsLan.start` 150 ms per datagram, `CoreState.changed` timers, the
+crypto worker's continuations, the Bluetooth event channel) but not what ran
+inside them. Guessing from there is how 8.29 lost three fixes, so a profile
+build on TANK2 (n5 debug key, `--profile`) was sampled through the VM
+service for 90 s, on the same LAN:
+
+| share of the main isolate | what | fixed by |
+|---|---|---|
+| 47% | `CoreState._flushNow` → `WappEventBroker.publish` → the XPRS wapp's `module_handle_event`, redrawing the 200-row traffic ring (and re-parsing each row's wire with the codec's regular expressions) at every `core.monitor` change, up to 4 times a second, **in its headless engine too, where nobody sees it** | the XPRS and Mesh wapps subscribe only when `hal_ui_attached()`; `core.monitor` is published at most once a second (`CoreState.monitorWindow`); a sighting's JSON is made once (`XprsMonitor._sightingJson`) |
+| 16% | `MeshStore` statements, each its own zx commit (LZ4, AES, a new generation of `mesh.zx`), several per heard packet (`recordReceivedAm`, `noteReleased`, `txAdvance`, `purgeAm`); every commit also dropped the read cache, so the next read decrypted the catalog again | bookkeeping writes gather into one transaction committed 200 ms after the first (`MeshStore._gather`, `commitNow`); custody taken (`offer`, `reArm`) and our own queue (`txPut`) still commit before returning; `pendingCount` is kept until the next write instead of a COUNT per beacon and per offer |
+| 3.8% | signing on the main isolate: every `q:identity` re-signed every binding, and the Reticulum statement was signed at every airing and thrown away | `q:identity` answered once a minute at most (the answer is aired: one airing answers everybody); the statement is signed only when due |
+| 1.5% | `WappDelivery` checking each new packet's signature with pure-Dart secp256k1 | checked on the crypto worker first (`xprsWarmVerdict`), delivered when the verdict is known (`WappDelivery.verifyOffThread`, set at mesh start) |
+
+And one fault the Hotwav's log showed by itself, counting lines (8.7):
+`Mesh: a copy of c:… -> X1EPZ2 to carry (kept for the next one)` 66 times
+in 100 s. `MeshStore.pendingFor` called a row "ours" by the active callsign
+only, the hand-over by every name the device holds, so mail written under
+another of our names went to the next hop without asking the copy ledger
+and stayed in transit for the next session. Every relayed or carried row
+now asks the ledger (`MeshStore.handedTo`) before it is offered again.
+
+A second profile with those fixes (TANK2, 150 s from a cold start, so the
+stall watch's start-up stack recording is in it) halved the samples, from
+240 to 112 a second, and named the next three:
+
+| share | what | fixed by |
+|---|---|---|
+| 11.7% | `MeshCustodyDelegate.onAirFrame` parking every overheard frame: an indexed read of `received_ams`, a COUNT of the store, a commit | an overheard frame joins the gathered commit (`offer(durable: false)`: nobody was told we hold it); `received_ams` is a set in memory, read once at `init`; `pendingCount` is at most a second old |
+| 3.6% | `RnsService._queueLxmfRetry` → `MeshStore.txPut`, a commit per LXMF send | gathered: the retry queue is a second chance, the message's own copy is kept by its sender's store, and a receipt lost to a kill is answered again when the copy returns (`MeshCourier._reacknowledge`) |
+| 3.2% | `XprsFileIndex.offer` checking each file announcement's signature here | `XprsFileIndex.warm`: worked out on the crypto worker, then offered again |
+
+> **When the stall watch names only a root, take a profile.** A profile
+> build installs over an n5 test build with `adb install -r`; its VM
+> service address is in logcat; `setFlag('profiler','true')`, clear, wait,
+> `getCpuSamples`, then attribute each sample to the outermost frame of our
+> own and to the callers of the hot leaves (`vm_service` 15, offline from
+> the pub cache, a page of Dart). The device need not be the slow one: the
+> shares had the same shape, only smaller.
+>
+> **A headless engine must not draw.** `hal_ui_attached()` has existed
+> since the first background wapp; a wapp that subscribes to a core topic
+> for its screen subscribes only when it has one.

@@ -12,6 +12,7 @@
  * Two properties carry the whole design, and both are here: a change is
  * ANNOUNCED, and a burst is announced ONCE.
  */
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xprs/services/receive/core_state.dart';
 import 'package:xprs/wapp/wapp_event_broker.dart';
@@ -74,6 +75,28 @@ void main() {
     expect(seen.single.$1, CoreState.rnsGraph);
     expect(seen.single.$2, 200, reason: 'the revision counts every change');
     expect(CoreState.coalesced, 199);
+  });
+
+  test('the station table is told at most once a second', () {
+    // Every packet heard moves it, several a second on a busy LAN, and its
+    // readers redraw whole lists: a headless copy of the XPRS screen did
+    // that four times a second, 45% of TANK2's main isolate (2026-12-09).
+    fakeAsync((async) {
+      listen(CoreState.monitor);
+      listen(CoreState.groups);
+      final seen = <String>[];
+      CoreState.onPublish = (t, _) => seen.add(t);
+      CoreState.instance.changed(CoreState.monitor);
+      CoreState.instance.changed(CoreState.groups);
+      async.elapse(CoreState.window + const Duration(milliseconds: 10));
+      expect(seen, [CoreState.groups], reason: 'other topics keep the short window');
+      for (var i = 0; i < 20; i++) {
+        CoreState.instance.changed(CoreState.monitor);
+        async.elapse(const Duration(milliseconds: 30));
+      }
+      async.elapse(CoreState.monitorWindow);
+      expect(seen.where((t) => t == CoreState.monitor), hasLength(1));
+    });
   });
 
   test('topics do not collapse into each other', () {
