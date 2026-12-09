@@ -151,6 +151,22 @@ void main() {
     expect(await f.maybeForward('X5A3F2', post, selfBase: self), isEmpty);
   });
 
+  // The Hotwav sent strangers' history asks on toward every gateway that
+  // reported their archivers, 86 a minute (performance.md 8.37).
+  test('an ask, an answer or a file piece is never forwarded', () async {
+    heardBy('X3RLY7');
+    for (final w in [
+      't:command f:X1QZ3N d:X1BOA3 ts:2026-08-17_14:02:00 cmd:history kind:message',
+      't:result f:X1QZ3N d:X1BOA3 ts:2026-08-17_14:02:00 code:404',
+      't:request f:X1QZ3N d:X1BOA3 ts:2026-08-17_14:02:00 q:mail',
+    ]) {
+      expect(await f.maybeForward('X1BOA3', w, selfBase: self), isEmpty,
+          reason: w);
+    }
+    expect(sent, isEmpty);
+    expect(await forward(), ['X3RLY7'], reason: 'mail still goes');
+  });
+
   // ── Part 3: the report that arrives after the mail did ──────────────────
 
   test('a new report re-runs the forwarder for the held mail, to the reporter '

@@ -2444,6 +2444,8 @@ to 27 s. Custody, not drawing. The log and TANK2's held store (`GET
 | the batch read | `pendingFor` on main, a wire parsed per row | `pendingForOffThread`: SQL on the store's own isolate (`startStoreWorker`, `_MeshStoreTarget`), the ledger lookups on main; `_mayMule` parses nothing (what a row is was decided when it was stored) |
 | the scheduler | `pendingFor(peer, max: 1)` per dialable peer per tick and per sighting | `peersWithPending(peers)`, one call to the store's isolate, its answer kept in `_hasFor`; a new name in it runs the tick again |
 | `MeshSessionDelegate.custodyBatchFor` | synchronous | a `Future` |
+| `XprsForwarder.maybeForward` (mail for a third party off Reticulum or the LAN) | forwarded anything addressed to a station: strangers' history asks went on toward every gateway that reported their archivers, 86 a minute, each held again for relay | the same `worthCarrying` rule; `notMail` counts what it refused |
+| a copy re-offered in a session | a duplicate only by its id, so an id-less copy from a peer on the old version went through the receive door 123 times a minute | refused by the key it wears (its content hash when it has no id) |
 
 > **A store that carries for others decides what it carries when it takes
 > it.** Re-deciding at every hand-over means parsing every row at every
