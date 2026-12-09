@@ -1,0 +1,3 @@
+Chat scrolls without rebuilding what is off screen; wapp costs counted per minute (performance.md 8.36)
+Chat 0.10.47: scrolling up to the oldest message drawn loads the 50 before it
+Receive and custody costs counted per minute; MeshStore no longer compacts inside a commit (performance.md 8.36)
