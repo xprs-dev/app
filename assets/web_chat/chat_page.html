@@ -1607,7 +1607,7 @@ function snack(t){
   s.textContent=t;s.className='snackbar show';
   setTimeout(function(){s.className='snackbar';},3000);}
 /* The logo: back to the conversation, whatever was open. */
-function goHome(){closeMenu();if(tab!=='chat')showTab('chat');switchRoom('local');}
+function goHome(){closeMenu();if(tab!=='chat')showTab('chat');switchRoom(HOME_ROOM);}
 // ---- the station's banner: its administrator's HTML, under the header ----
 // Open for every visitor until they minimize it to its first line; the
 // choice is kept on this browser (xprs_banner). A station without one
@@ -2580,13 +2580,15 @@ var clearedBefore=parseInt(stGet('xprs_cleared')||'0',10)||0;
  * the bearer that delivered it, and a packet the station heard out of range
  * (row.out) is in none of them. A packet with d: naming a person is a 1:1
  * and gets its own room. */
-/* Local, every time the page opens. It used to come back to the room last
+/* Global, every time the page opens. It used to come back to the room last
    used, but the captive-portal WebView gives every station's hotspot the
    same origin (connectivitycheck.gstatic.com), so a room chosen on one
    station's page followed the visitor to the next: Regional on a dongle
-   because of an afternoon on another board. The room the visitor is
-   standing in is the one to start in. */
-var curRoom='local';
+   because of an afternoon on another board. It then started in Local, which
+   most stations keep off by default, so a visitor opened onto an empty room
+   (xprs.dev/in, 2026-12-09). Global is the room every station carries. */
+var HOME_ROOM='global';
+var curRoom=HOME_ROOM;
 var allRows=[];              /* every row heard, for room switches */
 var dmPeers={};              /* callsign -> true */
 function baseCall(c){var i=c.indexOf('-');return i<0?c:c.slice(0,i);}
@@ -2781,7 +2783,7 @@ window.addEventListener('hashchange',function(){
 });
 function joinGroupPrompt(){
   var g=groupName(prompt('Group name (an open group like LISBOA, or a group\'s X5 callsign):')||'');
-  if(!g){snack('A name of letters and digits, up to 16');switchRoom('local');return;}
+  if(!g){snack('A name of letters and digits, up to 16');switchRoom(HOME_ROOM);return;}
   followGroup(g,true);
   switchRoom('o:'+g);
 }
@@ -5522,7 +5524,7 @@ function loadRank(){
       e.onclick=function(){var g=e.getAttribute('data-g');followGroup(g,true);switchRoom('o:'+g);};});
   });
 }
-function leaveGroup(g){followGroup(g,false);snack('No longer following '+g);switchRoom('local');}
+function leaveGroup(g){followGroup(g,false);snack('No longer following '+g);switchRoom(HOME_ROOM);}
 function roomRefresh(){loadRooms(function(){switchRoom(curRoom);if(tab==='admin')loadAdmin();});}
 function roomState(call,state){
   var hr=hostedByCall[call];
