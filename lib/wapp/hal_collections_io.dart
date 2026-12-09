@@ -64,10 +64,11 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     case 'stats':
       return (code: 0, value: shelf.stats());
     case 'open':
-      shelf.open(tag, s('id'), s('path'));
+      shelf.open(tag, s('id'), s('path'), generation: int.tryParse(s('generation')) ?? 0);
       return queued;
     case 'follow':
-      if (s('id').isEmpty || s('holder').isEmpty) break;
+      // An X6 needs no holder: the core asks the archivers where it is.
+      if (s('id').isEmpty || (s('holder').isEmpty && !s('id').toUpperCase().startsWith('X6'))) break;
       unawaited(follows.follow(s('id'), s('holder').toUpperCase(),
           prefix: s('prefix'),
           name: s('name'),
