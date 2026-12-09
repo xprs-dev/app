@@ -6,6 +6,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_number:
+        description: >-
+          A test build for a phone already on a release: its build number
+          (pubspec +N, one above the release it replaces). Builds the arm64
+          APK alone, versionCode N x 10 + 2, so it installs over that release
+          and the next release installs over it.
+        required: false
+        default: ''
 
 jobs:
   android:
@@ -39,6 +48,7 @@ jobs:
         run: |
           # versionCode = git commit count so it always increases.
           CODE=$(git rev-list --count HEAD)
+          if [ -n "${{ inputs.build_number }}" ]; then CODE="${{ inputs.build_number }}"; fi
           VER=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//' | cut -d+ -f1)
           # For a tag build, use the tag (vX.Y.Z) as the version name.
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then VER="${GITHUB_REF_NAME#v}"; fi
@@ -66,11 +76,18 @@ jobs:
 
       - run: flutter pub get
       - run: flutter build apk --release
+        if: ${{ inputs.build_number == '' }}
+      - run: flutter build apk --release --split-per-abi --target-platform android-arm64
+        if: ${{ inputs.build_number != '' }}
 
       - name: Rename artifact
         run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/xprs.apk
+          if [ -n "${{ inputs.build_number }}" ]; then
+            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/xprs.apk
+          else
+            cp build/app/outputs/flutter-apk/app-release.apk dist/xprs.apk
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
