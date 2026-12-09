@@ -541,6 +541,76 @@ void main() {
         reason: 'BBB has it already');
   });
 
+  // Hotwav and TANK2, 2026-12-09 (performance.md 8.37): a row filed under
+  // the person (X1WATT) whose packet names their device (X36XK2) was booked
+  // as "a copy to carry", kept, and offered again at once: 455 hand-overs of
+  // one message in five minutes. Whatever path chose it, a copy the ledger
+  // says the peer has is not offered again.
+  test('a copy the peer took is never offered to it again, direct rows too',
+      () {
+    final ledger = XprsCopyLedger.instance..debugReset();
+    store.handedTo = ledger.has;
+    addTearDown(() => store.handedTo = null);
+    store.offer(
+        target: 'X1WATT',
+        sender: 'ME',
+        wire: _wire('ME', 'X36XK2', 'to the device'),
+        am: 'd1');
+    final first = store.pendingFor('X1WATT', null, selfCallsign: 'ME');
+    expect(first.single.key, 'd1');
+    expect(first.single.target, 'X1WATT',
+        reason: 'the hand-over learns the row was filed for this peer');
+    ledger.note('d1', 'X1WATT');
+    expect(store.pendingFor('X1WATT', null, selfCallsign: 'ME'), isEmpty);
+  });
+
+  // An ask, an answer or a file piece is handed over now or never: to its
+  // own station while fresh, never relayed, never given to a carrier.
+  test('a live row goes only to its own station', () {
+    final table = MeshTable('ME');
+    table.ingest(MeshBeacon(
+      callsign: 'BBB',
+      deviceClass: MeshDeviceClass.phone,
+      cond: const MeshConditions(),
+      dv: [MeshDvEntry(meshHash('ME'), 1), MeshDvEntry(meshHash('CCC'), 1)],
+    ));
+    store.offer(
+        target: 'CCC',
+        sender: 'ME',
+        wire: _wire('ME', 'CCC', 'ask'),
+        am: 'q1',
+        live: true);
+    expect(store.pendingFor('CCC', table, selfCallsign: 'ME').single.key, 'q1');
+    expect(store.pendingFor('BBB', table, selfCallsign: 'ME'), isEmpty,
+        reason: 'not routed through BBB');
+    expect(store.pendingFor('DDD', table, selfCallsign: 'ME'), isEmpty,
+        reason: 'not carried by a stranger');
+  });
+
+  test("the store's own isolate answers as the inline read does", () async {
+    final table = MeshTable('ME');
+    table.ingest(MeshBeacon(
+      callsign: 'BBB',
+      deviceClass: MeshDeviceClass.phone,
+      cond: const MeshConditions(),
+      dv: [MeshDvEntry(meshHash('ME'), 1), MeshDvEntry(meshHash('CCC'), 1)],
+    ));
+    store.offer(
+        target: 'BBB', sender: 'X1VCVM', wire: _wire('X1VCVM', 'BBB', 'a'),
+        am: 'w1');
+    store.offer(
+        target: 'CCC', sender: 'ME', wire: _wire('ME', 'CCC', 'b'), am: 'w2');
+    store.commitNow();
+    expect(await store.whenWorkerUp(), isTrue);
+    final off = await store.pendingForOffThread('BBB', table,
+        selfCallsign: 'ME');
+    final inline = store.pendingFor('BBB', table, selfCallsign: 'ME');
+    expect(off.map((m) => m.key).toSet(), {'w1', 'w2'});
+    expect(off.map((m) => m.key).toSet(), inline.map((m) => m.key).toSet());
+    expect(await store.peersWithPending(['BBB', 'DDD'], table,
+        selfCallsign: 'ME'), {'BBB'});
+  });
+
   test('bulk handover records', () {
     expect(store.bulkHandedOver('sha1', 'BBB'), false);
     store.recordBulkHandover('sha1', 'BBB', 'CCC');

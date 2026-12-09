@@ -2408,3 +2408,47 @@ What was fixed without waiting, because it was wrong at any size:
 > reaction and message in any room rebuilt every row of the room list.
 > Build only what is on screen, and keep per-row answers (names, presence,
 > patterns, pictures) where the next redraw finds them.
+
+### 8.37 Carrying for others: the same copy 455 times, and nothing a person wrote (2026-12-09)
+
+1.16.20 made the owner's Hotwav scroll worse, not better. Its per-minute
+lines (8.36) named the cause at once: the main isolate busy 61 to 77% of
+every minute, `perf: meshStore pendingFor` 22 to 26 s of it (80 to 106
+calls, the slowest 727 ms), the receive door's `session` stage another 22
+to 27 s. Custody, not drawing. The log and TANK2's held store (`GET
+/api/xprs/held`) said what custody was doing:
+
+- **The same copy, again and again.** The Hotwav handed one message to
+  TANK2 455 times in five minutes; TANK2 handed two to the Hotwav 113 times
+  each in three. The store files a row under the person (`X1WATT`) while
+  its packet names their device (`d:X36XK2`); `custodyTransferred`
+  compared `d:` with the peer's name only, called the peer "a carrier",
+  kept the row and noted the ledger, and the direct read (`target = peer`)
+  never asked the ledger, so the next batch offered it again at once.
+- **Nothing a person wrote.** TANK2 held 485 rows for others and 867 of
+  its own handed to the Hotwav. Not one was a message: 572 file asks, 307
+  history asks (`cmd:history kind:identity,… only:…`, mostly strangers'),
+  198 file pieces (`off:`), 166 answers (`code:404`, `202`), 35 requests.
+  Every addressed packet `XprsMailbox.worthKeeping` let through was parked
+  as mail and handed to every phone met.
+- **On the isolate that draws.** Each batch, and each scheduler tick for
+  each peer in reach, read the store and parsed each candidate's wire
+  (`_mayMule`), on main.
+
+| where | was | now |
+|---|---|---|
+| what is carried | every addressed packet but presence | `XprsMailbox.worthCarrying`: what a person said (message, receipt, like, file description, group act, alert). Asks, answers, requests, mailbox declarations, file pieces: our own to a station in reach is a `live` row (column `live`), handed to that station alone and swept after `MeshStore.liveFor` (2 min); a stranger's is not parked, and offered in a session it is answered "duplicate" |
+| what is already held | kept | `_purgeRoutine` on the store's isolate at start drops held rows that are not mail, 100 a commit |
+| delivered | `d:` equal to the peer's name | the row's `target` (filed for this peer) or `d:` (`MeshPendingMsg.target`) |
+| offered twice | the direct read ignored the ledger | every candidate asks `handedTo` (the ledger), and a session never offers one key twice (`MeshSession._sentKeys`) |
+| the batch read | `pendingFor` on main, a wire parsed per row | `pendingForOffThread`: SQL on the store's own isolate (`startStoreWorker`, `_MeshStoreTarget`), the ledger lookups on main; `_mayMule` parses nothing (what a row is was decided when it was stored) |
+| the scheduler | `pendingFor(peer, max: 1)` per dialable peer per tick and per sighting | `peersWithPending(peers)`, one call to the store's isolate, its answer kept in `_hasFor`; a new name in it runs the tick again |
+| `MeshSessionDelegate.custodyBatchFor` | synchronous | a `Future` |
+
+> **A store that carries for others decides what it carries when it takes
+> it.** Re-deciding at every hand-over means parsing every row at every
+> session; deciding once is a column.
+>
+> **"Worth keeping" for an archiver is not "worth carrying" over a shared
+> radio.** An archiver answers later on request; a carrier spends airtime
+> and a battery handing over things nobody is waiting for.

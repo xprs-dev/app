@@ -590,10 +590,24 @@ ESP32s, 2026-11-27). Do not change one without running the bench test below.
    it the row stays in transit (`MeshCustodyDelegate.custodyTransferred`)
    and `XprsCopyLedger` keeps the same station from getting it twice. The
    bearer is shared, so `MeshStore.mayMule` (wired in `MeshService._mayMule`)
-   hands over only what `XprsMailbox.worthKeeping` keeps and `scope:` lets
-   travel, at most `XprsCopyLedger.bluetoothPerHour` copies to one station
-   an hour, and nothing to a station that has it on the LAN. The row ends
-   on the receipt, on reaching the recipient, or when the store ages it out.
+   hands over at most `XprsCopyLedger.bluetoothPerHour` copies to one
+   station an hour, and nothing to a station that has it on the LAN. The
+   row ends on the receipt, on reaching the recipient, or when the store
+   ages it out. A peer is the recipient when the row was filed under it, as
+   well as when the packet's `d:` names it: a packet to a person's device
+   is filed under the person (2026-12-09, see 9 and performance.md 8.37).
+9. **Only what a person said is carried (2026-12-09).** Parked for later
+   and handed to carriers: `XprsMailbox.worthCarrying`, the message, its
+   receipt, a like, a file's description, a group act, an alert. An ask
+   (`t:command`, `t:request`), its answer (`t:result`), a mailbox
+   declaration or a piece of a file is the two stations' business at the
+   moment they talk: our own to a station in reach is kept as a `live` row,
+   handed to that station alone, and dropped after `MeshStore.liveFor`
+   (2 minutes); a stranger's is not parked, and a peer offering one in a
+   session is told "duplicate". A bench pair held 1,352 rows of those and
+   not one message. What custody hands over is read on the store's own
+   isolate (`MeshStore.pendingForOffThread`, `peersWithPending`), and a
+   session never offers one copy twice (`MeshSession._sentKeys`).
 
 **The bench test** is `tool/bench_left_with_a_station.py`: it puts every
 phone and board on Bluetooth only and runs phone → phone with a board in the
