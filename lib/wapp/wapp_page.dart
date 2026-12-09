@@ -4432,6 +4432,15 @@ class _WappPageState extends State<WappPage>
         _sendCommand('${field}_around');
         _fieldValues.remove('${field}_around');
       },
+      // Scrolled up to the oldest message drawn: `<field>_older` names the
+      // room and that message, and a wapp that keeps more sends the page
+      // before it as `ui.convo.msg` rows. One that does not ignores it.
+      onOlder: (id, mid) {
+        _fieldValues['${field}_convo'] = id;
+        _fieldValues['${field}_older'] = mid;
+        _sendCommand('${field}_older');
+        _fieldValues.remove('${field}_older');
+      },
       // XPRS.md 7.8: the author's (or a moderator's) correction and withdrawal
       // of a message, and the list of its versions. The wapp judges each act.
       onEdit: (m, text) {

@@ -42,6 +42,7 @@ import 'package:xprs_core/src/profile/device_identity.dart';
 import 'package:xprs_core/src/services/people/people_book.dart';
 import 'package:xprs_core/src/services/xprs/xprs_owned_stations.dart';
 import 'package:xprs_core/src/services/xprs/xprs_activity.dart';
+import 'wapp_cost.dart';
 import 'package:xprs_core/src/services/linkcards/xprs_link_cards_io.dart';
 import 'package:xprs_core/src/services/xprs/xprs_fw_update.dart';
 import 'hal_collections_stub.dart'
@@ -4727,6 +4728,7 @@ class WappEngine {
             xprsAddressesStation(about)) {
           XprsFetch.instance.requestStation(about, reason: 'history');
         }
+        final asked = Stopwatch()..start();
         final bytes = utf8.encode(jsonEncode(badKind
             ? const []
             : _packetRows(XprsArchive.instance.query(
@@ -4740,6 +4742,7 @@ class WappEngine {
                 room: room,
                 id: id,
                 limit: limit.clamp(1, 200)))));
+        WappCost.add(_appId ?? '?', 'history', asked.elapsedMicroseconds);
         if (bytes.length > outCap) return -bytes.length;
         return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
       },
@@ -6053,6 +6056,7 @@ class WappEngine {
   static const _slowMs = 150;
 
   void _noteSlowSql(String what, String sql, Stopwatch sw) {
+    WappCost.add(_appId ?? '?', 'db', sw.elapsedMicroseconds);
     if (sw.elapsedMilliseconds < _slowMs) return;
     LogService.instance.add(
         'perf: wapp $_appId db $what took ${sw.elapsedMilliseconds}ms: '
@@ -6078,6 +6082,8 @@ class WappEngine {
     } finally {
       _inModule--;
     }
+    WappCost.add(_appId ?? '?',
+        export == 'module_handle_event' ? 'event' : export, sw.elapsedMicroseconds);
     if (sw.elapsedMilliseconds >= _slowMs) {
       LogService.instance
           .add('perf: wapp $_appId $export took ${sw.elapsedMilliseconds}ms');
@@ -6098,12 +6104,14 @@ class WappEngine {
   void init() => _timedCall('module_init');
   void tick() {
     _refuel();
+    final sw = Stopwatch()..start();
     _inModule++;
     try {
       _instance?.getFunction('module_tick')?.call([]);
     } finally {
       _inModule--;
     }
+    WappCost.add(_appId ?? '?', 'tick', sw.elapsedMicroseconds);
   }
 
   /// Wakes the module for what is waiting for it (events, page messages).

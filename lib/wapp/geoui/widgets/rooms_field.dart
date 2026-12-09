@@ -123,6 +123,10 @@ class RoomsField extends StatefulWidget {
   final void Function(String id, List<String> mids)? onMarksSeen;
   final void Function(String id, String mid)? onAround;
 
+  /// The open room [id] scrolled near its oldest message [mid]: the page
+  /// before it, please (ChatViewField.onOlder).
+  final void Function(String id, String mid)? onOlder;
+
   /// Conversations the person archived, and how many of them hold unread.
   /// When there are any, an "Archived" row heads the list and [onArchived]
   /// opens them.
@@ -189,6 +193,7 @@ class RoomsField extends StatefulWidget {
     this.onAttach,
     this.onMarksSeen,
     this.onAround,
+    this.onOlder,
     this.archivedCount = 0,
     this.archivedUnread = 0,
     this.onArchived,
@@ -312,14 +317,15 @@ class _RoomsFieldState extends State<RoomsField> {
     final self = widget.rooms.where((r) => r['id'] == at).toList();
     final kids = roomsKids(widget.rooms, at)
       ..sort((a, b) => _rank(b).compareTo(_rank(a)));
+    // Built as they scroll in (see [_rail]).
     return SafeArea(
       right: false,
-      child: ListView(
+      child: ListView.builder(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        children: [
-          for (final r in self) _roomTile(cs, r, true, general: true),
-          for (final r in kids) _roomTile(cs, r, true),
-        ],
+        itemCount: self.length + kids.length,
+        itemBuilder: (_, i) => i < self.length
+            ? _roomTile(cs, self[i], true, general: true)
+            : _roomTile(cs, kids[i - self.length], true),
       ),
     );
   }
@@ -338,16 +344,23 @@ class _RoomsFieldState extends State<RoomsField> {
       right: false,
       child: Column(
         children: [
-          Expanded(
-            child: ListView(
+          Expanded(child: Builder(builder: (_) {
+            // Only the rows on screen are built, as they scroll in: every
+            // row was built on every redraw of the page (a receipt, a
+            // reaction, any message in any room), each one asking for its
+            // name, its presence and what was last said (performance.md
+            // 8.36).
+            final rows = _byRecency();
+            final head =
+                widget.archivedCount > 0 && widget.onArchived != null ? 1 : 0;
+            return ListView.builder(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              children: [
-                if (widget.archivedCount > 0 && widget.onArchived != null)
-                  _archivedTile(expanded),
-                for (final r in _byRecency()) _roomTile(cs, r, expanded),
-              ],
-            ),
-          ),
+              itemCount: head + rows.length,
+              itemBuilder: (_, i) => i < head
+                  ? _archivedTile(expanded)
+                  : _roomTile(cs, rows[i - head], expanded),
+            );
+          })),
         ],
       ),
     );
@@ -403,24 +416,46 @@ class _RoomsFieldState extends State<RoomsField> {
 
   /// Rows listed under [id] (any depth): what folding it hides, and whose
   /// unread a folded row carries so nothing waiting goes unseen.
+  ///
+  /// From an index of the rows by parent, made once per list of rooms: each
+  /// row walked the whole list up to eight times, so drawing the list cost
+  /// the square of its length.
   List<Map<String, dynamic>> _below(String id) {
-    final out = <Map<String, dynamic>>[];
     final rows = widget.rooms;
-    var frontier = {id};
-    for (var depth = 0; depth < 8 && frontier.isNotEmpty; depth++) {
-      final next = <String>{};
+    if (!identical(_kidsOf, rows)) {
+      _kidsOf = rows;
+      _kids.clear();
+      _belowOf.clear();
       for (final r in rows) {
-        final rid = '${r['id'] ?? ''}';
-        if (frontier.contains('${r['parent'] ?? ''}') && rid != id) {
-          out.add(r);
-          next.add(rid);
-        }
+        (_kids['${r['parent'] ?? ''}'] ??= []).add(r);
       }
-      frontier = next;
     }
-    return out;
+    return _belowOf.putIfAbsent(id, () {
+      final out = <Map<String, dynamic>>[];
+      var frontier = [id];
+      for (var depth = 0; depth < 8 && frontier.isNotEmpty; depth++) {
+        final next = <String>[];
+        for (final f in frontier) {
+          for (final r in _kids[f] ?? const <Map<String, dynamic>>[]) {
+            final rid = '${r['id'] ?? ''}';
+            if (rid == id) continue;
+            out.add(r);
+            next.add(rid);
+          }
+        }
+        frontier = next;
+      }
+      return out;
+    });
   }
 
+  List<Map<String, dynamic>>? _kidsOf;
+  final Map<String, List<Map<String, dynamic>>> _kids = {};
+  final Map<String, List<Map<String, dynamic>>> _belowOf = {};
+
+
+  static final RegExp _likeVote = RegExp(r'^[0-9a-f]{8,64}:(?:un)?like$');
+  static final RegExp _leadCall = RegExp(r'^([A-Z0-9][A-Z0-9/-]{2,15}): ');
 
   /// "2m" / "4h" / "yd" / "3d" — a chat list wants an age, not a clock.
   static String _ago(int ms) {
@@ -495,7 +530,7 @@ class _RoomsFieldState extends State<RoomsField> {
         .reversed) {
       final text = (m['text'] ?? '').toString().trim();
       if (text.isEmpty) continue;
-      if (RegExp(r'^[0-9a-f]{8,64}:(?:un)?like$').hasMatch(text)) continue;
+      if (_likeVote.hasMatch(text)) continue;
       if (m['sys'] == true) continue;
       final from = (m['from'] ?? '').toString();
       lastMsg = from.isEmpty ? text : '$from: $text';
@@ -506,7 +541,7 @@ class _RoomsFieldState extends State<RoomsField> {
         ? lastMsg
         : (item?.subtitle.isNotEmpty ?? false ? item!.subtitle : '');
     // "X13SUZ: text" reads "Bea: text" once the sender has named themselves.
-    final lead = RegExp(r'^([A-Z0-9][A-Z0-9/-]{2,15}): ').firstMatch(sub);
+    final lead = _leadCall.firstMatch(sub);
     if (lead != null) {
       final n = ChatViewField.nameOf?.call(lead.group(1)!);
       if (n != null && n.isNotEmpty) sub = '$n: ${sub.substring(lead.end)}';
@@ -1125,6 +1160,9 @@ class _RoomsFieldState extends State<RoomsField> {
                     onAround: widget.onAround == null || open.isEmpty
                         ? null
                         : (mid) => widget.onAround!(open, mid),
+                    onOlder: widget.onOlder == null || open.isEmpty
+                        ? null
+                        : (mid) => widget.onOlder!(open, mid),
                   ),
                 ),
         ),

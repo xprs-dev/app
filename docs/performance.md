@@ -2368,3 +2368,43 @@ message's parts still reported them pending. Only a write that adds rows
 > **A lookup that normalises its table's keys on every call is a scan in
 > disguise.** Normalise when the key is written, keep the normal form beside
 > it, and compare.
+
+### 8.36 Scrolling the chat: what ran on every redraw (2026-12-09)
+
+The owner's Hotwav on 1.16.19 still scrolled the Chat wapp's room list and
+messages with visible stutter. Its log said each LAN packet held the main
+isolate 60 to 115 ms in `PacketGateway.receive`, and nothing said where.
+The desktop, with a 100 MB archive and the same LAN replayed through it
+(an `LD_PRELOAD` shim keeps it off the real network), spent about 10 ms per
+packet: the cost depends on what that phone holds, so it is measured there
+first, and the lines that will name it ship in the next beta:
+
+| line | what it says |
+|---|---|
+| `perf: rx <stage>Ms= N= Max=` | the receive door's stages per minute: `session` (MSP), `parse`, `heard`, `post`, `wapps`, `netHeard`, `netWapps`; any stage of 100 ms or more is also said at once with the packet's type, sender and bearer (`RxCost`, at most once a minute) |
+| `perf: meshStore commit/sweep/compact/pendingFor` | the custody store's own time |
+| `perf: wapps <wapp>.event/tick/db/history` | each wapp's wakes, its clock, its own store and its archive asks (`WappCost`), totals of 20 ms or more a minute |
+
+Two guesses the measurement disproved, and were dropped: a room column on
+the archive (the wapps' standing `hal_xprs_history` asks take 1 to 6 ms on a
+100,000-row spool, `core/tool/wapp_asks_time.dart`), and re-reading the
+archive after each writer batch (the next read waits for no lock).
+
+What was fixed without waiting, because it was wrong at any size:
+
+| where | the shape | now |
+|---|---|---|
+| `MeshStore` | `autoCompact` rewrote `mesh.zx` inside a commit on the isolate that draws | compaction off at open; the ten-minute sweep calls `maybeCompact` after its own work |
+| `MeshStore.sweep` | read every received id back after ageing a few | removes the aged ids from the set it keeps |
+| `MeshStore.buildHaveBloom` | built for every session | kept ten minutes, dropped when an id is recorded or aged |
+| `MeshStore.pendingFor` | read every held wire and looked up a route per row | wires read only for rows that go; routes memoised per call; `handedTo` asked first |
+| `XprsMonitor.heardRecently` | a scan of every station per call, per room row | an index by base callsign, rebuilt when the table changes |
+| room list (`rooms_field.dart`) | every row built on every redraw of the page; `_below` walked the list up to 8 times per row; two `RegExp`s compiled per row | `ListView.builder`; children by parent indexed once per list; patterns static |
+| message list (`chat_view_field.dart`) | opened at an estimated bottom, then up to 8 jumps a frame each, laying out every bubble on the way; `MediaRef.findAll` and the media fetch ask at every bubble build | `reverse: true`, offset 0 is the foot; refs found once per text; fetch asked once a minute per message |
+| avatars (`station_avatar.dart`) | a picture not held read the media store at every redraw | a miss is remembered 20 s, forgotten when `MediaFetch.events` says the file landed |
+| older messages | a room showed its newest 50 and nothing further back | scrolling near the oldest asks `<field>_older` with that message; Chat answers with the 50 before it (`room_older`, keyset on `ts, seq`) |
+
+> **A list redraws more often than anybody scrolls it.** Every receipt,
+> reaction and message in any room rebuilt every row of the room list.
+> Build only what is on screen, and keep per-row answers (names, presence,
+> patterns, pictures) where the next redraw finds them.

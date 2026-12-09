@@ -10,6 +10,7 @@
  * Showing a callsign is what tells the core a picture is wanted: a stranger's
  * is fetched only while a screen is showing them, on a budget the core keeps.
  */
+import 'dart:async';
 import 'dart:collection';
 import 'dart:typed_data';
 
@@ -27,17 +28,43 @@ import '../util/observable_listenable.dart';
 /// once per row per frame.
 final LinkedHashMap<String, Uint8List> _bytesBySha = LinkedHashMap();
 
+/// Pictures not held when last asked, and when (ms).
+final LinkedHashMap<String, int> _missedAt = LinkedHashMap();
+const int _missFor = 20000;
+
+StreamSubscription<MediaEvent>? _arrivals;
+
+/// The last [_bytesOf] asked the store and found nothing.
+bool _freshMiss = false;
+
 /// The bytes of a held picture, read once (see [_bytesBySha]).
 Uint8List? stationPictureBytes(String sha) => _bytesOf(sha);
 
 Uint8List? _bytesOf(String sha) {
+  _freshMiss = false;
   final hit = _bytesBySha.remove(sha);
   if (hit != null) {
     _bytesBySha[sha] = hit;
     return hit;
   }
+  // A picture not held is asked of the archive again only after
+  // [_missFor]: a row drawn without one read the store on the isolate that
+  // draws at every redraw of its list (performance.md 8.36).
+  // A picture that lands is asked for at the next redraw, not after the wait.
+  _arrivals ??= MediaFetch.instance.events.listen((e) {
+    if (e.state == MediaState.ready) _missedAt.remove(e.sha);
+  });
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final missed = _missedAt[sha];
+  if (missed != null && now - missed < _missFor) return null;
   final b = MediaFetch.instance.archive?.call()?.get(sha);
-  if (b == null || b.isEmpty) return null;
+  if (b == null || b.isEmpty) {
+    _freshMiss = true;
+    _missedAt[sha] = now;
+    if (_missedAt.length > 256) _missedAt.remove(_missedAt.keys.first);
+    return null;
+  }
+  _missedAt.remove(sha);
   _bytesBySha[sha] = b;
   if (_bytesBySha.length > 128) _bytesBySha.remove(_bytesBySha.keys.first);
   return b;
@@ -73,7 +100,10 @@ ImageProvider? stationAvatarImage(String call, {int px = 128, bool want = true})
   if (ref == null) return null;
   final bytes = _bytesOf(ref.sha256);
   if (bytes == null) {
-    if (want && !isOwnCallsign(call)) XprsProfiles.instance.wantPicture(call);
+    // Asked again only when the store was asked again (see [_bytesOf]).
+    if (want && !isOwnCallsign(call) && _freshMiss) {
+      XprsProfiles.instance.wantPicture(call);
+    }
     return null;
   }
   return ResizeImage(MemoryImage(bytes),

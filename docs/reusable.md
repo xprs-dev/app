@@ -2288,3 +2288,26 @@ its device keys, removes its folder now or (when in use) at the next start
 through the `purge` list in `profiles.json`. App `lib/profile/profile_delete.dart`:
 the dialogs (a replacement first when it is the only one; copy the nsec;
 type the callsign to confirm). Call the flow from anywhere a profile is shown.
+
+## Per-minute cost counters: `RxCost`, `WappCost`, `CoreHost.perfSources` (2026-12-09)
+
+A stage that may hold the isolate that draws gets a counter before a fix.
+The shape: accumulate microseconds, count and worst per name; register a
+`drain()` in `CoreHost.perfSources['<name>']` the first time; the task
+monitor says `perf: <name> k=v` once a minute and the drain clears. Core:
+`services/receive/rx_cost.dart` (`lap(stage, since, what)` returns the new
+mark, so stages chain; a stage over 100 ms is also said at once, rate
+limited). App: `lib/wapp/wapp_cost.dart` (`WappCost.add(appId, what, us)`,
+only totals of 20 ms or more are said). `MeshStore._costLap` is the same
+in a class of its own. Reuse one of these; do not add a fourth shape.
+
+## Long lists that redraw often (2026-12-09)
+
+A list a page rebuilds on every event (chat rooms, messages) is a
+`ListView.builder`; a message list is `reverse: true` so it opens at the
+foot and older pages join at the far end (`ChatViewField`, the
+`onOlder` declaration: a wapp answers `<field>_older` with
+`ui.convo.msg` rows). Per-row answers that cost something are kept between
+builds: a static `RegExp`, an index made once per list (`_below` in
+`rooms_field.dart`), a remembered miss forgotten by its event
+(`station_avatar.dart`, `MediaFetch.events`).

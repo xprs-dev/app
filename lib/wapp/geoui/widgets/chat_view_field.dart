@@ -212,6 +212,12 @@ class ChatViewField extends StatefulWidget {
   /// The jump target is not among [messages]: ask for the rows down to it.
   final void Function(String mid)? onAround;
 
+  /// Scrolled near the oldest message drawn: ask for the page before [mid],
+  /// which arrives through a rebuild (`ui.convo.msg` rows the store files by
+  /// time). Asked once per oldest message, so a room with nothing older is
+  /// asked once.
+  final void Function(String mid)? onOlder;
+
   /// Tapping an @CALL in a message (XPRS.md 7.5.2), or a #GROUP (7.5.3, the
   /// name without `#`). Null: drawn, not tappable.
   final void Function(String call)? onMention;
@@ -269,6 +275,7 @@ class ChatViewField extends StatefulWidget {
     this.takeJump,
     this.onMarksSeen,
     this.onAround,
+    this.onOlder,
     this.onMention,
     this.onMentionFrom,
     this.self = '',
@@ -613,35 +620,37 @@ class _ChatViewFieldState extends State<ChatViewField> {
     super.dispose();
   }
 
+  // The lists are drawn from the newest message up (`reverse`): offset 0 is
+  // the foot of the room, where a room opens, and older pages join at the far
+  // end without moving what is on screen. Drawn top down, a room opened at a
+  // bottom the list could only estimate, so it jumped up to eight frames in a
+  // row laying out every bubble on the way (performance.md 8.36).
   void _onScroll() {
     if (!_scroll.hasClients) return;
     final pos = _scroll.position;
-    _atBottom = (pos.maxScrollExtent - pos.pixels) <= 48;
+    _atBottom = pos.pixels - pos.minScrollExtent <= 48;
+    if (pos.maxScrollExtent - pos.pixels <= 400) _askOlder();
   }
 
-  /// Pin the view to the newest message.
-  ///
-  /// One jump is not enough. `ListView.builder` only ESTIMATES
-  /// maxScrollExtent from the items it has laid out, so on a long thread the
-  /// first jump lands short of the true bottom — which is why a message you
-  /// just sent appeared "buried" and needed a manual scroll. Each jump forces
-  /// more items to lay out and the real extent grows, so keep going until it
-  /// stops growing. Bounded, because a list that never settles must not spin
-  /// frames forever.
-  void _autoScroll({int tries = 8}) {
+  /// The oldest message drawn, asked about once ([ChatViewField.onOlder]).
+  void _askOlder() {
+    final ask = widget.onOlder;
+    if (ask == null || _threadRootMid != null) return;
+    for (final m in _visible) {
+      final mid = (m['mid'] ?? '').toString();
+      if (mid.isEmpty) continue;
+      if (_askedOlder.add(mid)) ask(mid);
+      return;
+    }
+  }
+
+  final Set<String> _askedOlder = {};
+
+  /// Pin the view to the newest message: the start of the reversed list.
+  void _autoScroll() {
     if (!_scroll.hasClients) return;
-    final target = _scroll.position.maxScrollExtent;
-    _scroll.jumpTo(target);
+    _scroll.jumpTo(_scroll.position.minScrollExtent);
     _atBottom = true;
-    if (tries <= 0) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
-      // Also covers the keyboard: opening/closing it changes the viewport
-      // after the frame that added the bubble.
-      if (_scroll.position.maxScrollExtent > target + 1) {
-        _autoScroll(tries: tries - 1);
-      }
-    });
   }
 
   /// A line break as it travels (XPRS.md 4.11): a packet is one line, so a
@@ -1205,7 +1214,8 @@ class _ChatViewFieldState extends State<ChatViewField> {
     final n = _visible.length;
     final pos = _scroll.position;
     _atBottom = false;
-    _scroll.jumpTo(n <= 1 ? 0.0 : pos.maxScrollExtent * i / (n - 1));
+    // Reversed: the newest message is at offset 0.
+    _scroll.jumpTo(n <= 1 ? 0.0 : pos.maxScrollExtent * (n - 1 - i) / (n - 1));
     setState(() {}); // the bubble at that place now carries its key
     WidgetsBinding.instance
         .addPostFrameCallback((_) => _scrollToMid(mid, tries: tries - 1));
@@ -1288,10 +1298,12 @@ class _ChatViewFieldState extends State<ChatViewField> {
           Expanded(
             child: ListView.builder(
               controller: _scroll,
+              reverse: true,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               itemCount: op != null ? replies.length : members.length,
-              itemBuilder: (context, i) {
+              itemBuilder: (context, k) {
                 final list = op != null ? replies : members;
+                final i = list.length - 1 - k;
                 return _bubble(list[i],
                     inThread: true, first: _startsRun(list, i));
               },
@@ -1307,23 +1319,48 @@ class _ChatViewFieldState extends State<ChatViewField> {
             style: const TextStyle(color: ChatPalette.secondary, fontSize: 14)),
       );
     }
+    // Each row keeps its message's key, and the list finds it again by that
+    // key: a message arriving at the foot while somebody reads further up
+    // would otherwise move every row on screen by one (rows are matched by
+    // position, and position 0 is the newest).
+    final n = messages.length;
+    final at = <String, int>{};
+    for (var i = 0; i < n; i++) {
+      final key = _rowKey(messages[i]);
+      if (key.isNotEmpty) at[key] = n - 1 - i;
+    }
     return ListView.builder(
       controller: _scroll,
+      reverse: true,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-      itemCount: messages.length,
-      itemBuilder: (context, i) {
+      itemCount: n,
+      findChildIndexCallback: (key) =>
+          key is ValueKey<String> ? at[key.value] : null,
+      itemBuilder: (context, k) {
+        final i = n - 1 - k;
         final head = _dayHeader(messages, i);
         final bubble = _marked(
             messages[i],
             _bubble(messages[i],
                 first: head != null || _startsRun(messages, i)));
-        if (head == null) return bubble;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [head, bubble],
-        );
+        final key = _rowKey(messages[i]);
+        final row = head == null
+            ? bubble
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [head, bubble],
+              );
+        return key.isEmpty ? row : KeyedSubtree(key: ValueKey(key), child: row);
       },
     );
+  }
+
+  /// What names a row between builds: its message id, or the wapp's key.
+  static String _rowKey(Map<String, dynamic> m) {
+    final mid = (m['mid'] ?? '').toString();
+    if (mid.isNotEmpty) return 'm:$mid';
+    final key = (m['key'] ?? '').toString();
+    return key.isEmpty ? '' : 'k:$key';
   }
 
   /// The day separator above message [i], or null when it belongs to the same
@@ -1521,6 +1558,35 @@ class _ChatViewFieldState extends State<ChatViewField> {
       .replaceAll(RegExp(r'[ \t]+'), ' ')
       .trim();
 
+  /// The media references in [text], found once per text: a bubble searched
+  /// its words with a pattern at every redraw (performance.md 8.36).
+  static List<MediaRef> _refsIn(String text) {
+    final hit = _refsByText.remove(text);
+    if (hit != null) return _refsByText[text] = hit;
+    final refs = MediaRef.findAll(text);
+    _refsByText[text] = refs;
+    if (_refsByText.length > 512) _refsByText.remove(_refsByText.keys.first);
+    return refs;
+  }
+
+  static final Map<String, List<MediaRef>> _refsByText = {};
+
+  /// Whether the media of a message with [text] may be asked for now: once a
+  /// minute at most.
+  static bool _fetchDue(String text) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final last = _fetchAskedAt[text];
+    if (last != null && now - last < 60000) return false;
+    _fetchAskedAt.remove(text);
+    _fetchAskedAt[text] = now;
+    if (_fetchAskedAt.length > 512) {
+      _fetchAskedAt.remove(_fetchAskedAt.keys.first);
+    }
+    return true;
+  }
+
+  static final Map<String, int> _fetchAskedAt = {};
+
   // Shrink-wrap a text bubble's column to its content width so the meta line can
   // right-align under the text. Media bubbles skip this (Wrap has no intrinsics).
   Widget _maybeIntrinsicWidth(bool tight, Widget child) =>
@@ -1664,12 +1730,13 @@ class _ChatViewFieldState extends State<ChatViewField> {
     final shownText = (revealed != null && revealed.isNotEmpty) ? revealed : text;
     // XPRS section 16 media references: render each `file:<sha256>.<ext>` token as a
     // tappable thumbnail and drop the raw token from the visible text.
-    final mediaRefs = MediaRef.findAll(text);
+    final mediaRefs = _refsIn(text);
     // Auto-fetch any referenced media we don't hold yet, using the ih:/pa: hints
-    // in this same message. Idempotent (dedup + archive.has + in-flight guard),
-    // so it's safe to call on every render — this catches history and live
-    // messages alike, regardless of which screen is foreground.
-    if (mediaRefs.isNotEmpty) {
+    // in this same message. Idempotent (dedup + archive.has + in-flight guard);
+    // asked at most once a minute per message, not at every redraw of the
+    // bubble -- this catches history and live messages alike, regardless of
+    // which screen is foreground.
+    if (mediaRefs.isNotEmpty && _fetchDue(text)) {
       maybeFetchSharedMedia(text, m['dir']?.toString() ?? 'in', from: from);
     }
     // A text-only bubble can shrink-wrap to its content width (via IntrinsicWidth),
