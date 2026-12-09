@@ -2355,7 +2355,7 @@ frame (`stacks*.tsv`, a page of Python over the profiler's stack dump):
 
 | share | what | fixed by |
 |---|---|---|
-| 11% | `RnsService.lxmfDestForCallsign` scanning up to 4,096 observed nodes and normalising two names of each (`bareCallsign`, `trim`, `toUpperCase`) on every call; `xprsSiblingsInEarshot` calls it once per station in earshot, per packet | each node keeps `bareCall` / `bareLxmf`, made when the name is set; the scan compares strings |
+| 11% | `RnsService.lxmfDestForCallsign` scanning up to 4,096 observed nodes and normalising two names of each (`bareCallsign`, `trim`, `toUpperCase`) on every call; `xprsSiblingsInEarshot` calls it once per station in earshot, per packet | each node keeps `bareCall` / `bareLxmf`, made when the name is set; the scan compares strings. The next profile showed the miss path doing the same over the on-disk directory (7%): `_lxmfByName`, rebuilt only when the directory changes |
 | 2.8% | `LogService.add` trimming the 2,000-row ring by one row per line once full: every line moved the whole ring | the ring grows to twice its size and drops half at once; readers still see the newest 2,000 |
 | 12.4% | `MeshStore.commitNow`: with steady traffic every 200 ms window held a write, so the store committed five times a second | the window is 2 s (`MeshStore.commitWindow`); custody taken still commits before returning |
 | 5–6% | `XprsGossip.notePointers` upserting every row of a directory read again and re-sorting the 50,000-row table for its cap | only pointers that moved are written (`_ptrLast`, per archiver); the cap is enforced only when rows were added and the count passes it |
