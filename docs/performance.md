@@ -2346,3 +2346,25 @@ stall watch's start-up stack recording is in it) halved the samples, from
 > **A headless engine must not draw.** `hal_ui_attached()` has existed
 > since the first background wapp; a wapp that subscribes to a core topic
 > for its screen subscribes only when it has one.
+
+### 8.35 The next profile: lookups that normalised on every call (2026-12-09)
+
+A third TANK2 profile (120 s, steady state, 1.16.18 plus 8.34) still had the
+main isolate about 12% busy. Attributing every sample to our outermost
+frame (`stacks*.tsv`, a page of Python over the profiler's stack dump):
+
+| share | what | fixed by |
+|---|---|---|
+| 11% | `RnsService.lxmfDestForCallsign` scanning up to 4,096 observed nodes and normalising two names of each (`bareCallsign`, `trim`, `toUpperCase`) on every call; `xprsSiblingsInEarshot` calls it once per station in earshot, per packet | each node keeps `bareCall` / `bareLxmf`, made when the name is set; the scan compares strings |
+| 2.8% | `LogService.add` trimming the 2,000-row ring by one row per line once full: every line moved the whole ring | the ring grows to twice its size and drops half at once; readers still see the newest 2,000 |
+| 12.4% | `MeshStore.commitNow`: with steady traffic every 200 ms window held a write, so the store committed five times a second | the window is 2 s (`MeshStore.commitWindow`); custody taken still commits before returning |
+| 5–6% | `XprsGossip.notePointers` upserting every row of a directory read again and re-sorting the 50,000-row table for its cap | only pointers that moved are written (`_ptrLast`, per archiver); the cap is enforced only when rows were added and the count passes it |
+
+And one fault CI found: `MeshStore.pendingCount` (8.34) answered a count up
+to a second old after any write, so a receipt that released a split
+message's parts still reported them pending. Only a write that adds rows
+(an overheard frame parked) may leave the old count standing now.
+
+> **A lookup that normalises its table's keys on every call is a scan in
+> disguise.** Normalise when the key is written, keep the normal form beside
+> it, and compare.
