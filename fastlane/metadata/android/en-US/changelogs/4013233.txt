@@ -1,0 +1,5 @@
+lxmfDestForCallsign's last resort looks the name up instead of normalising the whole directory per miss (performance.md 8.35)
+Lookups that normalised every row, a log ring moved per line, five commits a second, directories rewritten whole (performance.md 8.35)
+A receipt's release counts at once: only parking may read a second-old pending count
+Core 0df7a27, XPRS 0.4.9, Mesh 1.11.15: a main isolate that keeps up (performance.md 8.34)
+...and 3 more changes.
