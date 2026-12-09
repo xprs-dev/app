@@ -30,6 +30,14 @@ void main() {
     expect(room('https://xprs.dev/in/index.html'), isNull);
   });
 
+  test('a torrent, or a folder or file in one, is not a chat group', () {
+    expect(room('xprs://in/x6m9q8'), isNull);
+    expect(room('xprs://in/x6m9q8-photos?at=x1pt9t'), isNull);
+    expect(room('xprs://in/x6m9q8-1f3a9c04b2e7'), isNull);
+    expect(room('xprs://in/x6m9q8/field-day/photos'), isNull);
+    expect(room('https://xprs.dev/in/x6m9q8'), isNull);
+  });
+
   test('anything else is not a group link', () {
     expect(room('https://xprs.dev/circle/abc'), isNull);
     expect(room('https://example.org/in/x5abcd'), isNull);

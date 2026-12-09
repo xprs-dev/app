@@ -48,6 +48,7 @@ import 'geoui/widgets/stats_grid_field.dart';
 import 'geoui/widgets/chat_palette.dart';
 import 'geoui/widgets/chat_view_field.dart';
 import 'geoui/widgets/slippy_map.dart';
+import '../services/deep_link_service.dart';
 import '../services/media/media_fetch.dart';
 import '../services/media/media_preview.dart' show kPreviewSourceMax;
 import 'geoui/widgets/activity_feed.dart';
@@ -4502,9 +4503,8 @@ class _WappPageState extends State<WappPage>
       // opens one, or a closed group (its X5 callsign), opened as a room.
       // 7.5.3: a #GROUP is an open group's room.
       self: ProfileService.instance.wireCallsignNotifier.value,
-      onMention: (call) => RegExp(r'^X5[A-Z0-9]{4}$').hasMatch(call)
-          ? _openConvoById('#$call')
-          : _openChatWithPeer(call),
+      onMention: (call) => _openMention(call),
+      onMentionFrom: (call, from) => _openMention(call, from: from),
       onGroup: (name) => _openConvoById('#${name.toUpperCase()}'),
       // The `@` / `#` word being typed: the wapp answers ui.chat.suggest.
       onSuggest: (room, q) {
@@ -9203,6 +9203,26 @@ class _WappPageState extends State<WappPage>
   }
 
   /// "Chat" from a profile: open the peer's real thread, or say why we can't.
+  /// A tapped @mention (XPRS.md 7.5.2): a closed group (X5) opens as a room,
+  /// a torrent or something in one (X6, 10.11: `@X6ABCD-PHOTOS`) opens in
+  /// the wapp that claims `xprs://in/x6` links, asking [from] (who wrote
+  /// it) first; anybody else is a person to message.
+  void _openMention(String call, {String from = ''}) {
+    if (RegExp(r'^X5[A-Z0-9]{4}$').hasMatch(call)) {
+      _openConvoById('#$call');
+    } else if (RegExp(r'^X6[A-Z0-9]{2,5}([-/]|$)').hasMatch(call)) {
+      // Who wrote it is asked first; in one's own message nobody is.
+      final me = ProfileService.instance.wireCallsignNotifier.value
+          .split('-').first.toUpperCase();
+      var at = from.split('-').first.trim();
+      if (at.toUpperCase() == me) at = '';
+      unawaited(DeepLinkService.instance.open('xprs://in/${call.toLowerCase()}'
+          '${at.isEmpty ? '' : '?at=${Uri.encodeQueryComponent(at.toLowerCase())}'}'));
+    } else {
+      _openChatWithPeer(call);
+    }
+  }
+
   void _openChatWithPeer(String target, {String? npub}) {
     // Prefer the key this screen is ALREADY showing. Re-deriving it from the
     // callsign only works if RnsService happened to learn that mapping, which

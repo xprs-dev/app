@@ -38,7 +38,15 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
       shelf.browse(tag, s('id'), s('prefix'));
       return queued;
     case 'describe':
-      shelf.describe(tag, s('id'), s('path'));
+      shelf.describe(tag, s('id'), s('path'), sha: s('sha'));
+      return queued;
+    // A torrent's reference to a path in it, and where one leads
+    // (collection_ref.dart): written and read by the same best match.
+    case 'reference':
+      shelf.reference(tag, s('id'), s('path'));
+      return queued;
+    case 'resolve':
+      shelf.resolve(tag, s('id'), s('ref'));
       return queued;
     case 'search':
       shelf.search(tag, s('id'), s('q'));
@@ -64,6 +72,7 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
           prefix: s('prefix'),
           name: s('name'),
           private: s('private') == 'true',
+          unsure: s('private') == 'unsure',
           mode: CollectionFetchMode.values.firstWhere((m) => m.name == s('mode'),
               orElse: () => CollectionFetchMode.notify)));
       return queued;

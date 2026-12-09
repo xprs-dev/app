@@ -216,6 +216,11 @@ class ChatViewField extends StatefulWidget {
   /// name without `#`). Null: drawn, not tappable.
   final void Function(String call)? onMention;
 
+  /// The same tap with the author of the message it is in (a reference to
+  /// something they hold, `@X6ABCD`, is asked of them first). Wins over
+  /// [onMention] when set.
+  final void Function(String call, String from)? onMentionFrom;
+
   /// This person's callsign: their own mention is not a link.
   final String self;
   final void Function(String name)? onGroup;
@@ -265,6 +270,7 @@ class ChatViewField extends StatefulWidget {
     this.onMarksSeen,
     this.onAround,
     this.onMention,
+    this.onMentionFrom,
     this.self = '',
     this.onGroup,
     this.onSuggest,
@@ -569,7 +575,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
   /// A message's words; in a bot's message its slash words send themselves.
   Widget _body(String t, String from) {
     if (!_isBot(from) || xprsMdHasMarkup(t) || !_commandWord.hasMatch(t)) {
-      return _bodyText(t);
+      return _bodyText(t, from: from);
     }
     return _CommandText(t,
         pattern: _commandWord,
@@ -1922,12 +1928,14 @@ class _ChatViewFieldState extends State<ChatViewField> {
 
   /// A message's words: formatted text (XPRS.md 4.11, which a reader MAY
   /// apply to a t:message) with tappable links. Plain words keep a plain Text.
-  Widget _bodyText(String t) => xprsMdHasMarkup(t)
+  Widget _bodyText(String t, {String from = ''}) => xprsMdHasMarkup(t)
       ? XprsMdText(t,
           style: _bodyStyle,
           linkColor: ChatPalette.link,
           mutedColor: ChatPalette.secondary,
-          onMention: widget.onMention,
+          onMention: widget.onMentionFrom != null
+              ? (c) => widget.onMentionFrom!(c, from)
+              : widget.onMention,
           self: widget.self,
           onGroup: widget.onGroup)
       : Text(t, style: _bodyStyle);
