@@ -61,7 +61,13 @@ Future<bool> applyArchiverSettings(Map<String, dynamic> data,
     return n != null && n > 0 ? n : null;
   }
 
-  if (data.containsKey('archivers')) prefs.xprsArchivers = calls(data['archivers']);
+  if (data.containsKey('archivers')) {
+    final before = prefs.xprsArchivers;
+    prefs.xprsArchivers = calls(data['archivers']);
+    // The owner's choice is announced like the device's own: what it holds
+    // is said again to the archivers it now leans on.
+    MeshService.instance.archiversSet(before, prefs.xprsArchivers);
+  }
   if (data.containsKey('archiverAuto')) {
     prefs.xprsArchiverAuto = data['archiverAuto'] == true;
   }

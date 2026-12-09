@@ -5559,11 +5559,13 @@ class WappEngine {
             // The station's chosen archiver devices (XPRS 36 push + 13.12
             // hold: — one unified list). CSV of callsigns in preference order;
             // empty clears it. The daily t:mailbox beacon airs from this.
+            final before = prefs.xprsArchivers;
             prefs.xprsArchivers = v
                 .split(',')
                 .map((c) => c.trim().toUpperCase())
                 .where((c) => c.isNotEmpty)
                 .toList();
+            MeshService.instance.archiversSet(before, prefs.xprsArchivers);
             return 0;
           case 'archiverAuto':
             // Auto-select an archiver when none is chosen (user-side flag; the
