@@ -26,7 +26,10 @@ void main() {
     store.init('${tmp.path}/mesh.zx');
   });
 
-  tearDown(() {
+  tearDown(() async {
+    // The store's own isolate opens the file and purges after init; let it
+    // settle, or the folder is deleted while it is writing.
+    await store.whenWorkerUp();
     store.close();
     tmp.deleteSync(recursive: true);
   });

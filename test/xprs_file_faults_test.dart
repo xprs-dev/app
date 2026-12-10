@@ -66,10 +66,11 @@ void main() {
     MeshStore.instance.init('${tmp.path}/mesh.zx');
   });
 
-  tearDown(() {
+  tearDown(() async {
     XprsFileFetch.instance.internetFetch = null;
     XprsFileServer.instance.resolver = null;
     MeshBulkSpool.instance.inboundClaim = null;
+    await MeshStore.instance.whenWorkerUp(); // its isolate writes the folder
     MeshStore.instance.close();
     tmp.deleteSync(recursive: true);
   });
