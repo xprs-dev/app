@@ -27,8 +27,11 @@ Devices (all on the Pi's USB):
 `cfg set ble_on 0` + restart on a board (opening a board's console restarts
 it, which is also how the setting applies). Phones are put on Bluetooth only
 first (Wi-Fi and mobile data off, bearers only:ble5) so a pass is a Bluetooth
-pass, and boards get ESP-NOW off. The script restores nothing it did not
-change and prints what it changed.
+pass, and boards get ESP-NOW and Wi-Fi off: a board left on Wi-Fi was handed
+the message over the LAN while "away" (2026-12-10: the middle released it on
+the LAN at once, the recipient sent its receipt, and the bench, watching for
+a Bluetooth arrival afterwards, reported a failure). At the end every setting
+the script changed is put back as it was, on phones and boards.
 
 Run it with a Python that has pyserial (the PlatformIO one on the Pi):
 
@@ -105,6 +108,14 @@ class Phone:
         self.api('POST', '/api/xprs/bearers', {'only': ['ble5']})
         log(f'{self}: Wi-Fi and data off, sends on ble5 only')
 
+    def restore(self):
+        self.adb('svc', 'wifi', 'enable')
+        self.adb('svc', 'data', 'enable')
+        self.adb('svc', 'bluetooth', 'enable')
+        self.api('POST', '/api/xprs/bearers',
+                 {'enable': ['line', 'lan', 'reticulum', 'lora']})
+        log(f'{self}: Wi-Fi, data and every bearer back on')
+
     def away(self):
         self.adb('svc', 'bluetooth', 'disable')
 
@@ -178,9 +189,23 @@ class Board:
         s.close()
         return re.sub(r'\x1b\[[0-9;]*m', '', buf.decode('utf-8', 'replace'))
 
+    BT_ONLY = ('espnow_on', 'wifi_on')
+
     def bluetooth_only(self):
-        self.console(['cfg set espnow_on 0'], BOOT_S)
-        log(f'{self}: ESP-NOW off')
+        out = self.console([f'cfg get {k}' for k in self.BT_ONLY], BOOT_S)
+        self.was = {}
+        for k in self.BT_ONLY:
+            m = re.findall(rf'{k}=(\S+)', out)
+            self.was[k] = m[-1] if m else '1'
+        self.console([f'cfg set {k} 0' for k in self.BT_ONLY], BOOT_S)
+        log(f'{self}: ESP-NOW and Wi-Fi off (were {self.was})')
+
+    def restore(self):
+        was = getattr(self, 'was', {})
+        if was:
+            self.console([f'cfg set {k} {v}' for k, v in was.items()], BOOT_S)
+            self.console([], 4)    # restart into them
+            log(f'{self}: {was} put back')
 
     def away(self):
         self.console(['cfg set ble_on 0'], BOOT_S)
@@ -304,6 +329,8 @@ def main():
     if len(phones) >= 2 and boards:
         results.append(scenario('phone-board/phone', phones[0], boards[0],
                                 phones[1], boards[1:]))
+    for d in phones + boards:
+        d.restore()
     print(json.dumps(results, indent=1))
     sys.exit(0 if results and all(r['pass'] for r in results) else 1)
 
