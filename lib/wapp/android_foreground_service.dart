@@ -20,7 +20,7 @@ import 'package:flutter/services.dart';
 import '../services/i18n/core_i18n.dart';
 import '../profile/profile_service.dart';
 import '../services/power_state.dart';
-import '../services/xprs/xprs_monitor.dart';
+import 'package:xprs_core/src/services/xprs/xprs_activity.dart';
 import 'background_wapp_manager.dart';
 import '../platform/platform.dart' as platform;
 import 'package:xprs_core/src/platform/core_host.dart' show KeepAlive;
@@ -95,9 +95,16 @@ class AndroidForegroundService implements KeepAlive {
   }
 
   /// What the persistent notification says under the title: who this device
-  /// is on the air, and how many XPRS stations it can reach without the
-  /// internet -- "Active as X1ABCD · 3 reachable". Tapping it opens the Mesh
-  /// wapp, which lists them (BgService.buildNotification).
+  /// is on the air, and how many it can reach -- "Active as X1ABCD · 134
+  /// reachable". Tapping it opens the Mesh wapp, which lists them
+  /// (BgService.buildNotification).
+  ///
+  /// Reachable is everybody heard in the last 24 hours, on any lane, the
+  /// internet included: the launcher's "in 24 h" (XprsActivity, one answer
+  /// for every screen). It once counted only the stations in radio range
+  /// this minute, which said 9 on a phone that can leave a message with over
+  /// a hundred people: XPRS stores and forwards, so being online right now
+  /// is not what reaching somebody takes.
   ///
   /// It once enumerated the machinery ("Mesh node, Mail, Torrents running in
   /// background"), then became the tagline "Internet without internet". The
@@ -126,7 +133,7 @@ class AndroidForegroundService implements KeepAlive {
       return call.isEmpty ? 'Internet without internet' : 'Active as $call';
     }
     if (call.isEmpty) return tr('wapp_host.service.label');
-    final n = XprsMonitor.instance.reachableCount();
+    final n = XprsActivity.now().dayCount;
     final active = tr('wapp_host.service.active', {'callsign': call});
     return n == 0 ? active : '$active · ${trn('wapp_host.service.reachable', n)}';
   }

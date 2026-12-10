@@ -1033,7 +1033,12 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   `maps`; a station holding none borrows an archiver's over Reticulum), reads
   the .pmtiles through the same visit a range at a time (`_VisitReadAt`),
   decodes on a long-lived worker, draws in the web map's black
-  (`assets/maps/black.json`) and keeps PNGs on disk. `pickWorldMap` is the
+  (`assets/maps/black.json`) and keeps PNGs on disk. Every range of the map
+  it reads is kept on the device too (`_KeptReadAt`, `<map>/raw/`): turning,
+  zooming or panning over an area read once asks the station nothing, and
+  with nobody in reach the last map opens from those bytes (`_openKept`).
+  Any other ranged file worth keeping off the grid can wrap its `ReadAt` the
+  same way. `pickWorldMap` is the
   page's mapServedPick; `hostedSource` cuts a tile deeper than the map's
   detail from its ancestor. Any map uses it through `kHostedTiles` and
   `tileImageProvider`; no wapp names a tile server. A screen drawing tiles

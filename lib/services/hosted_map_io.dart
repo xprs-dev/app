@@ -13,10 +13,17 @@
  * decoded on a worker isolate (gzip and protobuf: pure CPU, performance.md
  * 8.1), drawn in the web map's black (assets/maps/black.json) on the UI
  * isolate, one per frame (dart:ui cannot draw elsewhere), and kept as a PNG
- * on disk: an area seen once is there off the grid, and with no archiver in
- * reach the last map's tiles are still shown. Deeper than the map's own
+ * on disk: an area seen once is there off the grid. Deeper than the map's own
  * detail (a world map stops at zoom 10), a tile is drawn from its ancestor,
  * enlarged, as the page's map does.
+ *
+ * The map's own bytes are kept too, on this device, the first time they are
+ * read (_KeptReadAt: the header, the directories and each tile's data, one
+ * file per range under the map's folder). A PNG is one zoom and one place;
+ * turning, zooming or panning over an area read once draws its other tiles
+ * from what is kept, and asks the archiver nothing. With nobody in reach the
+ * last map opens from what is kept (_openKept), so the map works off the
+ * grid wherever it was looked at before, at any zoom.
  *
  * Just after start the archiver may not be reachable yet. While a map is on
  * screen ([HostedMap.opened] has a listener) a failed open is tried again
@@ -173,7 +180,7 @@ class HostedMap {
     // Kept on disk: the current map's, else the last station map's (off
     // the grid), else the carried map's.
     final m0 = _map;
-    final refs = m0 != null && !m0.builtin ? [m0.ref] : [await _lastRef(), m0?.ref];
+    final refs = m0 != null && !m0.standIn ? [m0.ref] : [await _lastRef(), m0?.ref];
     for (final ref in refs) {
       if (ref == null) continue;
       final f = File(_file(ref, z, x, y));
@@ -200,8 +207,10 @@ class HostedMap {
     return job.done.future;
   }
 
-  String _file(String ref, int z, int x, int y) =>
-      '$_dir/${ref.split('.').first}/$z/$x/$y.png';
+  String _file(String ref, int z, int x, int y) => '${_mapDir(ref)}/$z/$x/$y.png';
+
+  /// The folder of one map: its drawn tiles, and its kept bytes in `raw/`.
+  String _mapDir(String ref) => '$_dir/${ref.split('.').first}';
 
   Future<String?> _lastRef() async {
     try {
@@ -216,6 +225,7 @@ class HostedMap {
   void reset() {
     _map = null;
     _builtin = null;
+    _kept = null;
     _failedAt = DateTime.fromMillisecondsSinceEpoch(0);
     status.value = MapStatus.idle;
     _stopRetry();
@@ -224,16 +234,16 @@ class HostedMap {
 
   Future<_Open?> _open() {
     final m = _map;
-    if (m != null && !m.builtin) return Future.value(m);
+    if (m != null && !m.standIn) return Future.value(m);
     if (DateTime.now().difference(_failedAt) < retryAfter) {
       _retryLater();
-      return m != null ? Future.value(m) : _openBuiltin();
+      return m != null ? Future.value(m) : _openStandIn();
     }
     final finding = _opening ??= _find().then((f) async {
       if (f == null) {
         _failedAt = DateTime.now();
         _retryLater();
-        final c = _map ?? await _openBuiltin();
+        final c = (_map != null && !_map!.builtin ? _map : null) ?? await _openStandIn();
         // The carried map is on screen: "no map" would be wrong.
         if (c != null && status.value.phase == MapPhase.none) _say(const MapStatus(MapPhase.ready));
         return c;
@@ -253,6 +263,39 @@ class HostedMap {
   /// Rises when a station's map replaces the carried one: tiles drawn from
   /// the carried map are asked again under a new key.
   int generation = 0;
+
+  /// What is shown while no station's map is open: the last station map
+  /// from the bytes kept on this device, else the carried map.
+  Future<_Open?> _openStandIn() async => await _openKept() ?? await _openBuiltin();
+
+  Future<_Open?>? _kept;
+
+  /// The last station map, opened from its kept bytes alone (no station in
+  /// reach). Null when none was kept, or its header was not. A tile whose
+  /// bytes were never read is not there (its PNG may still be).
+  Future<_Open?> _openKept() => _kept ??= () async {
+        final ref = await _lastRef();
+        if (ref == null || ref.isEmpty) return null;
+        try {
+          final archive =
+              // ignore: invalid_use_of_visible_for_testing_member
+              await pm.PmTilesArchive.fromReadAt(_KeptReadAt(_mapDir(ref), null));
+          await _loadTheme();
+          final o = _Open(ref, archive, archive.header.maxZoom, archive.header.tileCompression, '',
+              kept: true);
+          if (_map == null || _map!.builtin) {
+            _map = o;
+            generation++;
+            LogService.instance.add('map: ${ref.substring(0, 8)} (z${o.maxZoom}) from what this device kept');
+            opened._tell();
+          }
+          return _map;
+        } catch (_) {
+          // Nothing kept of it (a map from before bytes were kept).
+          _kept = null;
+          return null;
+        }
+      }();
 
   /// The carried map, copied out of the app once and read from disk.
   Future<_Open?> _openBuiltin() => _builtin ??= () async {
@@ -300,7 +343,7 @@ class HostedMap {
     if (_retryAt != null || !opened.watched) return;
     void again() {
       _stopRetry();
-      if ((_map != null && !_map!.builtin) || !opened.watched) return;
+      if ((_map != null && !_map!.standIn) || !opened.watched) return;
       _failedAt = DateTime.fromMillisecondsSinceEpoch(0);
       unawaited(_open());
     }
@@ -368,12 +411,12 @@ class HostedMap {
       _say(MapStatus(MapPhase.opening, from: from));
       final archive =
           // ignore: invalid_use_of_visible_for_testing_member
-          await pm.PmTilesArchive.fromReadAt(_VisitReadAt(own, pick.ref, (n) {
+          await pm.PmTilesArchive.fromReadAt(_KeptReadAt(_mapDir(pick.ref), _VisitReadAt(own, pick.ref, (n) {
         _read++;
         _readBytes += n;
         final st = status.value;
         _say(st.copyWith(bytes: st.bytes + n));
-      }));
+      })));
       await _loadTheme();
       await _keepOnly(pick.ref);
       LogService.instance.add('map: ${pick.ref.substring(0, 8)} (z${archive.header.maxZoom})');
@@ -494,11 +537,19 @@ class HostedMap {
 }
 
 class _Open {
-  _Open(this.ref, this.archive, this.maxZoom, this.compression, this.from, {this.builtin = false});
+  _Open(this.ref, this.archive, this.maxZoom, this.compression, this.from,
+      {this.builtin = false, this.kept = false});
   final String ref;
 
   /// The world map the app carries, not a station's.
   final bool builtin;
+
+  /// The last station map, opened from the bytes kept on this device
+  /// because no station was in reach: shown, and replaced when one is.
+  final bool kept;
+
+  /// Shown until a station's map opens: the carried map, or the kept one.
+  bool get standIn => builtin || kept;
 
   /// The station it is read from ('' when this device's own).
   final String from;
@@ -545,6 +596,41 @@ class _VisitReadAt implements pm.ReadAt {
 
   @override
   Future<void> close() async {}
+}
+
+/// A map's bytes kept on this device as they are first read: each range
+/// pmtiles asks for (the header with the root directory, a leaf directory,
+/// one tile's data) is one file under `<map>/raw/`, named by where it starts
+/// and how long it is. Those ranges are the same every time a map is read,
+/// so a range read once is never asked of a station again. [from] null:
+/// only what is kept (no station in reach).
+class _KeptReadAt implements pm.ReadAt {
+  _KeptReadAt(String mapDir, this.from) : _raw = '$mapDir/raw';
+  final String _raw;
+  final pm.ReadAt? from;
+  int _tmp = 0;
+
+  @override
+  Future<ByteStream> readAt(int offset, int length) async {
+    final f = File('$_raw/$offset-$length');
+    try {
+      if (await f.exists()) return ByteStream(f.openRead());
+    } catch (_) {}
+    final src = from;
+    if (src == null) throw StateError('map: nothing kept at $offset');
+    final b = await (await src.readAt(offset, length)).toBytes();
+    try {
+      // Written aside and renamed: a half-written range is never read.
+      await f.parent.create(recursive: true);
+      final t = File('${f.path}.${_tmp++}.part');
+      await t.writeAsBytes(b, flush: true);
+      await t.rename(f.path);
+    } catch (_) {}
+    return ByteStream.fromBytes(b);
+  }
+
+  @override
+  Future<void> close() async => from?.close();
 }
 
 /// The carried map, read from its copy on disk.

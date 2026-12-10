@@ -180,6 +180,64 @@ void main() {
     });
   });
 
+  // The Mesh map asked the archiver again for every turn and zoom: only the
+  // drawn PNGs were kept, one per zoom and place, and the map's own bytes
+  // were read from the station each time. They are kept on the device now,
+  // and with no station in reach the last map opens from them.
+  testWidgets('the map read from a station is kept on the device and opens off the grid',
+      timeout: const Timeout(Duration(minutes: 2)), (tester) async {
+    await tester.runAsync(() async {
+      final raf = await File('assets/maps/world-z4.pmtiles').open();
+      var parts = 0;
+      Future<StationReply?> carry(String method, String p, Map<String, String> q, Uint8List? body,
+          {Map<String, String> headers = const {}}) async {
+        if (p == '/api/services') {
+          return StationReply(200, json: {
+            'maps': [
+              {'ref': 'kept.pmtiles', 'name': 'world-z4-20261210.pmtiles', 'size': await raf.length()},
+            ],
+          });
+        }
+        final m = RegExp(r'bytes=(\d+)-(\d+)').firstMatch(headers['Range'] ?? '');
+        if (!p.endsWith('/kept.pmtiles') || m == null) return const StationReply(404);
+        final first = int.parse(m[1]!);
+        await raf.setPosition(first);
+        parts++;
+        return StationReply(206, bytes: await raf.read(int.parse(m[2]!) - first + 1));
+      }
+
+      final dir = await Directory.systemTemp.createTemp('hosted_map_kept');
+      final map = HostedMap.instance
+        ..station = (() async => StationVisit('X3TEST', carry))
+        ..dir = (() => '${dir.path}/map')
+        ..breathe = (() async {})
+        ..builtinAsset = null
+        ..reset();
+      expect(await map.tileFile(4, 8, 5), isNotNull); // Europe, read from the station
+      expect(parts, greaterThan(0));
+      final read = parts;
+
+      // Opened again (a restart): the header and the tile's bytes are kept,
+      // so a deeper tile of the same area costs the station nothing.
+      map.reset();
+      expect(await map.tileFile(6, 33, 21), isNotNull);
+      expect(parts, read, reason: 'nothing asked of the station again');
+
+      // Nobody in reach: the last map opens from what this device kept.
+      map
+        ..station = (() async => null)
+        ..reset();
+      final deep = await map.tileFile(7, 67, 43);
+      expect(deep, isNotNull, reason: 'drawn off the grid from the kept bytes');
+      expect(await File(deep!).readAsBytes().then((b) => b.sublist(0, 4)), [0x89, 0x50, 0x4E, 0x47]);
+      expect(map.status.value.phase, isNot(MapPhase.none));
+      expect(parts, read);
+      map.reset();
+      await raf.close();
+      await dir.delete(recursive: true);
+    });
+  });
+
   // A new device has nobody to borrow a map from yet: the world map the app
   // carries is drawn at once, and a station's map replaces it when it opens.
   testWidgets('the carried map is drawn until a station has one', (tester) async {
