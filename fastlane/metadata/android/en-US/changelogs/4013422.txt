@@ -1,0 +1,5 @@
+Groups are fetched from their holders; a directed page is not stopped after its 202
+Devices 1.5.18 bundled: settings pages without their explanations
+Devices 1.5.18: settings pages without their explanations
+Inline people lists and empty details take the page's room only; Devices 1.5.17
+Devices 1.5.17: a station's page is its status, then its settings
