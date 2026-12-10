@@ -1,0 +1,3 @@
+Collections: the door waits for collections still starting; a vanished archive stops quietly
+MeshStore: a worker that comes up after close() is closed, not purged
+Map keeps its bytes on the device; the notification counts everybody heard in 24 h
