@@ -144,5 +144,9 @@
   "archiver.access.status.allowed": "Permitido",
   "archiver.access.status.waiting": "No permitido: rechazado mientras esté cerrado",
   "archiver.access.status.open": "Usándolo (archivador abierto)",
-  "archiver.access.status.blocked": "Expulsado"
+  "archiver.access.status.blocked": "Expulsado",
+  "archiver.mine.only": "Solo en los archivadores que elegí",
+  "archiver.mine.only.help": "Mis publicaciones y mensajes se guardan solo en los archivadores de esta lista. Un mensaje sellado dejado en una estación cercana sigue llegando a su destinatario.",
+  "archiver.country.all": "Todos ({n})",
+  "archiver.country.unknown": "Desconocido ({n})"
 }

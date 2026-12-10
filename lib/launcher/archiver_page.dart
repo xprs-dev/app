@@ -28,7 +28,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:xprs_core/src/services/social/node_role_api.dart';
+import 'package:xprs_core/src/geo/xprs_country.dart';
 import 'package:xprs_core/src/services/people/people_book.dart';
+import 'package:xprs_core/src/services/xprs/xprs_shared_position.dart';
 import 'package:xprs_core/src/services/xprs/xprs_archiver_access.dart';
 import 'package:xprs_core/src/services/xprs/xprs_archivers_known.dart';
 import 'package:xprs_core/src/services/xprs/xprs_conditions.dart';
@@ -79,6 +81,13 @@ class _ArchiverPageState extends State<ArchiverPage> {
   List<String> _users = const [];
   Map<String, String> _nicks = const {};
   final _person = TextEditingController();
+
+  /// Each archiver's country (from its `pos:`), this station's own, and the
+  /// Backup tab's filter: null shows all, '' the ones with no country known.
+  Map<String, XprsCountry?> _countries = const {};
+  XprsCountry? _ownCountry;
+  String? _countryFilter;
+  bool _countryPicked = false;
   List<Map<String, Object>> _personFound = const [];
 
   PreferencesService? get _prefs => PreferencesService.instanceSync;
@@ -159,6 +168,18 @@ class _ArchiverPageState extends State<ArchiverPage> {
         if (had == null || h.lastMs > had.lastMs) heard[h.callsign] = h;
       }
       _heard = heard;
+      final at = XprsSharedPosition.instance.own();
+      _ownCountry = at == null ? null : xprsCountryAt(at.lat, at.lon);
+      _countries = {
+        for (final k in _known) k.callsign: k.country,
+        for (final c in heard.keys)
+          if (!_known.any((k) => k.callsign == c)) c: xprsCountryOfStation(c),
+      };
+      // Open on this station's own country when it has archivers there.
+      if (!_countryPicked && _ownCountry != null &&
+          _countries.values.any((c) => c?.code == _ownCountry!.code)) {
+        _countryFilter = _ownCountry!.code;
+      }
     });
   }
 
@@ -819,7 +840,14 @@ class _ArchiverPageState extends State<ArchiverPage> {
                     : XprsNames.find(query: q.trim(), kind: 'user', limit: 8);
               }),
               onSubmitted: (q) {
-                final c = q.trim().toUpperCase();
+                // A key (npub) names its person: their callsign is
+                // arithmetic on it (XprsNames.find).
+                final byKey = q.trim().toLowerCase().startsWith('npub1')
+                    ? XprsNames.find(query: q.trim(), kind: 'user', limit: 1)
+                    : const <Map<String, Object>>[];
+                final c = byKey.isNotEmpty
+                    ? '${byKey.first['call']}'.toUpperCase()
+                    : q.trim().toUpperCase();
                 if (RegExp(r'^[A-Z0-9]{3,12}(-\d+)?$').hasMatch(c)) {
                   _apply({'allow': c});
                   _person.clear();
@@ -924,10 +952,64 @@ class _ArchiverPageState extends State<ArchiverPage> {
     return [when, if (offer.isNotEmpty) offer, if (keeps.isNotEmpty) keeps];
   }
 
+  String get _lang => CoreI18n.instance.resolved;
+
+  /// "Portugal · " before what is known of an archiver, when its country is.
+  String _countryLead(String call) {
+    final c = _countries[call.toUpperCase()];
+    return c == null ? '' : '${c.name(_lang)} · ';
+  }
+
+  /// The country chips over the list of other archivers: All, each country
+  /// with how many, then the ones whose place is not known.
+  Widget _countryChips(List<String> calls) {
+    final counts = <String, int>{};
+    var unknown = 0;
+    for (final c in calls) {
+      final k = _countries[c]?.code;
+      if (k == null) {
+        unknown++;
+      } else {
+        counts[k] = (counts[k] ?? 0) + 1;
+      }
+    }
+    final codes = counts.keys.toList()
+      ..sort((a, b) {
+        if (a == _ownCountry?.code) return -1;
+        if (b == _ownCountry?.code) return 1;
+        return xprsCountryOfCode(a)!.name(_lang)
+            .compareTo(xprsCountryOfCode(b)!.name(_lang));
+      });
+    Widget chip(String? value, String label) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            label: Text(label),
+            selected: _countryFilter == value,
+            onSelected: (_) => setState(() {
+              _countryPicked = true;
+              _countryFilter = value;
+            }),
+          ),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      child: Row(children: [
+        chip(null, tr('archiver.country.all', {'n': '${calls.length}'})),
+        for (final k in codes)
+          chip(k, '${xprsCountryOfCode(k)!.name(_lang)} (${counts[k]})'),
+        if (unknown > 0)
+          chip('', tr('archiver.country.unknown', {'n': '$unknown'})),
+      ]),
+    );
+  }
+
   Widget _archiverTile(String call, XprsArchiverHeard? h, XprsKnownArchiver? k,
       {required Widget trailing, required bool chosen}) {
     final cs = Theme.of(context).colorScheme;
     final facts = _facts(h, k);
+    final lead = _countryLead(call);
+    if (lead.isNotEmpty && facts.isNotEmpty) facts[0] = '$lead${facts[0]}';
     return ListTile(
       leading: Icon(chosen ? Icons.cloud_done_outlined : Icons.cloud_outlined,
           color: chosen ? cs.primary : cs.onSurfaceVariant),
@@ -963,6 +1045,13 @@ class _ArchiverPageState extends State<ArchiverPage> {
     ]..sort((x, y) =>
         (heard[y]?.count ?? 0).compareTo(heard[x]?.count ?? 0)));
 
+    final all = ranked;
+    final shown = [
+      for (final c in all)
+        if (_countryFilter == null ||
+            (_countries[c]?.code ?? '') == _countryFilter)
+          c,
+    ];
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
@@ -970,6 +1059,11 @@ class _ArchiverPageState extends State<ArchiverPage> {
           _switch(tr('archiver.mine.auto'), tr('archiver.mine.auto.help'),
               prefs?.xprsArchiverAuto ?? true, (v) => _apply({'archiverAuto': v}),
               icon: Icons.auto_mode),
+          const Divider(height: 1),
+          _switch(tr('archiver.mine.only'), tr('archiver.mine.only.help'),
+              prefs?.xprsOnlyChosenArchivers ?? false,
+              (v) => _apply({'onlyChosen': v}),
+              icon: Icons.shield_outlined),
           for (final c in list) ...[
             const Divider(height: 1),
             _archiverTile(c, heard[c.toUpperCase()], known[c.toUpperCase()],
@@ -982,14 +1076,15 @@ class _ArchiverPageState extends State<ArchiverPage> {
           ],
         ], help: tr('archiver.mine.help')),
         _section(context, tr('archiver.used.others'), [
-          if (ranked.isEmpty)
+          if (all.isNotEmpty) _countryChips(all),
+          if (shown.isEmpty)
             ListTile(title: Text(tr('archiver.used.others.none'))),
-          for (var i = 0; i < ranked.length; i++) ...[
+          for (var i = 0; i < shown.length; i++) ...[
             if (i > 0) const Divider(height: 1),
-            _archiverTile(ranked[i], heard[ranked[i]], known[ranked[i]],
+            _archiverTile(shown[i], heard[shown[i]], known[shown[i]],
                 chosen: false,
                 trailing: TextButton(
-                  onPressed: () => setList([...list, ranked[i]]),
+                  onPressed: () => setList([...list, shown[i]]),
                   child: Text(tr('archiver.used.add')),
                 )),
           ],
@@ -1018,7 +1113,11 @@ class _ArchiverPageState extends State<ArchiverPage> {
               leading: const Icon(Icons.add_circle_outline),
               title: Text('${r['call']}',
                   style: const TextStyle(fontFamily: 'monospace')),
-              subtitle: Text('${r['nick'] ?? ''}'),
+              subtitle: Text([
+                if ('${r['nick'] ?? ''}'.isNotEmpty) '${r['nick']}',
+                if (xprsCountryOfStation('${r['call']}') case final c?)
+                  c.name(_lang),
+              ].join(' · ')),
               onTap: () {
                 setList([...list, '${r['call']}'.toUpperCase()]);
                 _search.clear();

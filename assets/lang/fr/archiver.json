@@ -144,5 +144,9 @@
   "archiver.access.status.allowed": "Autorisé",
   "archiver.access.status.waiting": "Non autorisé : refusé tant que fermé",
   "archiver.access.status.open": "L'utilise (archiveur ouvert)",
-  "archiver.access.status.blocked": "Exclu"
+  "archiver.access.status.blocked": "Exclu",
+  "archiver.mine.only": "Seulement chez les archiveurs choisis",
+  "archiver.mine.only.help": "Mes publications et messages ne sont gardés que par les archiveurs de cette liste. Un message scellé laissé à une station proche est toujours porté à son destinataire.",
+  "archiver.country.all": "Tous ({n})",
+  "archiver.country.unknown": "Inconnu ({n})"
 }

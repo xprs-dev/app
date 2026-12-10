@@ -144,5 +144,9 @@
   "archiver.access.status.allowed": "Allowed",
   "archiver.access.status.waiting": "Not allowed: refused while closed",
   "archiver.access.status.open": "Using it (open archiver)",
-  "archiver.access.status.blocked": "Put out"
+  "archiver.access.status.blocked": "Put out",
+  "archiver.mine.only": "Only with the archivers I chose",
+  "archiver.mine.only.help": "My posts and messages are kept only by the archivers in this list. A sealed message left with a station nearby is still carried to its recipient.",
+  "archiver.country.all": "All ({n})",
+  "archiver.country.unknown": "Unknown ({n})"
 }

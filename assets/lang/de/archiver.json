@@ -144,5 +144,9 @@
   "archiver.access.status.allowed": "Erlaubt",
   "archiver.access.status.waiting": "Nicht erlaubt: abgewiesen, solange geschlossen",
   "archiver.access.status.open": "Nutzt es (offenes Archiv)",
-  "archiver.access.status.blocked": "Ausgeschlossen"
+  "archiver.access.status.blocked": "Ausgeschlossen",
+  "archiver.mine.only": "Nur bei den gewählten Archiven",
+  "archiver.mine.only.help": "Meine Beiträge und Nachrichten werden nur von den Archiven dieser Liste aufbewahrt. Eine versiegelte Nachricht bei einer Station in der Nähe wird weiterhin zugestellt.",
+  "archiver.country.all": "Alle ({n})",
+  "archiver.country.unknown": "Unbekannt ({n})"
 }

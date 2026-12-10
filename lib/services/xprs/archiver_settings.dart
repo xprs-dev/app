@@ -42,6 +42,8 @@
  *   forget        String        neither let in nor put out any more
  *   purge         bool          with `block`: also drop what the archiver
  *                               kept for them
+ *   onlyChosen    bool          keep my words only with the archivers I
+ *                               chose: no spare copy with one in reach
  */
 import 'dart:async';
 
@@ -78,6 +80,9 @@ Future<bool> applyArchiverSettings(Map<String, dynamic> data,
     // The owner's choice is announced like the device's own: what it holds
     // is said again to the archivers it now leans on.
     MeshService.instance.archiversSet(before, prefs.xprsArchivers);
+  }
+  if (data.containsKey('onlyChosen')) {
+    prefs.xprsOnlyChosenArchivers = data['onlyChosen'] == true;
   }
   if (data.containsKey('archiverAuto')) {
     prefs.xprsArchiverAuto = data['archiverAuto'] == true;

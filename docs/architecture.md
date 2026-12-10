@@ -807,6 +807,11 @@ somebody else (the receive funnel, declarations and the load count, history
 answers, `cmd:put`, the page's mailbox offer); the Archiver page's People tab
 and an owner's `cmd:set` only say who. Custody is not a door: a message left
 with the station is carried whoever wrote it (store-and-forward.md 5.5).
+A closed archiver keeps its members' words on the protected shelf (never
+evicted as a stranger's, `XprsArchiverAccess.protects`) and hands nothing
+to other archivers (XprsArchiverPush is off while closed). The member's own
+side is one switch, "Only with the archivers I chose"
+(`xprsOnlyChosenArchivers`): no spare mail copy with an archiver in reach.
 
 **What a station gives, the station gives (2026-11-28).** The Check-in
 wapp used to BE the check-in point: its copy on a phone answered
