@@ -176,6 +176,19 @@
                     android:scheme="https"
                     android:host="xprs.dev"
                     android:pathAdvancedPattern="/in/[xX][^1-4/][^/]*"/>
+                <!-- The short form, xprs.dev/<x5 callsign> (2026-12-10).
+                     Only the callsign is claimed at the top: a name could be
+                     a page of the site (server, apps, firmware), and Android
+                     cannot leave those out, so a short link to a group by
+                     name opens its web page, which offers Open in XPRS. -->
+                <data
+                    android:scheme="https"
+                    android:host="xprs.dev"
+                    android:pathPrefix="/x5"/>
+                <data
+                    android:scheme="https"
+                    android:host="xprs.dev"
+                    android:pathPrefix="/X5"/>
             </intent-filter>
             <!-- Custom-scheme fallback (QR apps / chats that don't linkify https). -->
             <intent-filter>

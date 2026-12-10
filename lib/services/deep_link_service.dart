@@ -17,6 +17,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:xprs_core/src/services/xprs/xprs_web_link.dart';
 
 import '../launcher/launcher.dart' show rootNavigatorKey;
 import '../profile/storage_paths.dart';
@@ -118,7 +119,7 @@ class DeepLinkService with WidgetsBindingObserver {
       );
       return;
     }
-    // A link to a group (xprs.dev/in/<x5 callsign or open group's name>, or
+    // A link to a group (xprs.dev/<x5 callsign or open group's name>, or
     // the same under xprs://in/): the chat, on that group. The chat wapp
     // follows a group it is asked to open and gives it a room, so somebody
     // who never heard of the group lands in it.
@@ -151,8 +152,9 @@ class DeepLinkService with WidgetsBindingObserver {
   }
 
   /// The chat room a group link names, or null when [url] is not one:
-  /// `#X5ABCD` for `https://xprs.dev/in/x5abcd` and `xprs://in/x5abcd`,
-  /// `#LISBOA` for `https://xprs.dev/in/lisboa` and `xprs://in/lisboa`, in
+  /// `#X5ABCD` for `https://xprs.dev/x5abcd`, `/in/x5abcd` and
+  /// `xprs://in/x5abcd`, `#LISBOA` for `https://xprs.dev/lisboa` and the
+  /// same long forms, in
   /// any case. A callsign of X1 to X4
   /// (`/in/x3ptzm`) is a station's page, for a browser; an open group is
   /// never named like a callsign (XPRS.md 7.3), so the rest is a group. The
@@ -160,32 +162,16 @@ class DeepLinkService with WidgetsBindingObserver {
   /// chat_page.html `groupLink`, and xprs-dev.github.io in/shell.js reads
   /// them the same way).
   static String? groupRoomOfLink(String url) {
-    final uri = Uri.tryParse(url.trim());
-    if (uri == null) return null;
-    final List<String> segs;
-    if ((uri.scheme == 'https' || uri.scheme == 'http') &&
-        uri.host.toLowerCase() == 'xprs.dev') {
-      final p = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-      if (p.isEmpty || p.first.toLowerCase() != 'in') return null;
-      segs = p.sublist(1);
-    } else if (uri.scheme == 'xprs' && uri.host.toLowerCase() == 'in') {
-      segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-    } else {
-      return null;
-    }
-    if (segs.length == 1) {
-      final g = segs[0].toUpperCase();
-      if (RegExp(r'^X5[A-Z0-9]{1,6}$').hasMatch(g)) return '#$g';
-      // A torrent (XPRS.md 10.11), and a folder or file in one: opened by
-      // the wapp that claims it, never a chat room.
-      if (RegExp(r'^X6[A-Z0-9]{2,5}([-/]|$)').hasMatch(g)) return null;
-      if (RegExp(r'^X[1-4][A-Z0-9]{2,5}(-[0-9]{1,2})?$').hasMatch(g)) return null;
-      return RegExp(r'^[A-Z0-9][A-Z0-9_-]{0,15}$').hasMatch(g) &&
-              g != 'INDEX'
-          ? '#$g'
-          : null;
-    }
-    return null;
+    // The link's name, read by the core's one rule (xprs_web_link.dart):
+    // xprs.dev/<name>, /in/<name>, /in/g/<name> and xprs://in/<name>.
+    final g = xprsWebLinkName(url);
+    if (g == null) return null;
+    if (RegExp(r'^X5[A-Z0-9]{1,6}$').hasMatch(g)) return '#$g';
+    // A torrent (XPRS.md 10.11), and a folder or file in one: opened by the
+    // wapp that claims it, never a chat room.
+    if (RegExp(r'^X6[A-Z0-9]{2,5}([-/]|$)').hasMatch(g)) return null;
+    if (RegExp(r'^X[1-4][A-Z0-9]{2,5}(-[0-9]{1,2})?$').hasMatch(g)) return null;
+    return '#$g';
   }
 
   /// JSON the circles wapp understands: an `apply_url` command carrying the

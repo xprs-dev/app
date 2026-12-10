@@ -22,6 +22,18 @@ void main() {
     expect(room('https://xprs.dev/in/ct1abc'), '#CT1ABC');
   });
 
+  test('the short form, xprs.dev/<name>, and the portal\'s /in/g/<name>', () {
+    expect(room('https://xprs.dev/x5abcd'), '#X5ABCD');
+    expect(room('https://xprs.dev/deutsch'), '#DEUTSCH');
+    expect(room('https://xprs.dev/in/g/deutsch'), '#DEUTSCH');
+    expect(room('https://xprs.dev/x3n5k5'), isNull);
+    expect(room('https://xprs.dev/x6m9q8'), isNull);
+    // The site's own pages are not groups; a group named so keeps /in/.
+    expect(room('https://xprs.dev/server'), isNull);
+    expect(room('https://xprs.dev/firmware'), isNull);
+    expect(room('https://xprs.dev/in/server'), '#SERVER');
+  });
+
   test('a station\'s page is for a browser, not a group', () {
     expect(room('https://xprs.dev/in/x3ptzm'), isNull);
     expect(room('https://xprs.dev/in/X3PTZM-2'), isNull);

@@ -2724,14 +2724,20 @@ function askToJoinRoom(call){
   joinAsk(call,hr.name||roomLabel('g:'+call),function(){
     if(curRoom==='g:'+call)shutBar(roomJoinBar(hr));});
 }
-/* A link to a group, for sharing: xprs.dev/in/<name>, an X5 callsign for a
+/* A link to a group, for sharing: xprs.dev/<name>, an X5 callsign for a
    closed group, the name for an open one. An open group is never named like a
    callsign (XPRS.md 7.3), so the address cannot be mistaken for a station's,
-   and any case of the name reaches the same group. Opened in a browser it shows this page on the
-   group, from a station that keeps it; on a device with XPRS installed it
-   opens the app. */
+   and any case of the name reaches the same group. A name a page of xprs.dev
+   has or may have keeps xprs.dev/in/<name>: the same list as the site's
+   404.html RESERVED, the core's kXprsWebLinkReserved and the chat wapp's
+   group_link(). Opened in a browser it shows this page on the group, from a
+   station that keeps it; on a device with XPRS installed it opens the app. */
+var LINK_RESERVED=['in','g','docs','tool','updates','wapps','spec','firmware','app','apps',
+  'downloads','server','api','rns','lib','map','help','about','blog','admin','circle',
+  'index','well-known'];
 function groupLink(g){
-  return 'https://xprs.dev/in/'+g.toLowerCase();
+  var n=g.replace(/^#/,'').toLowerCase();
+  return 'https://xprs.dev/'+(LINK_RESERVED.indexOf(n)>=0?'in/':'')+n;
 }
 function shareGroup(g){
   var u=groupLink(g);
