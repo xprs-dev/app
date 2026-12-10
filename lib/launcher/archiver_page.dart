@@ -2,13 +2,16 @@
 // archivers it relies on itself (XPRS.md section 12). A core function of the
 // app, so a page of the app rather than a wapp; it replaced the Archive wapp.
 //
-// Three tabs:
+// Four tabs:
 //   Overview          the one switch, what the archiver gave (active for, data
 //                     served, people served, requests), then the details
 //   Settings          every setting of the archiver this device runs: messages,
 //                     files, serving others, and its parts one by one. Not the
 //                     `dial:` address (13.0.2): a server operator's setting,
 //                     reached through the remote API, never a person's
+//   People            who may use this archiver: open to anybody or only to
+//                     the people let in, who uses it now, and who was put out
+//                     (XprsArchiverAccess decides at every door)
 //   Backup            the archivers this station hands its words and mail to,
 //                     each with what was last heard of it, and the others heard
 //
@@ -25,6 +28,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:xprs_core/src/services/social/node_role_api.dart';
+import 'package:xprs_core/src/services/people/people_book.dart';
+import 'package:xprs_core/src/services/xprs/xprs_archiver_access.dart';
 import 'package:xprs_core/src/services/xprs/xprs_archivers_known.dart';
 import 'package:xprs_core/src/services/xprs/xprs_conditions.dart';
 import 'package:xprs_core/src/services/xprs/xprs_names.dart';
@@ -69,6 +74,13 @@ class _ArchiverPageState extends State<ArchiverPage> {
   Map<String, XprsArchiverHeard> _heard = const {};
   int _cared = 0;
 
+  /// Who declared this archiver or is served through its page, and a name
+  /// for each person the People tab lists.
+  List<String> _users = const [];
+  Map<String, String> _nicks = const {};
+  final _person = TextEditingController();
+  List<Map<String, Object>> _personFound = const [];
+
   PreferencesService? get _prefs => PreferencesService.instanceSync;
 
   @override
@@ -80,12 +92,16 @@ class _ArchiverPageState extends State<ArchiverPage> {
     // Foreground-only, once a minute: the counts move slowly and nobody is
     // looking once the page is closed (docs/performance.md 6.5).
     _tick = Timer.periodic(const Duration(minutes: 1), (_) => _refresh());
+    // The lists change when the owner changes them: told, not asked.
+    XprsArchiverAccess.instance.revision.addListener(_refresh);
   }
 
   @override
   void dispose() {
     _tick?.cancel();
+    XprsArchiverAccess.instance.revision.removeListener(_refresh);
     _search.dispose();
+    _person.dispose();
     super.dispose();
   }
 
@@ -130,6 +146,12 @@ class _ArchiverPageState extends State<ArchiverPage> {
       _dir = _decode(NodeRoleApi.instance.statusJson());
       _days = ArchiverStats.instance.days;
       _cared = archive.caredFor();
+      _users = archive.caredForCalls(limit: 200);
+      _nicks = _namesFor({
+        ..._users,
+        ...XprsArchiverAccess.instance.members,
+        ...XprsArchiverAccess.instance.blocked,
+      });
       _known = xprsKnownArchivers();
       final heard = <String, XprsArchiverHeard>{};
       for (final h in xprsArchiversHeard()) {
@@ -646,6 +668,207 @@ class _ArchiverPageState extends State<ArchiverPage> {
     _refresh();
   }
 
+  // ── who may use it ────────────────────────────────────────────────────────
+
+  /// A readable name for each callsign: the owner's own nickname first
+  /// (PeopleBook), then what the person announced. Bounded: the lists are
+  /// read once per refresh, at most [_namesMax] lookups.
+  static const int _namesMax = 120;
+  static Map<String, String> _namesFor(Set<String> calls) {
+    final out = <String, String>{};
+    var asked = 0;
+    for (final c in calls) {
+      final own = PeopleBook.instance.nickFor(c);
+      if (own != null) {
+        out[c] = own;
+        continue;
+      }
+      if (asked++ >= _namesMax) continue;
+      for (final r in XprsNames.find(query: c, limit: 4)) {
+        if ('${r['call']}'.toUpperCase() == c && '${r['nick']}'.isNotEmpty) {
+          out[c] = '${r['nick']}';
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  Widget _personTile(String call, {required String status, required Widget trailing}) {
+    final cs = Theme.of(context).colorScheme;
+    final nick = _nicks[call];
+    return ListTile(
+      leading: const Icon(Icons.person_outline),
+      title: Text(nick ?? call,
+          style: nick == null
+              ? const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600)
+              : const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(nick == null ? status : '$call · $status',
+          style: TextStyle(color: cs.onSurfaceVariant)),
+      trailing: trailing,
+    );
+  }
+
+  Future<void> _putOut(String call) async {
+    var purge = true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(tr('archiver.access.block.confirm',
+              {'name': _nicks[call] ?? call})),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr('archiver.access.block.body')),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: purge,
+              onChanged: (v) => setD(() => purge = v ?? false),
+              title: Text(tr('archiver.access.block.purge')),
+            ),
+          ]),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('common.cancel'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(tr('archiver.access.block'))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    await _apply({'block': call, 'purge': purge});
+  }
+
+  Widget _peopleTab(BuildContext context) {
+    final access = XprsArchiverAccess.instance;
+    final closed = access.closed;
+    final members = access.members;
+    final blocked = access.blocked;
+    final self = XprsArchive.instance.archiverName.toUpperCase();
+    final users = [
+      for (final c in _users)
+        if (!blocked.contains(c)) c,
+    ];
+    String statusOf(String c) => access.isMember(c)
+        ? tr('archiver.access.status.allowed')
+        : closed
+            ? tr('archiver.access.status.waiting')
+            : tr('archiver.access.status.open');
+    Widget actions(String c) => Row(mainAxisSize: MainAxisSize.min, children: [
+          if (!access.isMember(c))
+            IconButton(
+              tooltip: tr('archiver.access.allow'),
+              icon: const Icon(Icons.check_circle_outline),
+              onPressed: () => _apply({'allow': c}),
+            ),
+          IconButton(
+            tooltip: tr('archiver.access.block'),
+            icon: Icon(Icons.block, color: Theme.of(context).colorScheme.error),
+            onPressed: () => _putOut(c),
+          ),
+        ]);
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        _section(context, tr('archiver.access.title'), [
+          _switch(
+              tr('archiver.access.closed'),
+              tr(closed ? 'archiver.access.closed.on' : 'archiver.access.closed.off'),
+              closed,
+              (v) => _apply({'closed': v}),
+              icon: closed ? Icons.lock_outline : Icons.lock_open),
+        ], help: tr('archiver.access.help', {'name': self})),
+        _section(context, tr('archiver.access.allowed', {'n': '${members.length}'}), [
+          if (members.isEmpty)
+            ListTile(title: Text(tr('archiver.access.allowed.none'))),
+          for (var i = 0; i < members.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            _personTile(members[i],
+                status: tr('archiver.access.status.allowed'),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                    tooltip: tr('archiver.access.remove'),
+                    icon: const Icon(Icons.person_remove_outlined),
+                    onPressed: () => _apply({'forget': members[i]}),
+                  ),
+                  IconButton(
+                    tooltip: tr('archiver.access.block'),
+                    icon: Icon(Icons.block,
+                        color: Theme.of(context).colorScheme.error),
+                    onPressed: () => _putOut(members[i]),
+                  ),
+                ])),
+          ],
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              controller: _person,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.person_add_alt),
+                hintText: tr('archiver.access.add'),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              textCapitalization: TextCapitalization.characters,
+              onChanged: (q) => setState(() {
+                _personFound = q.trim().length < 2
+                    ? const []
+                    : XprsNames.find(query: q.trim(), kind: 'user', limit: 8);
+              }),
+              onSubmitted: (q) {
+                final c = q.trim().toUpperCase();
+                if (RegExp(r'^[A-Z0-9]{3,12}(-\d+)?$').hasMatch(c)) {
+                  _apply({'allow': c});
+                  _person.clear();
+                  setState(() => _personFound = const []);
+                }
+              },
+            ),
+          ),
+          for (final r in _personFound)
+            if (!members.contains('${r['call']}'.toUpperCase()))
+              ListTile(
+                leading: const Icon(Icons.add_circle_outline),
+                title: Text('${r['nick']}'.isEmpty ? '${r['call']}' : '${r['nick']}'),
+                subtitle: '${r['nick']}'.isEmpty
+                    ? null
+                    : Text('${r['call']}',
+                        style: const TextStyle(fontFamily: 'monospace')),
+                onTap: () {
+                  _apply({'allow': '${r['call']}'.toUpperCase()});
+                  _person.clear();
+                  setState(() => _personFound = const []);
+                },
+              ),
+        ], help: tr('archiver.access.allowed.help')),
+        _section(context, tr('archiver.access.users', {'n': '${users.length}'}), [
+          if (users.isEmpty)
+            ListTile(title: Text(tr('archiver.access.users.none'))),
+          for (var i = 0; i < users.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            _personTile(users[i], status: statusOf(users[i]), trailing: actions(users[i])),
+          ],
+        ], help: tr('archiver.access.users.help')),
+        _section(context, tr('archiver.access.blocked', {'n': '${blocked.length}'}), [
+          if (blocked.isEmpty)
+            ListTile(title: Text(tr('archiver.access.blocked.none'))),
+          for (var i = 0; i < blocked.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            _personTile(blocked[i],
+                status: tr('archiver.access.status.blocked'),
+                trailing: TextButton(
+                  onPressed: () => _apply({'forget': blocked[i]}),
+                  child: Text(tr('archiver.access.unblock')),
+                )),
+          ],
+        ], help: tr('archiver.access.blocked.help')),
+      ],
+    );
+  }
+
   // ── archivers we use ──────────────────────────────────────────────────────
 
   static String _how(String bearer) => switch (bearer) {
@@ -812,7 +1035,7 @@ class _ArchiverPageState extends State<ArchiverPage> {
 
   Widget _page(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: Text(tr('launcher.drawer.archiver')),
@@ -820,6 +1043,7 @@ class _ArchiverPageState extends State<ArchiverPage> {
             tabs: [
               Tab(icon: const Icon(Icons.insights_outlined), text: tr('archiver.tab.overview')),
               Tab(icon: const Icon(Icons.tune), text: tr('archiver.tab.settings')),
+              Tab(icon: const Icon(Icons.group_outlined), text: tr('archiver.tab.people')),
               Tab(icon: const Icon(Icons.cloud_upload_outlined), text: tr('archiver.tab.used')),
             ],
           ),
@@ -829,6 +1053,7 @@ class _ArchiverPageState extends State<ArchiverPage> {
           child: TabBarView(children: [
             _overviewTab(context),
             _settingsTab(context),
+            _peopleTab(context),
             _usedTab(context),
           ]),
         ),

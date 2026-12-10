@@ -34,6 +34,14 @@
  *   filesGb       int > 0       the one limit of the file store
  *   onlyCharging  bool          serve files and the index only on charger
  *                               and an unlimited link
+ *   closed        bool          only the owners and the people let in use
+ *                               this archiver (XprsArchiverAccess)
+ *   allow         String        let this callsign in
+ *   block         String        put this callsign out (blocked, whatever
+ *                               the mode)
+ *   forget        String        neither let in nor put out any more
+ *   purge         bool          with `block`: also drop what the archiver
+ *                               kept for them
  */
 import 'dart:async';
 
@@ -42,6 +50,9 @@ import '../share_app_service.dart';
 import '../preferences_service.dart';
 import '../reticulum/rns_service.dart';
 import '../update_mirror_service.dart';
+import 'package:xprs_core/src/services/xprs/xprs_archiver_access.dart';
+
+import 'xprs_archive.dart';
 import 'xprs_ingest.dart';
 
 /// Apply [data] to the archiver's settings. [legacy] is the old
@@ -112,6 +123,17 @@ Future<bool> applyArchiverSettings(Map<String, dynamic> data,
   if (data.containsKey('dial')) prefs.xprsDial = '${data['dial'] ?? ''}'.trim();
   if (data.containsKey('room')) prefs.xprsRoom = data['room'] != false;
   if (positive(data['roomStations']) case final v?) prefs.xprsRoomStations = v;
+  // Who may use it (XprsArchiverAccess): the core decides at every door,
+  // the page and the API only say who.
+  final access = XprsArchiverAccess.instance;
+  if (data.containsKey('closed')) access.setClosed(data['closed'] == true);
+  String call(Object? v) => '${v ?? ''}'.trim().toUpperCase();
+  if (call(data['allow']) case final c when c.isNotEmpty) access.allow(c);
+  if (call(data['forget']) case final c when c.isNotEmpty) access.forget(c);
+  if (call(data['block']) case final c when c.isNotEmpty) {
+    access.block(c);
+    if (data['purge'] == true) await XprsArchive.instance.forgetDepositor(c);
+  }
   if (data['dials'] is Map) {
     for (final e in (data['dials'] as Map).entries) {
       prefs.setArchiverDialByHand(

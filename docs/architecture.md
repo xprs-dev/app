@@ -796,6 +796,18 @@ itself, so `XprsCommandCourier.toSelf` hands the command to
 `WappDelivery` like a heard one. The wapp learns which station is the
 device it runs on from `hal_identity_device`, a fact every wapp may read.
 
+**Who may use a station's archiver is its owner's list too (2026-12-10).**
+`use:` and `first:` meant nothing on a phone, a desktop or a server, which
+bridge nobody's packets. They now say who may use the archiver: `use:listed`
+closes it to the owners and the callsigns in `first:` (a family's or a club's
+archiver its members name as theirs), `use:all` opens it. The owner also puts
+people out, open or closed; that list is never aired. One core rule,
+`XprsArchiverAccess.admits`, is asked at every door that keeps or serves for
+somebody else (the receive funnel, declarations and the load count, history
+answers, `cmd:put`, the page's mailbox offer); the Archiver page's People tab
+and an owner's `cmd:set` only say who. Custody is not a door: a message left
+with the station is carried whoever wrote it (store-and-forward.md 5.5).
+
 **What a station gives, the station gives (2026-11-28).** The Check-in
 wapp used to BE the check-in point: its copy on a phone answered
 `cmd:checkin` as the person, so a server or a board could never be one and
