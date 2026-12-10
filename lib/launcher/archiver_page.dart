@@ -31,6 +31,7 @@ import 'package:xprs_core/src/services/social/node_role_api.dart';
 import 'package:xprs_core/src/geo/xprs_country.dart';
 import 'package:xprs_core/src/services/people/people_book.dart';
 import 'package:xprs_core/src/services/xprs/xprs_shared_position.dart';
+import 'package:xprs_core/src/services/xprs/xprs_distance.dart' show xprsDistanceText, xprsMetres;
 import 'package:xprs_core/src/services/xprs/xprs_archiver_access.dart';
 import 'package:xprs_core/src/services/xprs/xprs_archivers_known.dart';
 import 'package:xprs_core/src/services/xprs/xprs_conditions.dart';
@@ -85,6 +86,10 @@ class _ArchiverPageState extends State<ArchiverPage> {
   /// Each archiver's country (from its `pos:`), this station's own, and the
   /// Backup tab's filter: null shows all, '' the ones with no country known.
   Map<String, XprsCountry?> _countries = const {};
+
+  /// Metres from this station to each archiver whose place is known, and
+  /// whether the distance is rough (its `acc:` a real part of it).
+  Map<String, ({int m, int errM})> _metres = const {};
   XprsCountry? _ownCountry;
   String? _countryFilter;
   bool _countryPicked = false;
@@ -170,10 +175,25 @@ class _ArchiverPageState extends State<ArchiverPage> {
       _heard = heard;
       final at = XprsSharedPosition.instance.own();
       _ownCountry = at == null ? null : xprsCountryAt(at.lat, at.lon);
+      final knownCalls = {for (final k in _known) k.callsign};
+      final posOf = <String, String?>{
+        for (final c in heard.keys)
+          if (!knownCalls.contains(c)) c: xprsPosOfStation(c),
+      };
       _countries = {
         for (final k in _known) k.callsign: k.country,
-        for (final c in heard.keys)
-          if (!_known.any((k) => k.callsign == c)) c: xprsCountryOfStation(c),
+        for (final e in posOf.entries) e.key: xprsCountryOfPos(e.value),
+      };
+      _metres = {
+        if (at != null) ...{
+          for (final k in _known)
+            if (k.metresFrom(at) case final m?)
+              k.callsign: (m: m, errM: k.accM),
+          for (final e in posOf.entries)
+            if (e.value != null)
+              if (xprsParseLatLon(e.value!) case final p?)
+                e.key: (m: xprsMetres(at, p), errM: 0),
+        },
       };
       // Open on this station's own country when it has archivers there.
       if (!_countryPicked && _ownCountry != null &&
@@ -957,7 +977,33 @@ class _ArchiverPageState extends State<ArchiverPage> {
   /// "Portugal · " before what is known of an archiver, when its country is.
   String _countryLead(String call) {
     final c = _countries[call.toUpperCase()];
-    return c == null ? '' : '${c.name(_lang)} · ';
+    final d = _metres[call.toUpperCase()];
+    return [
+      if (c != null) c.name(_lang),
+      if (d != null) xprsDistanceText(d.m, errM: d.errM),
+    ].map((t) => '$t · ').join();
+  }
+
+  /// Three dots: power, internet, storage (XprsKnownArchiver.marks), green
+  /// when on, an empty ring when off or not stated.
+  Widget _marks(XprsKnownArchiver? k) {
+    final m = k?.marks;
+    Widget dot(bool on, String key) => Tooltip(
+          message: tr(key),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 3),
+            child: Icon(on ? Icons.circle : Icons.circle_outlined,
+                size: 11,
+                color: on
+                    ? Colors.green
+                    : Theme.of(context).colorScheme.outline),
+          ),
+        );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      dot(m?.power ?? false, 'archiver.mark.power'),
+      dot(m?.internet ?? false, 'archiver.mark.internet'),
+      dot(m?.storage ?? false, 'archiver.mark.storage'),
+    ]);
   }
 
   /// The country chips over the list of other archivers: All, each country
@@ -1013,9 +1059,13 @@ class _ArchiverPageState extends State<ArchiverPage> {
     return ListTile(
       leading: Icon(chosen ? Icons.cloud_done_outlined : Icons.cloud_outlined,
           color: chosen ? cs.primary : cs.onSurfaceVariant),
-      title: Text(call,
-          style: const TextStyle(
-              fontFamily: 'monospace', fontWeight: FontWeight.w600)),
+      title: Row(children: [
+        Text(call,
+            style: const TextStyle(
+                fontFamily: 'monospace', fontWeight: FontWeight.w600)),
+        const SizedBox(width: 8),
+        _marks(k),
+      ]),
       subtitle: Text(facts.join('\n'),
           style: TextStyle(color: cs.onSurfaceVariant)),
       isThreeLine: facts.length > 1,
@@ -1045,7 +1095,16 @@ class _ArchiverPageState extends State<ArchiverPage> {
     ]..sort((x, y) =>
         (heard[y]?.count ?? 0).compareTo(heard[x]?.count ?? 0)));
 
-    final all = ranked;
+    // Closest first; the ones whose place is not known keep the order
+    // above, after them.
+    final order = {for (var i = 0; i < ranked.length; i++) ranked[i]: i};
+    final all = [...ranked]..sort((x, y) {
+        final a = _metres[x]?.m, b = _metres[y]?.m;
+        if (a != null && b != null) return a.compareTo(b);
+        if (a != null) return -1;
+        if (b != null) return 1;
+        return order[x]!.compareTo(order[y]!);
+      });
     final shown = [
       for (final c in all)
         if (_countryFilter == null ||

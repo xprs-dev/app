@@ -148,5 +148,8 @@
   "archiver.mine.only": "Seulement chez les archiveurs choisis",
   "archiver.mine.only.help": "Mes publications et messages ne sont gardés que par les archiveurs de cette liste. Un message scellé laissé à une station proche est toujours porté à son destinataire.",
   "archiver.country.all": "Tous ({n})",
-  "archiver.country.unknown": "Inconnu ({n})"
+  "archiver.country.unknown": "Inconnu ({n})",
+  "archiver.mark.power": "Énergie : continue de fonctionner pendant une coupure",
+  "archiver.mark.internet": "Internet : ligne fixe, sans limite de données",
+  "archiver.mark.storage": "Stockage : accepte de nouvelles stations, 1 Go ou plus"
 }

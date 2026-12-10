@@ -148,5 +148,8 @@
   "archiver.mine.only": "Only with the archivers I chose",
   "archiver.mine.only.help": "My posts and messages are kept only by the archivers in this list. A sealed message left with a station nearby is still carried to its recipient.",
   "archiver.country.all": "All ({n})",
-  "archiver.country.unknown": "Unknown ({n})"
+  "archiver.country.unknown": "Unknown ({n})",
+  "archiver.mark.power": "Power: keeps running in a power cut",
+  "archiver.mark.internet": "Internet: a fixed, unmetered line",
+  "archiver.mark.storage": "Storage: room for new stations, 1 GB or more"
 }

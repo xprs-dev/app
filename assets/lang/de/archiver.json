@@ -148,5 +148,8 @@
   "archiver.mine.only": "Nur bei den gewählten Archiven",
   "archiver.mine.only.help": "Meine Beiträge und Nachrichten werden nur von den Archiven dieser Liste aufbewahrt. Eine versiegelte Nachricht bei einer Station in der Nähe wird weiterhin zugestellt.",
   "archiver.country.all": "Alle ({n})",
-  "archiver.country.unknown": "Unbekannt ({n})"
+  "archiver.country.unknown": "Unbekannt ({n})",
+  "archiver.mark.power": "Strom: läuft bei einem Stromausfall weiter",
+  "archiver.mark.internet": "Internet: feste Leitung ohne Datenlimit",
+  "archiver.mark.storage": "Speicher: nimmt neue Stationen an, 1 GB oder mehr"
 }

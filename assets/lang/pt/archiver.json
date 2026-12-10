@@ -148,5 +148,8 @@
   "archiver.mine.only": "Só nos arquivadores que escolhi",
   "archiver.mine.only.help": "As minhas publicações e mensagens ficam só nos arquivadores desta lista. Uma mensagem selada deixada com uma estação próxima continua a ser levada ao destinatário.",
   "archiver.country.all": "Todos ({n})",
-  "archiver.country.unknown": "Desconhecido ({n})"
+  "archiver.country.unknown": "Desconhecido ({n})",
+  "archiver.mark.power": "Energia: continua a funcionar num corte de luz",
+  "archiver.mark.internet": "Internet: linha fixa, sem limite de dados",
+  "archiver.mark.storage": "Espaço: aceita novas estações, 1 GB ou mais"
 }
