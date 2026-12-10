@@ -165,14 +165,26 @@ void main() {
       expect(aired.map((a) => a.lane), ['ble']);
     });
 
-    test('a message crosses unless its addressee heard it already', () async {
+    test('a message always crosses, whoever heard it already', () async {
+      // Bluetooth may be the only way on to a board with LoRa and no LAN.
       await heard('t:message f:X1EPZ2 d:X1BLE1 ts:$_ts m:hi', 'lan');
-      expect(aired.map((a) => a.lane), ['ble']);
       await heard('t:message f:X1BLE1 d:X3N5K5 ts:$_ts m:hi', 'lan');
-      expect(aired.length, 1, reason: 'X3N5K5 is on the LAN and heard it');
-      await heard('t:message f:X1EPZ2 d:X1AWAY ts:$_ts m:later', 'lan');
-      expect(aired.length, 2,
-          reason: 'mail for somebody heard nowhere may still meet them');
+      await heard('t:message f:X1EPZ2 d:X1AWAY ts:2020-01-01_00:00:00 m:x', 'lan');
+      expect(aired.map((a) => a.lane), ['ble', 'ble', 'ble']);
+    });
+
+    test('every sensor report crosses', () async {
+      await heard('t:observation f:X3N5K5 temp:21.5', 'lan');
+      await heard('t:observation f:X3N5K5 temp:21.6', 'lan');
+      await heard('t:observation f:X3SEP2 temp:9.0', 'ble5');
+      expect(aired.map((a) => a.lane), ['ble', 'ble', 'lan']);
+    });
+
+    test('an ask for a station behind a Bluetooth relay crosses', () async {
+      XprsBridge.instance.reachesOn = (call, lane) =>
+          lane == 'ble' && (call == 'X3LORA' || onBle.contains(call));
+      await heard('t:command f:X1EPZ2 d:X3LORA ts:$_ts cmd:history', 'lan');
+      expect(aired.map((a) => a.lane), ['ble']);
     });
 
     test('posts, events and alerts always cross', () async {
@@ -181,24 +193,25 @@ void main() {
       expect(aired.length, 2);
     });
 
-    test('a beacon crosses to Bluetooth once per half hour', () async {
+    test('an announcement crosses to Bluetooth once per half hour', () async {
       var clock = DateTime.utc(2026, 9, 2, 16, 1).millisecondsSinceEpoch;
       XprsBridge.instance.now = () => clock;
-      await heard('t:observation f:X3N5K5 uptime:1h', 'lan');
-      await heard('t:observation f:X3N5K5 uptime:2h', 'lan');
+      await heard('t:service f:X3N5K5 serve:archive count:1', 'lan');
+      await heard('t:service f:X3N5K5 serve:archive count:2', 'lan');
       expect(aired.length, 1);
       expect(XprsBridge.beaconTooSoon, 1);
       clock += XprsBridge.beaconEvery('ble') + 1;
-      await heard('t:observation f:X3N5K5 uptime:3h', 'lan');
+      await heard('t:service f:X3N5K5 serve:archive count:3', 'lan');
       expect(aired.length, 2);
     });
 
-    test('a Bluetooth beacon reaches the LAN every ten minutes', () async {
+    test('a Bluetooth announcement reaches the LAN every ten minutes', () async {
       var clock = DateTime.utc(2026, 9, 2, 16, 1).millisecondsSinceEpoch;
       XprsBridge.instance.now = () => clock;
-      await heard('t:observation f:X3SEP2 uptime:1h', 'ble5');
+      await heard('t:service f:X3SEP2 serve:archive count:1', 'ble5');
+      await heard('t:service f:X3SEP2 serve:archive count:2', 'ble5');
       clock += XprsBridge.beaconEvery('lan') + 1;
-      await heard('t:observation f:X3SEP2 uptime:2h', 'ble5');
+      await heard('t:service f:X3SEP2 serve:archive count:3', 'ble5');
       expect(aired.map((a) => a.lane), ['lan', 'lan']);
     });
 

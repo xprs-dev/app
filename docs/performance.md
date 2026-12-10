@@ -2475,19 +2475,28 @@ The Hotwav carried 269 packets LAN -> Bluetooth and 83 back:
 - **One copy per lane.** A packet heard on a lane is remembered there, so
   it is never carried back onto a lane that had it (9.2). Counted
   `heardThere`.
-- **Addressed traffic goes to its addressee.** Not if the addressee was
-  heard on the lane it came from (`recipientHadIt`); station talk (asks,
-  answers, requests, file pieces, pings: `XprsBridgeKind.machine`) only if
-  the addressee is heard on the other lane (`notForThere`). Mail for
-  somebody heard nowhere still crosses: it may meet them.
-- **Beacons rate-limited per station and type**: toward Bluetooth every
-  30 min, toward the LAN every 10 (`beaconTooSoon`).
-- **Old replays do not cross**: a beacon or station talk with `ts:` over
-  10 min old is a history answer, not live (`stale`). What a person said
-  is not held to the clock (a board without time still gets through).
-- **What a person said always crosses** (`XprsBridgeKind.said`, which is
-  `XprsMailbox.worthCarrying`), and nothing machine-only is offered to
-  archivers.
+- **What a person said and every sensor report always cross**
+  (`XprsBridgeKind.said`: `XprsMailbox.worthCarrying` plus observations and
+  positions), whoever heard them already and whatever the clock says. Many
+  stations have Bluetooth and LoRa and no LAN at all, and this is what they
+  carry (the owner, 2026-12-10).
+- **Station talk goes to its addressee.** Asks, answers, requests, file
+  pieces and pings (`XprsBridgeKind.machine`) do not cross when the
+  addressee was heard first-hand on the lane they came from
+  (`recipientHadIt`), and cross only toward an addressee heard on the other
+  lane, first-hand or through relays (`reachesOn`: a station behind a
+  Bluetooth-only board with LoRa is on Bluetooth), never toward nobody
+  (`notForThere`).
+- **Announcements rate-limited per station and type** (identity, service,
+  mailbox): toward Bluetooth every 30 min, toward the LAN every 10
+  (`beaconTooSoon`).
+- **Old replays of those do not cross**: `ts:` over 10 min old is a history
+  answer, not live (`stale`).
+- Nothing machine-only is offered to archivers.
+
+The firmware has the same rule in `common/xprs_bearer/xb_worth.c`
+(`xw_worth`, asked by `bridge_out` for Bluetooth, the LAN and ESP-NOW; LoRa
+keeps `lr_worth` and the QoS gate).
 
 The log line names the type (`XPRS: bridged <id> t:<type> lan -> ble`), so
 the next capture reads off the log. Each phone also sends every LAN packet
