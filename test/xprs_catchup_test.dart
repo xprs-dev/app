@@ -24,6 +24,7 @@ import 'package:xprs/services/xprs/xprs_packet.dart';
 import 'dart:typed_data';
 import 'package:hex/hex.dart';
 import 'package:xprs/services/xprs/xprs_groups.dart';
+import 'package:xprs_core/src/services/xprs/xprs_group_index.dart';
 import 'package:xprs/services/xprs/xprs_sig.dart';
 import 'package:xprs/util/nostr_crypto.dart';
 
@@ -613,8 +614,55 @@ void main() {
     final second = XprsPacket.parse(asks.last)!;
     expect(second['d'], isNot(first['d']));
     expect(xprsParseTs(second['since']),
-        now - XprsCatchup.maxWindow.inMilliseconds,
-        reason: 'the second station is asked for the whole window');
+        now - XprsCatchup.backfillWindow.inMilliseconds,
+        reason: 'the second station is asked for the whole window: a '
+            'group just opened reaches back a month');
+  });
+
+  // A public group found in the ranking is held where the federation's
+  // indexes say (12.9.7), not necessarily by the stations this one chose.
+  // XPRS Bugs (2026-12-10): the reader asked two archivers that never kept
+  // it and its room stayed empty while its holder served it to others.
+  test('a group is asked of the holders the ranking names', () async {
+    PreferencesService.instanceSync!.xprsNamedArchivers = const ['X3ARK'];
+    XprsArchive.instance.followedGroups = {'PICNIC', 'CHOIR'};
+    XprsGroupRanking.instance
+      ..debugReset()
+      ..put('X3HOLD', 'aa', {'PICNIC': XprsGroupStats('PICNIC')});
+    addTearDown(() {
+      XprsArchive.instance.followedGroups = const {};
+      PreferencesService.instanceSync!.xprsNamedArchivers = const [];
+      XprsGroupRanking.instance.debugReset();
+    });
+    XprsCatchup.instance.askNow('PICNIC');
+    await XprsCatchup.instance.tick(_self);
+    final ask = XprsPacket.parse(
+        aired.where((w) => w.contains('only:PICNIC')).first)!;
+    expect(ask['d'], 'X3HOLD', reason: 'the holder first: it is known to hold it');
+    expect(xprsParseTs(ask['since']),
+        now - XprsCatchup.backfillWindow.inMilliseconds,
+        reason: 'a group opened is fetched a month back, once');
+    // The holder of PICNIC is never asked about a group it does not hold.
+    // Each ask answered at once, a tick every few seconds as the heartbeat
+    // does, for an hour.
+    var answered = 0;
+    for (var i = 0; i < 120; i++) {
+      for (final w in aired.skip(answered).toList()) {
+        final p = XprsPacket.parse(w)!;
+        if (p['cmd'] == 'history') {
+          XprsCatchup.instance.onResult(XprsPacket.parse(
+              't:result f:${p['d']} d:$_self ts:x r:${xprsIdentifier(p)} code:200')!);
+        }
+      }
+      answered = aired.length;
+      now += const Duration(seconds: 30).inMilliseconds;
+      await XprsCatchup.instance.tick(_self);
+    }
+    expect(
+        aired.where((w) => w.contains('only:CHOIR') && w.contains('d:X3HOLD')),
+        isEmpty);
+    expect(aired.where((w) => w.contains('only:CHOIR') && w.contains('d:X3ARK')),
+        isNotEmpty);
   });
 
   // ── An archiver's directory, asked for when it is not heard (12.9) ────

@@ -1927,6 +1927,14 @@ as rows to show (names, folders as `Group › Folder`, private groups left
 out). The app's `hal_xprs_group_rank` and the web chat's
 `GET /api/xprs/groups` both answer with it: a third consumer calls it too.
 
+Where a group's posts are: `XprsGroupRanking.holdersOf(group)` (this
+station first when it lists the group, for a link or the web page) and
+`othersHolding(group)` (the other archivers only, a lookup per index read,
+cheap enough for every sweep). `XprsCatchup` asks a followed group's holders
+beside the chosen archivers, so opening a public group from the ranking
+fetches it from whoever counted it. Anything that needs "who keeps group X"
+reads these, never its own list.
+
 ## Settings topics
 
 `IwiSettingsPage` (`lib/launcher/settings_page.dart`) is a short menu of topics
