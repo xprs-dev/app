@@ -123,5 +123,98 @@ void main() {
     expect(aired.length, 2,
         reason: 'a beacon repeating for an hour reaches the LAN more than once');
   });
-}
 
+  group('what is worth carrying (the iGate rule, 2026-12-10)', () {
+    // Stations heard on each lane, as the monitor would say.
+    final onLan = {'X3N5K5', 'X1EPZ2'};
+    final onBle = {'X3SEP2', 'X1BLE1'};
+    setUp(() {
+      XprsBridge.instance.hearsOn = (call, lane) =>
+          (lane == 'lan' ? onLan : onBle).contains(call);
+      XprsBridge.instance.now =
+          () => DateTime.utc(2026, 9, 2, 16, 1).millisecondsSinceEpoch;
+    });
+
+    test('a packet already on the LAN does not come back onto it', () async {
+      const w = 't:status f:X1QZ3N ts:$_ts m:hello';
+      await heard(w, 'lan');
+      expect(aired.map((a) => a.lane), ['ble']);
+      // A board bridged it to Bluetooth; we hear it there.
+      await heard(w, 'ble5');
+      expect(aired.length, 1);
+      expect(XprsBridge.heardThere, 1);
+    });
+
+    test('an ask between two LAN stations stays on the LAN', () async {
+      await heard(
+          't:command f:X1EPZ2 d:X3N5K5 ts:$_ts cmd:history kind:message', 'lan');
+      expect(aired, isEmpty);
+      expect(XprsBridge.recipientHadIt, 1);
+    });
+
+    test('an ask for a far station crosses nowhere', () async {
+      await heard(
+          't:command f:X1EPZ2 d:X3FAR9 ts:$_ts cmd:history kind:message', 'lan');
+      await heard('t:result f:X3N5K5 d:X3FAR9 ts:$_ts r:abc123 code:404', 'lan');
+      expect(aired, isEmpty);
+      expect(XprsBridge.notForThere, 2);
+    });
+
+    test('an ask for a Bluetooth-only station crosses to Bluetooth', () async {
+      await heard('t:command f:X1EPZ2 d:X3SEP2 ts:$_ts cmd:history', 'lan');
+      expect(aired.map((a) => a.lane), ['ble']);
+    });
+
+    test('a message crosses unless its addressee heard it already', () async {
+      await heard('t:message f:X1EPZ2 d:X1BLE1 ts:$_ts m:hi', 'lan');
+      expect(aired.map((a) => a.lane), ['ble']);
+      await heard('t:message f:X1BLE1 d:X3N5K5 ts:$_ts m:hi', 'lan');
+      expect(aired.length, 1, reason: 'X3N5K5 is on the LAN and heard it');
+      await heard('t:message f:X1EPZ2 d:X1AWAY ts:$_ts m:later', 'lan');
+      expect(aired.length, 2,
+          reason: 'mail for somebody heard nowhere may still meet them');
+    });
+
+    test('posts, events and alerts always cross', () async {
+      await heard('t:event f:X1EPZ2 ts:$_ts title:open m:Ola', 'lan');
+      await heard('t:warning f:X1EPZ2 ts:$_ts m:flood', 'lan');
+      expect(aired.length, 2);
+    });
+
+    test('a beacon crosses to Bluetooth once per half hour', () async {
+      var clock = DateTime.utc(2026, 9, 2, 16, 1).millisecondsSinceEpoch;
+      XprsBridge.instance.now = () => clock;
+      await heard('t:observation f:X3N5K5 uptime:1h', 'lan');
+      await heard('t:observation f:X3N5K5 uptime:2h', 'lan');
+      expect(aired.length, 1);
+      expect(XprsBridge.beaconTooSoon, 1);
+      clock += XprsBridge.beaconEvery('ble') + 1;
+      await heard('t:observation f:X3N5K5 uptime:3h', 'lan');
+      expect(aired.length, 2);
+    });
+
+    test('a Bluetooth beacon reaches the LAN every ten minutes', () async {
+      var clock = DateTime.utc(2026, 9, 2, 16, 1).millisecondsSinceEpoch;
+      XprsBridge.instance.now = () => clock;
+      await heard('t:observation f:X3SEP2 uptime:1h', 'ble5');
+      clock += XprsBridge.beaconEvery('lan') + 1;
+      await heard('t:observation f:X3SEP2 uptime:2h', 'ble5');
+      expect(aired.map((a) => a.lane), ['lan', 'lan']);
+    });
+
+    test('an old replay is not live traffic', () async {
+      await heard(
+          't:identity f:X1WDMY ts:2026-08-18_00:41:26 k:npub1abc', 'lan');
+      expect(aired, isEmpty);
+      expect(XprsBridge.stale, 1);
+    });
+
+    test('a file piece is station talk, its description is not', () async {
+      await heard(
+          't:file f:X1EPZ2 d:X3N5K5 ts:$_ts file:abc size:9 off:0 b:AAAA', 'lan');
+      expect(aired, isEmpty);
+      await heard('t:file f:X1EPZ2 ts:$_ts file:abc size:9', 'lan');
+      expect(aired.length, 1);
+    });
+  });
+}

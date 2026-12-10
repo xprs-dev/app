@@ -2454,3 +2454,47 @@ to 27 s. Custody, not drawing. The log and TANK2's held store (`GET
 > **"Worth keeping" for an archiver is not "worth carrying" over a shared
 > radio.** An archiver answers later on request; a carrier spends airtime
 > and a battery handing over things nobody is waiting for.
+
+### 8.38 Bridging LAN and Bluetooth like an iGate: what crossed, and what was worth it (2026-12-10)
+
+Three minutes of the home LAN recorded on n5 beside the Hotwav's log
+(401326): 2,434 datagrams, 240 distinct packets, not one message, mail or
+post. 72% were stations' catch-up asks (`cmd:history`) and their answers.
+The Hotwav carried 269 packets LAN -> Bluetooth and 83 back:
+
+| what crossed | count | verdict |
+|---|---|---|
+| history asks, 37 for LAN stations, 46 for far ones | 83 | not for anybody on the other side |
+| answers to them, 28 for LAN stations | 36 | the same |
+| Bluetooth -> LAN copies of packets first heard on the LAN | 56 of 83 | a loop through a board's bridge |
+| identities (replays of keys from weeks ago), announcements | 18 | now and then, not every time |
+| events, files addressed to a person, mail notices | 23 | worth it |
+
+`XprsBridge.worthBridging` is the APRS iGate's rule, per lane:
+
+- **One copy per lane.** A packet heard on a lane is remembered there, so
+  it is never carried back onto a lane that had it (9.2). Counted
+  `heardThere`.
+- **Addressed traffic goes to its addressee.** Not if the addressee was
+  heard on the lane it came from (`recipientHadIt`); station talk (asks,
+  answers, requests, file pieces, pings: `XprsBridgeKind.machine`) only if
+  the addressee is heard on the other lane (`notForThere`). Mail for
+  somebody heard nowhere still crosses: it may meet them.
+- **Beacons rate-limited per station and type**: toward Bluetooth every
+  30 min, toward the LAN every 10 (`beaconTooSoon`).
+- **Old replays do not cross**: a beacon or station talk with `ts:` over
+  10 min old is a history answer, not live (`stale`). What a person said
+  is not held to the clock (a board without time still gets through).
+- **What a person said always crosses** (`XprsBridgeKind.said`, which is
+  `XprsMailbox.worthCarrying`), and nothing machine-only is offered to
+  archivers.
+
+The log line names the type (`XPRS: bridged <id> t:<type> lan -> ble`), so
+the next capture reads off the log. Each phone also sends every LAN packet
+to the limited and the subnet broadcast and unicast to each peer; the
+listener drops the repeats with one hash (`PacketGateway._seenAgain`), so
+that was left as it is.
+
+> **A bridge decides what the far side is missing, not what it could
+> receive.** A copy for a station that already heard it, or for nobody
+> there, is airtime on the narrow lane and a parse on every listener.
