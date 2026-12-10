@@ -368,6 +368,26 @@ void main() {
       ];
     }
 
+    // A post verifies against its author's key, and a closed group's roster
+    // against its members' (10.1): a page of a group carries its authors'
+    // identities first, as a page of sightings carries the observers'. A
+    // station that never met X1DJ62 read every post of XPRS Bugs as a
+    // stranger's and showed none (2026-12-10).
+    test("the authors' identities ride the group's page, before their posts", () {
+      a.admit(_p('t:identity f:X1BEA ts:2026-08-13_09:00:00 '
+              'k:npub1986aclvaygcz2mv5wq35hv0pmdvf6fpfr4m43krelv57vcxx3gxqf2peq8'),
+          bearer: 'ble', nowMs: 900);
+      a.flush(nowMs: 100000);
+      fakeAsync((async) {
+        final page = replayed(async, 'PICNIC');
+        final id = page.indexWhere((w) => w.startsWith('t:identity f:X1BEA'));
+        final post = page.indexWhere((w) => w.contains('m:picnic on saturday'));
+        expect(id, isNot(-1), reason: 'the author\'s key is on the page');
+        expect(post, greaterThan(id));
+        expect(page.where((w) => w.startsWith('t:identity')), hasLength(1));
+      });
+    });
+
     test('its talk is served to anybody asking by its name', () {
       fakeAsync((async) {
         expect(replayed(async, 'PICNIC').single, contains('m:picnic on saturday'));
