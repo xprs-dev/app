@@ -2507,3 +2507,187 @@ that was left as it is.
 > **A bridge decides what the far side is missing, not what it could
 > receive.** A copy for a station that already heard it, or for nobody
 > there, is airtime on the narrow lane and a parse on every listener.
+
+Measured after the change (TANK2, 1.16.21, same LAN, 2026-12-10): 16
+packets a minute bridged, where the Hotwav had carried 115 a minute
+before, and TANK2's main isolate at 7 to 10%.
+
+### 8.39 A server on a Raspberry Pi, a release held up by one test in 1,960, and a network that was slower than its cable (2026-12-10)
+
+One day's work on the home bench, from the owner's beta through to the
+Pi, the server release and its install. None of it was a new algorithm. Each
+item cost an hour because the obvious reading of a number was wrong. The
+rules are at the end of each item.
+
+#### A cgroup's memory figure counts the disk cache
+
+The Pi's `xprs-server` unit showed `MemoryCurrent` = 1,073 MB, its whole
+`MemoryMax=1G`, twenty minutes after boot, and `memory.events` counted
+`max 1519`, then 3,092. That looked like a leak at its limit. It was not:
+`memory.stat` split it into `anon` 237 to 440 MB (the program) and `file`
+757 to 800 MB (the zx stores' pages in the page cache, charged to the unit
+that read them). At the limit the kernel drops cache pages, and `max`
+counts that reclaim; `oom_kill` stayed 0.
+
+> **Read `anon` vs `file` before calling it a leak.**
+> `cat /sys/fs/cgroup/system.slice/xprs-server.service/memory.stat`.
+> `anon` growing hour after hour is a leak; `file` at the cap is a
+> station that reads its stores. `memory.events` `oom_kill` is the only
+> line that says the program died of it.
+
+#### Writes per hour are a cost on a server too
+
+The Pi wrote 0.49 GB to its SSD in its first 14 minutes up
+(`/sys/block/sda/stat` field 7 × 512), about 1.3 GB an hour. The server
+wrote 251 MB of that (`/proc/<pid>/io` `write_bytes`), and journald
+another 79 MB, for about 90,000 log lines an hour. It also *read* 4.9 GB
+in those 15 minutes (`rchar`), mostly its stores. The same 1.1.2 on n5 logs 8,000
+lines in 10 minutes. The top lines, in 10 minutes on the Pi:
+
+| lines | what |
+|---|---|
+| 3,405 | `RNS/engine: link request to … via lan: not forwarded (for us: false)` |
+| 1,731 | `lxmf: … sent as one packet (local path — no link, unacknowledged)` |
+| 903 | `lxmf: stored message for relay to … (… held)` |
+| 831 | `one packet to …, unacknowledged` |
+| 549 | `message … verified, delivering` |
+
+Each is a routine event logged once per occurrence. On an SSD behind a
+USB bridge, a gigabyte of writes an hour is a lot of work for a station
+that has nobody looking at it, and the 1 GB journal cap
+(`50-xprs-server.conf`) turns over every 11 hours, so the log of the
+morning a fault happened is gone by the evening.
+
+> **A routine event is a counter, said once a minute, not a log line**
+> (8.7, `perf:` lines). Log what changed state (a link up, a peer
+> learned, a refusal with its reason), never each packet that went its
+> usual way. Before adding a line, ask how many an hour a busy station
+> writes. Over a few hundred, it is a counter.
+>
+> **Measure a server's writes, not only its CPU.** `/proc/<pid>/io`
+> `write_bytes` per process; `/sys/block/<dev>/stat` for the disk.
+
+#### The updater cannot finish on a slow link
+
+`xprs-server update` on the Pi held a TLS connection to GitHub for five
+minutes while `xprs-server.new` stayed at 0 bytes. `Updater._get`
+(server `lib/update/updater.dart`) collects the whole 25 MB binary in
+memory (`res.listen(out.addAll)`) under a single 10-minute timeout for
+the whole body, and writes it only at the end. On that link (21 KB/s,
+measured with `curl -w %{speed_download}`) 25 MB takes about 20 minutes,
+so every try would end in a timeout with nothing kept. The six-hourly timer would
+have retried from zero forever. Installed by hand instead: downloaded on
+n5, `sha256sum -c`, copied with `rsync --partial --append-verify` in a
+retry loop (scp stalled when the link dropped), `install`, restart, the
+old binary kept as `.prev`.
+
+> **A download a station does by itself streams to disk, with a stall
+> timeout, not a total one, and resumes with `Range:`** (8.6, "never trust
+> the network"). The `.sha256` check stays at the end. Still to do in the
+> server's updater: write as it arrives, fail when no byte came for a
+> minute, continue from the size of `.new` on the next run.
+
+#### A wired station is not a fast one: measure the path first
+
+The Pi's `eth0` said `1000 full`, no errors. Yet a LAN copy from n5 ran at
+30 KB/s, ping lost 10 to 30%, and the round trip was 15 to 140 ms
+(n5 to the router: 0.5 ms). The FRITZ!Box's device list
+(`fb.py data page=netDev`) showed the Pi's parent: a Wi-Fi extender at
+`.146`, wired to the Pi, with a poor Wi-Fi link to the router (the owner
+confirmed). The Shellys and an ESP sit behind it too. Turning off
+Energy-Efficient Ethernet (`ethtool --set-eee eth0 eee off`), a known Pi
+4 issue, changed nothing, and was turned back on.
+
+This explains the slow SSH, the "connection reset" during key exchange
+and the updater's stall, and it would explain any XPRS timing measured
+against that station. It does not explain the Pi's daily freezes: during
+a freeze the Pi's *own* journal stops, which no network fault does.
+
+> **Before timing anything against a station, `ping -c 20` it and the
+> router.** Loss or a round trip over a few ms on a LAN is a link problem;
+> no software change will show up through it. A speed sample with
+> `curl -w '%{speed_download}'` takes ten seconds. The router knows each
+> device's parent: a device "on the LAN" may be one Wi-Fi hop away.
+
+#### A machine that freezes cannot tell its own disk
+
+The Pi hung after 47 h: ping answered, SSH reset, and the journal ended
+with routine lines and not one kernel line (`journalctl -k` holds none
+at all on that install). Nothing local survives a freeze that stops
+writes. What now records it, off the machine:
+
+- **netconsole** to n5: `/etc/modprobe.d/netconsole.conf` and
+  `modules-load.d`, and `kernel.printk = 7 4 1 7`
+  (`/etc/sysctl.d/90-pi-watch-printk.conf`). The default console level
+  (3) sends errors only, so a `<4>` warning or a blocked-task report
+  never left. With `hung_task_timeout_secs` 120, a stalled USB disk says
+  which task waited, before everything stops.
+- **A health line a minute** (`pi-health.service`, UDP to n5):
+  `MemAvailable`, `Dirty`/`Writeback`, `/proc/pressure/io` and
+  `memory`, the server's `anon`, `sda/inflight`, temperature and
+  `vcgencmd get_throttled`.
+- n5 keeps both in `~/pi-watch/` (user unit `pi-watch.service`).
+
+> **For a machine that dies, the evidence goes somewhere else as it
+> happens.** The last health line before the gap says whether memory,
+> I/O or the disk queue was climbing, and the last kernel line says what
+> the kernel saw.
+
+#### One test in 1,960 held the release: tearDown deleted a folder a worker was writing
+
+The app's `test` run had failed since v1.16.21: `1959 passed, 1 failed`,
+`mesh_store_test: FileSystemException: Deletion failed … Directory not
+empty`. Since 8.37 `MeshStore.init` starts the store's own isolate
+asynchronously (`_startWorker`: open the file, then purge). A test's
+`tearDown` called `close()` and deleted the folder while that isolate was
+still opening or purging in it. The worker could also come up after
+`close()` and run the purge for a store that no longer existed, or for
+the next test's store.
+
+- core 8cffa4e: a starting worker belongs to the `init` that started it
+  (`_workerGen`). If the store was closed or opened again meanwhile, it is
+  closed on arrival and runs nothing.
+- app d64d781d: the three tests that delete a store's folder first
+  `await MeshStore.instance.whenWorkerUp()`.
+
+The chat session found the same shape in core's `collection_shelf` test
+(core 6c7e894): the members' door answered before a just-made collection
+was served, and a refresh after the archive was deleted threw. It failed
+4 runs in 12 locally.
+
+> **Whatever starts asynchronously exposes a future for "up"
+> (`whenWorkerUp`), and what it starts belongs to one generation.**
+> `close()` bumps the generation; a late arrival checks it and stops.
+> Tests that delete a folder await the owner's "up" first. A door that
+> answers for components still starting waits for them, or says "not yet".
+>
+> **A flaky test is a release blocker, so fix it the day it shows.** The
+> two kept app main red from the v1.16.21 release commit on, and core main
+> red across four commits (89bd569, 662fb7d, 7a9b36c, 8cffa4e). Every "is CI
+> green?" check in between said nothing until both were fixed.
+
+#### Two writers, one temporary file
+
+Server 1.2.0's first start on the Pi logged `IdentityBackup: backup
+failed: PathNotFoundException: Cannot rename … identity-backup.json.tmp`.
+Two `backupAll` calls ran at once at start-up, sharing the `.tmp` path:
+the first renamed it, so the second found nothing. Core 3f749f6 chains
+the calls (`_writing`), one write at a time.
+
+> **Atomic tmp + rename is atomic for one writer.** A singleton that
+> writes a file from several async callers serialises them (a future
+> chain) or gives each write its own temporary name.
+
+#### Checklist, both editions
+
+| before you | check |
+|---|---|
+| call a server's memory a leak | `memory.stat` `anon` over hours; `file` is cache |
+| add a log line | how many an hour on a busy station; over a few hundred, a per-minute counter |
+| ship a server feature that writes | `/proc/<pid>/io` `write_bytes` per hour, before and after |
+| download anything on a station | stream to disk, stall timeout, resume with `Range:`, hash at the end |
+| time XPRS against a station | `ping` it and the router; loss or more than a few ms means fix the link first |
+| debug a machine that freezes | netconsole and a health line to another machine, set up before the next freeze |
+| start something asynchronously in `init` | a "whenUp" future, and a generation that `close()` invalidates |
+| write a file from several callers | one writer at a time, or a temporary name per write |
+| tag a release | the full test run green on the exact core pinned in `.core-commit` |
