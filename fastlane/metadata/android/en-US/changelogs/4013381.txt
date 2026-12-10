@@ -1,0 +1,8 @@
+- Maps keep what they read: an area seen once zooms, turns and pans offline
+- The notification counts everybody heard in the last 24 hours
+- Torrents: share a folder, invitation links, @X6 references in chats
+- A message left with a station: only people's words are carried; a returning copy gets its receipt again
+- LAN and Bluetooth bridged like an APRS iGate
+- Smoother on busy phones: less work on the main thread
+- Check-in: plain levels, one station list
+- Collection and storage fixes
