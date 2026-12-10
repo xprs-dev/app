@@ -52,6 +52,11 @@ class DetailsField extends StatelessWidget {
     final t = Theme.of(context).textTheme;
 
     if (sections.isEmpty) {
+      // `"empty": ""` is the wapp saying "nothing": a block of facts that
+      // has none yet (a page's "Now" line) takes no room. Only a field that
+      // declares no empty text gets the generic one ("Nothing to show"
+      // under every settings form, 2026-12-10).
+      if (emptyText != null && emptyText!.isEmpty) return const SizedBox.shrink();
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

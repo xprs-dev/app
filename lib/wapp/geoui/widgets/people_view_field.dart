@@ -62,6 +62,12 @@ class PeopleViewField extends StatefulWidget {
   /// where hiding all but one behind a chip hides the answer.
   final bool headers;
 
+  /// `"inline": true`: the rows are part of the page around them, drawn in
+  /// full under their titles, with no scroll of their own. A screen of
+  /// figures and settings scrolls as one; a list capped at a fixed height
+  /// inside it hid its last row (Devices' Check-in, 2026-12-10).
+  final bool inline;
+
   const PeopleViewField({
     super.key,
     required this.fieldName,
@@ -73,6 +79,7 @@ class PeopleViewField extends StatefulWidget {
     this.emptyArt,
     this.loadAsset,
     this.headers = false,
+    this.inline = false,
   });
 
   @override
@@ -132,7 +139,7 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final sections = widget.sections;
-    if (widget.headers) return _stacked(cs, sections);
+    if (widget.headers || widget.inline) return _stacked(cs, sections);
     if (_section >= sections.length) _section = 0;
     // Never open on an empty filter while another one has results. Searching
     // for something that exists and being shown "nothing here" — because the
@@ -273,7 +280,10 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
         rows.add(_row(cs, items[i]));
       }
     }
-    if (rows.isEmpty) return _empty(cs);
+    if (rows.isEmpty) return widget.inline ? const SizedBox.shrink() : _empty(cs);
+    if (widget.inline) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+    }
     return ListView(children: rows);
   }
 

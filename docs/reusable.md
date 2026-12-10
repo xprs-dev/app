@@ -554,6 +554,8 @@ The host never branches on a wapp's name (arch guard
 | people field | `"profiles": true` | names and pictures filled from known profiles; a tap opens the person's profile; rows default to a `<field>_unfollow` action |
 | people row | `"tint": "red\|orange\|amber\|green\|teal\|blue\|purple\|pink\|grey"` with `icon` | the icon sits in a rounded tile of that colour: a file manager's kinds of file (Collections). An unknown tint keeps the plain icon |
 | people row | `"chevron": true` | a trailing chevron: the row opens a level (a folder) |
+| people field | `"inline": true` | every row drawn in the page, titles included, with no scroll of its own; without it the list is capped at 460 px and scrolls inside the page (Devices' station settings) |
+| details field | `"empty": ""` | nothing at all while it has no rows; without `empty` the generic "Nothing to show" line |
 | panel (`ui.screen.open`) | `ui.nav {back:true,title}` sent while it is open | the panel's one arrow and system back send `nav_back` (up a folder) instead of closing; the title follows. Cleared when the panel closes or another opens. Never add an "Up" action beside it |
 | screen | `"tail": false` | the screen keeps its place instead of following new output |
 | manifest | `"layout": "editor"` | the host draws its wapp-editor scaffold (App Creator) |

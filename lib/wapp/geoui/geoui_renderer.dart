@@ -1161,7 +1161,9 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
   /// `<name>_id`, and (when `"search": true`) the search box fires
   /// `<name>_search` with `<name>_query`. Wapps build the rows with the shared
   /// ../hal/people_finder.h helper. Bounded height so it lives inside a
-  /// scrolling settings screen rather than demanding the whole viewport.
+  /// scrolling settings screen rather than demanding the whole viewport;
+  /// `"inline": true` draws every row in the page instead (a short list that
+  /// belongs to the screen, such as a station's settings).
   Widget _renderPeopleField(
       String name, String label, String? tip, GeoUiBlock field) {
     final raw = widget.bindings.getValue(name);
@@ -1169,9 +1171,25 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
         ? raw.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList()
         : const <Map<String, dynamic>>[];
     final wantSearch = field.getBool('search') ?? false;
+    final inline = field.getBool('inline') ?? false;
     final hint = _t(field.getString('search-hint')) ??
         _t(field.getString('hint')) ??
         tr('geoui.search.callsign');
+    final view = PeopleViewField(
+      fieldName: name,
+      sections: sections,
+      inline: inline,
+      emptyText: _t(field.getString('empty')),
+      emptyTitle: _t(field.getString('empty_title')),
+      onTap: (id) {
+        widget.bindings.setValue('${name}_id', id);
+        widget.onAction?.call('${name}_tap');
+      },
+      onAction: (action, id) {
+        widget.bindings.setValue('${name}_id', id);
+        widget.onAction?.call(action);
+      },
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -1197,22 +1215,9 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
               },
             ),
           ),
-        ConstrainedBox(
+        if (inline) view else ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 460),
-          child: PeopleViewField(
-            fieldName: name,
-            sections: sections,
-            emptyText: _t(field.getString('empty')),
-            emptyTitle: _t(field.getString('empty_title')),
-            onTap: (id) {
-              widget.bindings.setValue('${name}_id', id);
-              widget.onAction?.call('${name}_tap');
-            },
-            onAction: (action, id) {
-              widget.bindings.setValue('${name}_id', id);
-              widget.onAction?.call(action);
-            },
-          ),
+          child: view,
         ),
       ],
     );
