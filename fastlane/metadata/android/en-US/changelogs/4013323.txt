@@ -1,0 +1,4 @@
+Bridge: messages and sensor reports always cross; station talk reaches an addressee behind relays (performance.md 8.38)
+Bridge LAN and Bluetooth like an iGate: one copy per lane, addressed traffic to its addressee, beacons rate-limited, no stale replays (performance.md 8.38)
+Forwarder carries only what a person said; a re-offered copy is a duplicate by its content key (performance.md 8.37)
+Custody carries only what a person said, once per station, read off the UI isolate (performance.md 8.37)
