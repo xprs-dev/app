@@ -652,7 +652,7 @@ body.mapui #side{position:static;transform:none;width:auto;flex:1;box-shadow:non
   padding:0 0 12px;background:none;z-index:auto;display:block;overflow-y:auto}
 body.mapui #sidebg{display:none!important}
 body.mapui #side .sec{display:none}
-body.mapui[data-st=msgs] #side .sec[data-sec=people],
+body.mapui[data-st=chat] #side .sec[data-sec=people],
 body.mapui[data-st=chat] #side .sec[data-sec=chat],
 body.mapui[data-st=chat] #side .sec[data-sec=groups]{display:block}
 body.mapui.sindex #chatcol{display:none}
@@ -2792,7 +2792,7 @@ var addrAsked=false;
 function addrRaise(){
   addrAsked=true;
   if(!mapui)return;
-  sheetTab=curRoom.slice(0,3)==='dm:'?'msgs':'chat';sheetIndex=false;railed=false;
+  sheetTab='chat';sheetIndex=false;railed=false;
   if(!wideScreen())sheetState='full';
   sheetDraw();
 }
@@ -3028,7 +3028,7 @@ function renderSide(){
   /* Whoever wrote and was not read yet comes first. */
   var peers=Object.keys(dmPeers).sort(function(a,b){
     return ((dmUnread[b]?1:0)-(dmUnread[a]?1:0))||(a<b?-1:a>b?1:0);});
-  var extra='<div class="sec" data-sec="people"><div class="roomhead">People</div>'+
+  var extra='<div class="sec" data-sec="people"><div class="roomhead">Messages</div>'+
     '<div class="room new'+(curRoom==='dmnew'?' on':'')+'" data-r="dmnew">+ Private message</div>';
   /* Rooms this station hosts (XPRS.md 10.10.1): the ones we may see. */
   function roomEntries(list,prefix){return list.map(function(hr){var k=prefix+hr.call;
@@ -3050,7 +3050,7 @@ function renderSide(){
   for(var gk in GAL_KINDS)forum+='<div class="room'+(curRoom===gk?' on':'')+(canGallery?'':' off')+'" data-r="'+gk+'"'+
     (canGallery?'':' title="Needs storage: a computer, or a board with a memory card"')+'>'+GAL_KINDS[gk].name+'</div>';
   /* Each section in its own box (data-sec): the map layout's tabs show one
-     or two of them as their list (Messages: people; Chat: rooms, groups). */
+     or more of them as their list (Chat: rooms, groups, people). */
   el.innerHTML='<div class="sec" data-sec="chat">'+htmlp+
     rooms.map(function(r){return '<div class="room'+(curRoom===r?' on':'')+
       '" data-r="'+r+'">'+roomLabel(r)+'</div>';}).join('')+
@@ -3402,7 +3402,7 @@ function openDm(call){
   dmPeers[p]=true;
   if(tab!=='chat')showTab('chat');
   switchRoom('dm:'+p);
-  if(mapui)sheetOpen('msgs');
+  if(mapui)sheetOpen('chat');
 }
 
 // ---- private messages -------------------------------------------------------
@@ -4156,7 +4156,7 @@ function navRestore(s){
     if(!s.box)galClose();
     if(s.tab!==tab)showTab(s.tab);
     if(s.room!==curRoom||(s.gen||'')!==grpGeneral){if(s.gen)openGeneral(s.gen);else switchRoom(s.room);}
-    if(mapui){sheetTab=s.st||sheetTab;sheetIndex=!!s.si;
+    if(mapui){sheetTab=s.st==='msgs'?'chat':s.st||sheetTab;sheetIndex=!!s.si;
       if(!s.sheet&&!wideScreen())sheetState='peek';else if(s.sheet&&sheetState==='peek')sheetState='half';
       /* Back out of a conversation shows the map (the list half up);
          forward into one is the whole screen again (sheetConvo). */
@@ -8016,20 +8016,19 @@ function mapList(){
 // ---- the map layout: the map is the page, everything else in a drawer ------
 //
 // Where the map can load (its libraries come from the station), the
-// page becomes the map with the rest in a drawer of four tabs: Messages (the
-// People section of the room list), Chat (rooms and groups), Stations (the
-// list under the map) and More (feeds, accounts, the station's views). A tab
+// page becomes the map with the rest in a drawer of three tabs: Chat (rooms,
+// groups and the people written with privately: one kind of conversation,
+// one list), Stations (the list under the map) and More (feeds, accounts, the station's views). A tab
 // shows its list; a room or view picked from it opens in the drawer, and the
 // arrow goes back to the list. On a phone the drawer is pulled up from the
 // bottom to three heights; on a screen wider than tall it is a panel on the
 // left that folds to a rail of icons. Without the map the page is as before.
 var mapui=false,sheetTab='chat',sheetIndex=true,sheetState='peek',railed=false;
 var SHEET_IC={
-  msgs:'<path d="M3 5h18v13H3z M3 6l9 7 9-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
   chat:'<path d="M4 4h12v9H9l-5 4z M18 8h2v10l-4-3h-6v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
   stations:'<path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 1113 0c0 5.2-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.3" fill="currentColor"/>',
   more:'<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>'};
-var SHEET_NAMES={msgs:'Messages',chat:'Chat',stations:'Stations',more:'More'};
+var SHEET_NAMES={chat:'Chat',stations:'Stations',more:'More'};
 function wideScreen(){return innerWidth>=720&&innerWidth>innerHeight;}
 function mapuiOn(){
   if(mapui)return;
@@ -8043,7 +8042,7 @@ function mapuiOn(){
     '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'+
     '<div class="rt"><b id="stitle"></b><div class="rsub" id="ssub"></div></div><div class="racts" id="sacts"></div></div>');
   var t='';
-  ['msgs','chat','stations','more'].forEach(function(k){
+  ['chat','stations','more'].forEach(function(k){
     t+='<button data-st="'+k+'" onclick="sheetGo(\''+k+'\')"><svg viewBox="0 0 24 24">'+SHEET_IC[k]+'</svg>'+
       '<span>'+SHEET_NAMES[k]+'</span><em></em></button>';});
   t+='<button class="fold" onclick="sheetRail()" title="Fold the panel" aria-label="Fold the panel">'+
@@ -8058,7 +8057,7 @@ function mapuiOn(){
   /* The map keeps itself current while the page is in view. */
   loadMap();
   setInterval(function(){if(!document.hidden)loadMap();},120000);
-  sheetTab=curRoom.slice(0,3)==='dm:'?'msgs':'chat';sheetIndex=false;
+  sheetTab='chat';sheetIndex=false;
   if(addrAsked&&!wideScreen())sheetState='full';
   sheetDraw();
   /* Opened by a link, the conversation is the first page of the tab, and
@@ -8098,7 +8097,7 @@ function sheetOpen(k,fn){
   if(!mapui){if(fn)fn();return;}
   sheetTab=k;sheetIndex=false;railed=false;
   if(fn)fn();
-  if(k==='msgs'&&tab==='chat')return sheetConvo();
+  if(k==='chat'&&tab==='chat')return sheetConvo();
   if(sheetState==='peek')sheetState='half';
   sheetDraw();
 }
@@ -8114,7 +8113,7 @@ function sheetBack(){
   /* Out of a conversation on a phone: the map again, the list half up. */
   if(tab==='chat'&&!sheetIndex&&!wideScreen()&&sheetState==='full')sheetState='half';
   if(sheetTab==='more'&&tab!=='more')showTab('more');
-  else if((sheetTab==='msgs'||sheetTab==='chat')&&tab!=='chat')showTab('chat');
+  else if(sheetTab==='chat'&&tab!=='chat')showTab('chat');
   sheetIndex=true;sheetDraw();
 }
 function sheetRail(){railed=!railed;sheetDraw();setTimeout(function(){if(mapObj)mapObj.invalidateSize();},260);}
@@ -8162,18 +8161,18 @@ function sheetDraw(){
   sheetShown=shown;
 }
 var sheetShown='';
-/* The Messages tab counts the people who wrote and were not read; the folded
+/* The Chat tab counts the people who wrote and were not read; the folded
    drawer says who, in one line. */
 function sheetBadges(){
   if(!mapui)return;
   var n=0,first='',k;
   for(k in dmUnread)if(dmUnread[k]){n++;if(!first)first=k;}
-  var em=el('tabs').querySelector('[data-st="msgs"] em');
-  if(em){em.textContent=n||'';em.style.display=n?'':'none';}
+  var em=el('tabs').querySelector('[data-st="chat"] em');
+  if(em){em.textContent=n||'';em.style.display=n?'block':'none';}
   var p=el('peek');
   if(!p)return;
   if(first)p.innerHTML='<b>'+esc(first)+'</b><span>'+dmUnread[first]+' new message'+(dmUnread[first]>1?'s':'')+'</span>';
-  else p.innerHTML='<span>'+esc(mapSummary||'Pull up for messages, chat and stations')+'</span>';
+  else p.innerHTML='<span>'+esc(mapSummary||'Pull up for chat and stations')+'</span>';
   p.onclick=function(){if(first)openDm(first);else sheetTo('half');};
 }
 /* The drawer follows the finger (or the mouse) on its handle, its bar and
