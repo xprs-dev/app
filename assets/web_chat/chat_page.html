@@ -6272,7 +6272,10 @@ try{var _bs=stGet('xprs_blog_seen');if(_bs)blogSeen=JSON.parse(_bs);}catch(e){}
 /* History rows -> posts: parts joined, the newest edition per author and
  * title, newest first. Each: {id,from,ts,title,tags,file,text,edited,sig}. */
 function blogPosts(rows){
-  var sets={},order=[],i,r,o;
+  var sets={},order=[],i,r,o,gone={};
+  /* What its author withdrew (r:<id> remove:blog, 7.8.2) is not shown. */
+  for(i=0;i<rows.length;i++){o=xpParse(rows[i].wire||'');
+    if(o&&o.t==='blog'&&o.remove==='blog'&&o.r)gone[baseCall(rows[i].from||o.f||'')+'|'+o.r]=1;}
   for(i=0;i<rows.length;i++){r=rows[i];o=xpParse(r.wire||'');
     if(!o||o.t!=='blog'||o.remove!=null)continue;
     var n=o.n||'',idx=1,of=1;
@@ -6297,6 +6300,7 @@ function blogPosts(rows){
     var p={id:wireId(wholeW),from:st.row.from||'',ts:st.row.ts||0,
            title:o.title||'',tags:o.tag||'',file:o.file||'',
            text:text.join(' '),edited:false,sig:st.row.sig||''};
+    if(gone[baseCall(p.from)+'|'+p.id])continue;
     if(p.title){var tk=baseCall(p.from)+'|'+p.title,q=byTitle[tk];
       if(q){if(q.ts>=p.ts){q.edited=true;continue;}
             p.edited=true;list.splice(list.indexOf(q),1);}

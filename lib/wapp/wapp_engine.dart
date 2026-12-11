@@ -4015,9 +4015,12 @@ class WappEngine {
             a = StationRoutes.instance.read(call);
           case 'host':
             // This phone as a station: who it is, whether it answers
-            // visitors, and the share in hand.
+            // visitors, and the share in hand. `call` is what browses it
+            // (our own callsign answers here); `station` is its X3, the name
+            // visitors and other stations know it by.
             a = {
               'call': MeshService.instance.tableCallsign.toUpperCase().split('-').first,
+              'station': XprsArchive.instance.archiverName.toUpperCase().split('-').first,
               'serving': StationHost.instance.serving,
               'share': StationShare.instance.state,
             };
