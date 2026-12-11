@@ -308,7 +308,7 @@ class ShareAppService {
     // text and bar, and its end is told (performance.md 8.2).
     XprsCollectionShelf.instance.jobChanges.listen(_collectionWork);
     await StationHost.instance
-        .serve(PreferencesService.instanceSync?.xprsHostStation ?? false);
+        .serve(PreferencesService.instanceSync?.xprsHostStation ?? true);
     // The web portal, when its owner left it on.
     await restore();
     await syncPublic();

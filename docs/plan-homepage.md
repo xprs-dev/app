@@ -139,6 +139,20 @@ n5) and the owner's phone before the next.
 1. **Reach a person.** `xprs.dev/x1watt` resolves to an `X3` the person owns
    and opens it in person mode with the default sections; `hostStation` on by
    default.
+   *Built 2026-12-11.* The gateway's `resolve` already maps an X1 to the
+   install it announces from; the shell (`in/shell.js`, `PERSON`) takes the X3
+   that answers there when its proof checks and `GET /api/admin` names the X1
+   (`ownedBy`), and passes `XPRS_REMOTE.person`; the page opens the room
+   `p:<X1>` (`personOf`, `personHome`, `personHtml`), also from `#p=<X1>`.
+   No new API, no wire change. Tested on the mock (`test/shell_smoke.py`,
+   "a person"). **Live, not yet:** no browser reaches a station the app
+   hosts, through n5's gateway or the Pi's, the desktop's own X3 included
+   (`has not heard X3Y72U`), and n5's gateway reaches no station on the Pi.
+   One cause found and fixed in reticulum-dart: path requests were handed up
+   once per 2 s for ALL destinations, so on the hubs a request for our own
+   `xprs/wapp` was always dropped (`_pathAskedAt`, per destination). Links
+   still did not open after it; the rest is the next step before phase 1
+   counts as validated.
 2. **Any archiver shows it.** With the person's devices off, the page opens
    on an archiver they chose, from what it keeps.
 3. **Several devices.** Each own `X3` keeps the person's words: a status and
