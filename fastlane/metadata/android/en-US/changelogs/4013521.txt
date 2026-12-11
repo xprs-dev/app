@@ -1,0 +1,6 @@
+Free wapp engines: the Mesh page came up empty after a day
+Web chat page: on a phone a conversation is the whole screen (portal e43b315)
+Archiver gossip on the bench: a holder says its collection again once its archiver is reachable; a person is never taken for a catalog keeper
+Short links: xprs.dev/<name> opens like /in/<name>; Chat 0.10.48 and the web page share it
+Short links: xprs.dev/<name> written and read in one place (xprsWebLink)
+...and 12 more changes.
