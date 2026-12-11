@@ -2915,9 +2915,7 @@ class _WappPageState extends State<WappPage>
           // The owner changes a room of this phone: who sees it, a person
           // added or removed, or the share ended. The core does it and says
           // so on `core.station`.
-          unawaited(StationShare.instance.manage(
-              '${data['room'] ?? ''}', '${data['action'] ?? ''}',
-              member: '${data['member'] ?? ''}'));
+          unawaited(stationManage(data));
         } else if (type == 'station.room') {
           // The owner makes or renames a chat room or forum category of this
           // device's station (station_rooms.dart); `core.station` says so.
@@ -3932,6 +3930,7 @@ class _WappPageState extends State<WappPage>
           folder: folder,
           paths: paths,
           private: data['private'] == true);
+      ownStationChanged();
       // The picker handed over copies in the app's cache: filed now, not kept twice.
       for (final p in paths) {
         if (p.contains('/cache/')) unawaited(fs.file(p).delete().catchError((_) => fs.file(p)));

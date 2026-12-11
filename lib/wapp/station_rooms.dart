@@ -14,8 +14,10 @@ import 'dart:typed_data';
 
 import 'package:xprs_core/src/services/station/station_browse.dart';
 import 'package:xprs_core/src/services/station/station_host.dart';
+import 'package:xprs_core/src/services/station/station_share.dart';
 
 import '../services/log_service.dart';
+import '../services/mesh/mesh_service.dart';
 import '../services/receive/core_state.dart';
 
 /// The kinds a wapp may make here: talk, not files (files have
@@ -73,7 +75,29 @@ Future<String> stationRoomAct(Map<String, dynamic> data) async {
       : '';
   LogService.instance
       .add('station: room $action ${ok ? 'done' : 'refused (${r?.status})'}');
-  StationBrowse.instance.forget(v.station);
-  CoreState.instance.changed(CoreState.station);
+  ownStationChanged();
   return room;
+}
+
+/// The owner changes a room of this device's station (`station.manage`:
+/// who sees it, a member, the share ended): the core does it, then the
+/// listing is read again.
+Future<void> stationManage(Map<String, dynamic> data) async {
+  await StationShare.instance.manage(
+      '${data['room'] ?? ''}', '${data['action'] ?? ''}',
+      member: '${data['member'] ?? ''}');
+  ownStationChanged();
+}
+
+/// This device's rooms changed. A wapp browses its own station by the
+/// person's callsign (StationVisits answers it here, with no link) and the
+/// core keeps the listing under the station's X3 too: both are forgotten,
+/// or a wapp reads the old list after `core.station` said it changed.
+void ownStationChanged() {
+  final b = StationBrowse.instance;
+  final me = MeshService.instance.tableCallsign;
+  if (me.isNotEmpty) b.forget(me);
+  final v = StationHost.instance.own();
+  if (v != null) b.forget(v.station);
+  CoreState.instance.changed(CoreState.station);
 }
