@@ -1,0 +1,5 @@
+Homepage 1.0.3 bundled
+Homepage 1.0.3: the home text is kept as it is typed, until published
+Homepage 1.0.1 bundled; publisher test: room for the signature (core 10118c9)
+Homepage 1.0.1: sections as tiles (tap one, then show/hide or move it); Preview off the tabs
+A wapp's long post is split with room for its signature, and kept
