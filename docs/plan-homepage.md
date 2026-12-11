@@ -191,8 +191,17 @@ n5) and the owner's phone before the next.
    takes a later choice whole and merges an unchosen default; a device not
    named in a list it hears declares again. Deposits skip the device's own
    `X3`. Not a sealed file (§4): `hold:` is public anyway.
-   Still to do: mail and chats between own devices (`cmd:history
-   only:<X1>`), and the first meeting of two devices that share no lane
+   **Live (2026-12-11, two Pi desktops, CI build of core f7e4072):** one
+   test person (X19M02) on two desktops, each its own `X3` (X367D2, X3SMDY),
+   on a LAN of their own. A status written on either was kept by the other
+   (`ownDevices.kept` on `/api/xprs/archiver`) and a visitor to either
+   station read both. Archivers chosen on A were taken by B (`listsTaken`),
+   and an archiver removed on B was dropped by A. Not yet: phone and desktop
+   together (the C61 runs another person).
+   Still to do: words said before a device joined (B did not have the
+   first status A wrote before B held the person), mail and chats between
+   own devices (`cmd:history only:<X1>`), and the first meeting of two
+   devices that share no lane
    (each finds the other's declaration only once one of them deposits it
    where the other reads).
 4. **Homepage wapp:** home text, sections, recommendations.
