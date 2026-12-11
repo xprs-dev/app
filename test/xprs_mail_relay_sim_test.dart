@@ -492,9 +492,9 @@ void main() {
             publicRows: archivePublicRows,
             held: (_) => 0,
             receive: (_) => fail('receiveFrom is wired; receive must not be used'),
-            receiveFrom: (w, {required local}) => XprsIngest.heard(
+            receiveFrom: (w, {required local, required bearer}) => XprsIngest.heard(
                 XprsPacket.parse(w)!,
-                bearer: 'lan',
+                bearer: bearer,
                 selfCallsign: s2.call,
                 viaApi: true,
                 localLink: local),
