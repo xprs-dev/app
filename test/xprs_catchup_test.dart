@@ -25,6 +25,7 @@ import 'dart:typed_data';
 import 'package:hex/hex.dart';
 import 'package:xprs/services/xprs/xprs_groups.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_index.dart';
+import 'package:xprs_core/src/services/xprs/xprs_own_devices.dart';
 import 'package:xprs/services/xprs/xprs_sig.dart';
 import 'package:xprs/util/nostr_crypto.dart';
 
@@ -949,6 +950,61 @@ void main() {
       PreferencesService.instanceSync!.xprsNamedArchivers = const [];
       await XprsCatchup.instance.tick(_self);
       expect(fetches(), isEmpty);
+    });
+  });
+
+  // ── The person on their other devices (XprsOwnDevices) ──────────────────
+  // What they said on the desktop, or before this phone was theirs, is kept
+  // by the desktop's X3: asked of it, as the person, with no kind, and never
+  // held back by the floor a stranger's archiver gets.
+  group('the person on another device', () {
+    const desk = 'X3DESK';
+    setUp(() {
+      XprsOwnDevices.instance
+        ..resetForTest()
+        ..loadSiblings = () => const [desk];
+    });
+    tearDown(() {
+      XprsOwnDevices.instance
+        ..resetForTest()
+        ..loadSiblings = () => const [];
+    });
+
+    List<String> asks() =>
+        aired.where((w) => w.contains('only:$_self')).toList();
+
+    test('asked of the other X3 as the person, everything, far back', () async {
+      await XprsCatchup.instance.tick(_self);
+      final ask = asks().single;
+      expect(ask, contains('f:$_self'));
+      expect(ask, contains('d:$desk'));
+      expect(ask, isNot(contains('kind:')));
+      final since = RegExp(r'since:(\S+)').firstMatch(ask)!.group(1)!;
+      expect(xprsParseTs(since),
+          now - XprsCatchup.selfFirstWindow.inMilliseconds);
+    });
+
+    test('answered, the next ask a period later starts at that one', () async {
+      await XprsCatchup.instance.tick(_self);
+      final first = XprsPacket.parse(asks().single)!;
+      final firstAt = now;
+      XprsCatchup.instance.onResult(XprsPacket.parse(
+          't:result f:$desk d:$_self ts:x r:${xprsIdentifier(first)} '
+          'code:200')!);
+      now += XprsCatchup.followEveryHidden.inMilliseconds +
+          const Duration(minutes: 1).inMilliseconds;
+      await XprsCatchup.instance.tick(_self);
+      expect(asks(), hasLength(2));
+      final since = RegExp(r'since:(\S+)').firstMatch(asks().last)!.group(1)!;
+      expect(xprsParseTs(since), firstAt ~/ 1000 * 1000);
+    });
+
+    test('one device: nothing asked about the person', () async {
+      XprsOwnDevices.instance
+        ..resetForTest()
+        ..loadSiblings = () => const [];
+      await XprsCatchup.instance.tick(_self);
+      expect(asks(), isEmpty);
     });
   });
 
