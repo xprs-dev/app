@@ -315,6 +315,27 @@ void _oversizeWires() {
     }
     expect(bodies.join(' '), words, reason: 'rejoins to the original body');
   });
+  // A home text a few bytes under the limit unsigned went out whole with its
+  // sig: and every lane refused it; the station kept nothing (2026-12-11).
+  test('needsParts: a packet that fits only unsigned goes as parts when signed',
+      () {
+    String pad(int n) => List.filled(n, 'a').join();
+    XprsPacket packet(int m) => XprsPacket.parse(
+        't:blog f:X1TEST ts:2026-12-11_15:41:36 title:home m:${pad(m)}')!;
+    // The longest body that still fits unsigned.
+    var m = 1;
+    while (packet(m + 1).fits) {
+      m++;
+    }
+    final near = packet(m);
+    expect(near.fits, isTrue);
+    expect(XprsPublisher.needsParts(near, willSign: false), isFalse);
+    expect(XprsPublisher.needsParts(near, willSign: true), isTrue,
+        reason: 'its signature would put it over the limit');
+    final short = packet(20);
+    expect(XprsPublisher.needsParts(short, willSign: true), isFalse);
+    expect(XprsPublisher.needsParts(packet(m + 1), willSign: false), isTrue);
+  });
 }
 
 
