@@ -687,6 +687,18 @@ body.mapui.wide.railed #tabs .fold{transform:rotate(180deg);flex:none;height:46p
 body.mapui.wide #mapbg .leaflet-top.leaflet-left{left:calc(min(420px,42vw) + 28px)}
 body.mapui.wide.railed #mapbg .leaflet-top.leaflet-left{left:90px}
 body.mapui.wide #mapbg .leaflet-bottom{bottom:0}
+/* A conversation on a phone is the whole screen, as a messaging app's is
+   (body.focus, sheetDraw): its own bar on top with its name, the messages,
+   the composer at the bottom. The station's header, the drawer's handle,
+   the tabs and the status line are out of the way; Back (the arrow or the
+   phone's own) goes back to the map with the list half up. */
+body.mapui.focus .header,body.mapui.focus #tabs,body.mapui.focus #grip,
+body.mapui.focus .status-bar,body.mapui.focus #banner{display:none!important}
+body.mapui.focus #content{top:0;bottom:0;height:auto!important;border-radius:0;border-top:0;
+  box-shadow:none;transition:none}
+body.mapui.focus #shead{padding:calc(8px + var(--sat)) 10px 8px;background:var(--panel);touch-action:auto}
+body.mapui.focus #shead b{font-size:19px}
+body.mapui.focus .input-area{padding-bottom:calc(8px + var(--sab))}
 /* Accounts and archivers: one row each, its actions at the end. */
 .accs{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .acc{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -2388,7 +2400,12 @@ function cancelReply(){
  * but it must be unlocked by a user gesture), a title counter cleared on
  * focus, and a vibration where the device has one. */
 var sndOn=stGet('xprs_sound')!=='0';
-var audioCtx=null,unread=0,baseTitle=document.title;
+var audioCtx=null,unread=0,baseTitle=document.title,pageTitle0=document.title;
+/* The tab says the room it shows ("DEUTSCH · XPRS"), or the page's own
+   title elsewhere; the unread count stays in front. */
+function pageTitle(room){
+  baseTitle=room?room+' \u00b7 '+pageTitle0:pageTitle0;
+  document.title=(unread?'('+unread+') ':'')+baseTitle;}
 /* Only news beeps: a message heard for the first time by this page and sent
  * after it opened. Opening or switching a room draws its history again, and
  * that stays quiet. */
@@ -2997,6 +3014,7 @@ function drawRoomBar(){
   setHtml('rb-sub',roomSub(curRoom));
   setHtml('rb-acts',roomActs(curRoom));
   if(mapui)sheetDraw();
+  else pageTitle(tab==='chat'?b.textContent:'');
 }
 function renderSide(){
   var el=document.getElementById('side');
@@ -4113,6 +4131,7 @@ function navCheck(){
     navStack.length=++navAt;navStack[navAt]=s;history.pushState({nav:navAt},'');});}
 function navRestore(s){
   navBusy=true;
+  var wasConvo=mapui&&!sheetIndex&&tab==='chat';
   try{
     if(!s.menu)closeMenu();
     if(!s.side)closeSide();
@@ -4121,6 +4140,11 @@ function navRestore(s){
     if(s.room!==curRoom||(s.gen||'')!==grpGeneral){if(s.gen)openGeneral(s.gen);else switchRoom(s.room);}
     if(mapui){sheetTab=s.st||sheetTab;sheetIndex=!!s.si;
       if(!s.sheet&&!wideScreen())sheetState='peek';else if(s.sheet&&sheetState==='peek')sheetState='half';
+      /* Back out of a conversation shows the map (the list half up);
+         forward into one is the whole screen again (sheetConvo). */
+      if(!wideScreen()&&s.sheet){
+        if(wasConvo&&sheetIndex&&sheetState==='full')sheetState='half';
+        else if(!sheetIndex&&s.tab==='chat')sheetState='full';}
       sheetDraw();}
     if(GAL_KINDS[s.room]&&(s.galCat!==galCat||navKey({galEv:s.galEv})!==navKey({galEv:galEvent}))){
       galCat=s.galCat;galEvent=s.galEv;galRows=null;loadGallery(true);}
@@ -7922,6 +7946,15 @@ function mapuiOn(){
   sheetTab=curRoom.slice(0,3)==='dm:'?'msgs':'chat';sheetIndex=false;
   if(addrAsked&&!wideScreen())sheetState='full';
   sheetDraw();
+  /* Opened by a link, the conversation is the first page of the tab, and
+     the phone's Back left the site. The map with the list goes under it,
+     so Back shows it, as the arrow does. */
+  if(addrAsked&&!wideScreen()&&navAt===0&&tab==='chat'){
+    var cv=navHere(),base={},k;
+    for(k in cv)base[k]=cv[k];
+    base.si=true;base.sheet=true;
+    navStack=[base,cv];navAt=1;
+    history.replaceState({nav:0},'');history.pushState({nav:1},'');}
 }
 /* A tab: its list, the drawer opened to half if it was down. The open tab
    tapped again folds the drawer back. */
@@ -7963,6 +7996,8 @@ function groupUpOf(r){
 function sheetBack(){
   var up=tab==='chat'&&!sheetIndex&&groupUpOf(curRoom);
   if(up){switchRoom(up);return;}
+  /* Out of a conversation on a phone: the map again, the list half up. */
+  if(tab==='chat'&&!sheetIndex&&!wideScreen()&&sheetState==='full')sheetState='half';
   if(sheetTab==='more'&&tab!=='more')showTab('more');
   else if((sheetTab==='msgs'||sheetTab==='chat')&&tab!=='chat')showTab('chat');
   sheetIndex=true;sheetDraw();
@@ -7986,7 +8021,10 @@ function sheetDraw(){
   b.setAttribute('data-sh',st);
   document.documentElement.style.setProperty('--tabsh',(wide?0:el('tabs').offsetHeight)+'px');
   var c=el('content');
-  if(wide)c.style.height='';else c.style.height=sheetHeights()[st]+'px';
+  /* A conversation on a phone, the drawer full: the whole screen (CSS). */
+  var focus=!wide&&!listy&&tab==='chat'&&st==='full';
+  b.classList.toggle('focus',focus);
+  if(wide||focus)c.style.height='';else c.style.height=sheetHeights()[st]+'px';
   var bs=el('tabs').querySelectorAll('[data-st]');
   for(var i=0;i<bs.length;i++)bs[i].className=bs[i].getAttribute('data-st')===sheetTab&&(wide?!railed:st!=='peek')?'on':'';
   el('stitle').textContent=listy?SHEET_NAMES[sheetTab]:
@@ -7994,7 +8032,10 @@ function sheetDraw(){
      ({accounts:'Accounts and archivers',station:'Station',traffic:'Traffic',devices:'Devices',stats:'Stats',settings:'Settings',admin:'Administration'})[tab]||SHEET_NAMES[sheetTab]);
   el('shead').className=listy?'list':'';
   var inRoom=!listy&&tab==='chat';
-  setHtml('ssub',inRoom?roomSub(curRoom):'');
+  /* Full screen, the station's header is gone: which station serves the
+     room is said at the end of its line. */
+  setHtml('ssub',inRoom?roomSub(curRoom)+(focus&&stationCall?' &middot; via '+esc(stationCall):''):'');
+  pageTitle(inRoom?el('stitle').textContent:'');
   setHtml('sacts',inRoom?roomActs(curRoom):'');
   sheetBadges();
   /* A conversation coming into view (opened, or the drawer raised) shows its
@@ -8025,7 +8066,7 @@ function sheetBadges(){
 function gripWire(){
   var c=el('content'),start=0,h0=0,moved=false,drag=false;
   function down(e){
-    if(wideScreen())return;
+    if(wideScreen()||document.body.classList.contains('focus'))return;
     drag=true;moved=false;start=e.clientY;h0=c.getBoundingClientRect().height;
     c.style.transition='none';
     try{e.target.setPointerCapture(e.pointerId);}catch(x){}
