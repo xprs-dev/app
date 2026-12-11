@@ -21,12 +21,15 @@
  *                 "key":   "f",
  *                 "mono":  false}]} ]
  *
- * `key` and `mono` are optional. `mono` is for values that are identifiers
+ * `key`, `mono` and `md` are optional. `md` draws the value as formatted text
+ * (XPRS.md 4.11, the chat's renderer: links open in the browser), for a value
+ * that is words somebody wrote, shown as readers will see it. `mono` is for values that are identifiers
  * rather than words — a hash, a destination, the raw frame — where the shape of
  * the characters matters and proportional text makes them harder to compare.
  */
 import 'package:flutter/material.dart';
 import '../../../services/i18n/core_i18n.dart';
+import 'xprs_md_text.dart';
 
 class DetailsField extends StatelessWidget {
   const DetailsField({
@@ -177,6 +180,7 @@ class DetailsField extends StatelessWidget {
     final value = (it['value'] ?? '').toString();
     final key = (it['key'] ?? '').toString();
     final mono = it['mono'] == true;
+    final md = it['md'] == true && value.isNotEmpty;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -223,6 +227,12 @@ class DetailsField extends StatelessWidget {
           // The value, at reading size, and never clipped: an address or a raw
           // frame that ends in an ellipsis is exactly the part somebody opened
           // this screen to see.
+          if (md)
+            XprsMdText(value,
+                style: t.bodyLarge!.copyWith(color: cs.onSurface, height: 1.3),
+                linkColor: cs.primary,
+                mutedColor: cs.onSurfaceVariant)
+          else
           SelectableText(
             value.isEmpty ? '—' : value,
             style: (mono

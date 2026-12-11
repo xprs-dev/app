@@ -198,13 +198,28 @@ n5) and the owner's phone before the next.
    station read both. Archivers chosen on A were taken by B (`listsTaken`),
    and an archiver removed on B was dropped by A. Not yet: phone and desktop
    together (the C61 runs another person).
-   Still to do: words said before a device joined (B did not have the
-   first status A wrote before B held the person), mail and chats between
-   own devices (`cmd:history only:<X1>`), and the first meeting of two
-   devices that share no lane
-   (each finds the other's declaration only once one of them deposits it
-   where the other reads).
+   **Catch-up and mail (core 7f64553).** Each device learns the person's
+   other `X3`s from their own signed declarations (each names its own `X3`
+   first; `xprs.ownDeviceX3s`) and asks them, as the person, `cmd:history
+   only:<X1>` with no kind, since its last answered ask (ten years back the
+   first time). The other `X3` answers an ask addressed to it and signed by
+   our key instead of dropping it as our echo; the history server serves
+   the person's words and their mail both ways. Mail the person wrote on
+   another device is kept too. Asked of the other devices only, so a person
+   with one device asks nothing new.
+   Still to do: the first meeting of two devices that share no lane (each
+   finds the other's declaration only once one of them deposits it where
+   the other reads).
 4. **Homepage wapp:** home text, sections, recommendations.
+   *Built 2026-12-11 (apps `homepage` 1.0.0, bundled).* One screen: the
+   page's address and whether its home text is published, the switch for
+   answering visitors (`hostStation`, `hal_station_read` host), Open my page
+   (copy, QR, open in the browser), the home text with Publish, the sections
+   as cards (show/hide, up/down), the recommended callsigns with their links,
+   and links to Social, Mesh (rooms) and Collections. Preview draws the
+   sections in the page's order, the home text formatted (`"md": true` on a
+   details item, new). Everything is the one `t:blog title:home` post
+   through `hal_xprs_send`; a draft is kept until it is published.
 5. **Rooms on every own `X3`**: shared and mirrored, the Forum and Chat
    sections served by whichever is on.
 6. **Files:** listed from the index; the per-collection keep switch.
