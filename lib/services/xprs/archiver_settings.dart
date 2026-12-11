@@ -79,7 +79,8 @@ Future<bool> applyArchiverSettings(Map<String, dynamic> data,
     prefs.xprsArchivers = calls(data['archivers']);
     // The owner's choice is announced like the device's own: what it holds
     // is said again to the archivers it now leans on.
-    MeshService.instance.archiversSet(before, prefs.xprsArchivers);
+    MeshService.instance.archiversSet(before, prefs.xprsArchivers,
+        chosenAt: DateTime.now().millisecondsSinceEpoch ~/ 1000);
   }
   if (data.containsKey('onlyChosen')) {
     prefs.xprsOnlyChosenArchivers = data['onlyChosen'] == true;

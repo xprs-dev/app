@@ -5568,7 +5568,8 @@ class WappEngine {
                 .map((c) => c.trim().toUpperCase())
                 .where((c) => c.isNotEmpty)
                 .toList();
-            MeshService.instance.archiversSet(before, prefs.xprsArchivers);
+            MeshService.instance.archiversSet(before, prefs.xprsArchivers,
+                chosenAt: DateTime.now().millisecondsSinceEpoch ~/ 1000);
             return 0;
           case 'archiverAuto':
             // Auto-select an archiver when none is chosen (user-side flag; the

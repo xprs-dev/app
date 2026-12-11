@@ -110,8 +110,9 @@ a station's configuration, per station. The person wants their words always
 in the same places, so the app keeps one list for the person and applies it
 on each of their devices: their own `X3`s, plus the archivers they chose. It
 is configuration copied between their own devices, not a protocol change:
-it travels as a small file sealed to the `X1`'s key, announced to
-themselves (`t:file d:<X1>`), kept by their archivers; the newest wins.
+it travels in the person's own signed `t:mailbox hold:` declaration,
+which names the archivers anyway, with `since:` saying when the list was
+chosen; the newest choice wins (phase 3).
 
 ## 5. Where each piece goes (architecture.md §3)
 
@@ -180,6 +181,20 @@ n5) and the owner's phone before the next.
 3. **Several devices.** Each own `X3` keeps the person's words: a status and
    a post written on the desktop are shown by the phone's `X3`, and the
    reverse; the one archiver list.
+   *Built 2026-12-11 (core `XprsOwnDevices`).* The receive doors dropped
+   every packet signed with our own callsign as an echo, so a status the
+   desktop deposited with the phone's `X3` was thrown away. Now a packet
+   under our callsign that the archive does not hold and that verifies
+   against our key is another device's: kept on our own shelf. The one list
+   rides the existing `t:mailbox hold:`, with this device's `X3` first and
+   `since:` = when the person chose it (`xprs.archiversAt`): another device
+   takes a later choice whole and merges an unchosen default; a device not
+   named in a list it hears declares again. Deposits skip the device's own
+   `X3`. Not a sealed file (§4): `hold:` is public anyway.
+   Still to do: mail and chats between own devices (`cmd:history
+   only:<X1>`), and the first meeting of two devices that share no lane
+   (each finds the other's declaration only once one of them deposits it
+   where the other reads).
 4. **Homepage wapp:** home text, sections, recommendations.
 5. **Rooms on every own `X3`**: shared and mirrored, the Forum and Chat
    sections served by whichever is on.
