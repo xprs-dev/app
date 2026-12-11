@@ -2691,3 +2691,41 @@ the calls (`_writing`), one write at a time.
 | start something asynchronously in `init` | a "whenUp" future, and a generation that `close()` invalidates |
 | write a file from several callers | one writer at a time, or a temporary name per write |
 | tag a release | the full test run green on the exact core pinned in `.core-commit` |
+
+### 8.40 A wapp engine that was never freed: the Mesh page empty after a day (2026-12-11)
+
+The owner's Hotwav (1.17.1, up 17 h) opened Mesh to an empty map and "No
+stations heard yet", with 2048 Reticulum paths and stations heard all
+around. Nothing was wrong with the stations: the Mesh wapp never ran. Its
+engine failed to load, and so did Chat's background engine, every few
+seconds:
+
+    BackgroundWapp: failed to start mesh: mmap failed to reserve
+    0x200000000 bytes ... Out of memory (os error 12)
+
+RSS was 870 MB, but the process's virtual size was 518 GB, at the limit of
+arm64 Android's 39-bit address space (512 GB). Every wasm instance reserves
+8 GiB of address space for its memory, and wasm_run kept every instance's
+store in a global map that only `WasmRunModuleId.dispose()` emptied, which
+nothing called. A page opened and closed kept two (the page's engine, and
+the background engine stopped and started around it); about 62 of them
+filled the space. Restarting the app was the only cure.
+
+It leaked on the Dart side too, on every platform: each host function an
+engine gives its wapp (about 200 closures over the `WappEngine`) went into
+wasm_run's static reference maps and was never removed, so every closed
+engine stayed reachable with its outbox and buffers. A desktop has the
+address space to never fail; it only grew.
+
+`WasmInstance.dispose` was upstream's empty `// TODO`. It now forgets the
+module's references and drops its store (wasm_run README.xprs.md 3);
+`WappEngine.dispose` calls it, a failed build frees what it made, a failed
+background start disposes its engine, and the on-device compiler frees its
+instance after each run. `test/wapp_engine_dispose_test.dart` makes and
+disposes forty real Mesh engines: with the stub empty the process grew
+328 GB (8 GiB each), with the fix it stays flat.
+
+> **RSS is not the only memory.** A runtime that reserves address space
+> (wasmtime, a JIT, a large `mmap`) can run out of it with plenty of RAM
+> free. `VmSize` in `/proc/<pid>/status` says so in one line; read it when
+> an allocation fails "out of memory" on a phone that is not short of RAM.

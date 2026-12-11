@@ -222,6 +222,10 @@ Future<Map<String, Object>> _run(
       code = -1;
       trap = '\n$e\n';
     }
+  } finally {
+    // One instance per compiler run; kept, each held its memory's address
+    // space until the worker exited (wasm_run README.xprs.md 3).
+    inst.dispose();
   }
   final log = File('${tmp.path}/cc.log');
   final text = await log.exists() ? await log.readAsString() : '';

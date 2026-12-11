@@ -277,6 +277,16 @@ class _References {
     return id;
   }
 
+  /// PATCHED (xprs): forget every object a module was given (its host
+  /// functions, and through their closures the host object that made them).
+  /// Upstream never removed an entry, so a disposed instance stayed
+  /// reachable from here for the life of the process (README.xprs.md 3).
+  static void forgetModule(WasmRunModuleId module) {
+    final m = module.field0;
+    _idToReference.removeWhere((_, r) => r.module.field0 == m);
+    _referenceToId.removeWhere((r, _) => r.module.field0 == m);
+  }
+
   static Object? getReference(int? id, WasmRunModuleId module) {
     if (id == null) return null;
     final ref = _idToReference[id];
@@ -537,14 +547,28 @@ class _Builder extends WasmInstanceBuilder {
 
   @override
   WasmInstance buildSync() {
-    final instance = mod.instantiateSync();
-    return _Instance(instance, this);
+    // PATCHED (xprs): a failed build releases the store `builder()` made.
+    try {
+      final instance = mod.instantiateSync();
+      return _Instance(instance, this);
+    } catch (_) {
+      _References.forgetModule(mod);
+      mod.dispose();
+      rethrow;
+    }
   }
 
   @override
   Future<WasmInstance> build() async {
-    final instance = await mod.instantiate();
-    return _Instance(instance, this);
+    // PATCHED (xprs): a failed build releases the store `builder()` made.
+    try {
+      final instance = await mod.instantiate();
+      return _Instance(instance, this);
+    } catch (_) {
+      _References.forgetModule(mod);
+      await mod.dispose();
+      rethrow;
+    }
   }
 }
 
@@ -739,9 +763,18 @@ class _Instance extends WasmInstance {
     return _stdout!;
   }
 
+  bool _disposed = false;
+
+  // PATCHED (xprs): upstream left this a TODO, so nothing was ever freed.
+  // Forget the host functions given to the module, then drop its store
+  // (and the address space its memory reserved) from the native map.
+  // Nothing may call into the instance afterwards. README.xprs.md 3.
   @override
   void dispose() {
-    // TODO: dispose
+    if (_disposed) return;
+    _disposed = true;
+    _References.forgetModule(builder.mod);
+    builder.mod.dispose().ignore();
   }
 }
 

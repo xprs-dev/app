@@ -6180,6 +6180,19 @@ class WappEngine {
 
   void dispose() {
     if (_loaded) { destroy(); _loaded = false; }
+    // Free the instance itself. Its store held the 8 GiB of address space
+    // the wapp's memory reserves; never freed, each page opened and closed
+    // kept one, and after a day a phone could start no engine at all (the
+    // Mesh page empty, Chat's background engine failing: wasm_run
+    // README.xprs.md 3). Forgotten first, so nothing calls into it again.
+    final inst = _instance;
+    _instance = null;
+    _memory = null;
+    try {
+      inst?.dispose();
+    } catch (e) {
+      LogService.instance.add('Wapp $_appId: freeing its instance: $e');
+    }
     // Close every NOSTR subscription this engine opened. Without this a wapp's
     // subscriptions outlive its engine, and since the engine is recreated on
     // every page open/close they accumulate — each one re-querying relays and

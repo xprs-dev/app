@@ -157,6 +157,7 @@ class BackgroundWappManager {
     // then disagree. The page claims on open and releases on close/pause.
     if (_claimed.contains(name)) return;
     if (_running.containsKey(name) || !_startingNames.add(name)) return;
+    WappEngine? made;
     try {
       final pkg = wappPackageStorage(wappDir);
       final wasm = await pkg.readBytes('app.wasm');
@@ -165,7 +166,7 @@ class BackgroundWappManager {
         return;
       }
       final prefs = await PreferencesService.instance();
-      final engine = WappEngine(headless: true);
+      final engine = made = WappEngine(headless: true);
       engine.setStorage(wappDataStorageFor(prefs, name));
       // Identify the wapp BEFORE load so hal_rns_* has a channel tag — without
       // this a headless engine can neither send nor receive Reticulum datagrams
@@ -205,6 +206,9 @@ class BackgroundWappManager {
     } catch (e) {
       debugPrint('BackgroundWapp: failed to start $name: $e');
       _running.remove(name);
+      // An engine that never ran still holds its registrations (and, if it
+      // got that far, an instance): every failed start used to keep one.
+      made?.dispose();
     } finally {
       _startingNames.remove(name);
     }

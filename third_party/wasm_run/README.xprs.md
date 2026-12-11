@@ -1,9 +1,9 @@
 # Why this package is vendored
 
 Fork of `wasm_run 0.1.0+2` (pub.dev, published 2023 — still the newest release,
-so there is no upstream fix to wait for). Everything is upstream except two
-edits in `lib/src/wasm_bindings/_wasm_interop_native.dart`, both marked
-`PATCHED (xprs)`.
+so there is no upstream fix to wait for). Everything is upstream except the
+edits marked `PATCHED (xprs)` in `lib/src/wasm_bindings/_wasm_interop_native.dart`
+and `wasm_interface.dart`.
 
 ## 1. The host-callback ABI was wrong on 32-bit ARM
 
@@ -51,6 +51,32 @@ callback yields the default return — `nullptr` — and Rust immediately does
 0. So any host-side error was a native crash on *every* ABI, uncatchable from
 Dart. It now returns an empty `wire_list_wasm_val`, which Rust sees as an empty
 `Vec<WasmVal>` and reports as an ordinary wasm trap.
+
+## 3. An instance could never be freed
+
+`module.builder()` puts a new wasmtime store in a global map
+(`native/src/api_wasmtime.rs`, `ARRAY`), and only
+`WasmRunModuleId.dispose()` takes it out. Nothing in the Dart API called it,
+so each instance's store, and with it the address space its linear memory
+reserves (8 GiB on 64-bit: 0x200000000), stayed until the process died.
+
+An arm64 Android process has about 512 GB of address space. The owner's
+Hotwav, after 17 h of opening and closing wapp pages, sat at 518 GB of
+virtual size with a few engines alive, and every new one failed:
+`mmap failed to reserve 0x200000000 bytes ... Out of memory (os error 12)`.
+The Mesh page came up empty and Chat's background engine could not start
+until the app was killed.
+
+The Dart side leaked too: every host function given to a module went into
+`_References`' two static maps, and no entry was ever removed. Each host
+function is a closure over the object that made it (the host's
+`WappEngine`, with its outbox and buffers), so a closed engine stayed
+reachable from there for the life of the process.
+
+`WasmInstance.dispose()` now frees both (the host calls it from
+`WappEngine.dispose`), and a failed `build()` frees the store it made. A
+running call holds the map's write lock, so a dispose issued from inside a
+host callback waits for that call to end.
 
 ## Upgrading
 
