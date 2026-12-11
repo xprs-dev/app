@@ -1,0 +1,7 @@
+Another device of the person is asked without the stranger's floor
+Bundle the Homepage wapp; details items can be formatted text
+Homepage 1.0.0: the person's own page, xprs.dev/<callsign>
+A page visitor is heard on their own network; a public room asks for the moderators list again
+A device catches up on what its person said elsewhere
+XprsOwnDevices says what it does: counters on /api/xprs/archiver, a log line per kept packet
+...and 13 more changes.
