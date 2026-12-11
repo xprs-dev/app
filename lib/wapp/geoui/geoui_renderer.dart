@@ -2267,6 +2267,19 @@ IconData geoUiResolveIcon(String name) {
       return Icons.cell_tower;
     case 'visibility':
       return Icons.visibility;
+    case 'visibility_off':
+      return Icons.visibility_off;
+    // Ordering a list by hand (the Homepage's sections), and the page itself.
+    case 'arrow_upward':
+      return Icons.arrow_upward;
+    case 'arrow_downward':
+      return Icons.arrow_downward;
+    case 'article':
+      return Icons.article_outlined;
+    case 'menu_book':
+      return Icons.menu_book_outlined;
+    case 'open_in_new':
+      return Icons.open_in_new;
     case 'bar_chart':
       return Icons.bar_chart;
     case 'lock_open':

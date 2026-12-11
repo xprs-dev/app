@@ -32,6 +32,7 @@ import 'native/wasm_video_session.dart';
 
 import 'file_folder_picker.dart';
 import 'package:xprs_core/src/services/station/station_share.dart';
+import 'station_rooms.dart';
 import 'geoui/geoui_ast.dart';
 import 'geoui/geoui_parser.dart';
 import 'geoui/geoui_renderer.dart';
@@ -2917,6 +2918,10 @@ class _WappPageState extends State<WappPage>
           unawaited(StationShare.instance.manage(
               '${data['room'] ?? ''}', '${data['action'] ?? ''}',
               member: '${data['member'] ?? ''}'));
+        } else if (type == 'station.room') {
+          // The owner makes or renames a chat room or forum category of this
+          // device's station (station_rooms.dart); `core.station` says so.
+          unawaited(stationRoomAct(data));
         } else if (type == 'qr.scan') {
           // Open the camera QR scanner and deliver the decoded text back as
           // qr.scanned {text}. Android only — desktop has no easy webcam grab.
