@@ -2968,6 +2968,7 @@ function roomLabel(r){
   if(r==='dmnew')return 'Private message';
   if(r.slice(0,2)==='g:'){var hr=hostedByCall[r.slice(2)];return hr?hr.name:r.slice(2);}
   if(r.slice(0,2)==='o:'){var gi=groupInfo[r.slice(2)];return gi&&gi.name?gi.name:r.slice(2).replace(/_/g,' ');}
+  if(r.slice(0,2)==='p:')return person&&person.call===r.slice(2)&&person.nick?person.nick:r.slice(2);
   if(r==='onew')return 'Join a group';
   if(r==='grank')return 'Ranking';
   if(r==='forum')return 'Forum';
@@ -6387,7 +6388,7 @@ function personOf(call,rows){
     if(baseCall(r.from||'')!==call)continue;
     o=xpParse(r.wire||'');if(!o)continue;
     if(o.t==='identity'&&o.k==null){
-      if(!p.nick&&o.nick)p.nick=o.nick;
+      if(!p.nick&&o.nick&&o.nick!=='-')p.nick=o.nick;
       if(!p.pic&&o.file&&/\.(jpe?g|png|webp|gif)$/i.test(o.file))p.pic=o.file;}
     else if(o.t==='status'&&o.m!=null&&o.remove==null)
       p.statuses.push({text:o.m,ts:r.ts||0,file:o.file||''});
@@ -6441,7 +6442,7 @@ function loadPerson(force){
     if(!d||!d.rows||personCall!==c)return;
     person=personOf(c,d.rows);
     var r=el('personroom');if(r)r.textContent=person.nick||c;
-    if(curRoom==='p:'+c){lookDone();el('msgs').innerHTML=personHtml(person);}
+    if(curRoom==='p:'+c){lookDone();el('msgs').innerHTML=personHtml(person);drawRoomBar();}
   },{draw:!!force});
 }
 // ---- alerts (XPRS.md 10.10.2): the warnings and notices the station holds --

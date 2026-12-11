@@ -145,14 +145,22 @@ n5) and the owner's phone before the next.
    (`ownedBy`), and passes `XPRS_REMOTE.person`; the page opens the room
    `p:<X1>` (`personOf`, `personHome`, `personHtml`), also from `#p=<X1>`.
    No new API, no wire change. Tested on the mock (`test/shell_smoke.py`,
-   "a person"). **Live, not yet:** no browser reaches a station the app
-   hosts, through n5's gateway or the Pi's, the desktop's own X3 included
-   (`has not heard X3Y72U`), and n5's gateway reaches no station on the Pi.
-   One cause found and fixed in reticulum-dart: path requests were handed up
-   once per 2 s for ALL destinations, so on the hubs a request for our own
-   `xprs/wapp` was always dropped (`_pathAskedAt`, per destination). Links
-   still did not open after it; the rest is the next step before phase 1
-   counts as validated.
+   "a person"). **Reached live the same day** (the C61 as X1HPNX, a fresh
+   install, through n5's gateway: `xprs.dev/x1hpnx` opens on the person,
+   served by the phone's X3EFGV). Four faults stood between, each with a test:
+   - path requests were handed up once per 2 s for ALL destinations, so on
+     the hubs a request for our own `xprs/wapp` was dropped (reticulum-dart
+     `_pathAskedAt`, per destination);
+   - a link request heard twice at once (the LAN and a hub) made two links
+     under one id with other keys ("Token HMAC was invalid", ~370 an hour on
+     n5): a copy now waits for the handshake under way (request server, DHT
+     node, relay node);
+   - the browser's link left before the gateway's path answer, with no next
+     hop (HEADER_1), and the gateway dropped it: why a gateway reached only
+     its own station. `RnsGatewayClient` now waits on `onPathChanged`;
+   - a fresh install served before its profile existed, so the owner's claim
+     had no key and `/api/admin` named nobody: `StationHost` claims again
+     when the profile's wire callsign appears.
 2. **Any archiver shows it.** With the person's devices off, the page opens
    on an archiver they chose, from what it keeps.
 3. **Several devices.** Each own `X3` keeps the person's words: a status and
