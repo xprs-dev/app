@@ -332,7 +332,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .alert.post.pend.sending{opacity:.75}.alert.post.pend.failed{border-left-color:#ff5a5a}
 .pill.bad{color:#ff8a80;border-color:#ff5a5a}
 .alert.post .body.md{white-space:normal}
-.alert.person .l1{gap:12px}.alert.person .pic{width:64px;height:64px;border-radius:50%;object-fit:cover}
+.alert.person .l1{gap:12px}.alert.person .kept{font-size:12px;opacity:.7;margin-top:4px}
+.alert.person .pic{width:64px;height:64px;border-radius:50%;object-fit:cover}
 .alert.person .pname{font-size:20px;text-transform:none}.alert.person .call{font-weight:normal;color:var(--muted)}
 .md p{margin:0 0 8px}.md p:last-child{margin-bottom:0}
 .md h3,.md h4,.md h5{margin:10px 0 6px;line-height:1.25;text-transform:none}.md h3{font-size:18px}.md h4{font-size:16px}.md h5{font-size:14px}
@@ -6383,9 +6384,10 @@ function personHome(text){
 }
 /* One person's rows, newest first, as the parts of their page. */
 function personOf(call,rows){
-  var p={call:call,nick:'',pic:'',statuses:[],posts:[],home:null},i,o,r;
+  var p={call:call,nick:'',pic:'',statuses:[],posts:[],home:null,newest:0},i,o,r;
   for(i=0;i<rows.length;i++){r=rows[i];
     if(baseCall(r.from||'')!==call)continue;
+    if((r.ts||0)>p.newest)p.newest=r.ts||0;
     o=xpParse(r.wire||'');if(!o)continue;
     if(o.t==='identity'&&o.k==null){
       if(!p.nick&&o.nick&&o.nick!=='-')p.nick=o.nick;
@@ -6410,7 +6412,12 @@ function personHtml(p){
     (p.nick?'<span class="call">'+esc(p.call)+'</span>':'')+'<span class="sp"></span>'+
     (baseCall(mycall||'')===p.call?'':'<button class="act primary" onclick="openDm(\''+esc(p.call)+'\')">Message</button>')+
     '<button class="act" onclick="sharePerson(\''+esc(p.call)+'\')" title="'+esc(link)+'">Share</button>'+
-    '</div></div>';
+    '</div>'+
+    /* Read from an archiver that keeps their words, not their own device
+       (XPRS.md 12.9): which one, and how fresh what it holds is. */
+    (window.XPRS_REMOTE&&XPRS_REMOTE.kept?'<div class="kept">'+esc(XPRS_REMOTE.station||'')+
+      (p.newest?' \u00b7 '+esc(ago(now-p.newest)):'')+'</div>':'')+
+    '</div>';
   order.forEach(function(s){
     if(s==='home'&&home.text)h+='<div class="alert post"><div class="body md">'+mdHtml(home.text)+'</div></div>';
     if(s==='status'&&p.statuses.length){

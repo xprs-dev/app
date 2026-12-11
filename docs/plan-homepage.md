@@ -163,6 +163,20 @@ n5) and the owner's phone before the next.
      when the profile's wire callsign appears.
 2. **Any archiver shows it.** With the person's devices off, the page opens
    on an archiver they chose, from what it keeps.
+   *Built 2026-12-11.* The shell gives the person's own device 8 s
+   (`MINE_FIRST_MS`), or less when it fails, then asks the gateway's own
+   archiver for the person (`keptBy`): that archiver when it holds their
+   statuses or posts, else the first archiver it names in `try` to prove
+   itself (`race`). `try` is new in `GET /api/xprs/history?call=X`
+   (API-HTTP.md): the 12.9 redirect a `cmd:history` miss names in `m:try`,
+   from `XprsHistoryServer.tryFor` (declared holders, directories, gossip).
+   The page shows which archiver and how fresh (`XPRS_REMOTE.kept`, the
+   `.kept` line). Tested on the mock (`shell_smoke.py`, "devices are off").
+   **Live:** the C61 (X1HPNX) chose X3N5K5 and posted a status; with its app
+   stopped, `xprs.dev/x1hpnx` opened in 12 s on X3N5K5 with that status; with
+   the app running, its own X3EFGV in 3 s. Not yet live: an archiver other
+   than the gateway's own, named in `try`, needs the gateways' servers on
+   core 6431cc3 (n5 updates with the next server release).
 3. **Several devices.** Each own `X3` keeps the person's words: a status and
    a post written on the desktop are shown by the phone's `X3`, and the
    reverse; the one archiver list.
