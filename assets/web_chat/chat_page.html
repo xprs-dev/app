@@ -721,6 +721,8 @@ body.mapui.focus .input-area{padding-bottom:calc(8px + var(--sab))}
 .mapbar,#mapchips,.mapfound{flex:none}
 #mapchips{display:flex;gap:6px;overflow-x:auto;padding:2px 12px 10px;scrollbar-width:none;border-bottom:1px solid var(--line)}
 #mapchips:empty{display:none}
+#mapsort{flex:none;display:flex;gap:6px;align-items:center;padding:0 12px 8px;flex-wrap:wrap}
+#mapsort .dim{font-size:12px}
 #mapchips::-webkit-scrollbar{display:none}
 .chip{flex:none;background:transparent;border:1px solid var(--border);color:var(--text);border-radius:16px;
   padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
@@ -7273,7 +7275,7 @@ function mapLibs(cb){
 function mapMake(){
   el('v-map').innerHTML='<div class="mapbar"><input id="mapgo" type="search" placeholder="Search callsign or name" '+
     'autocomplete="off" spellcheck="false" enterkeyhint="search"><span id="mapcount" class="dim"></span></div>'+
-    '<div id="mapchips"></div>'+(mapui||NOMAP?'':'<div id="mapbox"></div>')+'<div id="maplist"></div>';
+    '<div id="mapsort"></div><div id="mapchips"></div>'+(mapui||NOMAP?'':'<div id="mapbox"></div>')+'<div id="maplist"></div>';
   el('mapgo').oninput=function(){mapFilter.q=this.value.trim().toLowerCase();mapShown=50;mapList();};
   /* Enter on a callsign: that station on the map, or asked for by name when
      the map does not know it. */
@@ -7987,19 +7989,57 @@ function mapArea(k){
   if(k&&mapui)sheetOpen('stations',function(){showTab('map');});
   else if(k&&tab!=='map')showTab('map');
 }
-/* How far a station is from this one, where both say where they are: on a
-   page without a map, the list's sense of place. */
-function mapFar(s){
-  var a=stationPos,b=s.pos;
-  if(!a||!b||s.call===baseCall(stationCall))return '';
+/* How far a station is: from the visitor once their browser told where
+   they are (My location), else from this station, where both say where they
+   are. null when it cannot be told. */
+function mapMeters(s){
+  var a=mapMe||stationPos,b=s.pos;
+  if(!a||!b||(!mapMe&&s.call===baseCall(stationCall)))return null;
   var R=Math.PI/180,dl=(b.lat-a.lat)*R,dn=(b.lon-a.lon)*R;
   var h=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*R)*Math.cos(b.lat*R)*Math.sin(dn/2)*Math.sin(dn/2);
-  var m=Math.round(12742000*Math.asin(Math.min(1,Math.sqrt(h))));
-  return '<span class="dim">'+rangeText(m>=10000?Math.round(m/1000)*1000:m)+'</span>';
+  return Math.round(12742000*Math.asin(Math.min(1,Math.sqrt(h))));
+}
+function mapFar(s){
+  var m=mapMeters(s);
+  return m===null?'':'<span class="dim">'+rangeText(m>=10000?Math.round(m/1000)*1000:m)+'</span>';
+}
+/* The list's order: heard most recently (as the station keeps them), or
+   nearest first, those that say no place last. The visitor's place is asked
+   of the browser only when they tap My location, and kept in this page
+   only: never sent, never stored. */
+var mapSort=(function(){try{return localStorage.getItem('xprs_mapsort')==='near'?'near':'recent';}catch(e){return 'recent';}})();
+var mapMe=null,mapMeNote='';
+function mapSortBy(k){mapSort=k;try{localStorage.setItem('xprs_mapsort',k);}catch(e){}mapShown=50;mapList();}
+function mapLocate(){
+  if(!navigator.geolocation||!window.isSecureContext){
+    mapMeNote='This page cannot ask for your location here (it needs https); distances are from '+esc(stationCall||'the station')+'.';
+    mapSortBy('near');return;}
+  mapMeNote='Asking your browser where you are…';mapList();
+  navigator.geolocation.getCurrentPosition(function(p){
+    mapMe={lat:p.coords.latitude,lon:p.coords.longitude};mapMeNote='';mapSortBy('near');
+  },function(e){
+    mapMeNote=(e&&e.code===1?'Location not allowed':'No location from the browser')+'; distances are from '+esc(stationCall||'the station')+'.';
+    mapSortBy('near');
+  },{enableHighAccuracy:false,timeout:15000,maximumAge:300000});
+}
+function mapSortRow(){
+  var box=el('mapsort');if(!box)return;
+  box.innerHTML='<span class="dim">Sort</span>'+
+    '<button class="chip'+(mapSort==='recent'?' on':'')+'" onclick="mapSortBy(\'recent\')">Recent</button>'+
+    '<button class="chip'+(mapSort==='near'?' on':'')+'" onclick="mapSortBy(\'near\')">Nearest</button>'+
+    '<button class="chip'+(mapMe?' on':'')+'" onclick="mapLocate()" title="Distances from where you are">&#128205; My location</button>'+
+    (mapMeNote?'<span class="dim">'+mapMeNote+'</span>':
+     mapSort==='near'?'<span class="dim">from '+(mapMe?'you':esc(stationCall||'the station'))+'</span>':'');
 }
 function mapList(){
   var box=el('maplist');if(!box)return;
+  mapSortRow();
   var hits=mapAll.filter(mapMatch),base=mapFilter.q?mapAll:mapAll.filter(mapFresh);
+  if(mapSort==='near'){
+    var far={};hits.forEach(function(s){far[s.call]=mapMeters(s);});
+    hits.sort(function(a,b){var x=far[a.call],y=far[b.call];
+      return x===null?(y===null?b.last-a.last:1):y===null?-1:x-y;});
+  }
   var h='<div class="mapfound dim">'+(hits.length===base.length?base.length:hits.length+' of '+base.length)+
     ' stations'+(mapFilter.q?'':' in the last 24 h')+'</div>';
   hits.slice(0,mapShown).forEach(function(s){
@@ -8018,7 +8058,7 @@ function mapList(){
 // Where the map can load (its libraries come from the station), the
 // page becomes the map with the rest in a drawer of three tabs: Chat (rooms,
 // groups and the people written with privately: one kind of conversation,
-// one list), Stations (the list under the map) and More (feeds, accounts, the station's views). A tab
+// one list), Mesh (the stations heard, the list under the map) and More (feeds, accounts, the station's views). A tab
 // shows its list; a room or view picked from it opens in the drawer, and the
 // arrow goes back to the list. On a phone the drawer is pulled up from the
 // bottom to three heights; on a screen wider than tall it is a panel on the
@@ -8028,7 +8068,7 @@ var SHEET_IC={
   chat:'<path d="M4 4h12v9H9l-5 4z M18 8h2v10l-4-3h-6v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
   stations:'<path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 1113 0c0 5.2-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.3" fill="currentColor"/>',
   more:'<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>'};
-var SHEET_NAMES={chat:'Chat',stations:'Stations',more:'More'};
+var SHEET_NAMES={chat:'Chat',stations:'Mesh',more:'More'};
 function wideScreen(){return innerWidth>=720&&innerWidth>innerHeight;}
 function mapuiOn(){
   if(mapui)return;
@@ -8172,7 +8212,7 @@ function sheetBadges(){
   var p=el('peek');
   if(!p)return;
   if(first)p.innerHTML='<b>'+esc(first)+'</b><span>'+dmUnread[first]+' new message'+(dmUnread[first]>1?'s':'')+'</span>';
-  else p.innerHTML='<span>'+esc(mapSummary||'Pull up for chat and stations')+'</span>';
+  else p.innerHTML='<span>'+esc(mapSummary||'Pull up for chat and the mesh')+'</span>';
   p.onclick=function(){if(first)openDm(first);else sheetTo('half');};
 }
 /* The drawer follows the finger (or the mouse) on its handle, its bar and
@@ -8250,7 +8290,7 @@ function sheetRoom(r){sheetOpen('more',function(){if(tab!=='chat')showTab('chat'
   load();
   /* Where the map loads, the page is the map (mapuiOn); without one the
      Map view is the list of stations. */
-  if(NOMAP){var mb=document.querySelector('[onclick="openView(\'map\')"]');if(mb)mb.textContent='Stations';}
+  if(NOMAP){var mb=document.querySelector('[onclick="openView(\'map\')"]');if(mb)mb.textContent='Mesh';}
   mapLoadLeaflet(function(ok){if(ok)mapuiOn();});
   tabTimer=setInterval(function(){tick(true);},tabMs('chat'));
   askServices(0);
