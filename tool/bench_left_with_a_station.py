@@ -196,12 +196,16 @@ class Board:
         self.was = {}
         for k in self.BT_ONLY:
             m = re.findall(rf'{k}=(\S+)', out)
-            self.was[k] = m[-1] if m else '1'
+            # A missed read is left alone at the end. Guessing '1' switched
+            # ESP-NOW on for a C3 that runs with it off by default (no PSRAM),
+            # and that starved its heap.
+            self.was[k] = m[-1] if m else None
         self.console([f'cfg set {k} 0' for k in self.BT_ONLY], BOOT_S)
         log(f'{self}: ESP-NOW and Wi-Fi off (were {self.was})')
 
     def restore(self):
-        was = getattr(self, 'was', {})
+        was = {k: v for k, v in getattr(self, 'was', {}).items()
+               if v is not None}
         if was:
             self.console([f'cfg set {k} {v}' for k, v in was.items()], BOOT_S)
             self.console([], 4)    # restart into them
