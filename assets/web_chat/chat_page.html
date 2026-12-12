@@ -794,6 +794,9 @@ body.mapui.wide.railed #tabs .fold{transform:rotate(180deg);flex:none;height:46p
 body.mapui.wide #mapbg .leaflet-top.leaflet-left{left:calc(min(420px,42vw) + 28px)}
 body.mapui.wide.railed #mapbg .leaflet-top.leaflet-left{left:90px}
 body.mapui.wide #mapbg .leaflet-bottom{bottom:0}
+body.mapui.wide.visit:not(.railed) #content,body.mapui.wide.visit:not(.railed) #tabs{width:min(760px,64vw)}
+body.mapui.wide.visit:not(.railed) #mapbg .leaflet-top.leaflet-left{left:calc(min(760px,64vw) + 28px)}
+body.visit .pp-spaces{max-width:520px;margin-left:auto;margin-right:auto}
 /* A conversation on a phone is the whole screen, as a messaging app's is
    (body.focus, sheetDraw): its own bar on top with its name, the messages,
    the composer at the bottom. The station's header, the drawer's handle,
@@ -8576,6 +8579,8 @@ function sheetDraw(){
   /* A conversation on a phone, the drawer full: the whole screen (CSS). */
   var focus=!wide&&!listy&&tab==='chat'&&st==='full';
   b.classList.toggle('focus',focus);
+  /* Visiting somebody on a wide screen: their place gets the room of a page. */
+  b.classList.toggle('visit',wide&&!listy&&tab==='chat'&&curRoom.slice(0,2)==='p:');
   if(wide||focus)c.style.height='';else c.style.height=sheetHeights()[st]+'px';
   var bs=el('tabs').querySelectorAll('[data-st]');
   for(var i=0;i<bs.length;i++)bs[i].className=bs[i].getAttribute('data-st')===sheetTab&&(wide?!railed:st!=='peek')?'on':'';
