@@ -1790,6 +1790,17 @@ Reuse it for any "who came, how often" figure about this station rather than
 counting in a wapp. The Homepage wapp draws it as a `stats` strip (a wide
 tile with a 14-day `spark`) over a people list.
 
+**Is this station somebody's?** `GET /api/admin` answers `owners` (the
+existing `WebChatApi.stationOwners`, XPRS.md 11.9) beside `admin`. Ask
+"is X1… running this station" with both (xprs.dev `shell.js` `runBy`), never
+`admin` alone: a phone has owners from its first start and an administrator
+only once somebody claims it on the page.
+
+**A wapp screen behind a title-bar icon:** a screen with `"menu": true,
+"appbar": true` gets its own icon left of the ☰ and opens full screen
+(Homepage's Edit, `wapp_page.dart` `_appBarPanelButtons`). Use it instead of
+a second tab for an editor the owner opens now and then.
+
 ## A pinned app card on the home hero (`lib/services/hero/archiver_hero_source.dart`)
 
 `ArchiverHeroCard.card()` is inserted at the hero's second slot after
