@@ -1778,6 +1778,18 @@ into one persisted row per day: deltas within a process, a reset counted
 whole, snapshots overwritten, at most N rows. Copy the pattern for any other
 "last 14 days" view; sample hourly, never per event.
 
+## Who visits a station's page (core `station/station_visitors.dart`)
+
+`StationVisitors` counts visits at the visitor door (`WebChatApi.onPeer`,
+`onProven`): a visit is a peer's first request after 30 min of silence, named
+when the visitor proves their key, owners and `self` not counted; 14 days,
+the 300 most recent named visitors, saved a minute after a change in the
+station's settings store, told on `core.visitors`. A wapp reads it with
+`hal_station_read {"get":"visitors"}` (names from PeopleBook / profiles).
+Reuse it for any "who came, how often" figure about this station rather than
+counting in a wapp. The Homepage wapp draws it as a `stats` strip (a wide
+tile with a 14-day `spark`) over a people list.
+
 ## A pinned app card on the home hero (`lib/services/hero/archiver_hero_source.dart`)
 
 `ArchiverHeroCard.card()` is inserted at the hero's second slot after

@@ -70,6 +70,7 @@ import 'package:xprs_core/src/services/xprs/xprs_names.dart';
 import 'package:xprs_core/src/services/station/station_browse.dart';
 import 'package:xprs_core/src/services/station/station_host.dart';
 import 'package:xprs_core/src/services/station/station_share.dart';
+import 'package:xprs_core/src/services/station/station_visitors.dart';
 import 'package:xprs_core/src/services/station/station_routes.dart';
 import 'package:xprs_core/src/services/xprs/xprs_shared_position.dart';
 import '../services/xprs/xprs_presence.dart';
@@ -270,7 +271,7 @@ class WappEngine {
   /// {"get":"active"} was refused here for a release, and its map showed
   /// nobody; test/station_read_no_call_test.dart checks this against the
   /// forms apps/hal/xprs_wasm_hal.h documents.
-  static const Set<String> stationReadNoCall = {'list', 'host', 'active'};
+  static const Set<String> stationReadNoCall = {'list', 'host', 'active', 'visitors'};
 
   /// hal_link_card's answer ids, one per request.
   int _linkCardSeq = 0;
@@ -4024,6 +4025,12 @@ class WappEngine {
               'serving': StationHost.instance.serving,
               'share': StationShare.instance.state,
             };
+          case 'visitors':
+            // Who visited this station's page and how often (the owner's
+            // figures, StationVisitors), each named as the owner knows them.
+            a = StationVisitors.instance.view(
+                nameOf: (c) =>
+                    PeopleBook.instance.nickFor(c) ?? XprsProfiles.instance.nickFor(c));
           case 'forget':
             b.forget(call);
             a = const {'state': 'forgotten'};

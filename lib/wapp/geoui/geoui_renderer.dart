@@ -2282,6 +2282,8 @@ IconData geoUiResolveIcon(String name) {
       return Icons.open_in_new;
     case 'bar_chart':
       return Icons.bar_chart;
+    case 'insights':
+      return Icons.insights;
     case 'lock_open':
       return Icons.lock_open_outlined;
     case 'lock':
