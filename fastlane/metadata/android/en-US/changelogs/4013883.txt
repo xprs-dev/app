@@ -1,0 +1,8 @@
+Homepage 1.2.1 under test
+Homepage 1.2.1: sections named as the page names them, without numbers (they were cut off on a phone)
+Homepage 1.2.0 under test: four tabs with distinct icons
+Homepage 1.2.0: four tabs (Page, Write, Shared, People) with distinct icons
+Web page from portal 66cb172: the person page reads collections through the shared reader, shows its archiver
+File API: a 404 names who holds the file
+Under test: web page from portal 4d2736a
+...and 13 more changes.
