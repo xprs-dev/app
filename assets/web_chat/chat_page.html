@@ -335,7 +335,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 /* A person's place: comfortable to read, the person first. */
 .pp{max-width:680px;margin:0 auto;padding-bottom:40px}
 .pp-cover{position:relative;height:150px;border-radius:0 0 22px 22px;overflow:hidden}
-.pp-cover-img{position:absolute;inset:0;background-size:cover;background-position:center 40%;
+.pp-kept{font-size:12px;color:var(--dim);margin-top:4px;font-family:ui-monospace,monospace}
+.pp-cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 40%;
   filter:brightness(.62) saturate(1.1)}
 .pp-cover:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.15) 0%,rgba(0,0,0,0) 35%,var(--bg) 100%)}
 .pp-id{text-align:center;padding:0 22px;margin-top:-58px;position:relative}
@@ -405,6 +406,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .pp-chev{color:var(--dim);font-size:20px;flex:none}
 .pp-playbtn{width:34px;height:34px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
   border:1px solid var(--line);color:var(--text)}
+.pp-row.playing b{color:var(--accent)}.pp-row.playing .pp-playbtn{border-color:var(--accent);color:var(--accent)}
 .pp-playbtn svg{width:16px;height:16px;fill:currentColor;margin-left:2px}
 .pp-room{display:flex;align-items:center;gap:14px;width:100%;padding:16px;margin-bottom:10px;color:var(--text);
   text-align:left;cursor:pointer;font:inherit}
@@ -5086,10 +5088,20 @@ function fileIcon(ref){
 }
 function galLoadRows(cb){
   var hr=galRoom();if(!hr)return cb();
-  feedRead('gal|'+hr.call+'|'+meBase(),'/api/xprs/history?room='+hr.call+'&kind=message,file,reaction'+
+  galRead(hr.call,function(t){galRows=t;galAt=Date.now();cb();});
+}
+/* One room's items, as this visitor may read them (a private room's with
+   the session): the Gallery, Music and Library, and a person's page. */
+function galRead(call,cb){
+  feedRead('gal|'+call+'|'+meBase(),'/api/xprs/history?room='+call+'&kind=message,file,reaction'+
     (sess?'&session='+encodeURIComponent(sess):''),500,function(d){
-    galRows=galTree((d&&d.rows)||[]);galAt=Date.now();cb();
+    cb(galTree((d&&d.rows)||[]));
   },{sess:!!sess,cap:1500,draw:true});
+}
+/* Its albums, by id. */
+function galTopics(call,cb){
+  getJSON('/api/rooms?topics='+call+(sess?'&session='+encodeURIComponent(sess):''),function(d){
+    var m={};((d&&d.topics)||[]).forEach(function(e){m[e.id]=e.title;});cb(m,d);});
 }
 function galHead(back,title,extra){
   return '<div class="galbar"><button class="act quiet" onclick="galBack()">&larr; '+esc(back)+'</button>'+
@@ -5360,6 +5372,8 @@ var GAL_SVG={"prev": "<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\"><pat
 function galMark(){
   var a=el('gal-player'),id=a&&a.getAttribute('data-id'),rows=document.querySelectorAll('#msgs .galrow');
   for(var i=0;i<rows.length;i++)rows[i].className='galrow'+(rows[i].getAttribute('data-id')===id?(a.paused?' on':' on playing'):'');
+  var tr=document.querySelectorAll('#msgs .pp-row[data-track]');
+  for(i=0;i<tr.length;i++)tr[i].classList.toggle('playing',tr[i].getAttribute('data-track')===id&&!a.paused);
 }
 function galPlay(id){
   var t=galRows;if(!t||!t.pics[id])return;
@@ -6971,8 +6985,10 @@ function personOpen(s){
 function personShow(){
   if(!person||curRoom!=='p:'+personCall)return false;
   var c=personCall;
-  if(personAdmin===c&&Date.now()-(personMediaAt[c]||0)>60000&&personRooms(function(k){return !!GAL_KINDS[k];}).length){
-    personMediaAt[c]=Date.now();personLoadMedia(function(){if(!personView||/^(photos|music|documents)$/.test(personView))personShow();});}
+  /* Signing in can open more (a private room's items): asked again then. */
+  var mk=c+'|'+(sess?1:0);
+  if(personAdmin===c&&Date.now()-(personMediaAt[mk]||0)>60000&&personRooms(function(k){return !!GAL_KINDS[k];}).length){
+    personMediaAt[mk]=Date.now();personLoadMedia(function(){if(!personView||/^(photos|music|documents)$/.test(personView))personShow();});}
   lookDone();el('msgs').innerHTML=personHtml(person);drawRoomBar();
   return true;
 }
@@ -6998,13 +7014,15 @@ function ppHome(p,sp){
   var hue=ppHue(p.call),age=p.newest?now-p.newest:0;
   var bio=(p.about?ppPlain(p.about):'')||ppBio(sp.home.text)||(p.statuses[0]?ppPlain(p.statuses[0].text):'');
   var h='<div class="pp"><div class="pp-cover" style="background:linear-gradient(135deg,hsl('+hue+',45%,30%),hsl('+((hue+50)%360)+',55%,14%))">'+
-    (cover?'<div class="pp-cover-img" style="background-image:url(\''+esc(fileUrl(cover.prev))+'\')"></div>':'')+'</div>'+
+    (cover?'<img class="pp-cover-img" alt="" src="'+esc(fileUrl(cover.prev))+'">':'')+'</div>'+
     '<div class="pp-id">'+
     (p.pic?'<img class="pp-av" alt="" src="'+esc(fileUrl(p.pic))+'">':
       '<img class="pp-av drawn" alt="" src="'+faceUrl(p.call)+'">')+
     '<h1>'+esc(personName(p))+'</h1>'+
     '<div class="pp-meta">'+(p.newest?'<span class="pp-dot'+(age<900?' on':'')+'"></span>'+
       (age<900?'Here now':'Active '+esc(ago(age))+' ago')+' · ':'')+'<span class="pp-call">'+esc(p.call)+'</span></div>'+
+    /* Read from an archiver of theirs, their devices being off: which one. */
+    (window.XPRS_REMOTE&&XPRS_REMOTE.kept?'<div class="pp-kept">'+esc(XPRS_REMOTE.station||'')+'</div>':'')+
     (bio?'<p class="pp-bio">'+esc(bio)+'</p>':'')+
     '<div class="pp-acts">'+(mine?'':'<button class="pp-btn main" onclick="openDm(\''+esc(p.call)+'\')">Message</button>')+
     '<button class="pp-btn" onclick="sharePerson(\''+esc(p.call)+'\')" title="'+esc(groupLink(p.call))+'">Share</button></div>'+
@@ -7054,7 +7072,7 @@ function ppPostCard(b){
     '<footer>'+esc(ppDate(b.ts))+' · '+ppRead(b.text)+'</footer></article>';
 }
 function ppTrack(x){
-  return '<button class="pp-row" onclick="personAlbum(\''+esc(x.room)+'\',\''+esc(x.ev)+'\')">'+
+  return '<button class="pp-row" data-track="'+esc(x.id)+'" onclick="personPlay(\''+esc(x.room)+'\',\''+esc(x.id)+'\')">'+
     ppIcon('music',false)+'<span class="pp-grow"><b>'+esc(ppWords(x.name||x.cap||'Track',true))+'</b>'+
     '<small>'+esc(galName(x.album||''))+(x.size?' · '+esc(x.size):'')+'</small></span>'+
     '<span class="pp-playbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button>';
@@ -7147,6 +7165,15 @@ function personPhoto(call,id){
   var hr=hostedByCall[call];if(!hr||!personGal[call])return;
   galKind=hr.kind;galCat=call;galRows=personGal[call];galView(id);
 }
+/* A track plays where it is, in the page's one player (the bar at the foot),
+   the rest of its album after it. */
+function personPlay(call,id){
+  var hr=hostedByCall[call],t=personGal[call];if(!hr||!t||!t.pics[id])return;
+  var ev=t.pics[id].ev,o=t.orig[id]||{};
+  galKind=hr.kind;galCat=call;galRows=t;galEvent={id:ev,title:(personTopics[call]||{})[ev]||''};
+  galPlay(id);
+  var now=el('gal-now');if(now)now.textContent=ppWords(o.name||t.pics[id].cap||'Track',true)+(galEvent.title?' \u2014 '+galName(galEvent.title):'');
+}
 function personAlbum(call,ev){
   var hr=hostedByCall[call];if(!hr)return;
   switchRoom(hr.kind);galOpen(call);galOpenEvent(ev,(personTopics[call]||{})[ev]||'');
@@ -7155,17 +7182,18 @@ function personAlbum(call,ev){
    each room's items and its albums, read once per visit to the page. */
 function personLoadMedia(done){
   personRooms(function(k){return !!GAL_KINDS[k];}).forEach(function(hr){
-    feedRead('pgal|'+hr.call,'/api/xprs/history?room='+hr.call+'&kind=message,file',300,function(d){
-      if(d&&d.rows){personGal[hr.call]=galTree(d.rows);done();}
-    },{cap:600});
-    if(!personTopics[hr.call])getJSON('/api/rooms?topics='+hr.call,function(d){
-      var m={};((d&&d.topics)||[]).forEach(function(e){m[e.id]=e.title;});personTopics[hr.call]=m;done();});
+    galRead(hr.call,function(t){personGal[hr.call]=t;done();});
+    galTopics(hr.call,function(m){personTopics[hr.call]=m;done();});
   });
 }
-/* The public rooms of this station, when the station is the person's own. */
+/* The rooms of this station that this visitor may open, when the station is
+   the person's own: the station lists a private room only to its members
+   (and the administrator), as it does for the side list; an invitation not
+   taken up yet does not open it. */
 function personRooms(want){
   if(!personAdmin||personAdmin!==personCall)return [];
-  return hostedRooms.filter(function(hr){return hr.visibility!=='private'&&want(hr.kind||'chat');});
+  return hostedRooms.filter(function(hr){
+    return (hr.visibility!=='private'||hr.role!=='invited')&&want(hr.kind||'chat');});
 }
 /* Back the way the visitor came (the browser's history), or to the place. */
 function ppBack(){
