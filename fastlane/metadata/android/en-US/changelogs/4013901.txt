@@ -1,0 +1,3 @@
+Homepage 1.3.0 bundled; hal_station_read {"get":"visitors"}
+Homepage 1.3.0: who visits your page, and what it shows
+Station visitors: who visits this station's page and how often
