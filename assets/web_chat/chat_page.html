@@ -332,6 +332,36 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .alert.post.pend.sending{opacity:.75}.alert.post.pend.failed{border-left-color:#ff5a5a}
 .pill.bad{color:#ff8a80;border-color:#ff5a5a}
 .alert.post .body.md{white-space:normal}
+.ph{text-align:center;padding:26px 16px 6px}
+.ph .av{width:96px;height:96px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 12px;
+  background:var(--accent-soft);color:var(--accent);font:700 38px/96px system-ui,sans-serif}
+.ph .nm{font-size:24px;font-weight:700}.ph .cs{color:var(--muted);font:13px monospace;margin-top:2px}
+.ph .st{display:inline-block;max-width:420px;margin:12px auto 0;padding:8px 14px;border-radius:16px;
+  background:var(--panel);border:1px solid var(--line);font-size:14px;line-height:1.35}
+.ph .st i{font-style:normal;color:var(--muted);font-size:12px;margin-left:6px}
+.ph .kp{font-size:12px;color:var(--dim);margin-top:8px}
+.ph .bt{display:flex;gap:10px;justify-content:center;margin-top:14px}
+.ph .bt .act{min-width:110px;border-radius:20px;padding:8px 16px}
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 6px;max-width:440px;margin:22px auto 30px;padding:0 10px}
+.ptile{background:none;border:0;color:var(--text);cursor:pointer;display:flex;flex-direction:column;
+  align-items:center;gap:7px;font:12.5px system-ui,sans-serif;position:relative}
+.ptile .pi{width:62px;height:62px;border-radius:18px;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 14px rgba(0,0,0,.35);transition:transform .12s}
+.ptile:hover .pi,.ptile:focus .pi{transform:translateY(-2px) scale(1.04)}
+.ptile .pi svg,.pbar .pi svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.9;
+  stroke-linecap:round;stroke-linejoin:round}
+.ptile .pn{position:absolute;top:-5px;left:calc(50% + 20px);min-width:20px;height:20px;padding:0 6px;
+  border-radius:10px;background:var(--accent);color:var(--on-accent);font:700 11px/20px system-ui,sans-serif}
+.pbar{display:flex;align-items:center;gap:12px;max-width:640px;margin:10px auto 6px;padding:0 6px}
+.pbar .bk{background:none;border:0;color:var(--text);font-size:26px;cursor:pointer;padding:2px 8px}
+.pbar .pi{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center}
+.pbar .pi svg{width:20px;height:20px}
+.pbar b{font-size:18px}.pbar span{color:var(--muted);font-size:13px}
+.pview{max-width:640px;margin:0 auto}
+.ppl{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 6px;max-width:440px;margin:18px auto}
+.ppl a{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--text);text-decoration:none;font:12px monospace}
+.ppl a i{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font:700 18px system-ui,sans-serif;font-style:normal;color:#fff}
 .alert.person .l1{gap:12px}.alert.person .kept{font-size:12px;opacity:.7;margin-top:4px}
 .alert.person .pic{width:64px;height:64px;border-radius:50%;object-fit:cover}
 .alert.person .pname{font-size:20px;text-transform:none}.alert.person .call{font-weight:normal;color:var(--muted)}
@@ -3154,7 +3184,7 @@ function switchRoom(r){
   }
   if(r.slice(0,2)==='p:'){
     var pc=r.slice(2);
-    if(pc!==personCall){personCall=pc;person=null;}
+    if(pc!==personCall){personCall=pc;person=null;personView='';}
     el('txt').disabled=true;el('txt').placeholder='';
     el('msgs').innerHTML=person?personHtml(person):'';
     if(!person)look(pc+'\u2019s page');
@@ -4118,9 +4148,10 @@ function navHere(){
     galCat:GAL_KINDS[curRoom]?galCat:null,
     galEv:GAL_KINDS[curRoom]&&galEvent?{id:galEvent.id,title:galEvent.title}:null,
     topic:curRoom.slice(0,2)==='f:'&&forumTopic?{id:forumTopic.id,title:forumTopic.title}:null,
+    pv:curRoom.slice(0,2)==='p:'?personView:'',
     menu:!!m&&/\bopen\b/.test(m.className),side:!!sd&&/\bopen\b/.test(sd.className),
     box:!!el('galbox')};}
-function navKey(s){return s?JSON.stringify([s.tab,s.room,s.gen||'',s.galCat,s.galEv,s.topic,s.menu,s.side,s.box,s.st,s.si,s.sheet]):'';}
+function navKey(s){return s?JSON.stringify([s.tab,s.room,s.gen||'',s.galCat,s.galEv,s.topic,s.menu,s.side,s.box,s.st,s.si,s.sheet,s.pv||'']):'';}
 /* The places above a room inside a group, the top first: General's group
    list, a folder's group and the groups above that. Back walks up through
    them however the room was reached (the side list, a link), never from a
@@ -4168,6 +4199,7 @@ function navRestore(s){
       sheetDraw();}
     if(GAL_KINDS[s.room]&&(s.galCat!==galCat||navKey({galEv:s.galEv})!==navKey({galEv:galEvent}))){
       galCat=s.galCat;galEvent=s.galEv;galRows=null;loadGallery(true);}
+    if(s.room.slice(0,2)==='p:'&&(s.pv||'')!==personView)personOpen(s.pv||'');
     if(s.room.slice(0,2)==='f:'&&JSON.stringify(s.topic)!==JSON.stringify(forumTopic&&{id:forumTopic.id,title:forumTopic.title})){
       if(s.topic)openTopic(s.topic.id,s.topic.title);else closeTopic();}
   }catch(e){}
@@ -5502,6 +5534,8 @@ function loadRooms(cb){
     renderSide();
     if(curRoom.slice(0,2)==='g:')switchRoom(curRoom);
     if(curRoom.slice(0,2)==='f:')forumComposer();
+    /* A person's page shows this station's rooms when it is theirs. */
+    if(curRoom.slice(0,2)==='p:'&&person&&personAdmin===personCall&&!cb){lookDone();el('msgs').innerHTML=personHtml(person);}
     if(cb)cb(d.rooms);
   });
 }
@@ -6270,7 +6304,10 @@ try{var _bs=stGet('xprs_blog_seen');if(_bs)blogSeen=JSON.parse(_bs);}catch(e){}
 /* History rows -> posts: parts joined, the newest edition per author and
  * title, newest first. Each: {id,from,ts,title,tags,file,text,edited,sig}. */
 function blogPosts(rows){
-  var sets={},order=[],i,r,o;
+  var sets={},order=[],i,r,o,gone={};
+  /* What its author withdrew (r:<id> remove:blog, 7.8.2) is not shown. */
+  for(i=0;i<rows.length;i++){o=xpParse(rows[i].wire||'');
+    if(o&&o.t==='blog'&&o.remove==='blog'&&o.r)gone[baseCall(rows[i].from||o.f||'')+'|'+o.r]=1;}
   for(i=0;i<rows.length;i++){r=rows[i];o=xpParse(r.wire||'');
     if(!o||o.t!=='blog'||o.remove!=null)continue;
     var n=o.n||'',idx=1,of=1;
@@ -6295,6 +6332,7 @@ function blogPosts(rows){
     var p={id:wireId(wholeW),from:st.row.from||'',ts:st.row.ts||0,
            title:o.title||'',tags:o.tag||'',file:o.file||'',
            text:text.join(' '),edited:false,sig:st.row.sig||''};
+    if(gone[baseCall(p.from)+'|'+p.id])continue;
     if(p.title){var tk=baseCall(p.from)+'|'+p.title,q=byTitle[tk];
       if(q){if(q.ts>=p.ts){q.edited=true;continue;}
             p.edited=true;list.splice(list.indexOf(q),1);}
@@ -6364,9 +6402,12 @@ function loadBlogFeed(force){
 // API: their identity (name, picture), their home text (a t:blog titled
 // "home", 18.1), their statuses and their posts. The home text's first lines
 // may say the layout: "sections: home, status, blog, recommends" (order and
-// which) and "recommend: X1ABCD, X3PTZM" (cards linking to their pages).
-var personCall='',person=null,personAt=0;
-var PERSON_SECTIONS=['home','status','blog','recommends'];
+// which), "recommend: X1ABCD, X3PTZM" (cards linking to their pages) and
+// "following: X1EFGH" (who they follow, as they chose to show it). Forum,
+// Chat and Files are the rooms this station hosts, shown only when the
+// station is the person's own (its /api/admin names them).
+var personCall='',person=null,personAt=0,personAdmin=null;
+var PERSON_SECTIONS=['home','status','blog','forum','chat','files','following','recommends'];
 function personFromAddress(start){
   var m=/[#&]p=([A-Za-z0-9]{3,12})(?:&|$)/.exec(location.hash||'');
   if(m)return baseCall(m[1].toUpperCase());
@@ -6376,17 +6417,21 @@ function personFromAddress(start){
 /* The home text without its layout lines, and the layout they say. */
 function personHome(text){
   /* A line ends at U+2028 or U+2029 (XPRS.md 4.11); a newline is read too. */
-  var t=String(text||''),lay={},m,re=/^\s*(sections|recommend)\s*:([^\u2028\u2029\n]*)/i;
+  var t=String(text||''),lay={},m,re=/^\s*(sections|recommend|following)\s*:([^\u2028\u2029\n]*)/i;
   while((m=re.exec(t))){
     lay[m[1].toLowerCase()]=m[2].split(/[,\s]+/).filter(function(x){return x;}).map(function(x){return x.toLowerCase();});
     t=t.slice(m[0].length);
   }
   return {text:t.replace(/^\s+|\s+$/g,''),sections:lay.sections||null,
-    recommend:(lay.recommend||[]).map(function(c){return baseCall(c.toUpperCase());})};
+    recommend:(lay.recommend||[]).map(function(c){return baseCall(c.toUpperCase());}),
+    following:(lay.following||[]).map(function(c){return baseCall(c.toUpperCase());})};
 }
 /* One person's rows, newest first, as the parts of their page. */
 function personOf(call,rows){
-  var p={call:call,nick:'',pic:'',statuses:[],posts:[],home:null,newest:0},i,o,r;
+  var p={call:call,nick:'',pic:'',statuses:[],posts:[],home:null,newest:0},i,o,r,gone={};
+  /* A status its author withdrew (r:<id> remove:status, 7.8.2) is not shown. */
+  for(i=0;i<rows.length;i++){o=xpParse(rows[i].wire||'');
+    if(o&&o.t==='status'&&o.remove==='status'&&o.r)gone[o.r]=1;}
   for(i=0;i<rows.length;i++){r=rows[i];
     if(baseCall(r.from||'')!==call)continue;
     if((r.ts||0)>p.newest)p.newest=r.ts||0;
@@ -6394,7 +6439,7 @@ function personOf(call,rows){
     if(o.t==='identity'&&o.k==null){
       if(!p.nick&&o.nick&&o.nick!=='-')p.nick=o.nick;
       if(!p.pic&&o.file&&/\.(jpe?g|png|webp|gif)$/i.test(o.file))p.pic=o.file;}
-    else if(o.t==='status'&&o.m!=null&&o.remove==null)
+    else if(o.t==='status'&&o.m!=null&&o.remove==null&&!gone[r.id||wireId(r.wire||'')])
       p.statuses.push({text:o.m,ts:r.ts||0,file:o.file||''});
   }
   var posts=blogPosts(rows).filter(function(b){return baseCall(b.from)===call;});
@@ -6404,37 +6449,106 @@ function personOf(call,rows){
   }
   return p;
 }
+/* The page as a launcher: who they are, then one tile per part of it that
+   has something, in the order they chose; a tile opens that part. */
+var personView='';
+var PERSON_APPS={
+  home:{name:'Website',bg:'#2f6fd6',svg:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>'},
+  status:{name:'Status',bg:'#e0782f',svg:'<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1zM17 8.5a5 5 0 0 1 0 7M7 15l1.5 5"/>'},
+  blog:{name:'Blog',bg:'#8a4fd8',svg:'<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>'},
+  forum:{name:'Forum',bg:'#23a065',svg:'<path d="M14 4H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1v3l3.5-3H14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1zM18 8h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-1v3l-3.5-3H11a1 1 0 0 1-1-1v-1"/>'},
+  chat:{name:'Chat',bg:'#d94b5b',svg:'<path d="M4 4.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H9l-4.5 3.5v-3.5H4A1.5 1.5 0 0 1 2.5 16V6A1.5 1.5 0 0 1 4 4.5zM7 9.5h10M7 13h6"/>'},
+  files:{name:'Files',bg:'#c98a12',svg:'<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>'},
+  following:{name:'Following',bg:'#1f8fb8',svg:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>'},
+  recommends:{name:'Recommends',bg:'#b0487f',svg:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.8z"/>'}
+};
+function personIcon(s){var a=PERSON_APPS[s];
+  return '<span class="pi" style="background:'+a.bg+'"><svg viewBox="0 0 24 24">'+a.svg+'</svg></span>';}
+/* What each part holds: [count, rows]. */
+function personParts(p){
+  var home=personHome(p.home?p.home.text:'');
+  return {home:home,
+    parts:{home:[home.text?1:0],status:[p.statuses.length],blog:[p.posts.length],
+      forum:[0,personRooms(function(k){return k==='forum';})],
+      chat:[0,personRooms(function(k){return k!=='forum'&&k!=='mesh'&&!GAL_KINDS[k];})],
+      files:[0,personRooms(function(k){return !!GAL_KINDS[k];})],
+      following:[home.following.length],recommends:[home.recommend.length]}};
+}
+function personOpen(s){personView=s;
+  if(person&&curRoom==='p:'+personCall)el('msgs').innerHTML=personHtml(person);
+  var m=el('msgs');if(m)m.scrollTop=0;}
 function personHtml(p){
-  var now=Math.floor(Date.now()/1000),home=personHome(p.home?p.home.text:'');
-  var order=(home.sections||PERSON_SECTIONS).filter(function(s){return PERSON_SECTIONS.indexOf(s)>=0;});
-  var link=groupLink(p.call);
-  var h='<div class="alert post person"><div class="l1">'+
-    (p.pic?'<img class="pic" alt="" src="'+esc(fileUrl(p.pic))+'">':'')+
-    '<span class="pname">'+esc(p.nick||p.call)+'</span>'+
-    (p.nick?'<span class="call">'+esc(p.call)+'</span>':'')+'<span class="sp"></span>'+
-    (baseCall(mycall||'')===p.call?'':'<button class="act primary" onclick="openDm(\''+esc(p.call)+'\')">Message</button>')+
-    '<button class="act" onclick="sharePerson(\''+esc(p.call)+'\')" title="'+esc(link)+'">Share</button>'+
-    '</div>'+
-    /* Read from an archiver that keeps their words, not their own device
-       (XPRS.md 12.9): which one, and how fresh what it holds is. */
-    (window.XPRS_REMOTE&&XPRS_REMOTE.kept?'<div class="kept">'+esc(XPRS_REMOTE.station||'')+
-      (p.newest?' \u00b7 '+esc(ago(now-p.newest)):'')+'</div>':'')+
-    '</div>';
-  order.forEach(function(s){
-    if(s==='home'&&home.text)h+='<div class="alert post"><div class="body md">'+mdHtml(home.text)+'</div></div>';
-    if(s==='status'&&p.statuses.length){
-      h+='<div class="roomhead">Status</div>'+p.statuses.slice(0,10).map(function(st){
-        return '<div class="alert post"><div class="l1"><span class="sp"></span><span class="when">'+
-          (st.ts?esc(ago(now-st.ts))+' ago':'')+'</span></div><div class="body md">'+mdHtml(st.text)+'</div>'+
-          (st.file?'<div class="l2">'+mdFileHtml(st.file,st.file.split('.').pop())+'</div>':'')+'</div>';
-      }).join('');}
-    if(s==='blog'&&p.posts.length)h+='<div class="roomhead">Blog</div>'+p.posts.map(blogCard).join('');
-    if(s==='recommends'&&home.recommend.length){
-      h+='<div class="roomhead">Recommends</div>'+home.recommend.map(function(c){
-        return '<div class="alert post"><div class="l1"><a class="call link" href="'+esc(groupLink(c))+'">'+esc(c)+'</a></div></div>';
-      }).join('');}
-  });
-  return h;
+  var pp=personParts(p),home=pp.home,parts=pp.parts,k;
+  for(k in parts)if(parts[k][1])parts[k][0]=parts[k][1].length;
+  var order=(home.sections||PERSON_SECTIONS).filter(function(s){return PERSON_SECTIONS.indexOf(s)>=0&&parts[s][0];});
+  if(personView&&order.indexOf(personView)<0)personView='';
+  return personView?personPart(p,personView,home,parts):personLauncher(p,order,parts);
+}
+function personLauncher(p,order,parts){
+  var now=Math.floor(Date.now()/1000),st=p.statuses[0],mine=baseCall(mycall||'')===p.call;
+  var h='<div class="ph">'+
+    (p.pic?'<img class="av" alt="" src="'+esc(fileUrl(p.pic))+'">':
+      '<span class="av">'+esc((p.nick||p.call.slice(2)).charAt(0).toUpperCase())+'</span>')+
+    '<div class="nm">'+esc(p.nick||p.call)+'</div>'+
+    (p.nick?'<div class="cs">'+esc(p.call)+'</div>':'')+
+    (st?'<div class="st">'+esc(String(st.text).split(/[\u2028\u2029\n]/)[0].slice(0,140))+
+      (st.ts?'<i>'+esc(ago(now-st.ts))+'</i>':'')+'</div>':'')+
+    (window.XPRS_REMOTE&&XPRS_REMOTE.kept?'<div class="kp">'+esc(XPRS_REMOTE.station||'')+
+      (p.newest?' · '+esc(ago(now-p.newest)):'')+'</div>':'')+
+    '<div class="bt">'+(mine?'':'<button class="act primary" onclick="openDm(\''+esc(p.call)+'\')">Message</button>')+
+    '<button class="act" onclick="sharePerson(\''+esc(p.call)+'\')" title="'+esc(groupLink(p.call))+'">Share</button></div>'+
+    '</div><div class="pgrid">';
+  order.forEach(function(s){var n=s==='home'?0:parts[s][0];
+    h+='<button class="ptile" onclick="personTap(\''+s+'\')">'+personIcon(s)+
+      (n?'<span class="pn">'+n+'</span>':'')+'<span>'+PERSON_APPS[s].name+'</span></button>';});
+  return h+'</div>';
+}
+/* A room part with one room opens that room; more open the list. */
+function personTap(s){
+  var pp=person&&personParts(person),r=pp&&pp.parts[s][1];
+  if(r&&r.length===1){
+    if(s==='forum')return switchRoom('f:'+r[0].call);
+    if(s==='chat')return switchRoom('g:'+r[0].call);
+    if(s==='files'){switchRoom(r[0].kind);return galOpen(r[0].call);}
+  }
+  personOpen(s);
+}
+function personPart(p,s,home,parts){
+  var now=Math.floor(Date.now()/1000),n=parts[s][0];
+  var h='<div class="pbar"><button class="bk" onclick="personOpen(\'\')" aria-label="Back">‹</button>'+
+    personIcon(s)+'<div><b>'+PERSON_APPS[s].name+'</b><br><span>'+esc(p.nick||p.call)+
+    (s!=='home'?' · '+n:'')+'</span></div></div><div class="pview">';
+  if(s==='home')h+='<div class="alert post"><div class="body md">'+mdHtml(home.text)+'</div></div>';
+  if(s==='status')h+=p.statuses.slice(0,30).map(function(st){
+    return '<div class="alert post"><div class="l1"><span class="sp"></span><span class="when">'+
+      (st.ts?esc(ago(now-st.ts))+' ago':'')+'</span></div><div class="body md">'+mdHtml(st.text)+'</div>'+
+      (st.file?'<div class="l2">'+mdFileHtml(st.file,st.file.split('.').pop())+'</div>':'')+'</div>';}).join('');
+  if(s==='blog')h+=p.posts.map(blogCard).join('');
+  if(s==='forum')h+=forumCards(parts.forum[1]);
+  if(s==='chat')h+=parts.chat[1].map(function(hr){
+    return personRoomCard(hr,"switchRoom('g:"+esc(hr.call)+"')");}).join('');
+  if(s==='files')h+=parts.files[1].map(function(hr){
+    return personRoomCard(hr,"switchRoom('"+esc(hr.kind)+"');galOpen('"+esc(hr.call)+"')",GAL_KINDS[hr.kind].name);}).join('');
+  if(s==='following')h+=personCards(home.following);
+  if(s==='recommends')h+=personCards(home.recommend);
+  return h+'</div>';
+}
+/* The public rooms of this station, when the station is the person's own. */
+function personRooms(want){
+  if(!personAdmin||personAdmin!==personCall)return [];
+  return hostedRooms.filter(function(hr){return hr.visibility!=='private'&&want(hr.kind||'chat');});
+}
+function personRoomCard(hr,go,pill){
+  return '<div class="alert cat" onclick="'+go+'"><div class="l1"><span>'+esc(hr.name)+'</span>'+
+    (pill?'<span class="pill on">'+esc(pill)+'</span>':'')+'</div>'+
+    (hr.about?'<div class="body">'+esc(hr.about)+'</div>':'')+'</div>';
+}
+/* People as a grid of round tiles, each opening their page. */
+function personCards(calls){
+  var hue=function(c){var x=0;for(var i=0;i<c.length;i++)x=(x*31+c.charCodeAt(i))%360;return x;};
+  return '<div class="ppl">'+calls.map(function(c){
+    return '<a href="'+esc(groupLink(c))+'"><i style="background:hsl('+hue(c)+',45%,42%)">'+
+      esc(c.slice(2,4))+'</i>'+esc(c)+'</a>';}).join('')+'</div>';
 }
 function sharePerson(c){
   var u=groupLink(c),done=function(){snack('Link copied: '+u);};
@@ -6447,12 +6561,22 @@ function loadPerson(force){
   var t=Date.now();
   if(!force&&t-personAt<(THRIFTY?300000:30000))return;
   personAt=t;
+  var draw=function(){
+    if(!person||personCall!==c)return;
+    var r=el('personroom');if(r)r.textContent=person.nick||c;
+    if(curRoom==='p:'+c){lookDone();el('msgs').innerHTML=personHtml(person);drawRoomBar();}
+  };
   feedRead('person|'+c,'/api/xprs/history?call='+encodeURIComponent(c)+'&kind=identity,status,blog',200,function(d){
     if(!d||!d.rows||personCall!==c)return;
     person=personOf(c,d.rows);
-    var r=el('personroom');if(r)r.textContent=person.nick||c;
-    if(curRoom==='p:'+c){lookDone();el('msgs').innerHTML=personHtml(person);drawRoomBar();}
+    draw();
   },{draw:!!force});
+  /* Whose station this is (any visitor reads it), then its rooms. */
+  if(personAdmin===null)getJSON('/api/admin',function(d){
+    personAdmin=baseCall(String(d&&d.admin||'').toUpperCase());
+    if(personAdmin===c&&canRooms)loadRooms(draw);else draw();
+  });
+  else if(personAdmin===c&&canRooms)loadRooms(draw);
 }
 // ---- alerts (XPRS.md 10.10.2): the warnings and notices the station holds --
 var alerts={},alertsSeen={},alertTimer=null,alertPolicy='moderators';
