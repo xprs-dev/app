@@ -13,6 +13,10 @@
 // disk with its name on the label) are drawn smooth. One generator for the
 // whole app: every list, profile and picker calls [GeneratedAvatar] or
 // [generatedAvatarSvg].
+//
+// The web page draws the same pictures with a port of this file
+// (portal page/xprs_faces.js, checked by portal test/faces_test.js): a change
+// here is ported there, or a person wears two faces.
 
 import 'dart:math' as math;
 
