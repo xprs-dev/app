@@ -332,36 +332,110 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .alert.post.pend.sending{opacity:.75}.alert.post.pend.failed{border-left-color:#ff5a5a}
 .pill.bad{color:#ff8a80;border-color:#ff5a5a}
 .alert.post .body.md{white-space:normal}
-.ph{text-align:center;padding:26px 16px 6px}
-.ph .av{width:96px;height:96px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 12px;
-  background:var(--accent-soft);color:var(--accent);font:700 38px/96px system-ui,sans-serif}
-.ph .nm{font-size:24px;font-weight:700}.ph .cs{color:var(--muted);font:13px monospace;margin-top:2px}
-.ph .st{display:inline-block;max-width:420px;margin:12px auto 0;padding:8px 14px;border-radius:16px;
-  background:var(--panel);border:1px solid var(--line);font-size:14px;line-height:1.35}
-.ph .st i{font-style:normal;color:var(--muted);font-size:12px;margin-left:6px}
-.ph .kp{font-size:12px;color:var(--dim);margin-top:8px}
-.ph .bt{display:flex;gap:10px;justify-content:center;margin-top:14px}
-.ph .bt .act{min-width:110px;border-radius:20px;padding:8px 16px}
-.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 6px;max-width:440px;margin:22px auto 30px;padding:0 10px}
-.ptile{background:none;border:0;color:var(--text);cursor:pointer;display:flex;flex-direction:column;
-  align-items:center;gap:7px;font:12.5px system-ui,sans-serif;position:relative}
-.ptile .pi{width:62px;height:62px;border-radius:18px;display:flex;align-items:center;justify-content:center;
-  box-shadow:0 4px 14px rgba(0,0,0,.35);transition:transform .12s}
-.ptile:hover .pi,.ptile:focus .pi{transform:translateY(-2px) scale(1.04)}
-.ptile .pi svg,.pbar .pi svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.9;
-  stroke-linecap:round;stroke-linejoin:round}
-.ptile .pn{position:absolute;top:-5px;left:calc(50% + 20px);min-width:20px;height:20px;padding:0 6px;
-  border-radius:10px;background:var(--accent);color:var(--on-accent);font:700 11px/20px system-ui,sans-serif}
-.pbar{display:flex;align-items:center;gap:12px;max-width:640px;margin:10px auto 6px;padding:0 6px}
-.pbar .bk{background:none;border:0;color:var(--text);font-size:26px;cursor:pointer;padding:2px 8px}
-.pbar .pi{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center}
-.pbar .pi svg{width:20px;height:20px}
-.pbar b{font-size:18px}.pbar span{color:var(--muted);font-size:13px}
-.pview{max-width:640px;margin:0 auto}
-.ppl{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 6px;max-width:440px;margin:18px auto}
-.ppl a{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--text);text-decoration:none;font:12px monospace}
-.ppl a i{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font:700 18px system-ui,sans-serif;font-style:normal;color:#fff}
+/* A person's place: comfortable to read, the person first. */
+.pp{max-width:680px;margin:0 auto;padding-bottom:40px}
+.pp-cover{position:relative;height:150px;border-radius:0 0 22px 22px;overflow:hidden}
+.pp-cover-img{position:absolute;inset:0;background-size:cover;background-position:center 40%;
+  filter:brightness(.62) saturate(1.1)}
+.pp-cover:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.15) 0%,rgba(0,0,0,0) 35%,var(--bg) 100%)}
+.pp-id{text-align:center;padding:0 22px;margin-top:-58px;position:relative}
+.pp-av{width:112px;height:112px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;
+  margin:0 auto;border:4px solid var(--bg);box-shadow:0 8px 24px rgba(0,0,0,.45);
+  color:#fff;font:700 44px/1 system-ui,-apple-system,sans-serif}
+.pp-id h1{font:700 27px/1.2 system-ui,-apple-system,sans-serif;margin:14px 0 6px;letter-spacing:-.01em}
+.pp-meta{color:var(--muted);font-size:13.5px;display:flex;align-items:center;justify-content:center;gap:6px}
+.pp-call{font-family:ui-monospace,monospace;letter-spacing:.04em}
+.pp-dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}.pp-dot.on{background:#3ddc84;box-shadow:0 0 0 3px rgba(61,220,132,.18)}
+.pp-bio{max-width:460px;margin:14px auto 0;font-size:15.5px;line-height:1.55;color:var(--text);opacity:.9;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pp-acts{display:flex;gap:10px;justify-content:center;margin-top:18px}
+.pp-btn{min-width:124px;padding:10px 20px;border-radius:999px;border:1px solid var(--line);background:var(--panel);
+  color:var(--text);font:600 14.5px system-ui,-apple-system,sans-serif;cursor:pointer;transition:background .15s,transform .1s}
+.pp-btn:hover{background:var(--field)}.pp-btn:active{transform:scale(.97)}
+.pp-btn.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.pp-btn.main:hover{filter:brightness(1.06)}
+.pp-spaces{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 6px;margin:30px 14px 8px;padding:22px 8px 18px;
+  background:var(--panel);border:1px solid var(--line);border-radius:24px}
+.pp-tile{background:none;border:0;color:var(--text);cursor:pointer;display:flex;flex-direction:column;align-items:center;
+  gap:8px;font:500 12.5px system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+.pp-tile b{font-weight:500}
+.pp-ic{width:58px;height:58px;border-radius:17px;display:flex;align-items:center;justify-content:center;flex:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 16px rgba(0,0,0,.35);transition:transform .15s}
+.pp-ic.sm{width:38px;height:38px;border-radius:11px;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.pp-ic svg{width:28px;height:28px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pp-ic.sm svg{width:20px;height:20px}
+.pp-tile:hover .pp-ic{transform:translateY(-2px)}.pp-tile:active .pp-ic{transform:scale(.94)}
+.pp-shelf{margin:30px 14px 0}
+.pp-shelf-h{display:flex;align-items:baseline;justify-content:space-between;margin:0 4px 12px}
+.pp-shelf-h h2{font:700 18px system-ui,-apple-system,sans-serif}
+.pp-shelf-h button{background:none;border:0;color:var(--accent);font:600 13.5px system-ui,sans-serif;cursor:pointer;padding:4px}
+.pp-card{background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.pp-mosaic{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;border-radius:18px;overflow:hidden}
+.pp-mosaic.all{margin-bottom:8px}
+.pp-ph{position:relative;aspect-ratio:1;border:0;padding:0;background:var(--field);cursor:pointer;overflow:hidden}
+.pp-ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
+.pp-ph:hover img{transform:scale(1.04)}
+.pp-play{position:absolute;inset:auto auto 8px 8px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.55);
+  color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center}
+.pp-post{padding:18px 20px;margin-bottom:12px;cursor:pointer;transition:border-color .15s,transform .1s}
+.pp-post:hover{border-color:var(--border)}.pp-post:active{transform:scale(.99)}
+.pp-post h3{font:700 18px/1.3 system-ui,-apple-system,sans-serif;margin-bottom:6px}
+.pp-post p{color:var(--text);opacity:.78;font-size:14.5px;line-height:1.5;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pp-post footer{color:var(--muted);font-size:12.5px;margin-top:10px}
+.pp-update{padding:16px 18px;font-size:15px;line-height:1.5}
+.pp-update time{display:block;color:var(--muted);font-size:12px;margin-top:8px}
+.pp-list{overflow:hidden}
+.pp-row{display:flex;align-items:center;gap:14px;width:100%;padding:13px 16px;background:none;border:0;
+  border-top:1px solid var(--line);color:var(--text);text-align:left;cursor:pointer;text-decoration:none;font:inherit}
+.pp-row:first-child{border-top:0}.pp-row:hover{background:var(--hover)}
+.pp-row .ficon{width:30px;height:36px;flex:none}
+.pp-note{width:38px;height:38px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(150deg,#f0648a,#c23663);color:#fff;font-size:18px}
+.pp-grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pp-grow b{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-grow small{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-chev{color:var(--dim);font-size:20px;flex:none}
+.pp-playbtn{width:34px;height:34px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+  background:var(--accent-soft);color:var(--accent)}
+.pp-playbtn svg{width:16px;height:16px;fill:currentColor;margin-left:2px}
+.pp-room{display:flex;align-items:center;gap:14px;width:100%;padding:16px;margin-bottom:10px;color:var(--text);
+  text-align:left;cursor:pointer;font:inherit}
+.pp-room:hover{border-color:var(--border)}
+.pp-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:12px 14px;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line)}
+.pp-top .pp-grow b{font-size:16.5px}
+.pp-back{background:none;border:0;color:var(--text);cursor:pointer;width:36px;height:36px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;flex:none}
+.pp-back:hover{background:var(--hover)}
+.pp-back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pp-page{max-width:680px;margin:0 auto;padding:18px 14px 40px}
+.pp-sub{font:700 16px system-ui,-apple-system,sans-serif;margin:22px 4px 12px;display:flex;align-items:baseline;gap:8px}
+.pp-sub:first-child{margin-top:4px}.pp-sub small{color:var(--muted);font-weight:500;font-size:13px}
+.pp-article{max-width:640px;margin:0 auto;font-size:16.5px;line-height:1.7}
+.pp-article h1{font:700 30px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:-.015em;margin:8px 0 10px}
+.pp-byline{color:var(--muted);font-size:13.5px;margin-bottom:26px}
+.pp-article .md h1,.pp-article .md h2,.pp-article .md h3{line-height:1.3;margin:1.3em 0 .5em}
+.pp-article .md p{margin:0 0 1em}.pp-article .md img{max-width:100%;border-radius:14px}
+.pp-article .md a{color:var(--accent)}
+.pp-att{margin-top:12px}.pp-endacts{margin-top:28px;padding-top:16px;border-top:1px solid var(--line)}
+.pp-timeline{position:relative;padding-left:18px;border-left:2px solid var(--line);margin-left:6px}
+.pp-tl{position:relative;margin-bottom:18px}
+.pp-tl:before{content:'';position:absolute;left:-25px;top:4px;width:12px;height:12px;border-radius:50%;
+  background:var(--accent);border:3px solid var(--bg)}
+.pp-tl time{display:block;color:var(--muted);font-size:12.5px;margin:0 0 6px 2px}
+.pp-people{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 6px}
+.pp-people a{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--text);text-decoration:none}
+.pp-people i{width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;
+  font:700 19px system-ui,sans-serif;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+.pp-people span{font-size:13px;font-weight:600;color:var(--text);text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-people small{font:11px ui-monospace,monospace;color:var(--muted);margin-top:-6px}
+.pp-people i.pic{overflow:hidden;background:var(--panel)}
+.pp-people i.pic img{width:100%;height:100%;object-fit:cover}
+.pp h1,.pp h2,.pp h3,.pp-page h1,.pp-page h2,.pp-page h3,.pp-top b{text-transform:none;letter-spacing:normal;color:var(--text)}
+.pp-quiet{text-align:center;color:var(--muted);margin:30px 0}
+@media (min-width:700px){.pp-cover{height:200px;border-radius:0 0 28px 28px}}
 .alert.person .l1{gap:12px}.alert.person .kept{font-size:12px;opacity:.7;margin-top:4px}
 .alert.person .pic{width:64px;height:64px;border-radius:50%;object-fit:cover}
 .alert.person .pname{font-size:20px;text-transform:none}.alert.person .call{font-weight:normal;color:var(--muted)}
@@ -3001,7 +3075,7 @@ function roomLabel(r){
   if(r==='dmnew')return 'Private message';
   if(r.slice(0,2)==='g:'){var hr=hostedByCall[r.slice(2)];return hr?hr.name:r.slice(2);}
   if(r.slice(0,2)==='o:'){var gi=groupInfo[r.slice(2)];return gi&&gi.name?gi.name:r.slice(2).replace(/_/g,' ');}
-  if(r.slice(0,2)==='p:')return person&&person.call===r.slice(2)&&person.nick?person.nick:r.slice(2);
+  if(r.slice(0,2)==='p:'){if(person&&person.call===r.slice(2))return personTitle()||personName(person);return r.slice(2);}
   if(r==='onew')return 'Join a group';
   if(r==='grank')return 'Ranking';
   if(r==='forum')return 'Forum';
@@ -3015,6 +3089,7 @@ function closeSide(){el('side').className='';el('sidebg').className='';}
    (the drawer's head with the map, the room bar without). '' for a view
    that says it itself (a feed, a gallery). */
 function roomSub(r){
+  if(r.slice(0,2)==='p:'&&person&&personView)return esc(personName(person));
   if(r==='local')return 'Who is in reach now &middot; never the internet';
   if(r==='regional')return 'In reach and over the radio around you';
   if(r==='global')return 'Everywhere, the internet too';
@@ -5535,7 +5610,7 @@ function loadRooms(cb){
     if(curRoom.slice(0,2)==='g:')switchRoom(curRoom);
     if(curRoom.slice(0,2)==='f:')forumComposer();
     /* A person's page shows this station's rooms when it is theirs. */
-    if(curRoom.slice(0,2)==='p:'&&person&&personAdmin===personCall&&!cb){lookDone();el('msgs').innerHTML=personHtml(person);}
+    if(curRoom.slice(0,2)==='p:'&&person&&personAdmin===personCall&&!cb)personShow();
     if(cb)cb(d.rooms);
   });
 }
@@ -6438,7 +6513,8 @@ function personOf(call,rows){
     o=xpParse(r.wire||'');if(!o)continue;
     if(o.t==='identity'&&o.k==null){
       if(!p.nick&&o.nick&&o.nick!=='-')p.nick=o.nick;
-      if(!p.pic&&o.file&&/\.(jpe?g|png|webp|gif)$/i.test(o.file))p.pic=o.file;}
+      if(!p.pic&&o.file&&/\.(jpe?g|png|webp|gif)$/i.test(o.file))p.pic=o.file;
+      if(!p.about&&o.m&&o.m!=='-')p.about=o.m;}
     else if(o.t==='status'&&o.m!=null&&o.remove==null&&!gone[r.id||wireId(r.wire||'')])
       p.statuses.push({text:o.m,ts:r.ts||0,file:o.file||''});
   }
@@ -6449,106 +6525,303 @@ function personOf(call,rows){
   }
   return p;
 }
-/* The page as a launcher: who they are, then one tile per part of it that
-   has something, in the order they chose; a tile opens that part. */
-var personView='';
-var PERSON_APPS={
-  home:{name:'Website',bg:'#2f6fd6',svg:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>'},
-  status:{name:'Status',bg:'#e0782f',svg:'<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1zM17 8.5a5 5 0 0 1 0 7M7 15l1.5 5"/>'},
-  blog:{name:'Blog',bg:'#8a4fd8',svg:'<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>'},
-  forum:{name:'Forum',bg:'#23a065',svg:'<path d="M14 4H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1v3l3.5-3H14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1zM18 8h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-1v3l-3.5-3H11a1 1 0 0 1-1-1v-1"/>'},
-  chat:{name:'Chat',bg:'#d94b5b',svg:'<path d="M4 4.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H9l-4.5 3.5v-3.5H4A1.5 1.5 0 0 1 2.5 16V6A1.5 1.5 0 0 1 4 4.5zM7 9.5h10M7 13h6"/>'},
-  files:{name:'Files',bg:'#c98a12',svg:'<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>'},
-  following:{name:'Following',bg:'#1f8fb8',svg:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>'},
-  recommends:{name:'Recommends',bg:'#b0487f',svg:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.8z"/>'}
+/* A person's place (app/docs/plan-homepage.md): who they are, the spaces
+   they keep (what they wrote, their photos, music and documents, their forum
+   and chat), and a look at what is newest in each. A space opens on its own
+   screen; one back returns. Everything is read from what this station keeps
+   of them, with the station API every page uses. */
+var personView='',personGal={},personTopics={},personMediaAt={};
+/* A nickname says a space as '-' (no spaces in a value): shown as the app shows it. */
+function personName(p){return p.nick?p.nick.replace(/-/g,' '):p.call;}
+var PERSON_SPACES={
+  about:{name:'About',c:['#4f8df7','#2c5fd0'],svg:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/>'},
+  writing:{name:'Writing',c:['#a26bf0','#6d3fc8'],svg:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'},
+  updates:{name:'Updates',c:['#f59a4a','#d9622a'],svg:'<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1z"/><path d="M17 8.5a5 5 0 0 1 0 7"/>'},
+  photos:{name:'Photos',c:['#2fc29a','#14876a'],svg:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5.5-5.5L6 19"/>'},
+  music:{name:'Music',c:['#f0648a','#c23663'],svg:'<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'},
+  documents:{name:'Documents',c:['#e8b23c','#bf7f12'],svg:'<path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/>'},
+  forum:{name:'Forum',c:['#3cbf6d','#1e8a47'],svg:'<path d="M14 4H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1v3l3.5-3H14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1z"/><path d="M18 8h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-1v3l-3.5-3H11a1 1 0 0 1-1-1v-1"/>'},
+  chat:{name:'Chat',c:['#ef6a5b','#c23b33'],svg:'<path d="M4 4.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H9l-4.5 3.5v-3.5H4A1.5 1.5 0 0 1 2.5 16V6A1.5 1.5 0 0 1 4 4.5z"/><path d="M7.5 9.5h9M7.5 13h6"/>'},
+  people:{name:'People',c:['#3fb3e0','#1f7fb0'],svg:'<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M16 4.8a3.4 3.4 0 0 1 0 6.6M18.2 14.3a6.2 6.2 0 0 1 3 5.7"/>'}
 };
-function personIcon(s){var a=PERSON_APPS[s];
-  return '<span class="pi" style="background:'+a.bg+'"><svg viewBox="0 0 24 24">'+a.svg+'</svg></span>';}
-/* What each part holds: [count, rows]. */
-function personParts(p){
-  var home=personHome(p.home?p.home.text:'');
-  return {home:home,
-    parts:{home:[home.text?1:0],status:[p.statuses.length],blog:[p.posts.length],
-      forum:[0,personRooms(function(k){return k==='forum';})],
-      chat:[0,personRooms(function(k){return k!=='forum'&&k!=='mesh'&&!GAL_KINDS[k];})],
-      files:[0,personRooms(function(k){return !!GAL_KINDS[k];})],
-      following:[home.following.length],recommends:[home.recommend.length]}};
+/* The layout line names the parts (XPRS.md 18.1 home post); the spaces are
+   how a visitor thinks of them: files are photos, music and documents. */
+var PERSON_OF={home:['about'],status:['updates'],blog:['writing'],forum:['forum'],chat:['chat'],
+  files:['photos','music','documents'],following:['people'],recommends:['people']};
+var PERSON_ROOMKIND={photos:'gallery',music:'music',documents:'library'};
+function ppIcon(s,big){var a=PERSON_SPACES[s];
+  return '<span class="pp-ic'+(big?'':' sm')+'" style="background:linear-gradient(150deg,'+a.c[0]+','+a.c[1]+')">'+
+    '<svg viewBox="0 0 24 24">'+a.svg+'</svg></span>';}
+/* Markdown as plain words, for an excerpt. */
+function ppPlain(md){
+  return String(md||'').replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1')
+    .replace(/^\s*#+\s*/gm,'').replace(/[*_`>~]+/g,'').replace(/[\u2028\u2029\s]+/g,' ').trim();
 }
-function personOpen(s){personView=s;
-  if(person&&curRoom==='p:'+personCall)el('msgs').innerHTML=personHtml(person);
-  var m=el('msgs');if(m)m.scrollTop=0;}
-function personHtml(p){
-  var pp=personParts(p),home=pp.home,parts=pp.parts,k;
-  for(k in parts)if(parts[k][1])parts[k][0]=parts[k][1].length;
-  var order=(home.sections||PERSON_SECTIONS).filter(function(s){return PERSON_SECTIONS.indexOf(s)>=0&&parts[s][0];});
-  if(personView&&order.indexOf(personView)<0)personView='';
-  return personView?personPart(p,personView,home,parts):personLauncher(p,order,parts);
-}
-function personLauncher(p,order,parts){
-  var now=Math.floor(Date.now()/1000),st=p.statuses[0],mine=baseCall(mycall||'')===p.call;
-  var h='<div class="ph">'+
-    (p.pic?'<img class="av" alt="" src="'+esc(fileUrl(p.pic))+'">':
-      '<span class="av">'+esc((p.nick||p.call.slice(2)).charAt(0).toUpperCase())+'</span>')+
-    '<div class="nm">'+esc(p.nick||p.call)+'</div>'+
-    (p.nick?'<div class="cs">'+esc(p.call)+'</div>':'')+
-    (st?'<div class="st">'+esc(String(st.text).split(/[\u2028\u2029\n]/)[0].slice(0,140))+
-      (st.ts?'<i>'+esc(ago(now-st.ts))+'</i>':'')+'</div>':'')+
-    (window.XPRS_REMOTE&&XPRS_REMOTE.kept?'<div class="kp">'+esc(XPRS_REMOTE.station||'')+
-      (p.newest?' · '+esc(ago(now-p.newest)):'')+'</div>':'')+
-    '<div class="bt">'+(mine?'':'<button class="act primary" onclick="openDm(\''+esc(p.call)+'\')">Message</button>')+
-    '<button class="act" onclick="sharePerson(\''+esc(p.call)+'\')" title="'+esc(groupLink(p.call))+'">Share</button></div>'+
-    '</div><div class="pgrid">';
-  order.forEach(function(s){var n=s==='home'?0:parts[s][0];
-    h+='<button class="ptile" onclick="personTap(\''+s+'\')">'+personIcon(s)+
-      (n?'<span class="pn">'+n+'</span>':'')+'<span>'+PERSON_APPS[s].name+'</span></button>';});
-  return h+'</div>';
-}
-/* A room part with one room opens that room; more open the list. */
-function personTap(s){
-  var pp=person&&personParts(person),r=pp&&pp.parts[s][1];
-  if(r&&r.length===1){
-    if(s==='forum')return switchRoom('f:'+r[0].call);
-    if(s==='chat')return switchRoom('g:'+r[0].call);
-    if(s==='files'){switchRoom(r[0].kind);return galOpen(r[0].call);}
+/* The first paragraph that is not a heading: how they introduce themselves. */
+function ppBio(md){
+  var ps=String(md||'').split(/(?:\r?\n|[\u2028\u2029]){2,}|\u2029/),i;
+  for(i=0;i<ps.length;i++){
+    var lines=ps[i].split(/\r?\n|\u2028/).filter(function(l){return l.trim()&&!/^\s*#/.test(l);});
+    if(lines.length)return ppPlain(lines.join(' '));
   }
-  personOpen(s);
+  return '';
 }
-function personPart(p,s,home,parts){
-  var now=Math.floor(Date.now()/1000),n=parts[s][0];
-  var h='<div class="pbar"><button class="bk" onclick="personOpen(\'\')" aria-label="Back">‹</button>'+
-    personIcon(s)+'<div><b>'+PERSON_APPS[s].name+'</b><br><span>'+esc(p.nick||p.call)+
-    (s!=='home'?' · '+n:'')+'</span></div></div><div class="pview">';
-  if(s==='home')h+='<div class="alert post"><div class="body md">'+mdHtml(home.text)+'</div></div>';
-  if(s==='status')h+=p.statuses.slice(0,30).map(function(st){
-    return '<div class="alert post"><div class="l1"><span class="sp"></span><span class="when">'+
-      (st.ts?esc(ago(now-st.ts))+' ago':'')+'</span></div><div class="body md">'+mdHtml(st.text)+'</div>'+
-      (st.file?'<div class="l2">'+mdFileHtml(st.file,st.file.split('.').pop())+'</div>':'')+'</div>';}).join('');
-  if(s==='blog')h+=p.posts.map(blogCard).join('');
-  if(s==='forum')h+=forumCards(parts.forum[1]);
-  if(s==='chat')h+=parts.chat[1].map(function(hr){
-    return personRoomCard(hr,"switchRoom('g:"+esc(hr.call)+"')");}).join('');
-  if(s==='files')h+=parts.files[1].map(function(hr){
-    return personRoomCard(hr,"switchRoom('"+esc(hr.kind)+"');galOpen('"+esc(hr.call)+"')",GAL_KINDS[hr.kind].name);}).join('');
-  if(s==='following')h+=personCards(home.following);
-  if(s==='recommends')h+=personCards(home.recommend);
+/* A label or a file name as a person writes it: words, a capital first,
+   known short forms in capitals, no extension. */
+function ppWords(s,file){
+  var t=String(s||'');if(file)t=t.replace(/\.[a-z0-9]{1,5}$/i,'');
+  t=t.replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim();
+  t=t.split(' ').map(function(w){var l=w.toLowerCase();return GAL_UPPER[l]||l==='cq'||l==='i'?l.toUpperCase():w;}).join(' ');
+  return t.charAt(0).toUpperCase()+t.slice(1);
+}
+function ppDate(ts){
+  if(!ts)return '';
+  var d=new Date(ts*1000),now=new Date();
+  try{return d.toLocaleDateString(undefined,d.getFullYear()===now.getFullYear()?
+    {day:'numeric',month:'short'}:{day:'numeric',month:'short',year:'numeric'});}catch(e){return '';}
+}
+function ppRead(md){var n=ppPlain(md).split(' ').length;return Math.max(1,Math.round(n/200))+' min read';}
+function ppHue(s){var x=0;for(var i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))%360;return x;}
+/* Every item of a kind of room, newest first, with the room it is in. */
+function ppMedia(kind){
+  var out=[];
+  personRooms(function(k){return k===kind;}).forEach(function(hr){
+    var t=personGal[hr.call];if(!t)return;
+    for(var id in t.pics){var p=t.pics[id],o=t.orig[id]||{};
+      out.push({room:hr.call,id:id,ev:p.ev,prev:p.prev,ref:o.ref||'',name:o.name||'',size:o.size||'',
+        cap:p.cap,ts:p.ts||0,album:(personTopics[hr.call]||{})[p.ev]||''});}
+  });
+  return out.sort(function(a,b){return b.ts-a.ts;});
+}
+/* What each space holds. */
+function personSpaces(p){
+  var home=personHome(p.home?p.home.text:''),order=[],seen={};
+  (home.sections||PERSON_SECTIONS).forEach(function(s){(PERSON_OF[s]||[]).forEach(function(k){
+    if(!seen[k]){seen[k]=1;order.push(k);}});});
+  var people=home.following.concat(home.recommend.filter(function(c){return home.following.indexOf(c)<0;}));
+  var has={about:home.text?1:0,writing:p.posts.length,updates:p.statuses.length,
+    photos:ppMedia('gallery').length,music:ppMedia('music').length,documents:ppMedia('library').length,
+    forum:personRooms(function(k){return k==='forum';}).length,
+    chat:personRooms(function(k){return k!=='forum'&&k!=='mesh'&&!GAL_KINDS[k];}).length,
+    people:people.length};
+  return {home:home,has:has,order:order.filter(function(k){return has[k];})};
+}
+function personOpen(s){
+  personView=s||'';
+  if(personShow())el('msgs').scrollTop=0;
+}
+/* Every way the page is drawn comes here: the place, and the photos, music
+   and documents of a station that is theirs, asked at most once a minute. */
+function personShow(){
+  if(!person||curRoom!=='p:'+personCall)return false;
+  var c=personCall;
+  if(personAdmin===c&&Date.now()-(personMediaAt[c]||0)>60000&&personRooms(function(k){return !!GAL_KINDS[k];}).length){
+    personMediaAt[c]=Date.now();personLoadMedia(function(){if(!personView||/^(photos|music|documents)$/.test(personView))personShow();});}
+  lookDone();el('msgs').innerHTML=personHtml(person);drawRoomBar();
+  return true;
+}
+/* What the header says while a space is open: its name, and whose it is. */
+function personTitle(){
+  if(!person||!personView)return '';
+  if(personView.slice(0,5)==='post:'){var b=person.posts.filter(function(x){return x.id===personView.slice(5);})[0];
+    return b?ppWords(b.title):'Writing';}
+  return PERSON_SPACES[personView]?PERSON_SPACES[personView].name:'';
+}
+function personHtml(p){
+  var sp=personSpaces(p),v=personView,base=v.split(':')[0];
+  if(base==='post'){var post=p.posts.filter(function(x){return x.id===v.slice(5);})[0];
+    if(post)return ppTop(p,'writing','Writing')+ppArticle(post);
+    personView=v='';}
+  if(v&&!sp.has[v])personView=v='';
+  return v?ppTop(p,v,PERSON_SPACES[v].name)+'<div class="pp-page">'+ppSpace(p,v,sp)+'</div>':ppHome(p,sp);
+}
+/* ---- the place itself ---------------------------------------------------- */
+function ppHome(p,sp){
+  var now=Math.floor(Date.now()/1000),mine=baseCall(mycall||'')===p.call;
+  var photos=ppMedia('gallery'),cover=photos.filter(function(x){return x.prev;})[0];
+  var hue=ppHue(p.call),age=p.newest?now-p.newest:0;
+  var bio=(p.about?ppPlain(p.about):'')||ppBio(sp.home.text)||(p.statuses[0]?ppPlain(p.statuses[0].text):'');
+  var h='<div class="pp"><div class="pp-cover" style="background:linear-gradient(135deg,hsl('+hue+',45%,30%),hsl('+((hue+50)%360)+',55%,14%))">'+
+    (cover?'<div class="pp-cover-img" style="background-image:url(\''+esc(fileUrl(cover.prev))+'\')"></div>':'')+'</div>'+
+    '<div class="pp-id">'+
+    (p.pic?'<img class="pp-av" alt="" src="'+esc(fileUrl(p.pic))+'">':
+      '<span class="pp-av" style="background:linear-gradient(150deg,hsl('+hue+',55%,55%),hsl('+((hue+40)%360)+',60%,38%))">'+
+      esc((p.nick||p.call.slice(2)).charAt(0).toUpperCase())+'</span>')+
+    '<h1>'+esc(personName(p))+'</h1>'+
+    '<div class="pp-meta">'+(p.newest?'<span class="pp-dot'+(age<900?' on':'')+'"></span>'+
+      (age<900?'Here now':'Active '+esc(ago(age))+' ago')+' · ':'')+'<span class="pp-call">'+esc(p.call)+'</span></div>'+
+    (bio?'<p class="pp-bio">'+esc(bio)+'</p>':'')+
+    '<div class="pp-acts">'+(mine?'':'<button class="pp-btn main" onclick="openDm(\''+esc(p.call)+'\')">Message</button>')+
+    '<button class="pp-btn" onclick="sharePerson(\''+esc(p.call)+'\')" title="'+esc(groupLink(p.call))+'">Share</button></div>'+
+    '</div>';
+  if(sp.order.length){
+    var n=sp.order.length,cols=n<=4?n:(n%4===0||n%4===3)?4:(n%3===0||n%3===2)?3:4;
+    h+='<div class="pp-spaces" style="grid-template-columns:repeat('+Math.max(cols,3)+',1fr)">'+sp.order.map(function(k){
+      return '<button class="pp-tile" onclick="personTap(\''+k+'\')">'+ppIcon(k,true)+
+        '<b>'+PERSON_SPACES[k].name+'</b></button>';}).join('')+'</div>';
+  }else h+='<p class="pp-quiet">Nothing shared here yet.</p>';
+  /* What is newest, in the same order as the spaces. */
+  sp.order.forEach(function(k){h+=ppShelf(p,k,photos);});
   return h+'</div>';
+}
+function ppShelfHead(k,title,n){
+  return '<div class="pp-shelf-h"><h2>'+title+'</h2>'+
+    (n?'<button onclick="personTap(\''+k+'\')">See all'+(n>1?' '+n:'')+' ›</button>':'')+'</div>';
+}
+function ppShelf(p,k,photos){
+  var now=Math.floor(Date.now()/1000);
+  if(k==='photos'){var ph=photos.filter(function(x){return x.prev;});if(!ph.length)return '';
+    return '<section class="pp-shelf">'+ppShelfHead(k,'Photos',ph.length)+'<div class="pp-mosaic">'+
+      ph.slice(0,6).map(ppPhoto).join('')+'</div></section>';}
+  if(k==='writing'&&p.posts.length)return '<section class="pp-shelf">'+ppShelfHead(k,'Writing',p.posts.length)+
+    p.posts.slice(0,2).map(ppPostCard).join('')+'</section>';
+  if(k==='updates'&&p.statuses.length){var st=p.statuses[0];
+    return '<section class="pp-shelf">'+ppShelfHead(k,'Latest update',p.statuses.length)+
+      '<div class="pp-card pp-update"><div class="md">'+mdHtml(st.text)+'</div>'+
+      '<time>'+(st.ts?esc(ago(now-st.ts))+' ago':'')+'</time></div></section>';}
+  if(k==='music'){var mu=ppMedia('music');if(!mu.length)return '';
+    return '<section class="pp-shelf">'+ppShelfHead(k,'Music',mu.length)+'<div class="pp-card pp-list">'+
+      mu.slice(0,3).map(ppTrack).join('')+'</div></section>';}
+  if(k==='documents'){var dc=ppMedia('library');if(!dc.length)return '';
+    return '<section class="pp-shelf">'+ppShelfHead(k,'Documents',dc.length)+'<div class="pp-card pp-list">'+
+      dc.slice(0,3).map(ppDoc).join('')+'</div></section>';}
+  return '';
+}
+/* ---- pieces --------------------------------------------------------------- */
+function ppPhoto(x){
+  return '<button class="pp-ph" onclick="personPhoto(\''+esc(x.room)+'\',\''+esc(x.id)+'\')" title="'+esc(galName(x.cap||x.album))+'">'+
+    '<img loading="lazy" alt="" src="'+esc(fileUrl(x.prev))+'">'+
+    (x.ref&&galIsVideo(x.ref)?'<span class="pp-play">▶</span>':'')+'</button>';
+}
+function ppPostCard(b){
+  var ex=ppPlain(b.text);
+  return '<article class="pp-card pp-post" onclick="personOpen(\'post:'+esc(b.id)+'\')">'+
+    '<h3>'+esc(ppWords(b.title))+'</h3>'+(ex?'<p>'+esc(ex.slice(0,220))+'</p>':'')+
+    '<footer>'+esc(ppDate(b.ts))+' · '+ppRead(b.text)+'</footer></article>';
+}
+function ppTrack(x){
+  return '<button class="pp-row" onclick="personAlbum(\''+esc(x.room)+'\',\''+esc(x.ev)+'\')">'+
+    '<span class="pp-note">♪</span><span class="pp-grow"><b>'+esc(ppWords(x.name||x.cap||'Track',true))+'</b>'+
+    '<small>'+esc(galName(x.album||''))+(x.size?' · '+esc(x.size):'')+'</small></span>'+
+    '<span class="pp-playbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button>';
+}
+function ppDoc(x){
+  var href=x.ref?fileUrl(x.ref):'';
+  return '<a class="pp-row" '+(href?'href="'+esc(href)+'" '+(galViewable(x.ref)?'target="_blank" rel="noopener"':'download="'+esc(x.name||x.ref)+'"'):'')+'>'+
+    fileIcon(x.ref||x.name)+'<span class="pp-grow"><b>'+esc(ppWords(x.name||x.cap||'File',true))+'</b>'+
+    '<small>'+esc(galType(x.ref||x.name))+(x.size?' · '+esc(x.size):'')+(x.album?' · '+esc(galName(x.album)):'')+'</small></span>'+
+    '<span class="pp-chev">↓</span></a>';
+}
+function ppRoom(hr,go,kindName){
+  return '<button class="pp-card pp-room" onclick="'+go+'">'+ppIcon(kindName,false)+
+    '<span class="pp-grow"><b>'+esc(hr.name)+'</b>'+(hr.about?'<small>'+esc(hr.about)+'</small>':'')+'</span>'+
+    '<span class="pp-chev">›</span></button>';
+}
+/* The names and pictures of the people a page lists: each one's newest
+   identity, asked once per visit and only while People is open. */
+var ppWho={};
+function ppWhoLoad(calls,done){
+  var want=calls.filter(function(c){return !ppWho[c];}).slice(0,12),left=want.length;
+  want.forEach(function(c){ppWho[c]={nick:'',pic:''};
+    getJSON('/api/xprs/history?call='+encodeURIComponent(c)+'&kind=identity&limit=6',function(d){
+      ((d&&d.rows)||[]).forEach(function(r){var o=xpParse(r.wire||'');
+        if(!o||o.t!=='identity'||o.k!=null||baseCall(r.from||'')!==c)return;
+        if(!ppWho[c].nick&&o.nick&&o.nick!=='-')ppWho[c].nick=o.nick.replace(/-/g,' ');
+        if(!ppWho[c].pic&&o.file&&/\.(jpe?g|png|webp|gif)$/i.test(o.file))ppWho[c].pic=o.file;});
+      if(--left===0&&done)done();});});
+}
+function ppPeople(title,calls){
+  if(!calls.length)return '';
+  return '<h2 class="pp-sub">'+title+'</h2><div class="pp-people">'+calls.map(function(c){var hue=ppHue(c),w=ppWho[c]||{};
+    var face=w.pic?'<i class="pic"><img alt="" loading="lazy" src="'+esc(fileUrl(w.pic))+'"></i>':
+      '<i style="background:linear-gradient(150deg,hsl('+hue+',50%,52%),hsl('+((hue+40)%360)+',55%,34%))">'+
+      esc((w.nick||c.slice(2)).slice(0,w.nick?1:2).toUpperCase())+'</i>';
+    return '<a href="'+esc(groupLink(c))+'">'+face+'<span>'+esc(w.nick||c)+'</span>'+(w.nick?'<small>'+esc(c)+'</small>':'')+'</a>';}).join('')+'</div>';
+}
+/* ---- a space on its own screen -------------------------------------------- */
+function ppTop(p,k,title){
+  if(mapui)return '';   /* the drawer's header names the space and goes back */
+  return '<div class="pp-top"><button class="pp-back" onclick="ppBack()" aria-label="Back">'+
+    '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>'+ppIcon(k,false)+
+    '<div class="pp-grow"><b>'+esc(title)+'</b><small>'+esc(personName(p))+'</small></div></div>';
+}
+function ppArticle(b){
+  return '<article class="pp-page pp-article"><h1>'+esc(ppWords(b.title))+'</h1>'+
+    '<div class="pp-byline">'+esc(ppDate(b.ts))+' · '+ppRead(b.text)+'</div>'+
+    '<div class="md">'+mdHtml(b.text)+'</div>'+
+    (b.file?'<div class="pp-att">'+mdFileHtml(b.file,b.file.split('.').pop())+'</div>':'')+
+    '<div class="pp-endacts">'+likeBtn(b.id)+'</div></article>';
+}
+function ppSpace(p,k,sp){
+  var now=Math.floor(Date.now()/1000);
+  if(k==='about')return '<article class="pp-article"><div class="md">'+mdHtml(sp.home.text)+'</div></article>';
+  if(k==='writing')return p.posts.map(ppPostCard).join('');
+  if(k==='updates')return '<div class="pp-timeline">'+p.statuses.slice(0,50).map(function(st){
+    return '<div class="pp-tl"><time>'+(st.ts?esc(ago(now-st.ts))+' ago':'')+'</time>'+
+      '<div class="pp-card pp-update"><div class="md">'+mdHtml(st.text)+'</div>'+
+      (st.file?'<div class="pp-att">'+mdFileHtml(st.file,st.file.split('.').pop())+'</div>':'')+'</div></div>';}).join('')+'</div>';
+  if(k==='photos'){var by={},order=[];
+    ppMedia('gallery').filter(function(x){return x.prev;}).forEach(function(x){var a=x.room+'|'+x.ev;
+      if(!by[a]){by[a]=[];order.push(a);}by[a].push(x);});
+    return order.map(function(a){var xs=by[a];
+      return '<h2 class="pp-sub">'+esc(galName(xs[0].album||'Photos'))+'<small>'+xs.length+'</small></h2>'+
+        '<div class="pp-mosaic all">'+xs.map(ppPhoto).join('')+'</div>';}).join('');}
+  if(k==='music'){var mb={},mo=[];
+    ppMedia('music').forEach(function(x){var a=x.room+'|'+x.ev;if(!mb[a]){mb[a]=[];mo.push(a);}mb[a].push(x);});
+    return mo.map(function(a){var xs=mb[a];
+      return '<h2 class="pp-sub">'+esc(galName(xs[0].album||'Music'))+'<small>'+xs.length+'</small></h2>'+
+        '<div class="pp-card pp-list">'+xs.map(ppTrack).join('')+'</div>';}).join('');}
+  if(k==='documents')return '<div class="pp-card pp-list">'+ppMedia('library').map(ppDoc).join('')+'</div>';
+  if(k==='forum')return personRooms(function(x){return x==='forum';}).map(function(hr){
+    return ppRoom(hr,"switchRoom('f:"+esc(hr.call)+"')",'forum');}).join('');
+  if(k==='chat')return personRooms(function(x){return x!=='forum'&&x!=='mesh'&&!GAL_KINDS[x];}).map(function(hr){
+    return ppRoom(hr,"switchRoom('g:"+esc(hr.call)+"')",'chat');}).join('');
+  if(k==='people'){
+    var all=sp.home.following.concat(sp.home.recommend);
+    if(all.some(function(c){return !ppWho[c];}))ppWhoLoad(all,function(){if(personView==='people')personShow();});
+    return ppPeople('Follows',sp.home.following)+ppPeople('Recommends',sp.home.recommend);}
+  return '';
+}
+/* A forum or chat with a single room is that room. */
+function personTap(k){
+  if(k==='forum'||k==='chat'){
+    var r=personRooms(function(x){return k==='forum'?x==='forum':x!=='forum'&&x!=='mesh'&&!GAL_KINDS[x];});
+    if(r.length===1)return switchRoom((k==='forum'?'f:':'g:')+r[0].call);
+  }
+  personOpen(k);
+}
+function personPhoto(call,id){
+  var hr=hostedByCall[call];if(!hr||!personGal[call])return;
+  galKind=hr.kind;galCat=call;galRows=personGal[call];galView(id);
+}
+function personAlbum(call,ev){
+  var hr=hostedByCall[call];if(!hr)return;
+  switchRoom(hr.kind);galOpen(call);galOpenEvent(ev,(personTopics[call]||{})[ev]||'');
+}
+/* The photos, music and documents of a station that is the person's own:
+   each room's items and its albums, read once per visit to the page. */
+function personLoadMedia(done){
+  personRooms(function(k){return !!GAL_KINDS[k];}).forEach(function(hr){
+    feedRead('pgal|'+hr.call,'/api/xprs/history?room='+hr.call+'&kind=message,file',300,function(d){
+      if(d&&d.rows){personGal[hr.call]=galTree(d.rows);done();}
+    },{cap:600});
+    if(!personTopics[hr.call])getJSON('/api/rooms?topics='+hr.call,function(d){
+      var m={};((d&&d.topics)||[]).forEach(function(e){m[e.id]=e.title;});personTopics[hr.call]=m;done();});
+  });
 }
 /* The public rooms of this station, when the station is the person's own. */
 function personRooms(want){
   if(!personAdmin||personAdmin!==personCall)return [];
   return hostedRooms.filter(function(hr){return hr.visibility!=='private'&&want(hr.kind||'chat');});
 }
-function personRoomCard(hr,go,pill){
-  return '<div class="alert cat" onclick="'+go+'"><div class="l1"><span>'+esc(hr.name)+'</span>'+
-    (pill?'<span class="pill on">'+esc(pill)+'</span>':'')+'</div>'+
-    (hr.about?'<div class="body">'+esc(hr.about)+'</div>':'')+'</div>';
-}
-/* People as a grid of round tiles, each opening their page. */
-function personCards(calls){
-  var hue=function(c){var x=0;for(var i=0;i<c.length;i++)x=(x*31+c.charCodeAt(i))%360;return x;};
-  return '<div class="ppl">'+calls.map(function(c){
-    return '<a href="'+esc(groupLink(c))+'"><i style="background:hsl('+hue(c)+',45%,42%)">'+
-      esc(c.slice(2,4))+'</i>'+esc(c)+'</a>';}).join('')+'</div>';
+/* Back the way the visitor came (the browser's history), or to the place. */
+function ppBack(){
+  /* The step before is this place with another space open, and nothing
+     else changed (not the drawer folded, not a menu): the browser's back. */
+  var prev=navAt>0&&navStack[navAt-1],now=navHere();
+  if(prev&&prev.room===curRoom&&(prev.pv||'')!==personView&&
+     navKey(Object.assign({},prev,{pv:''}))===navKey(Object.assign({},now,{pv:''})))history.back();
+  else personOpen(personView.slice(0,5)==='post:'?'writing':'');
 }
 function sharePerson(c){
   var u=groupLink(c),done=function(){snack('Link copied: '+u);};
@@ -6563,8 +6836,8 @@ function loadPerson(force){
   personAt=t;
   var draw=function(){
     if(!person||personCall!==c)return;
-    var r=el('personroom');if(r)r.textContent=person.nick||c;
-    if(curRoom==='p:'+c){lookDone();el('msgs').innerHTML=personHtml(person);drawRoomBar();}
+    var r=el('personroom');if(r)r.textContent=personName(person);
+    personShow();
   };
   feedRead('person|'+c,'/api/xprs/history?call='+encodeURIComponent(c)+'&kind=identity,status,blog',200,function(d){
     if(!d||!d.rows||personCall!==c)return;
@@ -8272,6 +8545,7 @@ function groupUpOf(r){
   var g=r.slice(2);
   return grpGeneral===g?r:groupUp[g]?'o:'+groupUp[g]:null;}
 function sheetBack(){
+  if(tab==='chat'&&curRoom.slice(0,2)==='p:'&&personView)return ppBack();
   var up=tab==='chat'&&!sheetIndex&&groupUpOf(curRoom);
   if(up){switchRoom(up);return;}
   /* Out of a conversation on a phone: the map again, the list half up. */
