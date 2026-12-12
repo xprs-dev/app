@@ -346,15 +346,29 @@ class AtmHostBridge {
     }));
   }
 
+  /// The last write queued per file. Two writes of one file started
+  /// together land in any order (each is an open, truncate and write of its
+  /// own), so `atm.create` then `atm.faucet` sometimes left the registry
+  /// with the older `issued 0` (CI, 2026-12-12). Each write of a file waits
+  /// for the one before it.
+  final Map<String, Future<void>> _lastWrite = {};
+
+  void _writeJson(String path, Map<String, dynamic> data) {
+    final before = _lastWrite[path] ?? Future<void>.value();
+    final write = before.then((_) => _storage.writeJson(path, data));
+    _lastWrite[path] = write.catchError((Object _) {});
+    _track(write);
+  }
+
   void _persistRegistry() {
-    _track(_storage.writeJson(
-        _registryFile, {'coins': [for (final c in _coins.values) c.toReg()]}));
+    _writeJson(
+        _registryFile, {'coins': [for (final c in _coins.values) c.toReg()]});
   }
 
   void _persistChain(_AtmCoin coin, AtmChain chain) {
     final blocks = [for (final b in chain.blocks) b.toJson()];
     coin.blocksJson = blocks;
-    _track(_storage.writeJson(_chainFile(coin.coinId), {'blocks': blocks}));
+    _writeJson(_chainFile(coin.coinId), {'blocks': blocks});
   }
 
   static int _int(Object? v, int fallback) {

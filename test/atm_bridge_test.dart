@@ -92,6 +92,23 @@ void main() {
     expect(sub, contains('1 blocks'));
   });
 
+  test('a slow earlier write of the registry does not land over a later one', () async {
+    final (_, path) = freshStore();
+    final slow = _SlowFirstRegistryWrite(path);
+    final b1 = AtmHostBridge(slow, operatorPriv: operator.privateKeyHex);
+    await b1.init();
+    final created = b1.handle('atm.create', {'plural': 'Mesh', 'code': 'MSH', 'exp': 8});
+    final coinId = (itemsOf(created).first as Map)['id'] as String;
+    b1.handle('atm.faucet', {'coinId': coinId, 'to': recipient.npub, 'amount': 7});
+    await b1.flushed;
+
+    final b2 = AtmHostBridge(makeFilesystemStorage(path),
+        operatorPriv: operator.privateKeyHex);
+    await b2.init();
+    final sub = (itemsOf(b2.handle('atm.list', {})).first as Map)['subtitle'];
+    expect(sub.toString(), contains('issued 7'));
+  });
+
   test('a coin created on the ATM can be held in the wallet (descriptor)', () async {
     final (atmStore, _) = freshStore();
     final atm = AtmHostBridge(atmStore, operatorPriv: operator.privateKeyHex);
@@ -122,4 +139,21 @@ String _seedFromRegistry(String path, String coinId) {
     if (c['coinId'] == coinId) return c['seed'] as String;
   }
   throw StateError('coin not found');
+}
+
+/// Holds back the first write of a registry (the coin's `issued 0`), as a
+/// loaded machine sometimes did: the faucet's later write then finishes
+/// first, and only the bridge's ordering keeps the newer one on disk.
+class _SlowFirstRegistryWrite extends FilesystemProfileStorage {
+  _SlowFirstRegistryWrite(super.basePath);
+  bool _held = false;
+
+  @override
+  Future<void> writeString(String relativePath, String content) async {
+    if (!_held && content.contains('"issued": 0')) {
+      _held = true;
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    }
+    return super.writeString(relativePath, content);
+  }
 }
