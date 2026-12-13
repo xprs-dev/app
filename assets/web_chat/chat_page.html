@@ -5298,7 +5298,8 @@ function torLoad(force){
         tor.at=c.length?c.join('/')+'/':'';}
     }else{
       tor.rows=null;
-      tor.why=!sess?'Signing in…':'Not shared with '+mycall+'. Ask whoever sent you the link to share it with you, or for a new link.';
+      tor.why=!sess?'Signing in…':'Can\u2019t open it: it is private and not shared with '+mycall+
+        ', or the device that keeps it can\u2019t be reached right now. Ask whoever sent you the link.';
     }
     torDraw();
   },25000);
@@ -5312,14 +5313,36 @@ function torDraw(){
   var h='<div class="galbar"><button class="act quiet" onclick="'+(tor.at?'torOpen(\''+esc(back?back+'/':'')+'\')':'torClose()')+'">&larr; '+
     (tor.at?esc(back.split('/').pop()||title):'Library')+'</button><div class="grow galtitle">'+esc(tor.at?tor.at.slice(0,-1).split('/').pop():title)+'</div></div>';
   if(!tor.rows){v.innerHTML=h+'<div class="galempty">&#128274;<p>'+esc(tor.why||'Asking…')+'</p></div>';return;}
-  var dirs={},files=[];
+  var dirs={},files=[],photo=torPhotos();
   for(var i=0;i<tor.rows.length;i++){var f=tor.rows[i];
     if(f.path.indexOf(tor.at)!==0)continue;
     var rest=f.path.slice(tor.at.length),sl=rest.indexOf('/');
     if(sl<0)files.push(f);
-    else{var d=rest.slice(0,sl),e=dirs[d]=dirs[d]||{n:0,b:0};e.n++;e.b+=f.size;}
+    else{var d=rest.slice(0,sl),e=dirs[d]=dirs[d]||{n:0,b:0,v:0,cover:null};e.n++;e.b+=f.size;
+      if(torPic(f.ref)&&!galIsVideo(f.ref)&&!e.cover)e.cover=f.ref;if(galIsVideo(f.ref))e.v++;}
   }
-  h+='<div class="gallist gallist-library">';
+  /* Mostly pictures: the Gallery's look. Each folder an event (its first
+     picture the cover), the pictures a grid that opens the Gallery's viewer;
+     anything else stays a row below. */
+  if(photo){
+    var dn=Object.keys(dirs).sort(function(a,b){return a.localeCompare(b);});
+    if(dn.length){h+='<div class="galgrid galfolders galfolders-gallery">';
+      dn.forEach(function(d){var e=dirs[d];
+        h+='<div class="galcard" onclick="torOpen(\''+esc((tor.at+d+'/').replace(/'/g,"\\'"))+'\')">'+
+          (e.cover?'<img loading="lazy" src="'+esc(fileUrl(e.cover))+'" alt="">':galCover(d,'&#128247;'))+
+          '<div class="galover"><b>'+esc(galName(d))+'</b><span>'+torCount(e.n-e.v,e.v)+'</span></div></div>';});
+      h+='</div>';}
+    var pics=files.filter(function(f){return torPic(f.ref);}).sort(function(a,b){return a.path.localeCompare(b.path);});
+    if(pics.length){h+='<div class="galgrid galphotos">';
+      pics.forEach(function(f,k){var vid=galIsVideo(f.ref);
+        h+='<div class="galcard'+(vid?' galvid':'')+'" onclick="torView('+k+')">'+
+          (vid?'<div class="galnone">'+fileIcon(f.ref)+'</div>':'<img loading="lazy" src="'+esc(fileUrl(f.ref))+'" alt="">')+'</div>';});
+      h+='</div>';}
+    tor.pics=pics;
+    files=files.filter(function(f){return !torPic(f.ref);});dirs={};
+  }
+  var rows=files.length||Object.keys(dirs).length;
+  if(rows)h+='<div class="gallist gallist-library">';
   Object.keys(dirs).sort(function(a,b){return a.localeCompare(b);}).forEach(function(d){
     h+='<div class="galrow" style="cursor:pointer" onclick="torOpen(\''+esc((tor.at+d+'/').replace(/'/g,"\\'"))+'\')">'+galFolderIcon().replace('class="galfolder"','class="ficon"')+
       '<div class="grow galname"><b>'+esc(d)+'</b><span>'+dirs[d].n+' file'+(dirs[d].n===1?'':'s')+'</span></div>'+
@@ -5332,9 +5355,25 @@ function torDraw(){
       '<span>'+esc(galType(f.ref))+'</span></div><span class="galsize">'+galSize(f.size)+'</span>'+
       '<a class="act quiet" href="'+href+'" download="'+esc(nm)+'" title="Download">&#8681;</a></div>';
   });
-  h+='</div>';
-  if(!files.length&&!Object.keys(dirs).length)h+='<div class="galempty"><p>Nothing in it yet.</p></div>';
+  if(rows)h+='</div>';
+  if(!rows&&!(photo&&tor.rows.some(function(f){return f.path.indexOf(tor.at)===0;})))
+    h+='<div class="galempty"><p>Nothing in it yet.</p></div>';
   v.innerHTML=h;
+}
+/* A picture or a film, as the Gallery takes them. */
+function torPic(ref){return /^(jpe?g|png|gif|webp|avif|heic)$/.test(galExt(ref))||galIsVideo(ref);}
+/* A torrent of pictures: most of its files are. */
+function torPhotos(){var n=0;for(var i=0;i<tor.rows.length;i++)if(torPic(tor.rows[i].ref))n++;return n*2>tor.rows.length;}
+function torCount(p,v){return (p||!v?p+' photo'+(p===1?'':'s'):'')+(p&&v?' &middot; ':'')+(v?v+' film'+(v===1?'':'s'):'');}
+/* One of this folder's pictures in the Gallery's viewer: the folder's
+   pictures as its items, no likes (a torrent's files are not posts). */
+function torView(k){
+  var t={pics:{},byEvent:{},orig:{},likes:{},mine:{},torrent:true},ids=[];
+  (tor.pics||[]).forEach(function(f,i){var id='t'+i,nm=f.path.split('/').pop();
+    t.pics[id]={id:id,ev:tor.at,prev:galIsVideo(f.ref)?'':f.ref,cap:nm.replace(/\.[a-z0-9]{1,5}$/i,''),from:'',ts:0};
+    t.orig[id]={ref:f.ref,size:galSize(f.size),name:nm};ids.push(id);});
+  t.byEvent[tor.at]=ids.slice().reverse();
+  galRows=t;galView('t'+k);
 }
 function galFolderIcon(){
   return '<svg class="galfolder" viewBox="0 0 48 40" aria-hidden="true"><path d="M2 6a3 3 0 0 1 3-3h13l4 5h21a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="var(--accent)" opacity=".85"/>'+
@@ -5410,8 +5449,8 @@ function galView(id){
   box.innerHTML='<div class="galstage">'+media+'</div>'+
     (k>0?'<button class="galnav prev" onclick="galView(\''+order[k-1]+'\')" title="Previous">&lsaquo;</button>':'')+
     (k<order.length-1?'<button class="galnav next" onclick="galView(\''+order[k+1]+'\')" title="Next">&rsaquo;</button>':'')+
-    '<div class="galinfo">'+galHeart(t,id)+'<span class="grow"><b>'+esc(galName(p.cap))+'</b> <span class="dim">'+(k+1)+' of '+order.length+
-    (o&&o.size?' &middot; '+esc(o.size):'')+' &middot; '+callLink(p.from)+'</span></span>'+
+    '<div class="galinfo">'+(t.torrent?'':galHeart(t,id))+'<span class="grow"><b>'+esc(t.torrent?p.cap:galName(p.cap))+'</b> <span class="dim">'+(k+1)+' of '+order.length+
+    (o&&o.size?' &middot; '+esc(o.size):'')+(t.torrent?'':' &middot; '+callLink(p.from))+'</span></span>'+
     (o&&o.ref?'<a class="act quiet" href="'+esc(fileUrl(o.ref))+'" download="'+esc(o.name||o.ref)+'">Download</a>':'')+
     (galStaff(hr)?'<button class="act quiet" onclick="galRemove(\''+id+'\')">Delete</button>':'')+
     '<button class="act" onclick="galClose()">Close</button></div>';
