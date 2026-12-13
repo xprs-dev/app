@@ -1,0 +1,5 @@
+Torrents 0.7.8 and portal 8590c59; people rows draw a local picture path
+Torrents 0.7.8: professional wording, picture thumbnails, refresh results
+Torrents: thumbnails in the catalog, refresh removes deleted files, public keeps the access list
+Torrents 0.7.6 and web page from portal 2f8348e: hal_collections privacy, sources and rescan; a torrent picture's title in the viewer
+...and 10 more changes.
