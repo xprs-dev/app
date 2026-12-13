@@ -85,7 +85,7 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
   /// The wapps the last scan listed for the active profile, with their
   /// icons, or null when there is none (the spinner until the scan ends).
   List<WappManifest>? _fromSnapshot() {
-    final profile = ProfileService.instance.activeProfile?.callsign;
+    final profile = ProfileService.instance.activeProfile?.id;
     final raw = profile == null
         ? null
         : PreferencesService.instanceSync?.launcherSnapshot(profile);
@@ -113,7 +113,7 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
 
   /// Keeps what this scan listed for [_fromSnapshot] at the next start.
   void _keepSnapshot(List<WappManifest> wapps, Map<String, (Map<String, dynamic>, String)> raw) {
-    final profile = ProfileService.instance.activeProfile?.callsign;
+    final profile = ProfileService.instance.activeProfile?.id;
     final prefs = PreferencesService.instanceSync;
     if (profile == null || prefs == null) return;
     prefs.setLauncherSnapshot(
