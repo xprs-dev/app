@@ -1,0 +1,6 @@
+Launcher snapshot keyed by the profile id, not by a callsign read
+Homepage 1.5.0: a blog: posts listed like one, read as articles, written in a real editor
+Writing and reading formatted text: a WYSIWYG Markdown field for wapps; Homepage 1.5.0 bundled
+Chat: a quote is a block with a bar down its whole side, in muted italics; link cards come quoted (core dc77288)
+Link cards: the page's words go out as a Markdown quote, apart from the sender's
+...and 7 more changes.
