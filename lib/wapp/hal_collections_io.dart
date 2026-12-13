@@ -145,6 +145,21 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     case 'answer':
       unawaited(shelf.answerAsked(s('id'), s('yes') == 'true'));
       return queued;
+    // Who sees an own collection, changed after it was made: `private`
+    // true or false. Answers [req] with `{}` or `{error}`.
+    case 'privacy':
+      if (s('id').isEmpty) break;
+      unawaited(shelf.setPrivate(s('id'), s('private') == 'true').then((e) => shelf.note(tag, e)));
+      return queued;
+    // Where an own collection's files come from on this device.
+    case 'sources':
+      return (code: 0, value: shelf.sources(s('id')));
+    // Look at its sources again: new and changed files are listed.
+    // `asked`: its owner tapped Refresh (whatever its size, however lately).
+    case 'rescan':
+      if (s('id').isEmpty) break;
+      unawaited(shelf.rescan(s('id'), asked: s('asked') == 'true'));
+      return queued;
   }
   return (code: -1, value: null);
 }

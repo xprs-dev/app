@@ -5286,7 +5286,10 @@ function torLoad(force){
       for(var i=0;i<d.rows.length;i++){var o=xpParse(d.rows[i].wire||'')||{};
         if(o.t!=='file')continue;
         if(o.tag==='collection'){tor.name=o.m||'';continue;}
-        if(o.m&&o.file)files.push({path:o.m,ref:o.file,size:+(o.size||0)});
+        /* What its owner said it is (7.7.1), when they did: the row's
+         * `about`, a t:file with the title and description in m:. */
+        var ab=d.rows[i].about?(xpParse(d.rows[i].about)||{}):{};
+        if(o.m&&o.file)files.push({path:o.m,ref:o.file,size:+(o.size||0),about:ab.m||''});
       }
       tor.rows=files;tor.why='';
       /* The secret was for coming in: in now, it leaves the address. */
@@ -5336,7 +5339,7 @@ function torDraw(){
     if(pics.length){h+='<div class="galgrid galphotos">';
       pics.forEach(function(f,k){var vid=galIsVideo(f.ref);
         h+='<div class="galcard'+(vid?' galvid':'')+'" onclick="torView('+k+')">'+
-          (vid?'<div class="galnone">'+fileIcon(f.ref)+'</div>':'<img loading="lazy" src="'+esc(fileUrl(f.ref))+'" alt="">')+'</div>';});
+          (vid?'<div class="galnone">'+fileIcon(f.ref)+'</div>':'<img loading="lazy" src="'+esc(fileUrl(f.ref))+'" alt="'+esc(f.about)+'" title="'+esc(f.about)+'">')+'</div>';});
       h+='</div>';}
     tor.pics=pics;
     files=files.filter(function(f){return !torPic(f.ref);});dirs={};
@@ -5370,7 +5373,7 @@ function torCount(p,v){return (p||!v?p+' photo'+(p===1?'':'s'):'')+(p&&v?' &midd
 function torView(k){
   var t={pics:{},byEvent:{},orig:{},likes:{},mine:{},torrent:true},ids=[];
   (tor.pics||[]).forEach(function(f,i){var id='t'+i,nm=f.path.split('/').pop();
-    t.pics[id]={id:id,ev:tor.at,prev:galIsVideo(f.ref)?'':f.ref,cap:nm.replace(/\.[a-z0-9]{1,5}$/i,''),from:'',ts:0};
+    t.pics[id]={id:id,ev:tor.at,prev:galIsVideo(f.ref)?'':f.ref,cap:f.about||nm.replace(/\.[a-z0-9]{1,5}$/i,''),from:'',ts:0};
     t.orig[id]={ref:f.ref,size:galSize(f.size),name:nm};ids.push(id);});
   t.byEvent[tor.at]=ids.slice().reverse();
   galRows=t;galView('t'+k);
