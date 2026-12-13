@@ -412,6 +412,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .pp-room{display:flex;align-items:center;gap:14px;width:100%;padding:16px;margin-bottom:10px;color:var(--text);
   text-align:left;cursor:pointer;font:inherit}
 .pp-room:hover{border-color:var(--border)}
+.pp-torcover{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}
 .pp-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:12px 14px;
   background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   border-bottom:1px solid var(--line)}
@@ -3453,6 +3454,8 @@ function roomLabel(r){
   if(r==='blog')return 'Blog';
   if(r.slice(0,2)==='f:'){var fr=hostedByCall[r.slice(2)];return fr?fr.name:r.slice(2);}
   if(r==='dmnew')return 'Private message';
+  /* A person's torrent, opened from their page: theirs, not the Library. */
+  if(r==='library'&&tor.x6&&tor.back)return tor.back.name||'Library';
   if(r.slice(0,2)==='g:'){var hr=hostedByCall[r.slice(2)];return hr?hr.name:r.slice(2);}
   if(r.slice(0,2)==='o:'){var gi=groupInfo[r.slice(2)];return gi&&gi.name?gi.name:r.slice(2).replace(/_/g,' ');}
   if(r.slice(0,2)==='p:'){if(person&&person.call===r.slice(2))return personTitle()||personName(person);return r.slice(2);}
@@ -5296,21 +5299,28 @@ function torUrl(){
   return '/api/xprs/history?room='+tor.x6+(sess?'&session='+encodeURIComponent(sess):'')+
     (tor.invite&&sess?'&invite='+encodeURIComponent(tor.invite):'');
 }
+/* A torrent's history rows as its name and files, each {path,ref,size,about,thumb}. */
+function torRows(d){
+  var files=[],name='';
+  for(var i=0;i<d.rows.length;i++){var o=xpParse(d.rows[i].wire||'')||{};
+    if(o.t!=='file')continue;
+    if(o.tag==='collection'){name=o.m||'';continue;}
+    /* What its owner said it is (7.7.1), when they did: the row's
+     * `about`, a t:file with the title and description in m:. */
+    var ab=d.rows[i].about?(xpParse(d.rows[i].about)||{}):{};
+    if(o.m&&o.file)files.push({path:o.m,ref:o.file,size:+(o.size||0),about:ab.m||'',thumb:!!d.rows[i].thumb});
+  }
+  /* As the folders are on disk: by path, the way torDraw lists them. */
+  files.sort(function(a,b){return a.path.localeCompare(b.path);});
+  return {name:name,files:files};
+}
 function torLoad(force){
   if(!force&&tor.rows&&Date.now()-tor.asked<every(60000))return torDraw();
   if(!sess&&canSign())ensureSession();
   tor.asked=Date.now();
   getJSON(torUrl(),function(d){
     if(d&&d.rows){
-      var files=[];tor.name='';
-      for(var i=0;i<d.rows.length;i++){var o=xpParse(d.rows[i].wire||'')||{};
-        if(o.t!=='file')continue;
-        if(o.tag==='collection'){tor.name=o.m||'';continue;}
-        /* What its owner said it is (7.7.1), when they did: the row's
-         * `about`, a t:file with the title and description in m:. */
-        var ab=d.rows[i].about?(xpParse(d.rows[i].about)||{}):{};
-        if(o.m&&o.file)files.push({path:o.m,ref:o.file,size:+(o.size||0),about:ab.m||'',thumb:!!d.rows[i].thumb});
-      }
+      var t=torRows(d),files=t.files;tor.name=t.name;
       tor.rows=files;tor.why='';
       /* The secret was for coming in: in now, it leaves the address. */
       if(tor.invite&&sess){tor.invite='';try{history.replaceState(null,'',location.pathname+location.search+'#t='+tor.x6.toLowerCase());}catch(e){}}
@@ -5328,13 +5338,15 @@ function torLoad(force){
   },25000);
 }
 function torOpen(at){tor.at=at;torDraw();}
-function torClose(){tor.x6='';tor.rows=null;tor.at='';galRows=null;loadGallery(true);}
+function torClose(){var b=tor.back;tor.x6='';tor.rows=null;tor.at='';tor.back=null;galRows=null;
+  if(b){switchRoom(b.room);personOpen(b.view);return;}
+  loadGallery(true);}
 function torDraw(){
   var v=el('msgs');if(!v||curRoom!=='library'||!tor.x6)return;
   lookDone();
   var title=tor.name||tor.x6,back=tor.at?tor.at.slice(0,-1).split('/').slice(0,-1).join('/'):'';
   var h='<div class="galbar"><button class="act quiet" onclick="'+(tor.at?'torOpen(\''+esc(back?back+'/':'')+'\')':'torClose()')+'">&larr; '+
-    (tor.at?esc(back.split('/').pop()||title):'Library')+'</button><div class="grow galtitle">'+esc(tor.at?tor.at.slice(0,-1).split('/').pop():title)+'</div></div>';
+    (tor.at?esc(back.split('/').pop()||title):tor.back?esc(tor.back.name):'Library')+'</button><div class="grow galtitle">'+esc(tor.at?tor.at.slice(0,-1).split('/').pop():title)+'</div></div>';
   if(!tor.rows){v.innerHTML=h+'<div class="galempty">&#128274;<p>'+esc(tor.why||'Asking…')+'</p></div>';return;}
   var dirs={},files=[],photo=torPhotos();
   for(var i=0;i<tor.rows.length;i++){var f=tor.rows[i];
@@ -5353,7 +5365,7 @@ function torDraw(){
       dn.forEach(function(d){var e=dirs[d];
         h+='<div class="galcard" onclick="torOpen(\''+esc((tor.at+d+'/').replace(/'/g,"\\'"))+'\')">'+
           (e.cover?'<img loading="lazy" src="'+esc(thumbUrl(e.cover))+'" alt="">':galCover(d,'&#128247;'))+
-          '<div class="galover"><b>'+esc(galName(d))+'</b><span>'+torCount(e.n-e.v,e.v)+'</span></div></div>';});
+          '<div class="galover"><b>'+esc(d)+'</b><span>'+torCount(e.n-e.v,e.v)+'</span></div></div>';});
       h+='</div>';}
     var pics=files.filter(function(f){return torPic(f.ref);}).sort(function(a,b){return a.path.localeCompare(b.path);});
     if(pics.length){h+='<div class="galgrid galphotos">';
@@ -6926,14 +6938,18 @@ function personFromAddress(start){
 /* The home text without its layout lines, and the layout they say. */
 function personHome(text){
   /* A line ends at U+2028 or U+2029 (XPRS.md 4.11); a newline is read too. */
-  var t=String(text||''),lay={},m,re=/^\s*(sections|recommend|following)\s*:([^\u2028\u2029\n]*)/i;
+  var t=String(text||''),lay={},m,re=/^\s*(sections|recommend|following|photos|music|documents)\s*:([^\u2028\u2029\n]*)/i;
   while((m=re.exec(t))){
     lay[m[1].toLowerCase()]=m[2].split(/[,\s]+/).filter(function(x){return x;}).map(function(x){return x.toLowerCase();});
     t=t.slice(m[0].length);
   }
   return {text:t.replace(/^\s+|\s+$/g,''),sections:lay.sections||null,
     recommend:(lay.recommend||[]).map(function(c){return baseCall(c.toUpperCase());}),
-    following:(lay.following||[]).map(function(c){return baseCall(c.toUpperCase());})};
+    following:(lay.following||[]).map(function(c){return baseCall(c.toUpperCase());}),
+    /* The torrents (X6) each space shows, browsed as their real folders. */
+    photos:(lay.photos||[]).map(function(c){return c.toUpperCase();}),
+    music:(lay.music||[]).map(function(c){return c.toUpperCase();}),
+    documents:(lay.documents||[]).map(function(c){return c.toUpperCase();})};
 }
 /* One person's rows, newest first, as the parts of their page. */
 function personOf(call,rows){
@@ -6972,7 +6988,7 @@ function personOf(call,rows){
    and chat), and a look at what is newest in each. A space opens on its own
    screen; one back returns. Everything is read from what this station keeps
    of them, with the station API every page uses. */
-var personView='',personGal={},personTopics={},personMediaAt={};
+var personView='',personTors={},personTorsAt={};
 /* A nickname says a space as '-' (no spaces in a value): shown as the app shows it. */
 function personName(p){return p.nick?p.nick.replace(/-/g,' '):p.call;}
 var PERSON_SPACES={
@@ -6990,7 +7006,6 @@ var PERSON_SPACES={
    how a visitor thinks of them: files are photos, music and documents. */
 var PERSON_OF={home:['about'],status:['updates'],blog:['writing'],forum:['forum'],chat:['chat'],
   files:['photos','music','documents'],following:['people'],recommends:['people']};
-var PERSON_ROOMKIND={photos:'gallery',music:'music',documents:'library'};
 function ppIcon(s,big){var a=PERSON_SPACES[s];
   return '<span class="pp-ic'+(big?'':' sm')+'"><svg viewBox="0 0 24 24">'+a.svg+'</svg></span>';}
 /* Markdown as plain words, for an excerpt. */
@@ -7022,16 +7037,24 @@ function ppDate(ts){
     {day:'numeric',month:'short'}:{day:'numeric',month:'short',year:'numeric'});}catch(e){return '';}
 }
 function ppRead(md){var n=ppPlain(md).split(' ').length;return Math.max(1,Math.round(n/200))+' min read';}
-/* Every item of a kind of room, newest first, with the room it is in. */
-function ppMedia(kind){
+/* The files of the torrents a space names, each {x6,f}: pictures only
+   for Photos. A torrent not read yet adds nothing. */
+function ppMedia(home,k){
   var out=[];
-  personRooms(function(k){return k===kind;}).forEach(function(hr){
-    var t=personGal[hr.call];if(!t)return;
-    for(var id in t.pics){var p=t.pics[id],o=t.orig[id]||{};
-      out.push({room:hr.call,id:id,ev:p.ev,prev:p.prev,ref:o.ref||'',name:o.name||'',size:o.size||'',
-        cap:p.cap,ts:p.ts||0,album:(personTopics[hr.call]||{})[p.ev]||''});}
-  });
-  return out.sort(function(a,b){return b.ts-a.ts;});
+  (home[k]||[]).forEach(function(x6){var t=personTors[x6];if(!t)return;
+    t.files.forEach(function(f){if(k!=='photos'||(torPic(f.ref)&&!galIsVideo(f.ref)))out.push({x6:x6,f:f});});});
+  return out;
+}
+/* The torrents a space names, read from the station that holds them (the
+   person's own), each at most once a minute. */
+function personLoadTors(home,done){
+  ['photos','music','documents'].forEach(function(k){(home[k]||[]).forEach(function(x6){
+    var mk=x6+'|'+(sess?1:0);
+    if(Date.now()-(personTorsAt[mk]||0)<60000)return;
+    personTorsAt[mk]=Date.now();
+    getJSON('/api/xprs/history?room='+x6+(sess?'&session='+encodeURIComponent(sess):''),function(d){
+      if(d&&d.rows){personTors[x6]=torRows(d);done();}},25000);
+  });});
 }
 /* What each space holds. */
 function personSpaces(p){
@@ -7040,7 +7063,7 @@ function personSpaces(p){
     if(!seen[k]){seen[k]=1;order.push(k);}});});
   var people=home.following.concat(home.recommend.filter(function(c){return home.following.indexOf(c)<0;}));
   var has={about:home.text?1:0,writing:p.posts.length,updates:p.statuses.length,
-    photos:ppMedia('gallery').length,music:ppMedia('music').length,documents:ppMedia('library').length,
+    photos:home.photos.length,music:home.music.length,documents:home.documents.length,
     forum:personRooms(function(k){return k==='forum';}).length,
     chat:personRooms(function(k){return k!=='forum'&&k!=='mesh'&&!GAL_KINDS[k];}).length,
     people:people.length};
@@ -7056,9 +7079,8 @@ function personShow(){
   if(!person||curRoom!=='p:'+personCall)return false;
   var c=personCall;
   /* Signing in can open more (a private room's items): asked again then. */
-  var mk=c+'|'+(sess?1:0);
-  if(personAdmin===c&&Date.now()-(personMediaAt[mk]||0)>60000&&personRooms(function(k){return !!GAL_KINDS[k];}).length){
-    personMediaAt[mk]=Date.now();personLoadMedia(function(){if(!personView||/^(photos|music|documents)$/.test(personView))personShow();});}
+  personLoadTors(personHome(person.home?person.home.text:''),function(){
+    if(curRoom==='p:'+personCall&&(!personView||/^(photos|music|documents)$/.test(personView)))personShow();});
   lookDone();el('msgs').innerHTML=personHtml(person);drawRoomBar();
   if(el('ppcovermap'))ppCoverMap(person.pos);
   return true;
@@ -7081,11 +7103,11 @@ function personHtml(p){
 /* ---- the place itself ---------------------------------------------------- */
 function ppHome(p,sp){
   var now=Math.floor(Date.now()/1000),mine=baseCall(mycall||'')===p.call;
-  var photos=ppMedia('gallery'),cover=photos.filter(function(x){return x.prev;})[0];
+  var photos=ppMedia(sp.home,'photos'),cover=photos[0];
   var age=p.newest?now-p.newest:0;
   var bio=(p.about?ppPlain(p.about):'')||ppBio(sp.home.text)||(p.statuses[0]?ppPlain(p.statuses[0].text):'');
   var h='<div class="pp"><div class="pp-cover">'+
-    (cover?'<img class="pp-cover-img" alt="" src="'+esc(fileUrl(cover.prev))+'">':
+    (cover?'<img class="pp-cover-img" alt="" src="'+esc(thumbUrl(cover.f))+'">':
       p.pos&&!NOMAP?'<div class="pp-cover-map" id="ppcovermap"></div>':'')+'</div>'+
     '<div class="pp-id">'+
     (p.pic?'<img class="pp-av" alt="" src="'+esc(fileUrl(p.pic))+'">':
@@ -7105,30 +7127,27 @@ function ppHome(p,sp){
         '<b>'+PERSON_SPACES[k].name+'</b></button>';}).join('')+'</div>';
   }else h+='<p class="pp-quiet">Nothing shared here yet.</p>';
   /* What is newest, in the same order as the spaces. */
-  sp.order.forEach(function(k){h+=ppShelf(p,k,photos);});
+  sp.order.forEach(function(k){h+=ppShelf(p,k,photos,sp);});
   return h+'</div>';
 }
 function ppShelfHead(k,title,n){
   return '<div class="pp-shelf-h"><h2>'+title+'</h2>'+
     (n?'<button onclick="personTap(\''+k+'\')">See all'+(n>1?' '+n:'')+' ›</button>':'')+'</div>';
 }
-function ppShelf(p,k,photos){
+function ppShelf(p,k,photos,sp){
   var now=Math.floor(Date.now()/1000);
-  if(k==='photos'){var ph=photos.filter(function(x){return x.prev;});if(!ph.length)return '';
-    return '<section class="pp-shelf">'+ppShelfHead(k,'Photos',ph.length)+'<div class="pp-mosaic">'+
-      ph.slice(0,6).map(ppPhoto).join('')+'</div></section>';}
+  if(k==='photos'){if(!photos.length)return '';
+    return '<section class="pp-shelf">'+ppShelfHead(k,'Photos',sp.home.photos.length)+'<div class="pp-mosaic">'+
+      photos.slice(0,6).map(ppPhoto).join('')+'</div></section>';}
   if(k==='writing'&&p.posts.length)return '<section class="pp-shelf">'+ppShelfHead(k,'Writing',p.posts.length)+
     p.posts.slice(0,2).map(ppPostCard).join('')+'</section>';
   if(k==='updates'&&p.statuses.length){var st=p.statuses[0];
     return '<section class="pp-shelf">'+ppShelfHead(k,'Latest update',p.statuses.length)+
       '<div class="pp-card pp-update"><div class="md">'+mdHtml(st.text)+'</div>'+
       '<time>'+(st.ts?esc(ago(now-st.ts))+' ago':'')+'</time></div></section>';}
-  if(k==='music'){var mu=ppMedia('music');if(!mu.length)return '';
-    return '<section class="pp-shelf">'+ppShelfHead(k,'Music',mu.length)+'<div class="pp-card pp-list">'+
-      mu.slice(0,3).map(ppTrack).join('')+'</div></section>';}
-  if(k==='documents'){var dc=ppMedia('library');if(!dc.length)return '';
-    return '<section class="pp-shelf">'+ppShelfHead(k,'Documents',dc.length)+'<div class="pp-card pp-list">'+
-      dc.slice(0,3).map(ppDoc).join('')+'</div></section>';}
+  if(k==='music'||k==='documents'){var ts=sp.home[k];if(!ts.length)return '';
+    return '<section class="pp-shelf">'+ppShelfHead(k,PERSON_SPACES[k].name,ts.length)+
+      ts.slice(0,3).map(function(x6){return ppTorCard(x6,k);}).join('')+'</section>';}
   return '';
 }
 /* The cover when they chose no photo: the station's own hosted map
@@ -7167,29 +7186,33 @@ function ppCoverMap(pos){
   });
 }
 /* ---- pieces --------------------------------------------------------------- */
+/* A picture of a torrent: opens the torrent at the folder it is in. */
 function ppPhoto(x){
-  return '<button class="pp-ph" onclick="personPhoto(\''+esc(x.room)+'\',\''+esc(x.id)+'\')" title="'+esc(galName(x.cap||x.album))+'">'+
-    '<img loading="lazy" alt="" src="'+esc(fileUrl(x.prev))+'">'+
-    (x.ref&&galIsVideo(x.ref)?'<span class="pp-play">▶</span>':'')+'</button>';
+  var dir=x.f.path.split('/').slice(0,-1).join('/');
+  return '<button class="pp-ph" onclick="personTorOpen(\''+esc(x.x6)+'\',\''+esc((dir?dir+'/':'').replace(/'/g,"\\'"))+'\')" title="'+esc(x.f.about||x.f.path.split('/').pop())+'">'+
+    '<img loading="lazy" alt="" src="'+esc(thumbUrl(x.f))+'"></button>';
+}
+/* A torrent of a space: its first picture, its name, how much it holds. */
+function ppTorCard(x6,k){
+  var t=personTors[x6],pic=t&&t.files.filter(function(f){return torPic(f.ref)&&!galIsVideo(f.ref);})[0];
+  var n=t?t.files.length:0,word=k==='photos'?'photo':k==='music'?'track':'file';
+  return '<button class="pp-card pp-room" onclick="personTorOpen(\''+esc(x6)+'\',\'\')">'+
+    (pic?'<img class="pp-torcover" loading="lazy" alt="" src="'+esc(thumbUrl(pic))+'">':ppIcon(k,false))+
+    '<span class="pp-grow"><b>'+esc(t&&t.name||x6)+'</b><small>'+(t?n+' '+word+(n===1?'':'s'):'')+'</small></span>'+
+    '<span class="pp-chev">›</span></button>';
+}
+/* A torrent opened as its folders (torDraw), and back to this page. */
+function personTorOpen(x6,at){
+  var t=personTors[x6];
+  tor.x6=x6;tor.at=at||'';tor.rows=null;tor.name=t?t.name:'';tor.invite='';
+  tor.back={room:curRoom,view:personView,name:person?personName(person):''};
+  switchRoom('library');
 }
 function ppPostCard(b){
   var ex=ppPlain(b.text);
   return '<article class="pp-card pp-post" onclick="personOpen(\'post:'+esc(b.id)+'\')">'+
     '<h3>'+esc(ppWords(b.title))+'</h3>'+(ex?'<p>'+esc(ex.slice(0,220))+'</p>':'')+
     '<footer>'+esc(ppDate(b.ts))+' · '+ppRead(b.text)+'</footer></article>';
-}
-function ppTrack(x){
-  return '<button class="pp-row" data-track="'+esc(x.id)+'" onclick="personPlay(\''+esc(x.room)+'\',\''+esc(x.id)+'\')">'+
-    ppIcon('music',false)+'<span class="pp-grow"><b>'+esc(ppWords(x.name||x.cap||'Track',true))+'</b>'+
-    '<small>'+esc(galName(x.album||''))+(x.size?' · '+esc(x.size):'')+'</small></span>'+
-    '<span class="pp-playbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button>';
-}
-function ppDoc(x){
-  var href=x.ref?fileUrl(x.ref):'';
-  return '<a class="pp-row" '+(href?'href="'+esc(href)+'" '+(galViewable(x.ref)?'target="_blank" rel="noopener"':'download="'+esc(x.name||x.ref)+'"'):'')+'>'+
-    fileIcon(x.ref||x.name)+'<span class="pp-grow"><b>'+esc(ppWords(x.name||x.cap||'File',true))+'</b>'+
-    '<small>'+esc(galType(x.ref||x.name))+(x.size?' · '+esc(x.size):'')+(x.album?' · '+esc(galName(x.album)):'')+'</small></span>'+
-    '<span class="pp-chev">↓</span></a>';
 }
 function ppRoom(hr,go,kindName){
   return '<button class="pp-card pp-room" onclick="'+go+'">'+ppIcon(kindName,false)+
@@ -7238,18 +7261,8 @@ function ppSpace(p,k,sp){
     return '<div class="pp-tl"><time>'+(st.ts?esc(ago(now-st.ts))+' ago':'')+'</time>'+
       '<div class="pp-card pp-update"><div class="md">'+mdHtml(st.text)+'</div>'+
       (st.file?'<div class="pp-att">'+mdFileHtml(st.file,st.file.split('.').pop())+'</div>':'')+'</div></div>';}).join('')+'</div>';
-  if(k==='photos'){var by={},order=[];
-    ppMedia('gallery').filter(function(x){return x.prev;}).forEach(function(x){var a=x.room+'|'+x.ev;
-      if(!by[a]){by[a]=[];order.push(a);}by[a].push(x);});
-    return order.map(function(a){var xs=by[a];
-      return '<h2 class="pp-sub">'+esc(galName(xs[0].album||'Photos'))+'<small>'+xs.length+'</small></h2>'+
-        '<div class="pp-mosaic all">'+xs.map(ppPhoto).join('')+'</div>';}).join('');}
-  if(k==='music'){var mb={},mo=[];
-    ppMedia('music').forEach(function(x){var a=x.room+'|'+x.ev;if(!mb[a]){mb[a]=[];mo.push(a);}mb[a].push(x);});
-    return mo.map(function(a){var xs=mb[a];
-      return '<h2 class="pp-sub">'+esc(galName(xs[0].album||'Music'))+'<small>'+xs.length+'</small></h2>'+
-        '<div class="pp-card pp-list">'+xs.map(ppTrack).join('')+'</div>';}).join('');}
-  if(k==='documents')return '<div class="pp-card pp-list">'+ppMedia('library').map(ppDoc).join('')+'</div>';
+  if(k==='photos'||k==='music'||k==='documents')
+    return sp.home[k].map(function(x6){return ppTorCard(x6,k);}).join('');
   if(k==='forum')return personRooms(function(x){return x==='forum';}).map(function(hr){
     return ppRoom(hr,"switchRoom('f:"+esc(hr.call)+"')",'forum');}).join('');
   if(k==='chat')return personRooms(function(x){return x!=='forum'&&x!=='mesh'&&!GAL_KINDS[x];}).map(function(hr){
@@ -7266,37 +7279,12 @@ function personTap(k){
     var r=personRooms(function(x){return k==='forum'?x==='forum':x!=='forum'&&x!=='mesh'&&!GAL_KINDS[x];});
     if(r.length===1)return switchRoom((k==='forum'?'f:':'g:')+r[0].call);
   }
+  if(k==='photos'||k==='music'||k==='documents'){
+    var ts=personHome(person&&person.home?person.home.text:'')[k];
+    if(ts.length===1)return personTorOpen(ts[0],'');
+  }
   personOpen(k);
 }
-function personPhoto(call,id){
-  var hr=hostedByCall[call];if(!hr||!personGal[call])return;
-  galKind=hr.kind;galCat=call;galRows=personGal[call];galView(id);
-}
-/* A track plays where it is, in the page's one player (the bar at the foot),
-   the rest of its album after it. */
-function personPlay(call,id){
-  var hr=hostedByCall[call],t=personGal[call];if(!hr||!t||!t.pics[id])return;
-  var ev=t.pics[id].ev,o=t.orig[id]||{};
-  galKind=hr.kind;galCat=call;galRows=t;galEvent={id:ev,title:(personTopics[call]||{})[ev]||''};
-  galPlay(id);
-  var now=el('gal-now');if(now)now.textContent=ppWords(o.name||t.pics[id].cap||'Track',true)+(galEvent.title?' \u2014 '+galName(galEvent.title):'');
-}
-function personAlbum(call,ev){
-  var hr=hostedByCall[call];if(!hr)return;
-  switchRoom(hr.kind);galOpen(call);galOpenEvent(ev,(personTopics[call]||{})[ev]||'');
-}
-/* The photos, music and documents of a station that is the person's own:
-   each room's items and its albums, read once per visit to the page. */
-function personLoadMedia(done){
-  personRooms(function(k){return !!GAL_KINDS[k];}).forEach(function(hr){
-    galRead(hr.call,function(t){personGal[hr.call]=t;done();});
-    galTopics(hr.call,function(m){personTopics[hr.call]=m;done();});
-  });
-}
-/* The rooms of this station that this visitor may open, when the station is
-   the person's own: the station lists a private room only to its members
-   (and the administrator), as it does for the side list; an invitation not
-   taken up yet does not open it. */
 function personRooms(want){
   if(!personAdmin||personAdmin!==personCall)return [];
   return hostedRooms.filter(function(hr){

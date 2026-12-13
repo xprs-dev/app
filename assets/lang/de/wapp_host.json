@@ -136,7 +136,7 @@
   "wapp_host.share.pick_music": "Musik zum Teilen",
   "wapp_host.share.pick_library": "Dateien zum Teilen",
   "wapp_host.share.busy": "Die letzten werden noch geteilt.",
-  "wapp_host.share.none": "Keine Dateien dieser Art gefunden.",
+  "wapp_host.share.none": "Nichts dieser Art ausgewählt.",
   "wapp_host.share.started": "{n} Dateien werden geteilt…",
   "wapp_host.share.done": "{n} Dateien geteilt.",
   "wapp_host.share.failed": "{n} geteilt, {f} konnten nicht hinzugefügt werden.",
@@ -154,8 +154,5 @@
   "wapp_host.collections.done": "{name} ist fertig",
   "wapp_host.collections.done_body": "{files} Dateien aufgelistet; sie bleiben, wo sie sind.",
   "wapp_host.collections.cancelled": "{name}: angehalten",
-  "wapp_host.collections.failed": "{name} konnte nicht fertiggestellt werden",
-  "wapp_host.share.folder_gallery": "Ordner mit Fotos wählen",
-  "wapp_host.share.folder_music": "Ordner mit Musik wählen",
-  "wapp_host.share.folder_library": "Ordner mit Dokumenten wählen"
+  "wapp_host.collections.failed": "{name} konnte nicht fertiggestellt werden"
 }

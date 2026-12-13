@@ -223,6 +223,16 @@ n5) and the owner's phone before the next.
 5. **Rooms on every own `X3`**: shared and mirrored, the Forum and Chat
    sections served by whichever is on.
 6. **Files:** listed from the index; the per-collection keep switch.
+   *Built 2026-12-13 (Homepage 1.7.2, Torrents 0.7.9), the person's own
+   device.* Photos, Music and Documents are torrents (plan-collections):
+   Add folder in Homepage makes one from a folder (`hal_collections`
+   create), its subfolders as they are on disk, and the home post names
+   them (`photos:`, `music:`, `documents:` X6 lines, read like
+   `recommend:`). A tap opens the torrent in Torrents (`wapp.open`, view =
+   its X6), which manages it. The page lists each space's torrents and
+   browses one as its real tree (`torDraw`, back to the person's page).
+   Still to do: listing them from the index when the page is served by
+   another archiver, and the keep switch.
 7. **Later:** full HTML sites from a collection, themes.
 
 ## 7. Risks

@@ -3884,8 +3884,6 @@ class _WappPageState extends State<WappPage>
   /// wapp as `core.station` (StationShare.state).
   Future<void> _handleStationShare(Map<String, dynamic> data) async {
     final kind = '${data['kind'] ?? ''}';
-    LogService.instance.add('wapp/$_wappName: share $kind (${data['pick'] ?? 'files'})'
-        '${StationShare.instance.busy ? ', still sharing ${StationShare.instance.done} of ${StationShare.instance.total}' : ''}');
     if (!StationShare.roomNames.containsKey(kind)) return;
     void say(String key, [Map<String, String>? a]) {
       if (!mounted) return;
@@ -3894,27 +3892,9 @@ class _WappPageState extends State<WappPage>
     }
     if (StationShare.instance.busy) return say('wapp_host.share.busy');
     try {
-      final want = _shareExts[kind];
-      if (data['pick'] == 'folder') {
-        // A folder: the app's own navigator (real paths, all-files access
-        // asked for on Android; the system's folder picker hands back a
-        // content URI no file can be read from). The album is named after
-        // the folder, and holds the files of this kind inside it.
-        final res = await FileFolderPicker.show(context,
-            title: tr('wapp_host.share.folder_$kind'),
-            allowFileSelect: false,
-            allowFolderSelect: true);
-        if (res == null || !mounted) return;
-        final paths = await _filesIn(res.path, want);
-        LogService.instance.add('wapp/$_wappName: share: ${paths.length} file(s) in the folder');
-        if (!mounted) return;
-        if (paths.isEmpty) return say('wapp_host.share.none');
-        final folder = res.path.replaceAll(RegExp(r'/+$'), '').split('/').last;
-        await _shareNow(kind, folder.isEmpty ? 'shared' : folder, paths, data, say);
-        return;
-      }
       // The system's own picker: several files at once, and no storage
-      // permission to grant.
+      // permission to grant (the folder navigator needs all-files access).
+      final want = _shareExts[kind];
       final picked = await openFiles(acceptedTypeGroups: [
         if (want != null)
           XTypeGroup(label: tr('wapp_host.share.pick_$kind'), extensions: want.toList()),
@@ -3944,47 +3924,24 @@ class _WappPageState extends State<WappPage>
         ),
       );
       if (folder == null || folder.isEmpty) return;
-      await _shareNow(kind, folder, paths, data, say);
+      say('wapp_host.share.started', {'n': '${paths.length}'});
+      final ok = await StationShare.instance.add(
+          kind: kind,
+          folder: folder,
+          paths: paths,
+          private: data['private'] == true);
+      ownStationChanged();
+      // The picker handed over copies in the app's cache: filed now, not kept twice.
+      for (final p in paths) {
+        if (p.contains('/cache/')) unawaited(fs.file(p).delete().catchError((_) => fs.file(p)));
+      }
+      say(ok ? 'wapp_host.share.done' : 'wapp_host.share.failed', {
+        'n': '${StationShare.instance.done}',
+        'f': '${StationShare.instance.failed}',
+      });
     } catch (e) {
       LogService.instance.add('wapp/$_wappName: share failed (${e.runtimeType})');
     }
-  }
-
-  /// Files [paths] into album [folder] of the [kind] room, saying how it went.
-  Future<void> _shareNow(String kind, String folder, List<String> paths,
-      Map<String, dynamic> data, void Function(String, [Map<String, String>?]) say) async {
-    say('wapp_host.share.started', {'n': '${paths.length}'});
-    final ok = await StationShare.instance.add(
-        kind: kind, folder: folder, paths: paths, private: data['private'] == true);
-    ownStationChanged();
-    // The system picker handed over copies in the app's cache: filed now, not kept twice.
-    for (final p in paths) {
-      if (p.contains('/cache/')) unawaited(fs.file(p).delete().catchError((_) => fs.file(p)));
-    }
-    say(ok ? 'wapp_host.share.done' : 'wapp_host.share.failed', {
-      'n': '${StationShare.instance.done}',
-      'f': '${StationShare.instance.failed}',
-    });
-  }
-
-  /// The files of [want]'s kinds (any file when null) under folder [dir],
-  /// its subfolders included, hidden ones skipped, in name order: at most
-  /// [cap], listed as they are found (never the whole tree in memory).
-  static Future<List<String>> _filesIn(String dir, Set<String>? want, {int cap = 1000}) async {
-    final out = <String>[];
-    try {
-      await for (final e in fs.directory(dir).list(recursive: true, followLinks: false)) {
-        final p = e.path;
-        if (p.contains('/.')) continue;
-        if (e is! File) continue;
-        final dot = p.lastIndexOf('.');
-        if (want != null && (dot < 0 || !want.contains(p.substring(dot + 1).toLowerCase()))) continue;
-        out.add(p);
-        if (out.length >= cap) break;
-      }
-    } catch (_) {}
-    out.sort();
-    return out;
   }
 
   /// Browse and pick a file OR folder; return it to the wapp as fs.picked.
