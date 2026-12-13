@@ -231,8 +231,13 @@ n5) and the owner's phone before the next.
    `recommend:`). A tap opens the torrent in Torrents (`wapp.open`, view =
    its X6), which manages it. The page lists each space's torrents and
    browses one as its real tree (`torDraw`, back to the person's page).
-   Still to do: listing them from the index when the page is served by
-   another archiver, and the keep switch.
+   Served by another archiver (the person's device slow or away), the
+   page still lists and browses them: that archiver answers the torrent's
+   history 404, and the xprs.dev shell reads it from the devices the
+   torrent's key declared as holding it (`groups?g=<X6>`), then its files
+   and thumbnails from the same holders, files checked by hash
+   (`in/shell.js` `elsewhere()`). No core or API change. Still to do: the
+   keep switch (Torrents' own keep).
 7. **Later:** full HTML sites from a collection, themes.
 
 ## 7. Risks

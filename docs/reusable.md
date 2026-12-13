@@ -1801,6 +1801,14 @@ existing `WebChatApi.stationOwners`, XPRS.md 11.9) beside `admin`. Ask
 `admin` alone: a phone has owners from its first start and an administrator
 only once somebody claims it on the page.
 
+**What the visited station does not hold, read where it is** (xprs.dev
+`shell.js` `elsewhere()`): a file's 404 `try` names its holders; a torrent's
+`history?room=<X6>` 404 is asked again at the devices `groups?g=<X6>` names
+(its key's `t:mailbox hold:`), and those holders serve its files and
+thumbnails for the rest of the visit. Files are taken only when their bytes
+hash to the reference. Extend this function for the next "held elsewhere"
+read instead of adding a fetch in the page.
+
 **A wapp screen behind a title-bar icon:** a screen with `"menu": true,
 "appbar": true` gets its own icon left of the ☰ and opens full screen
 (Homepage's Edit, `wapp_page.dart` `_appBarPanelButtons`). Use it instead of

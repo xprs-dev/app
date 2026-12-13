@@ -7045,15 +7045,17 @@ function ppMedia(home,k){
     t.files.forEach(function(f){if(k!=='photos'||(torPic(f.ref)&&!galIsVideo(f.ref)))out.push({x6:x6,f:f});});});
   return out;
 }
-/* The torrents a space names, read from the station that holds them (the
-   person's own), each at most once a minute. */
+/* The torrents a space names, each read at most once a minute. A station
+   that does not hold one answers 404, and the xprs.dev shell reads it from
+   the holders its key declared (in/shell.js elsewhere()). */
 function personLoadTors(home,done){
   ['photos','music','documents'].forEach(function(k){(home[k]||[]).forEach(function(x6){
     var mk=x6+'|'+(sess?1:0);
     if(Date.now()-(personTorsAt[mk]||0)<60000)return;
     personTorsAt[mk]=Date.now();
     getJSON('/api/xprs/history?room='+x6+(sess?'&session='+encodeURIComponent(sess):''),function(d){
-      if(d&&d.rows){personTors[x6]=torRows(d);done();}},25000);
+      /* Not read (its holder not reached yet): asked again at the next draw. */
+      if(d&&d.rows){personTors[x6]=torRows(d);done();}else delete personTorsAt[mk];},25000);
   });});
 }
 /* What each space holds. */
