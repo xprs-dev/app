@@ -12789,6 +12789,7 @@ class _WappPageState extends State<WappPage>
       ),
       i18n: _i18n,
       resolveImage: _imageForPicture,
+      pickImage: _attachImageOnly,
       onAction: (action) {
         // A `$type:"image"` field's Choose button fires `<field>__pickimage`.
         // The host owns the native picker + the content-addressed archive, so it

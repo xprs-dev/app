@@ -26,6 +26,7 @@ import 'widgets/popularity_chart_field.dart';
 import 'widgets/chat_view_field.dart';
 import 'widgets/people_view_field.dart';
 import 'widgets/details_field.dart';
+import 'widgets/markdown_editor_field.dart';
 
 /// Bindings interface for reading/writing field values.
 abstract class GeoUiBindings {
@@ -56,6 +57,10 @@ class GeoUiScreenRenderer extends StatefulWidget {
   /// Supplied by the host (wapp_page) which owns the MediaArchive.
   final ImageProvider? Function(String value)? resolveImage;
 
+  /// Asks the person for a picture and keeps it in the media archive; its
+  /// `file:<ref>` token, or null. A `$type:"markdown"` field's Picture button.
+  final Future<String?> Function()? pickImage;
+
   const GeoUiScreenRenderer({
     super.key,
     required this.screen,
@@ -63,6 +68,7 @@ class GeoUiScreenRenderer extends StatefulWidget {
     this.onAction,
     this.i18n,
     this.resolveImage,
+    this.pickImage,
   });
 
   @override
@@ -128,6 +134,15 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     // children get collapsed into a single Wrap so many buttons flow
     // naturally (multiple rows on narrow screens, a single row on
     // wide ones) and stay grouped next to the preceding heading.
+    // A screen with a `$type:"markdown"` field to write in is a writing
+    // screen: the field fills the height, what comes before it sits above,
+    // and the actions after it make a bar along the bottom.
+    final writeAt = children.indexWhere((c) =>
+        c.keyword == 'field' &&
+        c.type == 'markdown' &&
+        c.getBool('readonly') != true &&
+        !_hidden(c.name ?? ''));
+    if (writeAt >= 0) return _writingScreen(children, writeAt);
     final rendered = <Widget>[];
     var picAt = -1;
     var i = 0;
@@ -230,6 +245,96 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
         ),
       );
     });
+  }
+
+  Widget _writingScreen(List<GeoUiBlock> children, int at) {
+    final cs = Theme.of(context).colorScheme;
+    final before = children.sublist(0, at);
+    final after = [
+      for (final c in children.sublist(at + 1))
+        if (!_hidden(c.name ?? '')) c
+    ];
+    final actions = after.where((c) => c.keyword == 'action').toList();
+    final rest = after.where((c) => c.keyword != 'action').toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final b in before)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: _renderBlock(b),
+          ),
+        Expanded(child: _renderMarkdownField(children[at], fill: true)),
+        for (final b in rest)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: _renderBlock(b),
+          ),
+        if (actions.isNotEmpty)
+          Container(
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              border: Border(top: BorderSide(color: cs.outlineVariant)),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: SafeArea(
+              top: false,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 12,
+                runSpacing: 8,
+                children: [for (final a in actions) _renderAction(a)],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// `$type:"markdown"`: formatted text (XPRS.md 4.11). Written in a WYSIWYG
+  /// editor, or read as a page with `"readonly": true`
+  /// (markdown_editor_field.dart). `title_field` names the field holding the
+  /// title (a headline line above the text), `meta_field` a line under the
+  /// title when reading, `limit` the wire bytes the text may take, counted
+  /// down (`title_heading`: the title travels as the first `# ` line and is
+  /// counted too), `apply` an action sent once typing pauses (a draft).
+  Widget _renderMarkdownField(GeoUiBlock field, {bool fill = false}) {
+    final name = field.name ?? '';
+    final value = widget.bindings.getValue(name)?.toString() ?? '';
+    final titleField = field.getString('title_field');
+    String read(String? f) =>
+        f == null ? '' : (widget.bindings.getValue(f)?.toString() ?? '');
+    if (field.getBool('readonly') == true) {
+      return MarkdownArticle(
+        text: value,
+        title: read(titleField),
+        meta: read(field.getString('meta_field')),
+      );
+    }
+    final apply = field.getString('apply');
+    void changed() {
+      if (apply != null && apply.isNotEmpty) _applyLater(name, apply);
+    }
+    return MarkdownEditorField(
+      value: value,
+      onChanged: (v) {
+        widget.bindings.setValue(name, v);
+        changed();
+      },
+      title: titleField == null ? null : read(titleField),
+      onTitleChanged: titleField == null
+          ? null
+          : (t) {
+              widget.bindings.setValue(titleField, t);
+              changed();
+            },
+      titleHint: _t(field.getString('title_hint')),
+      hint: _t(field.getString('hint')),
+      limit: field.getNumber('limit')?.toInt(),
+      titleHeading: field.getBool('title_heading') == true,
+      pickImage: widget.pickImage,
+      fill: fill,
+    );
   }
 
   Widget _renderBlock(GeoUiBlock block) {
@@ -522,6 +627,7 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       'image' => _renderImageField(fieldName, label, tip, field),
       'gallery' => _renderGalleryField(fieldName, label, tip, field),
       'secret' => _renderSecretField(fieldName, label, tip, field),
+      'markdown' => _renderMarkdownField(field),
       _ => _renderStringField(fieldName, label, tip, field),
     };
   }
@@ -2250,7 +2356,6 @@ IconData geoUiResolveIcon(String name) {
       return Icons.people_outline;
     case 'chat':
     case 'geochat':
-    case 'forum':
       return Icons.forum_outlined;
     // Unmapped names fall through to Icons.menu, and these three are what a
     // chat row asks for by default — so every person, channel and world

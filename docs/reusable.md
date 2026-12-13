@@ -2359,3 +2359,31 @@ an absolute path, null otherwise. A people row's `picture` may be such a path
 as well as an http(s) URL; the Torrents wapp sets it to a thumbnail the core
 took out of the torrent's catalog. Use it for any local picture a wapp row
 names, never `Image.file` in a widget.
+
+## Writing and reading formatted text: `$type:"markdown"` (2026-12-13)
+
+`lib/wapp/geoui/widgets/markdown_editor_field.dart`. Any wapp that lets a
+person write more than a line of formatted text (posts, forum topics, notes)
+declares this field; do not build another editor or another reader.
+
+- **Writing** is super_editor (WYSIWYG): a toolbar of exactly the forms
+  XPRS.md 4.11 reads (text style, bold, italic, strikethrough, code, link,
+  lists, quote, divider, picture, undo/redo), a title line (`title_field`),
+  and a count of the wire bytes left (`limit`, with `title_heading` when the
+  title travels as the first `# ` line). `apply` names an action sent once
+  typing pauses (keep a draft). A screen whose top level holds one is a
+  writing screen: the editor fills the height, the actions after it are the
+  bottom bar.
+- **Reading** with `"readonly": true` is `MarkdownArticle`: `XprsMdText`
+  (the one 4.11 reader) with `imageFor`, which draws `![words](<ref>)` as the
+  picture (`XprsMdPicture`: from the media archive, else the fetching
+  thumbnail) and a rule as a full-width line. `meta_field` is a line under
+  the title.
+- **Markdown in/out:** `xprsMdToDocument` (super_editor's reader, newlines
+  inside a paragraph kept as line breaks, wire separators accepted) and
+  `xprsMdFromDocument` (4.11 only: `_italic_`, `~~struck~~`, marks never
+  across a line or around spaces, only http/https links). `xprsMdWireBytes`
+  is what a text costs on the wire. Tested in `test/markdown_editor_xprs_test.dart`.
+- **Pictures** come from the host's `pickImage` (the renderer's callback,
+  `_attachImageOnly`: picked, kept content-addressed, advertised) and go in
+  as `![picture](<ref>)`, the ref without `file:` (4.11).

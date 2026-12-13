@@ -41,6 +41,7 @@ class XprsMdText extends StatefulWidget {
     this.noteName,
     this.onNoteMention,
     this.collapseAfter,
+    this.imageFor,
   });
 
   final String text;
@@ -78,6 +79,12 @@ class XprsMdText extends StatefulWidget {
   /// A text longer than this many characters shows its start and a More
   /// that opens the rest; null: all of it.
   final int? collapseAfter;
+
+  /// Draws a picture named by reference (`![words](<ref>)`), given the ref
+  /// and its words; null: the words in italics, as in a chat bubble. With it
+  /// the text is laid out as a page (an article): pictures and rules take the
+  /// whole width, so it no longer shrink-wraps.
+  final Widget Function(String ref, String alt)? imageFor;
 
   @override
   State<XprsMdText> createState() => _XprsMdTextState();
@@ -220,6 +227,11 @@ class _XprsMdTextState extends State<XprsMdText> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.imageFor == null) return _build(context, null);
+    return LayoutBuilder(builder: (c, box) => _build(c, box.maxWidth));
+  }
+
+  Widget _build(BuildContext context, double? pageWidth) {
     _dropTaps();
     final base = widget.style;
     final size = base.fontSize ?? 14;
@@ -236,13 +248,30 @@ class _XprsMdTextState extends State<XprsMdText> {
       }
       void line(List<XprsMdSpan> spans, TextStyle st) {
         for (final s in spans) {
+          final img = widget.imageFor;
+          if (img != null && pageWidth != null && s.image && s.ref != null) {
+            children.add(WidgetSpan(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: SizedBox(width: pageWidth, child: Center(child: img(s.ref!, s.text))),
+              ),
+            ));
+            continue;
+          }
           children.add(_span(s, st));
         }
       }
 
       switch (block.kind) {
         case XprsMdBlockKind.rule:
-          children.add(TextSpan(text: '—' * 8, style: muted));
+          if (pageWidth != null) {
+            children.add(WidgetSpan(
+                child: SizedBox(
+                    width: pageWidth,
+                    child: Divider(height: size, color: widget.mutedColor.withAlpha(90)))));
+          } else {
+            children.add(TextSpan(text: '—' * 8, style: muted));
+          }
         case XprsMdBlockKind.heading:
           final scale = const [1.0, 1.35, 1.2, 1.08][block.level.clamp(1, 3)];
           line(
