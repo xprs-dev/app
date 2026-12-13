@@ -334,7 +334,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .alert.post .body.md{white-space:normal}
 /* A person's place: comfortable to read, the person first. */
 .pp{max-width:680px;margin:0 auto;padding-bottom:40px}
-.pp-cover{position:relative;height:150px;border-radius:0 0 22px 22px;overflow:hidden}
+.pp-cover{position:relative;height:150px;border-radius:0 0 22px 22px;overflow:hidden;background:#2b2b2b}
+.pp-cover-map{position:absolute;inset:0;opacity:.72;background:#2b2b2b;pointer-events:none}
 .pp-kept{font-size:12px;color:var(--dim);margin-top:4px;font-family:ui-monospace,monospace}
 .pp-cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 40%;
   filter:brightness(.62) saturate(1.1)}
@@ -6874,7 +6875,7 @@ function personHome(text){
 }
 /* One person's rows, newest first, as the parts of their page. */
 function personOf(call,rows){
-  var p={call:call,nick:'',pic:'',statuses:[],posts:[],home:null,newest:0},i,o,r,gone={};
+  var p={call:call,nick:'',pic:'',statuses:[],posts:[],home:null,newest:0,pos:undefined},i,o,r,gone={};
   /* A status its author withdrew (r:<id> remove:status, 7.8.2) is not shown. */
   for(i=0;i<rows.length;i++){o=xpParse(rows[i].wire||'');
     if(o&&o.t==='status'&&o.remove==='status'&&o.r)gone[o.r]=1;}
@@ -6882,11 +6883,15 @@ function personOf(call,rows){
     if(baseCall(r.from||'')!==call)continue;
     if((r.ts||0)>p.newest)p.newest=r.ts||0;
     o=xpParse(r.wire||'');if(!o)continue;
+    /* Where they said they are (6.3.2), newest first: blurred digits stay a square. */
+    if(p.pos===undefined&&o.t==='identity'&&o.pos!=null)p.pos=o.pos==='-'?null:mapPos(o.pos);
     if(o.t==='identity'&&o.k==null){
       if(!p.nick&&o.nick&&o.nick!=='-')p.nick=o.nick;
       if(!p.pic&&o.file&&/\.(jpe?g|png|webp|gif)$/i.test(o.file))p.pic=o.file;
       if(!p.about&&o.m&&o.m!=='-')p.about=o.m;}
-    else if(o.t==='status'&&o.m!=null&&o.remove==null&&!gone[r.id||wireId(r.wire||'')])
+    /* Their own announcements: a status with r: answers or quotes another
+       packet (XPRS.md 7.4, 7.5.1) and is not one. */
+    else if(o.t==='status'&&o.m!=null&&o.remove==null&&o.r==null&&o.root==null&&!gone[r.id||wireId(r.wire||'')])
       p.statuses.push({text:o.m,ts:r.ts||0,file:o.file||''});
   }
   var posts=blogPosts(rows).filter(function(b){return baseCall(b.from)===call;});
@@ -6951,7 +6956,6 @@ function ppDate(ts){
     {day:'numeric',month:'short'}:{day:'numeric',month:'short',year:'numeric'});}catch(e){return '';}
 }
 function ppRead(md){var n=ppPlain(md).split(' ').length;return Math.max(1,Math.round(n/200))+' min read';}
-function ppHue(s){var x=0;for(var i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))%360;return x;}
 /* Every item of a kind of room, newest first, with the room it is in. */
 function ppMedia(kind){
   var out=[];
@@ -6990,6 +6994,7 @@ function personShow(){
   if(personAdmin===c&&Date.now()-(personMediaAt[mk]||0)>60000&&personRooms(function(k){return !!GAL_KINDS[k];}).length){
     personMediaAt[mk]=Date.now();personLoadMedia(function(){if(!personView||/^(photos|music|documents)$/.test(personView))personShow();});}
   lookDone();el('msgs').innerHTML=personHtml(person);drawRoomBar();
+  if(el('ppcovermap'))ppCoverMap(person.pos);
   return true;
 }
 /* What the header says while a space is open: its name, and whose it is. */
@@ -7011,10 +7016,11 @@ function personHtml(p){
 function ppHome(p,sp){
   var now=Math.floor(Date.now()/1000),mine=baseCall(mycall||'')===p.call;
   var photos=ppMedia('gallery'),cover=photos.filter(function(x){return x.prev;})[0];
-  var hue=ppHue(p.call),age=p.newest?now-p.newest:0;
+  var age=p.newest?now-p.newest:0;
   var bio=(p.about?ppPlain(p.about):'')||ppBio(sp.home.text)||(p.statuses[0]?ppPlain(p.statuses[0].text):'');
-  var h='<div class="pp"><div class="pp-cover" style="background:linear-gradient(135deg,hsl('+hue+',45%,30%),hsl('+((hue+50)%360)+',55%,14%))">'+
-    (cover?'<img class="pp-cover-img" alt="" src="'+esc(fileUrl(cover.prev))+'">':'')+'</div>'+
+  var h='<div class="pp"><div class="pp-cover">'+
+    (cover?'<img class="pp-cover-img" alt="" src="'+esc(fileUrl(cover.prev))+'">':
+      p.pos&&!NOMAP?'<div class="pp-cover-map" id="ppcovermap"></div>':'')+'</div>'+
     '<div class="pp-id">'+
     (p.pic?'<img class="pp-av" alt="" src="'+esc(fileUrl(p.pic))+'">':
       '<img class="pp-av drawn" alt="" src="'+faceUrl(p.call)+'">')+
@@ -7058,6 +7064,41 @@ function ppShelf(p,k,photos){
     return '<section class="pp-shelf">'+ppShelfHead(k,'Documents',dc.length)+'<div class="pp-card pp-list">'+
       dc.slice(0,3).map(ppDoc).join('')+'</div></section>';}
   return '';
+}
+/* The cover when they chose no photo: the station's own hosted map
+   (mapWorld, as the Map view), dark, faded and still, around the place they
+   said, as the app's hero cards draw it. A blurred place fills the cover's
+   width with its square; an exact one is a town's zoom, never a house's.
+   One map, moved into each redraw of the page. */
+var ppMap=null;
+function ppCoverMap(pos){
+  if(NOMAP||!pos)return;
+  var key=pos.lat+','+pos.lon;
+  if(ppMap&&ppMap.key===key){var s=el('ppcovermap');
+    s.parentNode.replaceChild(ppMap.el,s);ppMap.map.invalidateSize();return;}
+  mapLoadLeaflet(function(ok){
+    var slot=el('ppcovermap');
+    if(!ok||!slot||(ppMap&&ppMap.key===key))return;
+    if(ppMap)ppMap.map.remove();
+    var d=document.createElement('div');d.className='pp-cover-map';d.id='ppcovermap';
+    slot.parentNode.replaceChild(d,slot);
+    var m=L.map(d,{zoomControl:false,attributionControl:false,dragging:false,touchZoom:false,
+      scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,inertia:false});
+    m.setView([pos.lat,pos.lon],13);
+    var half=pos.box?(pos.box[1][1]-pos.box[0][1])/2:0;
+    if(half)m.setZoom(Math.min(13,m.getBoundsZoom([[pos.lat,pos.lon-half],[pos.lat,pos.lon+half]])));
+    var me=ppMap={el:d,map:m,key:key,ref:'',layer:null};
+    mapWorld(function(w){
+      if(!w||ppMap!==me||me.ref===w.ref)return;
+      me.ref=w.ref;
+      mapLibs(function(ok){
+        if(!ok||ppMap!==me||me.ref!==w.ref)return;
+        try{if(me.layer)m.removeLayer(me.layer);
+          me.layer=protomapsL.leafletLayer({url:new pmtiles.PMTiles(mapRanges(w.ref)),flavor:'black',
+            lang:'en',maxDataZoom:w.z,maxZoom:18}).addTo(m);}catch(e){}
+      });
+    });
+  });
 }
 /* ---- pieces --------------------------------------------------------------- */
 function ppPhoto(x){
