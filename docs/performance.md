@@ -2729,3 +2729,37 @@ disposes forty real Mesh engines: with the stub empty the process grew
 > (wasmtime, a JIT, a large `mmap`) can run out of it with plenty of RAM
 > free. `VmSize` in `/proc/<pid>/status` says so in one line; read it when
 > an allocation fails "out of memory" on a phone that is not short of RAM.
+
+### 8.41 A beta that froze its first half minute (2026-12-13)
+
+The owner's phone on 1.17.9 took no touch for about thirty seconds after
+start: no drawer, no button. TANK2 (profile build, n5 key, cold starts,
+`getCpuSamples` with each sample put in its second since launch) showed the
+same shape, smaller. What held the main isolate, and where it went:
+
+| share / cost | what | now |
+|---|---|---|
+| 17–19% of the first minute | the stall watch taking `StackTrace.current` for every callback registered in the first two minutes (`recordAtStart`), and for every one-shot timer always (some are made per packet in `RnsService._onInbound`) | no recording at start; a one-shot timer's place only while recording; while recording one registration in 16 (`recordEvery`). A slow unnamed callback still turns recording on |
+| 17% of the first 30 s | every closed group's `t:moderate` acts checked again on main at start (`XprsGroups.hydrateSliced`), pure-Dart secp256k1, sliced but still on main | each batch of 64 checked on the crypto worker first (`xprsWarmVerdict`), the replay's check a lookup |
+| 45–55% of four seconds, as the launcher appears | the same for every stored identity (`XprsIngest.rebindFromArchiveSliced`) | the same batching |
+| 17% of the first 30 s, at 60% in its seconds | each own torrent's announcement signed five times on main at start (`_announceNow`), again 3 s later when the archivers were learned (`force`), and once per 100-thumbnail batch while previews were made | the signatures on a worker in one go (`offThread`), the device's two records signed once for ten minutes, a forced repeat within two minutes dropped, thumbnails written without a version and the job's end telling once |
+| ~1.7 s at start | `ObservedStore` reads on main before its worker was up: the first-seen map of every node ever heard (16,555), the named peers, the warm-start peers, the counts | all four on the store's worker, once it is up (`_soon`) |
+| 9.5% steady | `RnsService._ensureRequests` hashing our own destination for every inbound packet; `_classifyAnnounce` hashing nine service destinations per announce | kept per identity |
+| 5–6 s behind a spinner | the launcher waiting for its wapp scan, each of its ~40 awaits queued behind the rest of start | the last scan's list (manifests and icons, per profile) drawn at once, the scan replacing it |
+
+Measured, same phone, same LAN, by screenshots: the launcher at 5.4–6 s
+after the tap instead of 10–11 s; the drawer pulled up as the launcher
+appears answers in 0.2–0.5 s of app time (it was about 1 s), and in 0.1–0.2 s
+from 9 s on. Each cost in the table is gone from the next profile. (Shares
+between two profiles' seconds are not compared: each window starts where the
+profiler was switched on, a different moment of the start each time.)
+
+> **Sliced is not off the main isolate.** Each slice gives the event loop
+> back, but the work is still on the thread that draws, and Android takes
+> input there too. A bulk replay of signed records at start warms the
+> verdicts on the crypto worker first; the slicing stays for what the
+> worker sheds.
+>
+> **Profile seconds, not totals.** A whole-run share hid that a few
+> seconds were at 75% exactly when the launcher appears; putting each
+> sample in its second since launch named them.

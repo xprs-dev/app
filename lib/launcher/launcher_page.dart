@@ -19,6 +19,10 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
   @override
   void initState() {
     super.initState();
+    // The last scan's list is drawn at once; the scan below replaces it. A
+    // scan at start waits its turn behind everything else starting (6 s on
+    // TANK2 behind a spinner, 2026-12-13, performance.md 8.41).
+    _wapps = _fromSnapshot();
     _scanArchive();
     // Re-scan whenever the user switches profiles so the grid
     // reflects the new profile's apps/ folder. storage_paths.dart
@@ -74,8 +78,57 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
   }
 
   void _onProfileChanged() {
-    setState(() => _wapps = null);
+    setState(() => _wapps = _fromSnapshot());
     _scanArchive();
+  }
+
+  /// The wapps the last scan listed for the active profile, with their
+  /// icons, or null when there is none (the spinner until the scan ends).
+  List<WappManifest>? _fromSnapshot() {
+    final profile = ProfileService.instance.activeProfile?.callsign;
+    final raw = profile == null
+        ? null
+        : PreferencesService.instanceSync?.launcherSnapshot(profile);
+    if (raw == null) return null;
+    try {
+      final rows = jsonDecode(raw) as List;
+      return [
+        for (final r in rows.cast<Map<String, dynamic>>())
+          () {
+            final svg = r['svg'] as String?;
+            final m = WappManifest.fromJson(
+                Map<String, dynamic>.from(r['j'] as Map), r['d'] as String,
+                publisherNpub: r['p'] as String? ?? '');
+            final path = m.svgIconPath;
+            if (svg != null && path != null && path.isNotEmpty) {
+              _svgIconCache[path] = base64Decode(svg);
+            }
+            return m;
+          }(),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Keeps what this scan listed for [_fromSnapshot] at the next start.
+  void _keepSnapshot(List<WappManifest> wapps, Map<String, (Map<String, dynamic>, String)> raw) {
+    final profile = ProfileService.instance.activeProfile?.callsign;
+    final prefs = PreferencesService.instanceSync;
+    if (profile == null || prefs == null) return;
+    prefs.setLauncherSnapshot(
+        profile,
+        jsonEncode([
+          for (final m in wapps)
+            if (raw[m.dirPath] case (final j, final p))
+              {
+                'j': j,
+                'd': m.dirPath,
+                'p': p,
+                if (m.svgIconPath case final s? when s.isNotEmpty)
+                  if (_svgIconCache[s] case final b?) 'svg': base64Encode(b),
+              },
+        ]));
   }
 
   // The battery-optimization exemption used to be requested from HERE, the
@@ -110,6 +163,7 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
     final wapps = <WappManifest>[];
     final hidden = <WappManifest>[];
     final seen = <String>{};
+    final raw = <String, (Map<String, dynamic>, String)>{};
 
     final installed = installedAppsStorage();
     // The wapp editor lives at its own location (editor_install.dart); an old
@@ -124,7 +178,7 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
       for (final entry in entries) {
         if (!entry.isDirectory) continue;
         final pkg = wappPackageStorage(installed.getAbsolutePath(entry.path));
-        await _scanManifest(pkg, wapps, hidden, seen);
+        await _scanManifest(pkg, wapps, hidden, seen, raw);
       }
     }
 
@@ -156,6 +210,7 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
         if (m.kind == 'app') BackgroundWappManager.folderName(m.dirPath),
     ]);
 
+    _keepSnapshot(wapps, raw);
     if (mounted) setState(() => _wapps = wapps);
   }
 
@@ -167,6 +222,7 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
     List<WappManifest> wapps,
     List<WappManifest> hidden,
     Set<String> seen,
+    Map<String, (Map<String, dynamic>, String)> raw,
   ) async {
     final json = await pkg.readJson('manifest.json');
     if (json == null) return;
@@ -199,6 +255,7 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
         pkg.basePath,
         publisherNpub: publisher,
       );
+      raw[manifest.dirPath] = (json, publisher);
       // 'library' wapps have no UI and never appear on the grid (the
       // body filters by app/system/addon), but they MUST be scanned so
       // they register as providers in the FunctionalityRegistry and
