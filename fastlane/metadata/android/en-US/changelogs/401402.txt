@@ -1,0 +1,1 @@
+pubspec.lock: zx 0.7.0; release.sh refuses a lock that does not match the pinned siblings
