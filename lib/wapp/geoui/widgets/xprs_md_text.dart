@@ -249,6 +249,26 @@ class _XprsMdTextState extends State<XprsMdText> {
               block.lines.first,
               base.copyWith(
                   fontSize: size * scale, fontWeight: FontWeight.w700));
+        case XprsMdBlockKind.quote when widget.maxLines == null:
+          // A quote is a block with a bar down its whole side, every
+          // wrapped line included, in muted italics: quoted words (a
+          // link card's page, 2026-12-13) never read as the writer's own.
+          final q = muted.copyWith(fontStyle: FontStyle.italic);
+          final inner = <InlineSpan>[];
+          for (var i = 0; i < block.lines.length; i++) {
+            if (i > 0) inner.add(const TextSpan(text: '\n'));
+            for (final s in block.lines[i]) {
+              inner.add(_span(s, q));
+            }
+          }
+          children.add(WidgetSpan(
+              child: Container(
+            padding: const EdgeInsets.only(left: 8),
+            decoration: BoxDecoration(
+                border: Border(
+                    left: BorderSide(color: widget.linkColor, width: 3))),
+            child: Text.rich(TextSpan(style: q, children: inner)),
+          )));
         case XprsMdBlockKind.paragraph:
         case XprsMdBlockKind.quote:
         case XprsMdBlockKind.bullets:

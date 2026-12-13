@@ -23,7 +23,7 @@ void main() {
         summary: 'A dipole on the ridge.',
         site: 'example.com');
     expect(LinkCards.withCard('look https://example.com/a', card),
-        'look https://example.com/a\u2028\u2028Antenna survives — A dipole on the ridge.');
+        'look https://example.com/a\u2028\u2028> Antenna survives — A dipole on the ridge.');
   });
 
   test('words written after the link stay before the card', () {
@@ -33,7 +33,7 @@ void main() {
         summary: 'A dipole on the ridge.',
         site: 'example.com');
     expect(LinkCards.withCard('look https://example.com/a and tell me', card),
-        'look https://example.com/a and tell me\u2028\u2028Antenna survives — A dipole on the ridge.');
+        'look https://example.com/a and tell me\u2028\u2028> Antenna survives — A dipole on the ridge.');
   });
 
   test("the page's own line breaks become spaces", () {
@@ -42,7 +42,7 @@ void main() {
         title: 'Title',
         summary: 'line one\nline two',
         site: 'example.com');
-    expect(LinkCards.withCard('x', card), 'x\u2028\u2028Title — line one line two');
+    expect(LinkCards.withCard('x', card), 'x\u2028\u2028> Title — line one line two');
   });
 
   test('a summary the title already says is left out', () {
@@ -52,7 +52,7 @@ void main() {
         summary: 'Flutter makes it easy and fast to build beautiful apps for mobile and beyond',
         site: 'github.com');
     expect(LinkCards.withCard('x', card),
-        'x\u2028\u2028GitHub - flutter/flutter: Flutter makes it easy and fast to build beautiful…');
+        'x\u2028\u2028> GitHub - flutter/flutter: Flutter makes it easy and fast to build beautiful…');
   });
 
   test('a long summary is cut to fit, a message too long goes alone', () {
@@ -64,6 +64,7 @@ void main() {
     final out = LinkCards.withCard('hi', card);
     final quote = out.substring(out.indexOf('\u2028\u2028') + 2);
     expect(quote.length, lessThanOrEqualTo(LinkCards.maxCardChars));
+    expect(quote, startsWith('> '));
     expect(quote, endsWith('…'));
     final long = 'x' * (LinkCards.maxMessageChars - 10);
     expect(LinkCards.withCard(long, card), long);
