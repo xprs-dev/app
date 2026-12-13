@@ -1,0 +1,5 @@
+Launcher reads wapp icons again on every scan; Torrents 0.7.10 bundled; web page from portal 73b82ba
+Torrents 0.7.10: the icon is the download arrow alone, without the peers' dots
+Web page from portal 3d3d841: a torrent not read yet is asked again; plan-homepage phase 6: torrents listed when another archiver serves the page
+Homepage 1.7.2 and Torrents 0.7.9 bundled; web page from portal ea52263
+...and 6 more changes.
