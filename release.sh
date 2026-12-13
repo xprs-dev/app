@@ -148,6 +148,17 @@ for s in fdroid/srclibs/*.yml; do
   fi
 done
 
+# F-Droid's build runs `flutter pub get --enforce-lockfile` against the
+# pinned siblings, and refuses a pubspec.lock that names another version of
+# any of them. v1.17.8 failed that way on GitHub (zx 0.7.0 pinned, the lock
+# still said 0.6.0): check the same thing here, before anything is tagged.
+FLUTTER_BIN=$(command -v flutter || echo "$HOME/flutter/bin/flutter")
+if ! "$FLUTTER_BIN" pub get --enforce-lockfile --offline >/dev/null 2>&1; then
+  echo "error: pubspec.lock does not match the pinned siblings (core, reticulum-dart, zx)." >&2
+  echo "       Run flutter pub get, commit pubspec.lock, then release again." >&2
+  exit 1
+fi
+
 echo ">> current: $current   new: $VERSION+$CODE"
 echo ">> pins: reticulum-dart $RD_PIN, core $CORE_PIN, zx $ZX_PIN, wapps $WAPPS_PIN, xcc $XCC_PIN"
 if [[ "$YES" -ne 1 ]]; then

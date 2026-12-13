@@ -1342,7 +1342,7 @@ packages:
       path: "../../x1watt/zx"
       relative: true
     source: path
-    version: "0.6.0"
+    version: "0.7.0"
 sdks:
   dart: ">=3.11.0-0 <4.0.0"
   flutter: ">=3.38.0"
