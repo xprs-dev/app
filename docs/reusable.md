@@ -1737,9 +1737,13 @@ Flutter import in the core.
 - **This phone as a station** (Mesh wapp, core `StationHost`/`StationShare`):
   the wapp reads `hal_station_read {"get":"host"}`, flips
   `hal_xprs_set_pref("hostStation=…")` and asks the host to pick and share
-  with the message `station.share {kind}` (`_handleStationShare` in
-  wapp_page.dart: the system file picker, a name for the folder, `StationShare.add`).
-  Reuse the message from any wapp that wants "share this folder".
+  with the message `station.share {kind, pick?}` (`_handleStationShare` in
+  wapp_page.dart: `pick:"folder"` opens `FileFolderPicker` in folder mode and
+  `_filesIn` lists that kind's files under it, the album named after the
+  folder; otherwise the system file picker and a name; then `StationShare.add`).
+  Reuse the message from any wapp that wants "share this folder". Station
+  moderators: `station.manage {action: appoint|dismiss, member}`
+  (station_rooms.dart, the admin API), read back in `{"get":"host"}`.
 
 ## One writer for a setting the API and a page both change
 

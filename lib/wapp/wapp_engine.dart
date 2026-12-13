@@ -4019,11 +4019,22 @@ class WappEngine {
             // visitors, and the share in hand. `call` is what browses it
             // (our own callsign answers here); `station` is its X3, the name
             // visitors and other stations know it by.
+            // `moderators`: who moderates its rooms (XPRS.md 10.10, the
+            // station's own record): `mod` accepted, `invited` not yet.
+            final st = XprsArchive.instance.archiverName.toUpperCase().split('-').first;
+            final roster = XprsGroups.instance.rosterOf(st);
             a = {
               'call': MeshService.instance.tableCallsign.toUpperCase().split('-').first,
-              'station': XprsArchive.instance.archiverName.toUpperCase().split('-').first,
+              'station': st,
               'serving': StationHost.instance.serving,
               'share': StationShare.instance.state,
+              'moderators': [
+                for (final e in roster.roles.entries)
+                  if (e.value == XprsRole.mod && e.key != st) {'call': e.key, 'state': 'mod'},
+                for (final e in roster.offerRoles.entries)
+                  if (e.value == XprsRole.mod && roster.roles[e.key] != XprsRole.mod)
+                    {'call': e.key, 'state': 'invited'},
+              ],
             };
           case 'visitors':
             // Who visited this station's page and how often (the owner's

@@ -136,7 +136,7 @@
   "wapp_host.share.pick_music": "Música para compartir",
   "wapp_host.share.pick_library": "Archivos para compartir",
   "wapp_host.share.busy": "Aún se comparten los anteriores.",
-  "wapp_host.share.none": "No elegiste nada de ese tipo.",
+  "wapp_host.share.none": "No se encontraron archivos de ese tipo.",
   "wapp_host.share.started": "Compartiendo {n} archivos…",
   "wapp_host.share.done": "{n} archivos compartidos.",
   "wapp_host.share.failed": "{n} compartidos, {f} no se pudieron añadir.",
@@ -154,5 +154,8 @@
   "wapp_host.collections.done": "{name} está lista",
   "wapp_host.collections.done_body": "{files} archivos listados; se quedan donde están.",
   "wapp_host.collections.cancelled": "{name}: detenido",
-  "wapp_host.collections.failed": "No se pudo terminar {name}"
+  "wapp_host.collections.failed": "No se pudo terminar {name}",
+  "wapp_host.share.folder_gallery": "Elige una carpeta de fotos",
+  "wapp_host.share.folder_music": "Elige una carpeta de música",
+  "wapp_host.share.folder_library": "Elige una carpeta de documentos"
 }

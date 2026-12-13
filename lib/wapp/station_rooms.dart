@@ -83,10 +83,32 @@ Future<String> stationRoomAct(Map<String, dynamic> data) async {
 /// who sees it, a member, the share ended): the core does it, then the
 /// listing is read again.
 Future<void> stationManage(Map<String, dynamic> data) async {
-  await StationShare.instance.manage(
-      '${data['room'] ?? ''}', '${data['action'] ?? ''}',
-      member: '${data['member'] ?? ''}');
+  final action = '${data['action'] ?? ''}';
+  if (action == 'appoint' || action == 'dismiss') {
+    await _moderator(action, '${data['member'] ?? ''}');
+  } else {
+    await StationShare.instance.manage('${data['room'] ?? ''}', action,
+        member: '${data['member'] ?? ''}');
+  }
   ownStationChanged();
+}
+
+/// The owner names a moderator of the station's rooms, or takes the role
+/// back: the station's administrator act (`POST /api/admin`, the same one
+/// its web page's Administration uses; XPRS.md 10.10). An appointed person
+/// accepts with their own key and is `invited` until then.
+Future<void> _moderator(String action, String member) async {
+  final who = member.trim().toUpperCase().split('-').first;
+  final v = StationHost.instance.own();
+  final s = await v?.session();
+  if (who.isEmpty || v == null || s == null || !await StationHost.instance.ensureOwner()) {
+    LogService.instance.add('station: moderator $action refused (not the owner yet)');
+    return;
+  }
+  final r = await v.call('POST', '/api/admin', const {},
+      Uint8List.fromList(utf8.encode(jsonEncode({'action': action, 'session': s, 'call': who}))));
+  LogService.instance.add(
+      'station: moderator $action ${r != null && r.ok ? 'done' : 'refused (${r?.status} ${r?.json['error'] ?? ''})'}');
 }
 
 /// This device's rooms changed. A wapp browses its own station by the
