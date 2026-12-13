@@ -6926,6 +6926,10 @@ function personOf(call,rows){
     if(o&&o.t==='status'&&o.remove==='status'&&o.r)gone[o.r]=1;}
   for(i=0;i<rows.length;i++){r=rows[i];
     if(baseCall(r.from||'')!==call)continue;
+    /* What they said is what they signed: an unsigned or forged copy under
+       their name (a relay that cut the wire, so the words carried the
+       signature: X3SQS6, 2026-12-13) is not theirs. */
+    if(r.sig==='unsigned'||r.sig==='none'||r.sig==='forged')continue;
     if((r.ts||0)>p.newest)p.newest=r.ts||0;
     o=xpParse(r.wire||'');if(!o)continue;
     /* Where they said they are (6.3.2), newest first: blurred digits stay a square. */
