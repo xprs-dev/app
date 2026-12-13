@@ -24,6 +24,7 @@ import '../../../services/media/media_fetch.dart' show MediaEvent, MediaFetch, M
 import '../../shared_media_fetch.dart' show resolveSharedMedia;
 import '../geoui_renderer.dart' show geoUiResolveIcon;
 import '../avatar_image.dart' show thingImage;
+import '../local_image.dart';
 import '../../../profile/station_avatar.dart';
 import '../../../services/i18n/core_i18n.dart';
 import 'generated_avatar.dart';
@@ -511,7 +512,23 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (picture.startsWith('http'))
+              if (picture.startsWith('/') && localImage(picture) != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image(
+                    image: localImage(picture)!,
+                    width: 104,
+                    height: 78,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => SizedBox(
+                      width: 104,
+                      height: 78,
+                      child: Icon(Icons.image_outlined, size: 36, color: cs.onSurfaceVariant),
+                    ),
+                  ),
+                )
+              else if (picture.startsWith('http'))
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: Image(

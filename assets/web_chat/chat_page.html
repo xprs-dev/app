@@ -2456,6 +2456,9 @@ var sess='',canSession=false,canCard=false;
  * private room is served to its members (XPRS.md 11.2), so the session goes
  * with the ask. */
 function fileUrl(ref){return '/api/xprs/file/'+ref+(sess?'?session='+encodeURIComponent(sess):'');}
+/* A picture's thumbnail from its torrent's catalog (API-HTTP.md ?thumb=1),
+   for grids: the picture itself only in the viewer. */
+function thumbUrl(f){return f.thumb?'/api/xprs/file/'+f.ref+'?thumb=1'+(sess?'&session='+encodeURIComponent(sess):''):fileUrl(f.ref);}
 /* The hosted room the open conversation is, for an upload to name. */
 function fileRoom(){
   var k=curRoom.slice(0,2),c=k==='g:'||k==='f:'?curRoom.slice(2):'';
@@ -5289,7 +5292,7 @@ function torLoad(force){
         /* What its owner said it is (7.7.1), when they did: the row's
          * `about`, a t:file with the title and description in m:. */
         var ab=d.rows[i].about?(xpParse(d.rows[i].about)||{}):{};
-        if(o.m&&o.file)files.push({path:o.m,ref:o.file,size:+(o.size||0),about:ab.m||''});
+        if(o.m&&o.file)files.push({path:o.m,ref:o.file,size:+(o.size||0),about:ab.m||'',thumb:!!d.rows[i].thumb});
       }
       tor.rows=files;tor.why='';
       /* The secret was for coming in: in now, it leaves the address. */
@@ -5322,7 +5325,7 @@ function torDraw(){
     var rest=f.path.slice(tor.at.length),sl=rest.indexOf('/');
     if(sl<0)files.push(f);
     else{var d=rest.slice(0,sl),e=dirs[d]=dirs[d]||{n:0,b:0,v:0,cover:null};e.n++;e.b+=f.size;
-      if(torPic(f.ref)&&!galIsVideo(f.ref)&&!e.cover)e.cover=f.ref;if(galIsVideo(f.ref))e.v++;}
+      if(torPic(f.ref)&&!galIsVideo(f.ref)&&!e.cover)e.cover=f;if(galIsVideo(f.ref))e.v++;}
   }
   /* Mostly pictures: the Gallery's look. Each folder an event (its first
      picture the cover), the pictures a grid that opens the Gallery's viewer;
@@ -5332,14 +5335,14 @@ function torDraw(){
     if(dn.length){h+='<div class="galgrid galfolders galfolders-gallery">';
       dn.forEach(function(d){var e=dirs[d];
         h+='<div class="galcard" onclick="torOpen(\''+esc((tor.at+d+'/').replace(/'/g,"\\'"))+'\')">'+
-          (e.cover?'<img loading="lazy" src="'+esc(fileUrl(e.cover))+'" alt="">':galCover(d,'&#128247;'))+
+          (e.cover?'<img loading="lazy" src="'+esc(thumbUrl(e.cover))+'" alt="">':galCover(d,'&#128247;'))+
           '<div class="galover"><b>'+esc(galName(d))+'</b><span>'+torCount(e.n-e.v,e.v)+'</span></div></div>';});
       h+='</div>';}
     var pics=files.filter(function(f){return torPic(f.ref);}).sort(function(a,b){return a.path.localeCompare(b.path);});
     if(pics.length){h+='<div class="galgrid galphotos">';
       pics.forEach(function(f,k){var vid=galIsVideo(f.ref);
         h+='<div class="galcard'+(vid?' galvid':'')+'" onclick="torView('+k+')">'+
-          (vid?'<div class="galnone">'+fileIcon(f.ref)+'</div>':'<img loading="lazy" src="'+esc(fileUrl(f.ref))+'" alt="'+esc(f.about)+'" title="'+esc(f.about)+'">')+'</div>';});
+          (vid?'<div class="galnone">'+fileIcon(f.ref)+'</div>':'<img loading="lazy" src="'+esc(thumbUrl(f))+'" alt="'+esc(f.about)+'" title="'+esc(f.about)+'">')+'</div>';});
       h+='</div>';}
     tor.pics=pics;
     files=files.filter(function(f){return !torPic(f.ref);});dirs={};

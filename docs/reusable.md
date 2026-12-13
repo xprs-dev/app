@@ -2350,3 +2350,12 @@ foot and older pages join at the far end (`ChatViewField`, the
 builds: a static `RegExp`, an index made once per list (`_below` in
 `rooms_field.dart`), a remembered miss forgotten by its event
 (`station_avatar.dart`, `MediaFetch.events`).
+
+### `localImage(path)` — a picture kept on this device (2026-12-13)
+
+`lib/wapp/geoui/local_image.dart` (conditional export: `_io` reads the file,
+the web build has none): a bounded `ResizeImage(FileImage)` for a JPEG/PNG at
+an absolute path, null otherwise. A people row's `picture` may be such a path
+as well as an http(s) URL; the Torrents wapp sets it to a thumbnail the core
+took out of the torrent's catalog. Use it for any local picture a wapp row
+names, never `Image.file` in a widget.
