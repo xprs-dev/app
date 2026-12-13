@@ -554,6 +554,8 @@ The host never branches on a wapp's name (arch guard
 | people field | `"profiles": true` | names and pictures filled from known profiles; a tap opens the person's profile; rows default to a `<field>_unfollow` action |
 | people row | `"tint": "red\|orange\|amber\|green\|teal\|blue\|purple\|pink\|grey"` with `icon` | the icon sits in a rounded tile of that colour: a file manager's kinds of file (Collections). An unknown tint keeps the plain icon |
 | people row | `"chevron": true` | a trailing chevron: the row opens a level (a folder) |
+| people row | `"cover": "file:<sha>.<ext>"` | a rounded-square thumbnail of what the row holds (an album's first picture), the icon tile until it is held |
+| people row | `"menu": [{label, value}]` | a "⋯" menu of labelled actions; a choice fires `<value>` with `<field>_id` |
 | people field | `"inline": true` | every row drawn in the page, titles included, with no scroll of its own; without it the list is capped at 460 px and scrolls inside the page (Devices' station settings) |
 | details field | `"empty": ""` | nothing at all while it has no rows; without `empty` the generic "Nothing to show" line |
 | details item | `"md": true` | the value drawn as formatted text (XPRS.md 4.11, `XprsMdText`, links open in the browser): words somebody wrote, shown as readers see them (Homepage preview) |

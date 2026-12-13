@@ -433,6 +433,24 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
     );
   }
 
+  /// The row's icon in its tinted tile (or bare, untinted), as drawn when
+  /// the row names no picture.
+  static Widget _iconTile(String iconName, Color? tint, ColorScheme cs) => tint != null
+      ? Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: tint.withAlpha(46),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(geoUiResolveIcon(iconName), size: 24, color: tint),
+        )
+      : SizedBox(
+          width: 44,
+          height: 44,
+          child: Icon(geoUiResolveIcon(iconName), size: 30, color: cs.onSurfaceVariant),
+        );
+
   static const _tints = <String, Color>{
     'red': Color(0xFFE5534B),
     'orange': Color(0xFFF0883E),
@@ -489,6 +507,7 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
     // glance); it is nonsense when the row is a folder or a file, where a random
     // coloured sigil says nothing and the type says everything.
     final iconName = (it['icon'] ?? '').toString();
+    final cover = (it['cover'] ?? '').toString();
     // `dim: true` — the row is real but no longer current (e.g. a device last
     // heard an hour ago). Greyed rather than hidden: "who was here" is the
     // question a presence list answers second, right after "who is here now".
@@ -544,6 +563,11 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                     ),
                   ),
                 )
+              else if (cover.startsWith('file:'))
+                // `cover`: what the row holds, shown by its first picture (an
+                // album), in the icon tile's place until it is held.
+                _TokenAvatar(
+                    token: cover, seed: id, size: 44, square: true, fallback: _iconTile(iconName, tint, cs))
               else if (avatar.startsWith('file:'))
                 // A content-addressed media token (e.g. a torrent's favicon-style
                 // icon): render from the local archive, fetching if we do not hold
@@ -768,7 +792,12 @@ class _TokenAvatar extends StatefulWidget {
   final String token;
   final String seed;
   final double size;
-  const _TokenAvatar({required this.token, required this.seed, this.size = 44});
+  /// A cover (an album's first picture): a rounded square, and [fallback]
+  /// until the bytes are held instead of a generated avatar.
+  final bool square;
+  final Widget? fallback;
+  const _TokenAvatar(
+      {required this.token, required this.seed, this.size = 44, this.square = false, this.fallback});
 
   @override
   State<_TokenAvatar> createState() => _TokenAvatarState();
@@ -828,8 +857,18 @@ class _TokenAvatarState extends State<_TokenAvatar> {
 
   @override
   Widget build(BuildContext context) {
-    if (_bytes == null) {
-      return GeneratedAvatar(seed: widget.seed, size: widget.size);
+    final none = widget.fallback ?? GeneratedAvatar(seed: widget.seed, size: widget.size);
+    if (_bytes == null) return none;
+    final image = Image.memory(
+        _bytes!,
+        width: widget.size,
+        height: widget.size,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        cacheWidth: (widget.size * 3).toInt(),
+        errorBuilder: (_, _, _) => none);
+    if (widget.square) {
+      return ClipRRect(borderRadius: BorderRadius.circular(12), child: image);
     }
     return ClipOval(
       child: Image.memory(
