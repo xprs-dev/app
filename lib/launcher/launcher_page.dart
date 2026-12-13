@@ -199,6 +199,9 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
       final svg = m.svgIconPath;
       if (svg == null || svg.isEmpty) continue;
       await Future<void>.delayed(Duration.zero);
+      // Read again, never kept from the snapshot: an updated wapp keeps its
+      // icon's path, and the snapshot's bytes are the old version's.
+      _svgIconCache.remove(svg);
       _svgIconBytes(svg);
     }
 
@@ -640,7 +643,7 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
 /// EVERY build — a sheet drag rebuilds the whole grid each frame, and the
 /// repeated synchronous reads were the launcher's biggest build-time stall
 /// (frames >700ms in the perf log). Icons don't change while installed; an
-/// install/edit goes through a rescan which can keep serving the same bytes.
+/// install, update or edit goes through a rescan, which reads each again.
 final Map<String, Uint8List?> _svgIconCache = {};
 
 Uint8List? _svgIconBytes(String path) => _svgIconCache.putIfAbsent(path, () {
