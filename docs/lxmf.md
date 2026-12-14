@@ -238,7 +238,10 @@ nothing of theirs is copied here, the behaviour is written from the wire.
 
 An install announces its bare callsign as its LXMF display name, and installed
 apps read that name as the callsign. Since core e07695e every reader takes the
-callsign from the name's last word (`RnsService.lxmfCallOf`), so the announce
-can become "nick CALLSIGN" (`XprsBridges.lxmfDisplayName()`, the Bridges
-page's setting) once that reader is in a stable release the user picks.
+callsign from the name's last word (`RnsService.lxmfCallOf`). Since core
+028df8f the `lxmf.delivery` announce carries `RnsService.lxmfDisplayName`
+("nick CALLSIGN", the Bridges page's setting, `XprsBridges.lxmfDisplayName()`),
+always ending in the callsign (`lxmfNameWith`); the XPRS announce keeps the
+bare callsign. Tried on the betas now, at the user's word (2026-12-14), not
+held for a stable release.
 `RnsService.lastAnnounceMs` says when the install last announced.
