@@ -620,6 +620,20 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .msg.local .bubble .saidq{color:inherit;opacity:.8;border-left-color:currentColor}
 .msg .bubble .att img{display:block;max-width:100%;max-height:240px;border-radius:8px;margin-top:6px}
 .msg .author{color:var(--accent);font-weight:bold}
+.msg .bubble .author{display:block;font-size:12px;margin-bottom:2px}
+.msg.cont .bubble .author{display:none}
+.msg.cont{margin-top:-5px}
+/* A speech bubble, as in the app: the first of a run has a tail at its top
+   corner, towards the writer's side; its colours are the bubble's own
+   (inherit), so every theme draws it. */
+.msg .bubble{position:relative}
+.msg.remote{margin-left:9px}.msg.local{margin-right:9px}
+.msg.remote:not(.cont) .bubble{border-top-left-radius:0}
+.msg.local:not(.cont) .bubble{border-top-right-radius:0}
+.msg:not(.cont) .bubble:before{content:'';position:absolute;top:-1px;width:9px;height:11px;
+        background:inherit;border-top:1px solid;border-color:inherit;box-sizing:border-box}
+.msg.remote:not(.cont) .bubble:before{left:-9px;clip-path:polygon(0 0,100% 0,100% 100%)}
+.msg.local:not(.cont) .bubble:before{right:-9px;clip-path:polygon(0 0,100% 0,0 100%)}
 .msg .time{color:var(--muted);margin-left:6px}
 .msg.remote .meta.under .time{margin-left:4px}
 .msg .bubble{display:inline-block;background:var(--field);
@@ -630,9 +644,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 /* The quote on one's own (orange) bubble: muted grey was unreadable there. */
 .msg.local .quote{color:inherit;opacity:.8;border-left-color:currentColor}
 .msg.local .bubble{background:var(--own);border-color:var(--own-border);color:var(--on-accent);font-weight:500;
-        border-bottom-right-radius:4px}
+}
 .msg.remote{align-self:flex-start;text-align:left}
-.msg.remote .bubble{border-bottom-left-radius:4px}
 .badge{display:inline-block;font-size:9px;font-weight:bold;
         padding:1px 5px;border-radius:3px;margin-left:6px}
 .badge.ok{background:#1b5e20;color:#81c784}
@@ -4116,15 +4129,14 @@ function render(row){
   var extras='<span class="acts">'+(own?'':'<button class="reply" title="Reply to '+esc(row.from||'')+'">&#8617; Reply</button>')+
     '<button class="likes"></button>'+
     '<button class="dots" title="Message options">&#8942;</button></span>';
-  /* As in the app: the name heads the message, and the time, the marks,
+  /* As in the app: the name heads the bubble, and the time, the marks,
      Reply, the like and the menu sit under the bubble, in its corner (on the
      left for somebody else's words, on the right for one's own). */
   var under='<div class="meta under"><span class="time" title="'+(row.ts?esc(new Date(row.ts*1000).toLocaleString()):'')+'">'+when+'</span>'+badge+extras+'</div>';
   if(own){
     d.innerHTML='<div class="bubble"></div>'+under;
   }else{
-    d.innerHTML='<div class="meta"><span class="author"></span></div>'+
-      '<div class="bubble"></div>'+under;
+    d.innerHTML='<div class="bubble"><div class="author"></div></div>'+under;
     var au=d.querySelector('.author');
     au.textContent=row.from;
     au.style.cursor='pointer';
@@ -4190,12 +4202,23 @@ function render(row){
   var stick=box.scrollTop+box.clientHeight>=box.scrollHeight-40;
   lookDone();
   box.insertBefore(d,at);
+  runMark(d);runMark(d.nextElementSibling);
   if(row.notSent)notSent(d,row.notSent);
   daysSoon();
   if(down){if(own)box.scrollTop=0;}
   else if(stick||own)box.scrollTop=box.scrollHeight;
   return d;
 }
+/* A run of one writer's messages reads as one voice, as in the app: the
+ * first bubble has the name and the tail, the ones that follow it (same
+ * writer, within ten minutes, nothing between) neither. */
+function runMark(x){
+  if(!x||!x.classList||!x.classList.contains('msg'))return;
+  var p=x.previousElementSibling;
+  var same=!!p&&p.classList.contains('msg')&&
+    p.getAttribute('data-from')===x.getAttribute('data-from')&&
+    Math.abs((+x.getAttribute('data-ts'))-(+p.getAttribute('data-ts')))<600;
+  x.classList.toggle('cont',same);}
 // ---- a conversation follows its end ---------------------------------------
 // A reader at the end of a conversation stays there whatever makes the list
 // taller after a message was placed: the day pills (drawn a moment later), a
@@ -7534,7 +7557,8 @@ function applyModeration(m){
     modEdits[k]=m.edits[k];
     var md=box.querySelector('.msg[data-id="'+k+'"]');
     if(md){var bb=md.querySelector('.bubble');
-      if(bb){var q=bb.querySelector('.quote');bb.textContent='';if(q)bb.appendChild(q);
+      if(bb){var q=bb.querySelector('.quote'),au=bb.querySelector('.author');bb.textContent='';
+        if(au)bb.appendChild(au);if(q)bb.appendChild(q);
         bb.appendChild(document.createTextNode(m.edits[k]));}
       var mt=md.querySelector('.meta.under');
       if(mt&&!mt.querySelector('.corr'))mt.insertAdjacentHTML('beforeend','<span class="badge corr">corrected by a moderator</span>');}
