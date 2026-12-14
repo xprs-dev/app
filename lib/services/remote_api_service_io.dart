@@ -683,6 +683,19 @@ class RemoteApiService {
       // Attach one more hub uplink to a running node -- what lets a
       // tcpserver node (the door for local boards) also stand on the
       // public mesh. Persists into the bootstrap list.
+      // Which of our services announce with a stamp, for Python RNS 1.6
+      // (Sideband, NomadNet): {"services":["lxmf"]}. Off by default; XPRS
+      // before 1.17 reads a stamp as part of the name.
+      if (path == '/api/rns/stamps') {
+        if (req.method == 'POST') {
+          final data = await _body(req);
+          final raw = data['services'];
+          final list = raw is List ? raw.map((e) => '$e').toList() : <String>[];
+          final kept = RnsService.instance.setStampedServices(list);
+          return await _json(res, {'ok': true, 'services': kept});
+        }
+        return await _json(res, {'services': RnsService.instance.stampedServices});
+      }
       if (req.method == 'POST' && path == '/api/rns/uplink') {
         final data = await _body(req);
         final ep = (data['endpoint'] ?? '').toString().trim();
