@@ -43,6 +43,21 @@ Telegram into XPRS.
   `kind:identity` (12.9). The bridge asks them, as every "who is this"
   question is asked (archiver.md, "The rule that comes before every
   feature"). No mapping table of its own.
+- **Every Telegram person has an XPRS account.** The bot generates an `X1`
+  key for each Telegram member of a bridged group (as the People book gives
+  everybody an X1), stating their Telegram identity (`TG…`). Until the
+  person claims it, the bot holds the key and, with their permission, posts
+  and accepts group membership under it; the packets are signed by that key,
+  `via:` the bridge. The person claims or changes the account later (the
+  mini-app, or a message to the bot); from then on the key is theirs and the
+  bot no longer speaks for them.
+- **The bot reaches Telegram over MTProto** (`mtproto-dart`), not the Bot
+  API: one outgoing TCP connection to fixed data-centre addresses (no DNS,
+  no inbound port, works behind NAT and on a hotspot), pushes on that
+  connection, exact catch-up after an outage (Bot API updates expire after a
+  day), and the same library as a person's own account. Talking to another
+  network is a transport, so the connection is core's (architecture.md 3);
+  the script keeps the meaning.
 - **Leaving goes both ways.** Somebody who leaves or is removed on one side
   is removed from the other by the bot, where it is allowed to.
 - **Private keys stay on the device.** A person's Telegram session key never
@@ -94,10 +109,9 @@ The bridge is the first real bot, so `bot.h` grows here, each piece generic:
 
 | Extension | Why the bridge needs it | Any bot |
 |---|---|---|
-| `http_post(url, json, done, ctx)` | Telegram's Bot API | any web API |
-| `on_webhook(req)`: the station's HTTPS `/bot/<X2>/hook` handed to the script | Telegram pushes new messages; no polling | GitHub, forms, sensors |
+| `bridge_send(net, chat, text, ...)` and `on_bridge(event)`: one capability for another network, the network a value (`"telegram"`), the connection in core over `mtproto-dart` | messages, deletions, topics and membership on Telegram, pushed to the script | Matrix, mail, any later bridge |
+| acting as one of the accounts the bot holds (sign, accept a grant) | Telegram people's generated `X1`s | any bot holding accounts in trust |
 | `grant` / `revoke` as a moderator (`hide_post` exists) | membership kept the same | group helpers |
-| `gateway_say(group, from, text, zmid)`: unsigned group message from another network's callsign, `via:` the bot (9.11.5) | Telegram words into XPRS | other bridges |
 | a file in and out by hash | photos and documents | media bots |
 
 ## C. Pairing a closed group with a Telegram group
@@ -118,7 +132,9 @@ the group's words will also be on Telegram's servers.
 |---|---|
 | XPRS member **with** linked Telegram writes | their device posts it as them on Telegram |
 | XPRS member **without** Telegram writes | the bot posts "Nick (X1ABCD): text" |
-| Somebody writes on Telegram | the bridge translates (9.11.5): from `TG…`, unsigned, `via:` the bridge, `zmid:` the Telegram message id; sealed to the reading key in a private group |
+| Somebody **without a claimed account** writes on Telegram | the bridge posts it from their generated `X1`, signed with the key it holds for them, `via:` the bridge, `zmid:` the Telegram message id |
+| Somebody **with a claimed account** writes on Telegram | their own device, logged into Telegram, posts it signed as them; with no such device the bridge carries it unsigned from their `TG…` (9.11.5), shown under their `X1` by the stated identity |
+| (either, in a private group) | sealed to the reading key |
 | A Telegram message is deleted | the bridge `hide:`s it |
 | An XPRS message is hidden or removed | the bot deletes it on Telegram |
 
@@ -131,11 +147,13 @@ bot messages a minute per group, so a busy XPRS side is batched.
 
 ## E. Membership
 
-- A linked person joins the Telegram group: the bridge grants XPRS
-  membership; their device accepts (their signed act; accepting by itself is
-  a setting, "accept groups I joined on Telegram").
-- Somebody leaves or is removed on either side: the bot removes them on the
-  other, where allowed.
+- Somebody joins the Telegram group: the bridge grants XPRS membership to
+  their `X1`. A generated account accepts through the bot; a claimed one
+  accepts on its owner's device (by itself with "accept groups I joined on
+  Telegram").
+- Somebody leaves or is removed on Telegram: the bridge revokes them in the
+  XPRS group. Somebody leaves or is revoked on XPRS: the bot removes them
+  from the Telegram group, where allowed.
 
 ## F. Folders and topics
 
@@ -170,12 +188,5 @@ bot's reach).
 
 ## Open questions
 
-1. **Telegram people with no XPRS account in a closed group.** Clients show
-   only members (10.7) and a `TG…` cannot sign an acceptance. Proposed:
-   show a `TG…` packet that arrives `via:` a moderator of the group that is
-   paired with Telegram (one display rule in the spec, no new words).
-   Alternative: hidden until they claim an XPRS account.
-2. **How the bot reaches Telegram.** Proposed: Telegram's Bot API over HTTPS
-   through the generic `http_post` and `on_webhook`, so the bot stays an
-   ordinary bot and `mtproto-dart` serves people's own accounts.
-   Alternative: host verbs backed by `mtproto-dart`.
+None for the order of work above. To study before step 6: members without
+Telegram in private groups.
