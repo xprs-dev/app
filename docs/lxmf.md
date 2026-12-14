@@ -166,6 +166,18 @@ plain. A station that is a propagation node shows it on its archiver card
   `RNS.Stamps.stamp_valid`, our app data passes `pn_announce_data_is_valid`,
   and `tool/lxmf_prop_interop.dart` (two upstream LXMF clients over rnsd:
   upload, identify, list, fetch, purge) passes.
+- Stamping is opt-in per service (`rns.stampServices`, `/api/rns/stamps`,
+  core 533db1a): off by default while F-Droid is on 1.16.0, whose nodes read
+  a stamp as part of the name. The propagation announce is always stamped.
+- Step 2, first half (core 72a9384, reticulum-dart e5e3ed8): `LX…` people
+  with address, key and name kept; LXMF text in as `t:message f:LX…`, out
+  from `d:LX…`; the delivery proof is the tick; delivery proofs sent as
+  Reticulum does. Live check: server `tool/lxmf/chat_interop.sh` (upstream
+  LXMF user -> isolated server) passes.
+- Step 2, still open: replies and reactions (0x30, 0x40, an LXMF hash <->
+  XPRS id table), out through the recipient's propagation node when they are
+  away, a stamp when the recipient's announce asks for one, phones fetching
+  with `/get`, retiring the private 0x10-0x13 pull.
 - Not yet on hub1: it arrives with the next server build. Then Sideband by
   hand: pick hub1 as propagation node, leave mail for an offline contact.
 
