@@ -627,7 +627,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
    corner, towards the writer's side; its colours are the bubble's own
    (inherit), so every theme draws it. */
 .msg .bubble{position:relative}
-.msg.remote{margin-left:9px}.msg.local{margin-right:9px}
+.msg.local{margin-right:9px}
+/* Somebody else's message: their picture, then the bubble (the tail sits in
+   the gap); the rest of a run keeps the room but shows no picture. */
+.msg.remote{display:flex;gap:11px;align-items:flex-start}
+.msg.remote .mbody{min-width:0}
+.msg .av{width:34px;height:34px;border-radius:50%;flex:none;object-fit:cover;background:var(--panel)}
+.msg .av.drawn{image-rendering:pixelated;padding:3px;box-sizing:border-box}
+.msg.cont .av{visibility:hidden;height:0}
 .msg.remote:not(.cont) .bubble{border-top-left-radius:0}
 .msg.local:not(.cont) .bubble{border-top-right-radius:0}
 .msg:not(.cont) .bubble:before{content:'';position:absolute;top:-1px;width:9px;height:11px;
@@ -4136,9 +4143,15 @@ function render(row){
   if(own){
     d.innerHTML='<div class="bubble"></div>'+under;
   }else{
-    d.innerHTML='<div class="bubble"><div class="author"></div></div>'+under;
+    /* The writer's picture on the left, as in the app: the one they chose,
+       or the face drawn from their callsign until it is known. */
+    d.innerHTML='<img class="av" alt="">'+
+      '<div class="mbody"><div class="bubble"><div class="author"></div></div>'+under+'</div>';
+    msgFace(d.querySelector('.av'),baseCall(row.from||''));
     var au=d.querySelector('.author');
-    au.textContent=row.from;
+    au.setAttribute('data-call',row.from);
+    var wn=ppWho[baseCall(row.from||'')];
+    au.textContent=wn&&wn.nick?wn.nick+' ('+row.from+')':row.from;
     au.style.cursor='pointer';
     au.title='Message '+row.from+' directly';
     au.onclick=function(){openDm(row.from);};
@@ -4209,6 +4222,34 @@ function render(row){
   else if(stick||own)box.scrollTop=box.scrollHeight;
   return d;
 }
+/* A message's picture: the writer's own (their newest identity's file:,
+ * asked through ppWhoLoad, once per writer and visit, twelve at a time), the
+ * drawn face meanwhile and when they never chose one. */
+var faceWant={},faceBusy=false;
+function msgFace(img,c){
+  var w=ppWho[c];
+  img.setAttribute('data-face',c);
+  if(w&&w.pic){img.src=fileUrl(w.pic);img.className='av';return;}
+  img.src=faceUrl(c);img.className='av drawn';
+  if(!w&&c){faceWant[c]=1;faceAsk();}}
+function faceAsk(){
+  if(faceBusy)return;
+  var all=Object.keys(faceWant).filter(function(c){return !ppWho[c];}),calls=all.slice(0,12);
+  faceWant={};
+  all.slice(12).forEach(function(c){faceWant[c]=1;});
+  if(!calls.length)return;
+  faceBusy=true;
+  ppWhoLoad(calls,function(){
+    faceBusy=false;
+    calls.forEach(function(c){
+      var w=ppWho[c],i;
+      if(!w)return;
+      var ms=document.querySelectorAll('.msg[data-from="'+c+'"]');
+      for(i=0;i<ms.length;i++){
+        var im=ms[i].querySelector('img.av'),au=ms[i].querySelector('.author');
+        if(im&&w.pic){im.src=fileUrl(w.pic);im.className='av';}
+        if(au&&w.nick)au.textContent=w.nick+' ('+au.getAttribute('data-call')+')';}});
+    faceAsk();});}
 /* A run of one writer's messages reads as one voice, as in the app: the
  * first bubble has the name and the tail, the ones that follow it (same
  * writer, within ten minutes, nothing between) neither. */
