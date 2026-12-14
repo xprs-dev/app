@@ -3651,7 +3651,8 @@ function switchRoom(r){
     if(pc!==personCall){personCall=pc;person=null;personView='';}
     el('txt').disabled=true;el('txt').placeholder='';
     el('msgs').innerHTML=person?personHtml(person):'';
-    if(!person)look(pc+'\u2019s page');
+    if(!person)look(pc);
+    mapPersonDone='';mapToPerson(pc,null);
     renderSide();
     loadPerson(true);
     return;
@@ -7349,6 +7350,7 @@ function loadPerson(force){
   feedRead('person|'+c,'/api/xprs/history?call='+encodeURIComponent(c)+'&kind=identity,status,blog',200,function(d){
     if(!d||!d.rows||personCall!==c)return;
     person=personOf(c,d.rows);
+    if(curRoom==='p:'+c)mapToPerson(c,person.pos||null);
     draw();
   },{draw:!!force});
   /* Whose station this is (any visitor reads it), then its rooms. */
@@ -8234,18 +8236,34 @@ function mapServedPick(maps){
   });
   return best;
 }
+/* The world map drawn last, whichever station named it: a reference names
+   its bytes, and the parts already read are in this browser (mapKeep), so
+   it is drawn before any station answers; what is not kept is read once
+   the station is reached. */
+function mapWorldKept(){
+  try{var k=JSON.parse(localStorage.getItem(MAP_WORLD)||'null');return k&&k.ref?k:null;}catch(e){return null;}
+}
+function mapWorldKeep(w){
+  if(!w||!w.ref)return;
+  try{localStorage.setItem(MAP_WORLD,JSON.stringify({call:stationCall,ref:w.ref,z:w.z,ts:w.ts}));}catch(e){}
+}
 function mapWorld(cb){
-  /* The map can open before the page knows its station: asked again when
-     it does (showStation), however late that is. */
-  if(!stationCall){mapWorldWait=function(){mapWorld(cb);};return;}
+  /* The map can open before the page knows its station (xprs.dev reaches
+     it meanwhile): the map kept from the last visit at once, and the
+     station asked when it is known (showStation), however late that is. */
+  if(!stationCall){
+    var early=mapWorldKept();if(early)cb(early);
+    var was=mapWorldWait;
+    mapWorldWait=function(){if(was)was();mapWorld(function(w){if(!early||!w||w.ref!==early.ref)cb(w);});};
+    return;
+  }
   /* A station that says which maps it shares (/api/services `maps`): that
      answer, at once. Its announcements are looked for only on one that
      does not say. */
   var served=mapServedPick(mapServed);
-  if(served){cb(served);return;}
-  var kept=null,said=false;
-  try{kept=JSON.parse(localStorage.getItem(MAP_WORLD)||'null');}catch(e){}
-  if(kept&&kept.call===stationCall&&kept.ref){said=true;cb(kept);}
+  if(served){mapWorldKeep(served);cb(served);return;}
+  var kept=mapWorldKept(),said=false;
+  if(kept&&kept.call===stationCall){said=true;cb(kept);}
   /* Over a link a known map is enough: only the newest page is asked, for
      a newer one; the walk back is for a page that knows none. */
   var pages=said&&THRIFTY?1:MAP_WORLD_PAGES;
@@ -8259,7 +8277,7 @@ function mapWorld(cb){
          rest of its page holds them, no need to read further back. */
       if(!best&&rows.length>=200&&left>1&&isFinite(oldest))return page(oldest-1,left-1,null);
       if(!best){if(!said){cb(null);mapServedLater(cb,3);}return;}
-      try{localStorage.setItem(MAP_WORLD,JSON.stringify({call:stationCall,ref:best.ref,z:best.z,ts:best.ts}));}catch(e){}
+      mapWorldKeep(best);
       if(!said)cb(best);
       else if(best.ref!==kept.ref)cb(best);
     },30000);  /* a history query takes seconds on a big archiver, more over a link */
@@ -8274,7 +8292,7 @@ function mapServedLater(cb,left){
   setTimeout(function(){
     getJSON('/api/services',function(sv){
       var w=mapServedPick(sv&&sv.maps);
-      if(w){mapServed=sv.maps;cb(w);}else mapServedLater(cb,left-1);
+      if(w){mapServed=sv.maps;mapWorldKeep(w);cb(w);}else mapServedLater(cb,left-1);
     },30000);
   },30000);
 }
@@ -8429,6 +8447,8 @@ function mapInit(box){
       d.style.display='none';return d;}});
     new Load({position:'bottomright'}).addTo(mapObj);
     mapBase();
+    /* The panel beside the whole-page map is laid out after it (mapuiOn). */
+    if(mapPersonWant&&!mapui)mapToPerson(mapPersonWant.c,mapPersonWant.pos);
     /* A redraw clears the markers: it waits while somebody reads a popup. */
     mapObj.on('popupopen',function(){mapReading=true;});
     mapObj.on('popupclose',function(){mapReading=false;
@@ -8826,6 +8846,37 @@ function mapFocus(c){
      did not change, which fires nothing. */
   setTimeout(function(){if(mapFocusing===c)mapRender();},400);
 }
+/* A person's page turns the map to where they are, about 500 km across,
+   once per opening: from the place their profile says, else from where the
+   map has them, else from where they were on the last visit (kept here),
+   so it turns before anything is asked. The panel's side is left out of
+   the view. [pos] null: what is known now. */
+var MAP_PEOPLE='xprs.in.mappeople',mapPersonDone='',mapPersonWant=null;
+function mapToPerson(c,pos){
+  if(NOMAP||!c)return;
+  if(mapPersonDone===c&&!pos)return;
+  var kept={};try{kept=JSON.parse(localStorage.getItem(MAP_PEOPLE)||'{}')||{};}catch(e){}
+  if(pos){
+    var k=kept[c];
+    if(!k||k.lat!==pos.lat||k.lon!==pos.lon){
+      delete kept[c];kept[c]={lat:pos.lat,lon:pos.lon};
+      var ks=Object.keys(kept);ks.slice(0,Math.max(0,ks.length-50)).forEach(function(x){delete kept[x];});
+      try{localStorage.setItem(MAP_PEOPLE,JSON.stringify(kept));}catch(e){}
+    }else if(mapPersonDone===c)return;
+  }else{var s=mapByCall(c);pos=s&&s.pos||kept[c]||null;}
+  if(!pos)return;
+  if(!mapObj){mapPersonWant={c:c,pos:pos};return;}
+  /* A map made a moment ago may not be laid out yet: turned when it is. */
+  mapObj.invalidateSize({pan:false});
+  if(mapObj.getSize().y<50){mapPersonWant={c:c,pos:pos};
+    mapObj.once('resize',function(){if(mapPersonWant)mapToPerson(mapPersonWant.c,mapPersonWant.pos);});return;}
+  mapPersonDone=c;mapPersonWant=null;mapFitted=true;
+  var dLat=250/111,dLon=250/(111*Math.max(0.2,Math.cos(pos.lat*Math.PI/180)));
+  var r=el('content').getBoundingClientRect(),o={animate:false},w=mapObj.getSize().x;
+  if(mapui&&wideScreen())o.paddingTopLeft=[Math.min(w*0.6,Math.max(0,r.right)),0];
+  else if(mapui)o.paddingBottomRight=[0,Math.min(innerHeight*0.6,Math.max(0,innerHeight-r.top))];
+  mapObj.fitBounds([[pos.lat-dLat,pos.lon-dLon],[pos.lat+dLat,pos.lon+dLon]],o);
+}
 function mapWrite(c){
   var s=mapByCall(c);
   if(s&&s.key){var k=npubDecode(s.key);if(k)keys[c]=k;}
@@ -8998,12 +9049,15 @@ function mapuiOn(){
   if(el('mapbox'))el('v-map').innerHTML='';
   gripWire();
   window.addEventListener('resize',function(){if(mapObj)mapObj.invalidateSize();sheetDraw();});
-  /* The map keeps itself current while the page is in view. */
+  /* The map keeps itself current while the page is in view; on a
+     person's page it turns to them (below), not to every station. */
+  if(mapPersonWant)mapFitted=true;
   loadMap();
   setInterval(function(){if(!document.hidden)loadMap();},120000);
   sheetTab='chat';sheetIndex=false;
   if(addrAsked&&!wideScreen())sheetState='full';
   sheetDraw();
+  if(mapPersonWant)mapToPerson(mapPersonWant.c,mapPersonWant.pos);
   /* Opened by a link, the conversation is the first page of the tab, and
      the phone's Back left the site. The map with the list goes under it,
      so Back shows it, as the arrow does. */
