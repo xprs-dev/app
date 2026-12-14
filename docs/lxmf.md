@@ -199,8 +199,16 @@ plain. A station that is a propagation node shows it on its archiver card
   unanswered, because the announced link cost stayed on the transport
   isolate and our link requests went unstamped. Fixed in c2dfc14; it also
   affected direct LXMF delivery over a link and NomadNet pages.
-- Step 2, still open: phones fetching their own mail with `/get`, retiring
-  the private 0x10-0x13 pull.
+- Fetching our own mail (core c18f3bc, reticulum-dart 1c8770c): from the
+  three nearest nodes heard (not ours), when an uplink comes up and when a
+  node is first heard; LXMF's `/get` (identify, list, fetch, purge). A
+  message whose sender's key is unknown is held (64 senders x 8) and
+  delivered once their announce verifies it, never shown unverified. Live
+  check: server `tool/lxmf/prop_fetch.sh`.
+- Step 2, left open on purpose: retiring the private 0x10-0x13 pull. It
+  carries XPRS-to-XPRS mail (store-and-forward.md 5.5), so it changes only
+  with `bench_left_with_a_station.py` on the bench, and stays served for
+  installs before 1.18.
 - Not yet on hub1: it arrives with the next server build. Then Sideband by
   hand: pick hub1 as propagation node, leave mail for an offline contact.
 
