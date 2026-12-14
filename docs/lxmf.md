@@ -155,6 +155,20 @@ cannot cross a station that translates; the page says so before sending it
 plain. A station that is a propagation node shows it on its archiver card
 (name, held, peers), as data.
 
+
+## Status (2026-12-14)
+
+- Step 1, the propagation node: done in code. reticulum-dart a1ff861/ef686a9,
+  core 6d4ee2f. An archiver runs it (on and off with the capacity change),
+  keeps mail in `lxmf_prop.zx`, announces stamped app data named for its X3,
+  and reports `lxmfProp` on `/api/rns/status`.
+- Checked against upstream: an RNS stamp passes `lxmfStampValid`, ours passes
+  `RNS.Stamps.stamp_valid`, our app data passes `pn_announce_data_is_valid`,
+  and `tool/lxmf_prop_interop.dart` (two upstream LXMF clients over rnsd:
+  upload, identify, list, fetch, purge) passes.
+- Not yet on hub1: it arrives with the next server build. Then Sideband by
+  hand: pick hub1 as propagation node, leave mail for an offline contact.
+
 ## 8. Order and checks
 
 1. Propagation node on archivers (hub1 first): announce, upload, `/get`,
