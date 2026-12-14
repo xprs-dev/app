@@ -571,7 +571,7 @@ void main() {
       await XprsCatchup.instance.tick(_self);
       final ask = fetches().single;
       expect(ask, contains('d:$archiver'));
-      expect(ask, contains('cmd:history kind:identity,moderate,message,reaction'));
+      expect(ask, contains('cmd:history kind:identity,mailbox,moderate,message,reaction'));
       final since = RegExp(r'since:(\S+)').firstMatch(ask)!.group(1)!;
       expect(xprsParseTs(since), now - XprsCatchup.maxWindow.inMilliseconds);
     });

@@ -2409,3 +2409,7 @@ declares this field; do not build another editor or another reader.
 - **Pictures** come from the host's `pickImage` (the renderer's callback,
   `_attachImageOnly`: picked, kept content-addressed, advertised) and go in
   as `![picture](<ref>)`, the ref without `file:` (4.11).
+- `wappGroupsOursFirst` (`lib/wapp/wapp_groups_order.dart`): the order
+  `hal_xprs_groups` lists groups in (administered, in or invited, followed,
+  the rest), so a wapp that keeps a few dozen never cuts the person's own.
+  The HAL also trims what does not fit instead of answering nothing.

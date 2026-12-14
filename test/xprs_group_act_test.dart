@@ -36,6 +36,22 @@ void main() {
     expect(xprsVerify(p, pub), XprsSigState.verified);
   });
 
+  // 9.12 for a group: where its key holder pulls from, so a request to join
+  // from a station that never met the admin is left where it is read.
+  test("a group's mailbox names where its key holder pulls from", () {
+    final p = XprsGroupAct.mailbox(
+        group: g,
+        hold: ['x3arc', 'X3NET', 'X3ARC', g, ' ', 'X3C', 'X3D', 'X3E'],
+        scalar: d,
+        nowMs: now)!;
+    expect(p.type, 'mailbox');
+    expect(p['f'], g);
+    expect(p['hold'], 'X3ARC,X3NET,X3C,X3D',
+        reason: 'in order, once each, never itself, four at most');
+    expect(xprsVerify(p, pub), XprsSigState.verified);
+    expect(XprsGroupAct.mailbox(group: g, hold: const [], scalar: d), isNull);
+  });
+
   test('the callsign is derived from the key, so it verifies as its own', () {
     expect(NostrCrypto.callsignMatchesKey(g, kp.publicKeyHex), isTrue);
   });

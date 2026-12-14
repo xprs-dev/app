@@ -99,6 +99,7 @@ import '../profile/profile_storage_encrypted.dart';
 import 'package:pointycastle/export.dart' as pc;
 import '../platform/fs.dart';
 import '../platform/platform.dart' as platform;
+import 'wapp_groups_order.dart';
 
 /// State for a single hal_process_exec subprocess. Lives in
 /// [WappEngine._procs] keyed by handle. The wapp polls hal_process_poll
@@ -4825,7 +4826,16 @@ class WappEngine {
         // in the core so every wapp draws the same tree.
         final tree = XprsGroups.instance.parents();
         final out = <Map<String, dynamic>>[];
-        for (final c in calls) {
+        final followed = XprsArchive.instance.followedGroups;
+        final ordered = wappGroupsOursFirst(calls,
+            admin: mine.containsKey,
+            ours: (c) {
+              final r = XprsGroups.instance.rosterOf(c);
+              return (r.roles[me] ?? XprsRole.none) != XprsRole.none ||
+                  r.offers.containsKey(me);
+            },
+            followed: followed.contains);
+        for (final c in ordered) {
           final r = XprsGroups.instance.rosterOf(c,
               haveKey: XprsGroups.instance.keyResolver?.call(c) != null);
           // 26.1 makes the GROUP its own admin — `f:` equals `d:` on its own
@@ -4865,7 +4875,13 @@ class WappEngine {
             if (tree[c] != null) 'parent': tree[c],
           });
         }
-        final bytes = utf8.encode(jsonEncode(out));
+        // What does not fit is left off the end (strangers' groups), not the
+        // whole answer: a negative length left the wapp with no groups at all.
+        var bytes = utf8.encode(jsonEncode(out));
+        while (bytes.length > outCap && out.length > 1) {
+          out.removeRange((out.length * 3) ~/ 4, out.length);
+          bytes = utf8.encode(jsonEncode(out));
+        }
         if (bytes.length > outCap) return -bytes.length;
         return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
       },

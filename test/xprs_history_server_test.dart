@@ -424,6 +424,35 @@ void main() {
     });
   });
 
+  // 9.12 for a group: its key holder is a private phone, and a stranger
+  // asking to join must learn where the group reads from it. The declaration
+  // is a routing fact (a 404's m:try names it to anybody); nothing else of
+  // the group's is served to a stranger.
+  test('a private station serves where somebody reads, whoever asks',
+      () async {
+    await PreferencesService.instanceSync!.setXprsPublicArchiver(false);
+    addTearDown(
+        () => PreferencesService.instanceSync!.setXprsPublicArchiver(true));
+    a.admit(_p('t:mailbox f:X5FAM1 ts:2026-08-13_10:30:00 hold:X3RLY7,X32DVA'),
+        bearer: 'local', own: true, nowMs: 5000);
+    a.admit(_p('t:mailbox f:X1OTHR ts:2026-08-13_10:31:00 hold:X3ELSE'),
+        bearer: 'lan', nowMs: 5001);
+    a.flush(nowMs: 100000);
+    fakeAsync((async) {
+      ask('t:command f:X1TANK d:X1SELF ts:2026-08-13_12:00:00 cmd:history '
+          'kind:mailbox only:X5FAM1 since:2026-08-13_09:00:00 '
+          'until:2026-08-13_11:00:00');
+      async.elapse(const Duration(seconds: 30));
+      final wires = [
+        for (final e in aired)
+          if (!e.$1.startsWith('xprs-hist:c')) e.$2
+      ];
+      expect(wires.where((w) => w.contains('t:mailbox f:X5FAM1')), hasLength(1));
+      expect(wires.where((w) => w.contains('hold:X3ELSE')), isEmpty,
+          reason: 'only the declarations of the callsign asked about');
+    });
+  });
+
   // 10.9 / 12.9.4: a station that never heard a group finds it by its name
   // because an archiver replays the group's identity with everybody else's.
   // A station with a web API (hostedRoom set) used to strip every group's

@@ -207,6 +207,36 @@ void main() {
     expect(f.requestStation('X1BOA3'), isFalse);
   });
 
+  // Where somebody reads (9.12), asked so a request to join or a grant can
+  // be left there: kind:mailbox for that station, one page, its own rows.
+  test('a mailbox ask is kind:mailbox for that station, one page', () async {
+    final done = f.requestMailbox('X1BOA3');
+    final ask = lastAsk();
+    expect(ask['kind'], 'mailbox');
+    expect(ask['only'], 'X1BOA3');
+    final mine = XprsPacket.parse(
+        't:mailbox f:X1BOA3 ts:2026-10-24_10:00:00 hold:X3ARC2')!;
+    expect(f.askedFor(mine), isTrue);
+    expect(
+        f.askedFor(XprsPacket.parse(
+            't:mailbox f:X1OTHR ts:2026-10-24_10:00:00 hold:X3ARC2')!),
+        isFalse,
+        reason: "somebody else's declaration was not asked for");
+    f.noteHeard(mine);
+    final asks = sent.length;
+    answer(206);
+    expect(sent.length, asks, reason: 'the newest declaration is the one');
+    expect(await done, isTrue);
+  });
+
+  test("a group's mailbox is asked for; its talk is not fetched this way", () {
+    expect(f.requestStation('X5GRP1'), isFalse);
+    f.requestMailbox('X5GRP1');
+    final ask = lastAsk();
+    expect(ask['kind'], 'mailbox');
+    expect(ask['only'], 'X5GRP1');
+  });
+
   group('a key (12.12.1)', () {
     test('the ask is kind:identity for that station, one page', () {
       expect(f.requestKey('X1BOA3'), isTrue);
