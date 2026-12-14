@@ -233,3 +233,12 @@ before a release that touches custody or the mailbox.
 
 The reference implementations (LXMF, RNS) are under the Reticulum License;
 nothing of theirs is copied here, the behaviour is written from the wire.
+
+### Announced name (2026-12-14)
+
+An install announces its bare callsign as its LXMF display name, and installed
+apps read that name as the callsign. Since core e07695e every reader takes the
+callsign from the name's last word (`RnsService.lxmfCallOf`), so the announce
+can become "nick CALLSIGN" (`XprsBridges.lxmfDisplayName()`, the Bridges
+page's setting) once that reader is in a stable release the user picks.
+`RnsService.lastAnnounceMs` says when the install last announced.
