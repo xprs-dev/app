@@ -1,15 +1,18 @@
 # Plan: XPRS through Meshtastic's MQTT gateways
 
-Status: investigation, 2026-12-14. Nothing built yet.
+Status: 2026-12-14. The archiver is on the broker both ways (core
+0a719f5, server 1d853e4); boards put nothing on MQTT (firmware 41146e2).
 
 ## The goal
 
-A person walks down a street with no internet. Their XPRS device (a T-Deck,
-or a phone over Bluetooth to a P1-Pro) sends a message. A stock Meshtastic
-node that somebody else runs, with an MQTT uplink, hears it and puts it on
-Meshtastic's broker. An XPRS listener on the broker (a Linux server, or a
-phone on Wi-Fi and mains) takes it off, checks it and hands it to Reticulum,
-and it reaches its recipient on another continent.
+**The archiver is the gateway (the owner, 2026-12-14).** Boards are not on
+Wi-Fi and never talk to MQTT. What they say reaches their archiver over any
+XPRS bearer: Bluetooth to a phone and the phone onto the LAN, a board on the
+LAN, LoRa through a board (XPRS.md 12.8.3, 12.12). The archiver, a Linux
+server with internet and mains, is the one always connected to Meshtastic's
+broker: it uploads what the stations around it said, and it takes XPRS
+packets off the broker that other archivers uploaded or stock gateways
+carried, and hands them to the receive door.
 
 There are thousands of such gateways (3,666 seen on the EU broker in one
 minute, below), run by other people. Our own stations cannot give an XPRS
@@ -94,38 +97,39 @@ any packet whose id it has seen (XPRS.md 5).
 
 ## The design
 
-### 1. The MQTT copy (firmware: T-Deck, Heltec, P1-Pro)
+### 1. The uplink (core: the archiver)
 
-When a station holds a packet that is allowed on the internet and has no
-internet path, it airs **one extra Meshtastic frame**:
+**Superseded: the board-side copy.** A first version (firmware b7a7506)
+had each board decide from its own Reticulum link and air a copy toward
+stock gateways. It ignored that a board reaches its archiver through other
+XPRS stations, and was removed (41146e2). The bench also showed no stock
+gateway near it uploading at all (2026-12-14: three gateways within 60 km,
+one of them uploading three packets in ten minutes).
+
+The archiver republishes, onto `msh/<region>/2/e/LongFast/!<its node>`, a
+packet it heard on a bearer of its own (`PacketGateway.onHeardForGateway`,
+never what came off the internet), shaped as a stock gateway uploads a DM
+(`XprsMqttUplink`, core `services/mqtt/xprs_mqtt_uplink.dart`):
 
 | field | value |
 |---|---|
 | channel | LongFast, default key (the primary channel every stock node and gateway has) |
 | port | `TEXT_MESSAGE_APP` (1): the XPRS wire is UTF-8 text with no binary framing (XPRS.md 2) |
-| `to` | the **XPRS inbox node**: one node number derived like our callsign nodes, from `sha256("XPRS/mqtt")` |
-| `from`, `id` | as for every XPRS frame: the sender's node, and the id derived from the packet hash, so every copy of one packet is one packet to every filter |
+| `to` | the **XPRS inbox node**: one node number derived like our callsign nodes, from `sha256("XPRS/mqtt/inbox")`: `!36e28c32` |
+| `from`, `id` | the author's node (`mtNodeOfCall` of `f:`), and an id from the packet's hash without `sig:`/`via:` |
 | bitfield | OK to MQTT |
 | `want_ack` | no (nobody would answer it) |
-| `hop_limit` | 2 (a gateway within two relays) |
-| payload | the XPRS wire, at most 233 bytes. A longer wire is not sent this way: no fragments on a text port |
+| payload | the XPRS wire, at most 232 bytes. A longer wire is not sent this way: no fragments on a text port |
 
-**When.** All four must hold:
+**What crosses** (a gateway's rules, XPRS.md 9.11.3, 9.11.5): signed
+`message`, `receipt`, `reaction`, `command`, `result`, `warning`, `sos`;
+global scope only (never Local, Regional or a country); never presence;
+never anything from Meshtastic (an `MT` callsign or `zmid:`); one frame
+(232 bytes) or not at all.
 
-- The packet's scope allows the internet: a direct message, the Global room,
-  a command or result, a receipt. **Never the Regional or Local room**,
-  never beacons or presence (XPRS.md 9.11; this is the same rule that
-  already marks our Regional broadcasts "not OK to MQTT").
-- The station has heard no XPRS path to the internet recently (no station
-  with an uplink in `hears`), so the normal route would only wait.
-- It is our own words, or a person's who handed it over on Bluetooth or the
-  LAN. Not other stations' traffic heard on LoRa.
-- There is budget left (below).
-
-**How much.** One copy per packet, aired once, no retry of its own. The
-sender's XPRS courier already repeats on silence, and a receipt stops it. A
-cap of six MQTT copies an hour per station, charged to the same duty ledger
-as everything else on LoRa.
+**How much.** Each packet once, by its section 5 identity, so the copies
+relays bring are one. At most 60 an hour per archiver. The listener drops
+its own uploads when they come back (`own_echo` on its status).
 
 ### 2. The listener (core: the server edition first, then phones)
 
@@ -175,18 +179,11 @@ none of it:
 
 ### 3. The way back
 
-The broker route is one-way in practice.
-
-- **The public broker's downlink is a broadcast.** Every gateway in the
-  region with downlink enabled airs every packet on the channel, zero-hop.
-  One reply to one walker would be aired by every downlinking gateway in the
-  region. **We do not publish to the public broker.**
-- **Replies and receipts come back the ordinary way:** when the device next
-  meets an XPRS station with internet, through the archivers that hold its
-  mail (store-and-forward.md 5). The sender's courier sees no receipt for a
-  while, and that is the honest state of the route.
-- A private broker that a community runs for itself can do better, with its
-  own downlink rules. That is a later question.
+The archiver publishes, so the way back is the same way: another archiver's
+upload comes in through the listener, and replies and receipts also come
+back the ordinary way, through the archivers that hold the station's mail
+(store-and-forward.md 5). A gateway with downlink on may air an upload on
+its own channel, zero-hop; the hourly cap bounds that.
 
 ### 4. What pure Meshtastic nodes and people see
 
@@ -209,7 +206,7 @@ neighbour's route.
 
 | piece | layer | learns of change by |
 |---|---|---|
-| the MQTT copy, when and how much | firmware (`common/xprs_meshtastic`, the station's policy) | the packet arriving to be sent; `hears` for the uplink test |
+| the uplink, what and how much | core (`XprsMqttUplink`, wired by the listener) | `PacketGateway.onHeardForGateway`, a packet heard on our own bearer |
 | the MQTT client and its filter | core, a bearer (`../core`) | the socket's data events; MQTT keepalive only |
 | verify, dedupe, route | core, the existing receive door | unchanged |
 | the switch and region list | server config, the app's Settings | the owner's change |
@@ -225,8 +222,9 @@ differs.
 2. **The listener on n5**, read-only on the public broker. It runs and
    counts with no firmware change, and is tested by feeding it recorded
    envelopes.
-3. **The MQTT copy in the firmware**, with host tests for the frame, the
-   scope gate, the uplink test and the budget.
+3. **The archiver uploads** (core 0a719f5, server 1d853e4), with tests for
+   the frame, the scope gate, the dedupe, the budget and the echo. (A
+   board-side copy was built first and removed: 41146e2.)
 4. **The bench without the public broker.** A stock Meshtastic node with
    Wi-Fi (a Heltec back on stock firmware) as the gateway, pointed at our
    own broker on n5. Then field T-Deck → stock gateway → our broker →
