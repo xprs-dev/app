@@ -92,6 +92,9 @@ void wireCoreHost() {
     }
   };
   CoreHost.hasView = () => PlatformDispatcher.instance.views.isNotEmpty;
+  // The app edition: a desktop says linux/windows/macos on its device's
+  // observation (XPRS.md 15.5 kind:), not server.
+  CoreHost.edition = 'app';
   CoreHost.hasAllFilesAccess =
       AndroidPermissionsService.instance.hasAllFilesAccess;
   CoreHost.battery = BatteryPlusSource();
