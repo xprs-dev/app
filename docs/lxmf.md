@@ -169,15 +169,28 @@ plain. A station that is a propagation node shows it on its archiver card
 - Stamping is opt-in per service (`rns.stampServices`, `/api/rns/stamps`,
   core 533db1a): off by default while F-Droid is on 1.16.0, whose nodes read
   a stamp as part of the name. The propagation announce is always stamped.
-- Step 2, first half (core 72a9384, reticulum-dart e5e3ed8): `LX…` people
+- Step 2, first part (core 72a9384, reticulum-dart e5e3ed8): `LX…` people
   with address, key and name kept; LXMF text in as `t:message f:LX…`, out
   from `d:LX…`; the delivery proof is the tick; delivery proofs sent as
   Reticulum does. Live check: server `tool/lxmf/chat_interop.sh` (upstream
   LXMF user -> isolated server) passes.
-- Step 2, still open: replies and reactions (0x30, 0x40, an LXMF hash <->
-  XPRS id table), out through the recipient's propagation node when they are
-  away, a stamp when the recipient's announce asks for one, phones fetching
-  with `/get`, retiring the private 0x10-0x13 pull.
+- Step 2, second part (core 9479326, 81bcfc4, 9ee0271; reticulum-dart
+  8953ae8, 19bd3d6):
+  - replies (0x30 <-> `r:`) and reactions (0x40, any emoji <-> `add:like`),
+    matched through a bounded LXMF hash <-> XPRS id table, in memory;
+  - a message stamp when the recipient's announce asks for one (its own
+    isolate; costs past 24 go unstamped);
+  - a station's page visitors write to `LX…` people: the words say who
+    wrote ("X1ABC: …"), the reply is addressed back to that visitor (the
+    last one per address, in memory);
+  - single packets: LXMF's own form (no destination in front) to the people
+    the bridge writes to, both forms read; XPRS installs keep the old form
+    until 1.18 is out, then every send can use the standard one;
+  - custody no longer parks mail for `LX…`;
+  - the live check now goes both ways, with the LXMF user enforcing stamps.
+- Step 2, still open: out through the recipient's propagation node when they
+  are away (else ours), phones fetching with `/get`, retiring the private
+  0x10-0x13 pull.
 - Not yet on hub1: it arrives with the next server build. Then Sideband by
   hand: pick hub1 as propagation node, leave mail for an offline contact.
 
