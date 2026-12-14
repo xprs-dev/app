@@ -177,5 +177,5 @@ carrying the reusable `$type:"members"` panel (`members_panel_field.dart`,
 documented in `apps/wapps.md`), which lists the roster a page at a time with
 search, filter chips and the admin's buttons (Invite, New folder, Picture). The
 widget is app-agnostic — the wapp drives it with `ui.rooms.set` (the rail) and
-the usual `ui.convo.*` (chat), and handles `rooms_open` / `rooms_send` /
+the usual `ui.convo.*` (chat), and handles `rooms_open` / `rooms_left` / `rooms_send` /
 `rooms_new` / `rooms_settings` / `rooms_members`.

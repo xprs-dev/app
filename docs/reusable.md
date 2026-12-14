@@ -559,6 +559,7 @@ The host never branches on a wapp's name (arch guard
 | details field | `"empty": ""` | nothing at all while it has no rows; without `empty` the generic "Nothing to show" line |
 | details item | `"md": true` | the value drawn as formatted text (XPRS.md 4.11, `XprsMdText`, links open in the browser): words somebody wrote, shown as readers see them (Homepage preview) |
 | panel (`ui.screen.open`) | `ui.nav {back:true,title}` sent while it is open | the panel's one arrow and system back send `nav_back` (up a folder) instead of closing; the title follows. Cleared when the panel closes or another opens. Never add an "Up" action beside it |
+| rooms field | (nothing to declare) | the host sends `rooms_left` with `rooms_convo` when the open room is closed (back on a phone, the room removed), as it sends `rooms_open` when one opens: a wapp keeps "the room on screen" right without guessing |
 | screen | `"tail": false` | the screen keeps its place instead of following new output |
 | manifest | `"layout": "editor"` | the host draws its wapp-editor scaffold (App Creator) |
 | manifest | `"launcher": false` | not a home-grid tile; still scanned, so its file handlers and functionalities register (Player, Store, Mail…) |

@@ -58,7 +58,8 @@ never contains app-specific logic; the Chat wapp is portable C compiled to
 - Wapp → host (rendering): `ui.rooms.set` (the rail), `ui.convo.upsert/msg/react/
   status` (message surface), `ui.members.set` (member roster, a page at a time), `ui.prompt`
   (moderation / new-room / approval dialogs), `ui.screen.open` (Settings/Members).
-- Host → wapp (input): commands `rooms_open`, `rooms_send`, `rooms_new`,
+- Host → wapp (input): commands `rooms_open`, `rooms_left` (the open room
+  was closed, `rooms_convo` names it), `rooms_send`, `rooms_new`,
   `rooms_settings`, `rooms_members`, `members_page`, `members_tap`, `members_action`, `prompt` (dialog result),
   plus the Settings actions (`ble_apply`, `pubkey_apply`, …).
 - HALs the wapp leans on: `hal_nostr_post(kind,content,tags)`,

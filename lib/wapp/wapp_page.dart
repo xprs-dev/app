@@ -640,7 +640,26 @@ class _WappPageState extends State<WappPage>
   String? _convOpenId;
 
   /// The room open in the Discord-like rooms widget ($type:"rooms").
-  String? _roomsOpenId;
+  String? get _roomsOpenId => _roomsOpen;
+  String? _roomsOpen;
+
+  /// Closing the open room (back on a phone, the room removed) is told to the
+  /// wapp as `rooms_left` with `rooms_convo`, as opening it is `rooms_open`.
+  /// The wapp otherwise kept the room as the one on screen: a join request
+  /// landing in it after the admin went back to the list got no badge and its
+  /// prompt over the list (C61, 2026-12-14). Switching to another room is
+  /// already the next `rooms_open`. Sent after the frame's setState, never
+  /// inside it: the wapp answers by drawing.
+  set _roomsOpenId(String? id) {
+    final was = _roomsOpen;
+    _roomsOpen = id;
+    if (was == null || id != null) return;
+    scheduleMicrotask(() {
+      if (!mounted || _roomsOpen != null) return;
+      _fieldValues['rooms_convo'] = was;
+      _sendCommand('rooms_left');
+    });
+  }
 
   /// The group a phone is INSIDE in the rooms layout: its folder list is on
   /// screen (RoomsField.browseId). Null at the conversation list.
