@@ -206,6 +206,26 @@ void main() {
       expect(m.mayPost(g, 'X1PZ4Q', nowMs: now), isTrue);
     });
 
+    // TANK2, 2026-12-14: an acceptance made the moment the grant arrived,
+    // on a clock a second ahead, was dated before the grant and answered
+    // nothing. The roster says when the offer was made, so the acceptance is
+    // never dated earlier; one that is still answers nothing (26.4).
+    test('the offer says when it was made; an earlier acceptance answers nothing',
+        () {
+      final gr = _act(g, '2026-08-09_10:00:05', 'grant:X1PZ4Q');
+      m.offer(gr, nowMs: now);
+      final r = m.rosterOf(g, nowMs: now);
+      expect(r.offerTs['X1PZ4Q'],
+          DateTime.utc(2026, 8, 9, 10, 0, 5).millisecondsSinceEpoch);
+      m.offer(_accept('X1PZ4Q', '2026-08-09_10:00:04', xprsIdentifier(gr)),
+          nowMs: now);
+      expect(m.mayPost(g, 'X1PZ4Q', nowMs: now), isFalse);
+      m.offer(_accept('X1PZ4Q', '2026-08-09_10:00:05', xprsIdentifier(gr)),
+          nowMs: now);
+      expect(m.mayPost(g, 'X1PZ4Q', nowMs: now), isTrue,
+          reason: 'the same second as the grant stands (it walks after it)');
+    });
+
     test('a moderator may not appoint another moderator', () {
       appointMod('X32DVA', '2026-08-08_10:00:00', '2026-08-08_10:30:00');
       final gr = _act('X32DVA', '2026-08-09_10:00:00', 'grant:X1PZ4Q role:mod');
