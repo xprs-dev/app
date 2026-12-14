@@ -621,6 +621,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .msg .bubble .att img{display:block;max-width:100%;max-height:240px;border-radius:8px;margin-top:6px}
 .msg .author{color:var(--accent);font-weight:bold}
 .msg .time{color:var(--muted);margin-left:6px}
+.msg.remote .meta.under .time{margin-left:4px}
 .msg .bubble{display:inline-block;background:var(--field);
         border:1px solid var(--border);border-radius:12px;
         padding:8px 12px;word-wrap:break-word;text-align:left;
@@ -4114,13 +4115,15 @@ function render(row){
   var extras='<span class="acts">'+(own?'':'<button class="reply" title="Reply to '+esc(row.from||'')+'">&#8617; Reply</button>')+
     '<button class="likes"></button>'+
     '<button class="dots" title="Message options">&#8942;</button></span>';
+  /* As in the app: the name heads the message, and the time, the marks,
+     Reply, the like and the menu sit under the bubble, in its corner (on the
+     left for somebody else's words, on the right for one's own). */
+  var under='<div class="meta under"><span class="time" title="'+(row.ts?esc(new Date(row.ts*1000).toLocaleString()):'')+'">'+when+'</span>'+badge+extras+'</div>';
   if(own){
-    d.innerHTML='<div class="bubble"></div>'+
-      '<div class="meta under"><span class="time" title="'+(row.ts?esc(new Date(row.ts*1000).toLocaleString()):'')+'">'+when+'</span>'+badge+extras+'</div>';
+    d.innerHTML='<div class="bubble"></div>'+under;
   }else{
-    d.innerHTML='<div class="meta"><span class="author"></span>'+
-      '<span class="time" title="'+(row.ts?esc(new Date(row.ts*1000).toLocaleString()):'')+'">'+when+'</span>'+badge+extras+'</div>'+
-      '<div class="bubble"></div>';
+    d.innerHTML='<div class="meta"><span class="author"></span></div>'+
+      '<div class="bubble"></div>'+under;
     var au=d.querySelector('.author');
     au.textContent=row.from;
     au.style.cursor='pointer';
@@ -4164,7 +4167,7 @@ function render(row){
   var att=po.file||'';
   if(att&&/\.(jpg|jpeg|png|gif|webp)$/i.test(att))
     bub.insertAdjacentHTML('beforeend','<div class="att">'+mdImgHtml(att,'')+'</div>');
-  if(corrected){var mt0=d.querySelector('.meta');
+  if(corrected){var mt0=d.querySelector('.meta.under');
     if(mt0)mt0.insertAdjacentHTML('beforeend','<span class="badge corr">corrected by a moderator</span>');}
   /* In the order things were SAID. The archive files a packet when it is
    * heard, and the mesh replays: a catch-up brings an hour-old message in
@@ -7531,7 +7534,7 @@ function applyModeration(m){
     if(md){var bb=md.querySelector('.bubble');
       if(bb){var q=bb.querySelector('.quote');bb.textContent='';if(q)bb.appendChild(q);
         bb.appendChild(document.createTextNode(m.edits[k]));}
-      var mt=md.querySelector('.meta');
+      var mt=md.querySelector('.meta.under');
       if(mt&&!mt.querySelector('.corr'))mt.insertAdjacentHTML('beforeend','<span class="badge corr">corrected by a moderator</span>');}
   }
   for(i=0;i<(m.removed||[]).length;i++)
