@@ -188,9 +188,19 @@ plain. A station that is a propagation node shows it on its archiver card
     until 1.18 is out, then every send can use the standard one;
   - custody no longer parks mail for `LX…`;
   - the live check now goes both ways, with the LXMF user enforcing stamps.
-- Step 2, still open: out through the recipient's propagation node when they
-  are away (else ours), phones fetching with `/get`, retiring the private
-  0x10-0x13 pull.
+- Somebody away (core 09c703e, reticulum-dart c2dfc14): when a direct send
+  to an `LX…` person fails, the message is left once with the nearest
+  propagation node heard (not ours), or on our own node when no other is
+  heard; the direct ladder goes on. Live check: server
+  `tool/lxmf/prop_away.sh` (upstream `lxmd` keeps it, the user fetches it).
+  LXMF does not say which node a person uses; without peering (step 3) our
+  own node reaches only people who chose it.
+- Found on the way: links to Python RNS 1.6.2 destinations were dropped
+  unanswered, because the announced link cost stayed on the transport
+  isolate and our link requests went unstamped. Fixed in c2dfc14; it also
+  affected direct LXMF delivery over a link and NomadNet pages.
+- Step 2, still open: phones fetching their own mail with `/get`, retiring
+  the private 0x10-0x13 pull.
 - Not yet on hub1: it arrives with the next server build. Then Sideband by
   hand: pick hub1 as propagation node, leave mail for an offline contact.
 
