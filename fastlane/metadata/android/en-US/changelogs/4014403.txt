@@ -1,0 +1,7 @@
+Bridges: a drawer panel for this device's identities on other networks
+A group's mailbox is re-signed only when its kept archivers change
+MQTT uplink: no read receipts in groups; group posts age as broadcasts
+Bridges: this device's identity on Meshtastic, MeshCore and LXMF
+Groups: own groups listed first to wapps; tests for routing to declared archivers
+Join requests and grants go where the other side reads (9.12)
+...and 37 more changes.
