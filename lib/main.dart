@@ -48,6 +48,7 @@ import 'launcher/update_page.dart';
 import 'wapp/wapp_open.dart';
 import 'boot/core_host_app.dart';
 import 'people/people_book.dart';
+import 'package:xprs_core/src/services/bridges/xprs_bridges.dart';
 
 /// Entry point.
 ///
@@ -502,6 +503,9 @@ Future<void> _boot() async {
   };
   ProfileService.instance.activeProfileNotifier
       .addListener(PeopleBook.instance.reset);
+  // Bridges (lib/bridges): this device's identity on Meshtastic, MeshCore
+  // and LXMF, made on first start and kept in the profile.
+  XprsBridges.instance.start();
   if (prefs.remoteApiEnabled) {
     await RemoteApiService.instance.start(
       port: prefs.remoteApiPort,

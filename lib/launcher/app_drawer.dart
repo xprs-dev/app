@@ -80,6 +80,12 @@ class _AppDrawer extends StatelessWidget {
               title: Text(tr('people.title')),
               onTap: () => _open(context, const PeoplePage()),
             ),
+            // Who this device is on the networks XPRS bridges to.
+            ListTile(
+              leading: const Icon(Icons.swap_horiz),
+              title: Text(tr('bridges.title')),
+              onTap: () => _open(context, const BridgesPage()),
+            ),
             if (UpdateService.selfUpdateEnabled)
               ValueListenableBuilder<UpdateNotice>(
                 valueListenable: UpdateService.instance.notice,

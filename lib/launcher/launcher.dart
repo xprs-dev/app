@@ -16,6 +16,7 @@
 library;
 
 import '../people/people_page.dart';
+import '../bridges/bridges_page.dart';
 import 'package:xprs_core/src/services/xprs/xprs_public_moderators_sync.dart';
 import 'package:xprs_core/src/services/xprs/xprs_activity.dart';
 import '../services/remote_api_access.dart';

@@ -1427,6 +1427,33 @@ opened already marked at the likeliest place at zoom 12, kept on back with
 no Save; not a map of its own.
 core `test/people_book_test.dart`, `test/person_page_test.dart`, `test/hal_permissions_test.dart`.
 
+### `XprsBridges` — who this device is on Meshtastic, MeshCore and LXMF
+
+Core `services/bridges/` (docs/plan-bridges.md), screens in the app's
+`lib/bridges/bridges_page.dart` (drawer: Bridges). One implementation for
+the app and the server:
+
+- `BridgeIdentities.newMeshtastic` / `newMeshcore` — a random node number
+  (never 0–3 or the broadcast) with an X25519 pair, an Ed25519 pair;
+  `importMeshtastic(node, base64Key)` brings an existing one INTO the device;
+  `parseNodeNum` takes `!a1b2c3d4`, `MTA1B2C3D4`, hex or decimal.
+- `BridgeNames` — the firmware bridges' name rules: `meshtasticLong` (39
+  bytes), `meshtasticShort` (last 4 of the callsign), `meshcore` (19 of
+  nick, 31 bytes), `lxmf`; a chosen name keeps the callsign once at the end;
+  `cutBytes` never splits a UTF-8 character.
+- `XprsBridges.instance` — keeps them in `bridges.zx` in the profile's own
+  folder (`activeProfileRoot()`), created at `start()` and on a profile
+  switch; `state()` is the public halves only (the same JSON the page and
+  `/api/admin` `bridges` read); `renew`, `importMeshtastic`,
+  `setCustomName`, `addOtherNode` / `removeOtherNode` / `setScope` (the
+  profile's stated identities, XPRS.md 6.3.3); `act({"action":"bridges.*"})`
+  for hosts with no screen; `revision` to redraw. It sets
+  `RnsService.lxmfDisplayName` and calls `lxmfNameChanged()` once per real
+  change of the LXMF name.
+- Private keys never leave: nothing returns them, and the admin API answers
+  only an owner of the station who administers it.
+core `test/bridges_test.dart`, app `test/bridges_page_test.dart`.
+
 ## Routing
 
 ### Injected sends — `XprsMailbox`, `XprsForwarder` (and the simulation that runs them)
