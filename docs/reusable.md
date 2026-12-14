@@ -2316,6 +2316,14 @@ by the nRF52 bootloader's serial DFU (`core/.../flash/nrf52_dfu.dart`).
   `<field>_suggest` with `ui.chat.suggest {q, items:[{value,label}]}`), and a per-sender
   "Mute mentions" in the message menu (`<field>_mutementions`, stated back as
   `ui.chat.mutes {calls}`). The host keeps no list of its own.
+- **Meshtastic mentions (2026-12-14)**: `xprsMdMeshMention(token)` turns `@!92550b8c` (a node
+  id) into the callsign `MT92550B8C` and passes a default short name (`@7811`, holding a digit)
+  as written; `xprsMdIsMeshShortName`. Only the conversation knows whose short name it is, so
+  **`XprsMdText.mentionWho(token)`** returns `(call, name)` or null: `ChatViewField._mentionWho`
+  answers from its writers (`_meshShort`, rebuilt with `_byMid`) and `ChatViewField.nameOf`. A
+  short name nobody matches is drawn as words. The web page does the same in `refWords` /
+  `meshShortCall` and `mdCall`; the case `meshtastic mentions` in `test/xprs_md_cases.json` binds
+  both readers.
 
 ## "How long ago", in the person's language: `timeAgo` (2026-12-07)
 
