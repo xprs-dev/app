@@ -329,6 +329,11 @@ class _ChatViewFieldState extends State<ChatViewField> {
   /// changes — see [_refreshDerived].
   final Map<String, int> _replyCount = {};
 
+  /// The Meshtastic writers of this conversation by their default short name,
+  /// the node id's last four digits (upper case): `@7811` is MTB5747811 when
+  /// one writer here ends so, '' when two do. Rebuilt with [_byMid].
+  final Map<String, String> _meshShort = {};
+
   /// When non-null, the list shows only one thread (its root id + every reply in
   /// it) — a focused "4chan-style" view. Tapping a threaded message opens it;
   /// the back arrow returns to the full conversation.
@@ -393,9 +398,16 @@ class _ChatViewFieldState extends State<ChatViewField> {
     _visible = List.of(src);
     _byMid.clear();
     _replyCount.clear();
+    _meshShort.clear();
     for (final m in _visible) {
       final mid = (m['mid'] ?? '').toString();
       if (mid.isNotEmpty) _byMid[mid] = m;
+      final from = (m['from'] ?? '').toString();
+      if (from.length == 10 && from.startsWith('MT')) {
+        final k = from.substring(6);
+        final had = _meshShort[k];
+        _meshShort[k] = (had == null || had == from) ? from : '';
+      }
     }
     for (final m in _visible) {
       final p = (m['parent'] ?? '').toString();
@@ -2004,8 +2016,23 @@ class _ChatViewFieldState extends State<ChatViewField> {
               ? (c) => widget.onMentionFrom!(c, from)
               : widget.onMention,
           self: widget.self,
-          onGroup: widget.onGroup)
+          onGroup: widget.onGroup,
+          mentionWho: _mentionWho)
       : Text(t, style: _bodyStyle);
+
+  /// Who a mention names here (XprsMdText.mentionWho): a Meshtastic node,
+  /// `@!92550b8c` or a writer's short name `@7811`, shown by its name.
+  ({String call, String? name})? _mentionWho(String token) {
+    var call = token;
+    if (xprsMdIsMeshShortName(token)) {
+      call = _meshShort[token.toUpperCase()] ?? '';
+      if (call.isEmpty) return null;
+    } else if (!(token.length == 10 && token.startsWith('MT'))) {
+      return null;
+    }
+    final n = ChatViewField.nameOf?.call(call);
+    return (call: call, name: (n == null || n.isEmpty) ? null : n);
+  }
 
   /// Whether this message can be corrected or withdrawn from here: ours, or
   /// somebody else's where we hold authority. Not a note, not one that is

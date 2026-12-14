@@ -36,6 +36,7 @@ class XprsMdText extends StatefulWidget {
     this.onLink,
     this.maxLines,
     this.onMention,
+    this.mentionWho,
     this.self = '',
     this.onGroup,
     this.noteName,
@@ -60,6 +61,11 @@ class XprsMdText extends StatefulWidget {
 
   /// Tapping an @CALL mention (XPRS.md 7.5.2); null: drawn bold, not tappable.
   final void Function(String call)? onMention;
+
+  /// Who a mention's token is in this conversation (`call`, and a `name` to
+  /// show for it), or null to show it as written. Meshtastic people write
+  /// `@7811`, a short name only the room can resolve (xprsMdMeshMention).
+  final ({String call, String? name})? Function(String token)? mentionWho;
 
   /// This person's own callsign: their own @CALL is drawn bold, never a link
   /// (it would open a conversation with themselves).
@@ -189,16 +195,25 @@ class _XprsMdTextState extends State<XprsMdText> {
       _taps.add(tap);
       return TextSpan(text: s.text, style: st, recognizer: tap);
     }
-    final call = s.mention;
-    if (call != null) {
+    final token = s.mention;
+    if (token != null) {
+      // Who the room knows by it: a Meshtastic node is shown by its name.
+      final who = widget.mentionWho?.call(token);
+      // A short name nobody in the room has stays words.
+      if (who == null && xprsMdIsMeshShortName(token)) {
+        return TextSpan(text: s.text, style: st);
+      }
+      final call = who?.call ?? token;
+      final shown = who?.name != null ? '@${who!.name}' : s.text;
       st = st.copyWith(fontWeight: FontWeight.w600);
       final f = widget.onMention;
       if (f != null && !_isSelf(call)) {
         st = st.copyWith(color: widget.linkColor);
         final tap = TapGestureRecognizer()..onTap = () => f(call);
         _taps.add(tap);
-        return TextSpan(text: s.text, style: st, recognizer: tap);
+        return TextSpan(text: shown, style: st, recognizer: tap);
       }
+      return TextSpan(text: shown, style: st);
     }
     final group = s.group;
     if (group != null) {

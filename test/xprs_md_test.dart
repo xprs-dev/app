@@ -55,6 +55,17 @@ void main() {
         ['pic|img=$r.jpg', ' ', 'doc|r=$r.pdf']);
   });
 
+  test('spans: how Meshtastic people mention each other', () {
+    expect(line('@!92550b8c Den habe ich'),
+        ['@MT92550B8C|@=MT92550B8C', ' Den habe ich']);
+    expect(line('@7811 Müssen wir'), ['@7811|@=7811', ' Müssen wir']);
+    expect(line('@0b8c ja'), ['@0b8c|@=0b8c', ' ja']);
+    expect(line('@cafe ja'), ['@cafe ja'], reason: 'a short name holds a digit');
+    expect(xprsMdMeshMention('!92550b8c'), 'MT92550B8C');
+    expect(xprsMdIsMeshShortName('0b8c'), isTrue);
+    expect(xprsMdIsMeshShortName('X1QZ3N'), isFalse);
+  });
+
   test('a composer writes mentions and group names uppercase', () {
     expect(xprsMdUpcaseRefs('hi @x1qz3n and @ct1abc/p, see #lisboa.'),
         'hi @X1QZ3N and @CT1ABC/P, see #LISBOA.');

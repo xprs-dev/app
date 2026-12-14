@@ -186,6 +186,12 @@
    "input": "(https://a.org/p) works",
    "html": "<p>(<a href=\"https://a.org/p\" target=\"_blank\" rel=\"noopener nofollow\">https://a.org/p</a>) works</p>",
    "plain": "<p>(<a href=\"https://a.org/p\" target=\"_blank\" rel=\"noopener nofollow\">https://a.org/p</a>) works</p>"
+  },
+  {
+   "name": "meshtastic mentions",
+   "input": "@!92550b8c, @0b8c and @7811, not @cafe or me@1234",
+   "html": "<p><span class=\"at\">@MT92550B8C</span>, <span class=\"at\">@0b8c</span> and <span class=\"at\">@7811</span>, not @cafe or me@1234</p>",
+   "plain": "<p>@!92550b8c, @0b8c and @7811, not @cafe or me@1234</p>"
   }
  ]
 }

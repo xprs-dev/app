@@ -2010,6 +2010,11 @@ function mdInline(s,opts){
    * "**https://a.org**" is a bold link. */
   s=s.replace(/\bhttps?:\/\/[^\s<>"'()\u0000]+[^\s<>"'().,;:!?*_~\u0000]/gi,function(u){
     return put('<a href="'+mdEsc(u)+'" target="_blank" rel="noopener nofollow">'+mdEsc(u)+'</a>');});
+  /* Meshtastic people name each other by node id, @!92550b8c (the node
+   * MT92550B8C, XPRS.md 3.2), or by the default short name, its last four
+   * digits: @0b8c, passed as written (only the room knows whose it is). */
+  if(opts.mention)s=s.replace(/(^|[^A-Za-z0-9_@])@(?:!([0-9a-fA-F]{8})|((?=[a-fA-F]{0,3}[0-9])[0-9a-fA-F]{4}))(?![A-Za-z0-9_])/g,
+    function(_,pre,id,sh){return pre+put(opts.mention(id?'MT'+id.toUpperCase():sh));});
   if(opts.mention)s=s.replace(/(^|[^A-Za-z0-9_@])@([A-Z0-9][A-Z0-9\/-]*[A-Z0-9]|[A-Z0-9])(?![a-z])/g,
     function(_,pre,c){return pre+put(opts.mention(c));});
   if(opts.group)s=s.replace(/(^|[^A-Za-z0-9_#&])#([A-Z0-9](?:[A-Z0-9_-]{0,14}[A-Z0-9])?)(?![A-Za-z0-9])/g,
@@ -3819,20 +3824,24 @@ function openGroupNamed(g){
 /* A bubble's words with its mentions and group names as links; everything
  * else stays text (nothing typed becomes HTML). */
 function refWords(box,text){
-  var re=/(^|[^A-Za-z0-9_@#&])(?:@([A-Z0-9][A-Z0-9\/-]*[A-Z0-9]|[A-Z0-9])(?![a-z])|#([A-Z0-9](?:[A-Z0-9_-]{0,14}[A-Z0-9])?)(?![A-Za-z0-9]))/g;
+  var re=/(^|[^A-Za-z0-9_@#&])(?:@!([0-9a-fA-F]{8})(?![A-Za-z0-9_])|@((?=[a-fA-F]{0,3}[0-9])[0-9a-fA-F]{4})(?![A-Za-z0-9_\/-])|@([A-Z0-9][A-Z0-9\/-]*[A-Z0-9]|[A-Z0-9])(?![a-z])|#([A-Z0-9](?:[A-Z0-9_-]{0,14}[A-Z0-9])?)(?![A-Za-z0-9]))/g;
   var at=0,m,s=String(text);
   while((m=re.exec(s))){
-    var call=m[2],g=m[3];
+    /* Meshtastic people name each other by node id (@!92550b8c is the node
+     * MT92550B8C, XPRS.md 3.2) or by its default short name, the id's last
+     * four digits: @7811 is the one writer of this room whose node ends so. */
+    var call=m[2]?'MT'+m[2].toUpperCase():m[3]?meshShortCall(m[3]):m[4],g=m[5];
+    if(m[3]&&!call)continue;
     if(g&&!mdIsGroupName(g))continue;
     var start=m.index+m[1].length;
     box.appendChild(document.createTextNode(s.slice(at,start)));
     var a=document.createElement('span');
-    a.textContent=s.slice(start,re.lastIndex);
+    a.textContent=m[2]?'@'+call:s.slice(start,re.lastIndex);
     a.className='call link';
     if(call&&baseCall(call)===baseCall(mycall||'')){
       a.className='call';     /* one's own name: no conversation with oneself */
     }else if(call){
-      a.title=/^X5[A-Z0-9]{4}$/.test(call)?'Open the group':'Private message';
+      a.title=/^X5[A-Z0-9]{4}$/.test(call)?'Open the group':'Private message'+(m[3]?' to '+call:'');
       (function(c){a.onclick=function(ev){ev.stopPropagation();
         if(/^X5[A-Z0-9]{4}$/.test(c))openGroupNamed(c);else openDm(c);};})(call);
     }else{
@@ -3843,6 +3852,18 @@ function refWords(box,text){
     at=re.lastIndex;
   }
   box.appendChild(document.createTextNode(s.slice(at)));}
+/* The Meshtastic writer of the open room whose node id ends in [short]
+ * (its default short name), or '' when none or more than one does. */
+function meshShortCall(short){
+  var k=short.toUpperCase(),hit='';
+  for(var n=0,i=allRows.length-1;i>=0&&n<300;i--){
+    if(roomOf(allRows[i])!==curRoom)continue;
+    n++;
+    var f=baseCall(allRows[i].from||'');
+    if(f.length!==10||f.slice(0,2)!=='MT'||f.slice(6)!==k||f===hit)continue;
+    if(hit)return '';
+    hit=f;}
+  return hit;}
 /* What the message box offers for the @ / # word being typed. */
 function refCandidates(q){
   var out=[],seenv={},me=baseCall(mycall||''),i;
@@ -6795,7 +6816,12 @@ function mdUpload(ref,bytes,type){
 }
 /* Formatted text as this page draws it: images from the browser's own copy or
  * from the station by reference, files as links, @CALL as a callsign. */
-function mdHtml(text){return mdRender(text,{img:mdImgHtml,file:mdFileHtml,mention:callLink});}
+function mdHtml(text){return mdRender(text,{img:mdImgHtml,file:mdFileHtml,mention:mdCall});}
+/* A mention in formatted text: a Meshtastic short name (@7811) is a link only
+ * when one writer of the room has it. */
+function mdCall(c){
+  if(!/^[0-9a-fA-F]{4}$/.test(c))return callLink(c);
+  var f=meshShortCall(c);return f?callLink(f):'@'+esc(c);}
 function mdImgHtml(ref,alt){
   if(!mdBlobs[ref]&&!fileCaps.get)return mdPh(ref,alt);
   return '<img class="mdimg" loading="lazy" alt="'+mdEsc(alt)+'" title="'+mdEsc(alt)+'" data-ref="'+ref+

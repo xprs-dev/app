@@ -155,6 +155,30 @@ final _bare = RegExp(
     caseSensitive: false);
 final _mention = RegExp(
     r'(^|[^A-Za-z0-9_@])@([A-Z0-9][A-Z0-9/-]*[A-Z0-9]|[A-Z0-9])(?![a-z])');
+// How Meshtastic people name each other in their words (XPRS.md 3.2): a
+// node's id, `@!92550b8c`, is the node `MT92550B8C`; four hex digits,
+// `@7811`, are the default short name, the id's last four (a reader may know
+// which node of the room it is: XprsMdText.mentionWho). A short name holds a
+// digit, so `@cafe` stays a word.
+final _meshAt = RegExp(
+    r'(^|[^A-Za-z0-9_@])@(?:!([0-9a-fA-F]{8})|((?=[a-fA-F]{0,3}[0-9])[0-9a-fA-F]{4}))(?![A-Za-z0-9_])');
+
+/// The callsign a Meshtastic `@!<node id>` names, or a four-digit short
+/// name `@7811` as written; null for anything else.
+String? xprsMdMeshMention(String token) {
+  final m = _meshToken.firstMatch(token);
+  if (m == null) return null;
+  final hex = m[1]!;
+  return hex.length == 8 ? 'MT${hex.toUpperCase()}' : hex;
+}
+
+final _meshToken = RegExp(r'^!?([0-9a-fA-F]{8}|[0-9a-fA-F]{4})$');
+
+/// Whether a mention's token is a Meshtastic short name (`7811`), which only
+/// the room can turn into a node.
+bool xprsMdIsMeshShortName(String token) => _meshShort.hasMatch(token);
+final _meshShort = RegExp(r'^(?=[a-fA-F]{0,3}[0-9])[0-9a-fA-F]{4}$');
+
 final _groupRef = RegExp(
     r'(^|[^A-Za-z0-9_#&])#([A-Z0-9](?:[A-Z0-9_-]{0,14}[A-Z0-9])?)(?![A-Za-z0-9])');
 final _slot = RegExp(r'\u0000(\d+)\u0000');
@@ -204,6 +228,8 @@ String xprsMdInlineHtml(String line, [XprsMdHtml opts = const XprsMdHtml()]) {
       _bare, (m) => put(_anchor(m[0]!, xprsMdEscape(m[0]!))));
   final mention = opts.mention;
   if (mention != null) {
+    s = s.replaceAllMapped(_meshAt, (m) =>
+        '${m[1]}${put(mention(xprsMdMeshMention(m[2] ?? m[3]!)!))}');
     s = s.replaceAllMapped(_mention, (m) => '${m[1]}${put(mention(m[2]!))}');
   }
   final group = opts.group;
