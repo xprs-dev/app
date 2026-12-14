@@ -158,6 +158,21 @@ A new bearer in `../core`, because it moves bytes between devices
   background task for a phone.
 - An owner can turn it off, or pick regions.
 
+**What a listener keeps (the owner, 2026-12-14).** Almost all of the feed
+(125-138 MB an hour on EU) is other people's traffic, and a listener keeps
+none of it:
+
+- **Not stored, not logged, not forwarded:** every envelope that is not for
+  the XPRS inbox is read off the socket and dropped. The only memory is the
+  last 512 packet ids, for the duplicate filter. No archive of the feed.
+- **XPRS packets** (to the inbox) go to the receive door and live by the
+  ordinary XPRS rules from there.
+- **Later, to help Meshtastic neighbours:** a packet addressed to a
+  Meshtastic node that our stations hear on LoRa near us (an `MT…` node in
+  the heard table at the lower reach, not anybody's node anywhere) may be
+  kept, **for one day at most**, so a station near that node can air it.
+  Nothing else from the feed is held, and nothing is kept past the day.
+
 ### 3. The way back
 
 The broker route is one-way in practice.
@@ -204,9 +219,9 @@ differs.
 
 ## Order of work
 
-1. **Decide the port.** Ask Meshtastic for a registered port number and its
-   place on the broker's allow-list, or use text DMs to the inbox node with
-   the dashboard line as the price. This is the owner's decision.
+1. **Decide the port.** Decided 2026-12-14: text DMs to the inbox node
+   first; asking Meshtastic for a registered port is weighed after the
+   bench shows how it works.
 2. **The listener on n5**, read-only on the public broker. It runs and
    counts with no firmware change, and is tested by feeding it recorded
    envelopes.
@@ -219,6 +234,9 @@ differs.
    the ordinary way.
 5. **One packet over the public broker**, once the owner agrees.
 6. **Phones as listeners**, on the archiver gate.
+7. **Meshtastic neighbours**: keep, for one day, packets from the feed
+   addressed to Meshtastic nodes our stations hear nearby, and air them
+   there (see "What a listener keeps").
 
 ## Open questions
 
