@@ -89,5 +89,6 @@
   "bridges.tg.preview.show": "Mostrar no Chat",
   "bridges.tg.preview.empty": "Não há mensagens para mostrar.",
   "bridges.tg.preview.failed": "Não foi possível carregar as mensagens.",
-  "bridges.tg.preview.you": "Você"
+  "bridges.tg.preview.you": "Você",
+  "bridges.tg.topics": "Tópicos"
 }

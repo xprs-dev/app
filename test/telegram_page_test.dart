@@ -113,4 +113,21 @@ void main() {
     expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
         isFalse);
   });
+
+  testWidgets('a topic opens to its own messages, under its group',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: TelegramGroupPreviewPage(
+            call: 'TG1352835624H57',
+            name: 'Avisos',
+            group: 'Embaixada',
+            service: bridges)));
+    await tester.pumpAndSettle();
+    // Its name and the group's; no switch (that is the group's), and its
+    // messages (none here, no account).
+    expect(find.text('Avisos'), findsOneWidget);
+    expect(find.text('Embaixada'), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.text('No messages to show.'), findsOneWidget);
+  });
 }

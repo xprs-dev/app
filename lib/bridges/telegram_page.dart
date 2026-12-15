@@ -380,10 +380,15 @@ class TelegramGroupPreviewPage extends StatefulWidget {
       {super.key,
       required this.call,
       required this.name,
+      this.group,
       this.service,
       this.telegram});
   final String call;
   final String name;
+
+  /// For one topic of a group split into topics: the group's name. The
+  /// page then shows that topic's messages only.
+  final String? group;
   final XprsBridges? service;
   final XprsTelegram? telegram;
 
@@ -396,6 +401,69 @@ class _TelegramGroupPreviewPageState extends State<TelegramGroupPreviewPage> {
   XprsBridges get _bridges => widget.service ?? XprsBridges.instance;
   XprsTelegram get _tg => widget.telegram ?? XprsTelegram.instance;
   late final Future<List<Map<String, Object>>> _words = _tg.peek(widget.call);
+
+  /// A group split into topics lists them, as Telegram does; empty for any
+  /// other chat and for a topic's own page.
+  late final Future<List<Map<String, String>>> _topics = widget.group != null
+      ? Future.value(const [])
+      : _tg.topicsOf(widget.call);
+
+  void _openTopic(Map<String, String> t) {
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => TelegramGroupPreviewPage(
+            call: t['call']!,
+            name: t['title']!,
+            group: widget.name,
+            service: widget.service,
+            telegram: widget.telegram)));
+  }
+
+  Widget _topicList(List<Map<String, String>> topics) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListView(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Text(tr('bridges.tg.topics'),
+            style: Theme.of(context)
+                .textTheme
+                .titleSmall
+                ?.copyWith(color: scheme.primary)),
+      ),
+      for (final t in topics)
+        ListTile(
+          // The topic's own icon, as Telegram shows it.
+          leading: StationAvatar(callsign: t['call']!, size: 40),
+          title: Text(t['title']!),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _openTopic(t),
+        ),
+    ]);
+  }
+
+  Widget _messages() {
+    return FutureBuilder<List<Map<String, Object>>>(
+      future: _words,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snap.hasError) {
+          return Center(child: Text(tr('bridges.tg.preview.failed')));
+        }
+        final words = snap.data ?? const [];
+        if (words.isEmpty) {
+          return Center(child: Text(tr('bridges.tg.preview.empty')));
+        }
+        // Newest at the foot, where a conversation ends.
+        return ListView.builder(
+          reverse: true,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          itemCount: words.length,
+          itemBuilder: (_, i) => _bubble(words[words.length - 1 - i]),
+        );
+      },
+    );
+  }
 
   @override
   void initState() {
@@ -483,38 +551,38 @@ class _TelegramGroupPreviewPageState extends State<TelegramGroupPreviewPage> {
           StationAvatar(callsign: widget.call, size: 36),
           const SizedBox(width: 12),
           Expanded(
-              child: Text(widget.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis)),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text(widget.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                if (widget.group != null)
+                  Text(widget.group!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall),
+              ])),
         ]),
       ),
       body: Column(children: [
-        SwitchListTile(
-          title: Text(tr('bridges.tg.preview.show')),
-          value: _shown,
-          onChanged: _show,
-        ),
-        const Divider(height: 1),
+        // Shown or not is the group's: a topic's page only reads.
+        if (widget.group == null) ...[
+          SwitchListTile(
+            title: Text(tr('bridges.tg.preview.show')),
+            value: _shown,
+            onChanged: _show,
+          ),
+          const Divider(height: 1),
+        ],
         Expanded(
-          child: FutureBuilder<List<Map<String, Object>>>(
-            future: _words,
+          child: FutureBuilder<List<Map<String, String>>>(
+            future: _topics,
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator());
               }
-              if (snap.hasError) {
-                return Center(child: Text(tr('bridges.tg.preview.failed')));
-              }
-              final words = snap.data ?? const [];
-              if (words.isEmpty) {
-                return Center(child: Text(tr('bridges.tg.preview.empty')));
-              }
-              // Newest at the foot, where a conversation ends.
-              return ListView.builder(
-                reverse: true,
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                itemCount: words.length,
-                itemBuilder: (_, i) => _bubble(words[words.length - 1 - i]),
-              );
+              final topics = snap.data ?? const [];
+              return topics.isEmpty ? _messages() : _topicList(topics);
             },
           ),
         ),

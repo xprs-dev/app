@@ -42,6 +42,18 @@ class ConversationItem {
   /// indicator; the wapp owns the routing behaviour.
   bool private;
 
+  /// Whether the next message here may be sealed at all. The wapp says
+  /// false for a conversation that cannot be (a chat on another network,
+  /// through a bridge), and the host then offers no lock to switch.
+  bool sealable = true;
+
+  /// A conversation with folders (a Telegram group's topics): the wapp says
+  /// its OWN last line and time (epoch seconds) apart, for the "General" row
+  /// inside it; [subtitle] then reads as its newest folder does. Null for
+  /// any other conversation.
+  String? ownLine;
+  int ownTs = 0;
+
   /// The wapp says this station may edit and remove OTHER people's messages
   /// here (a moderator or the admin of a closed group, XPRS.md 10.4.1). The
   /// host only offers the menu entries; the wapp judges each act.
@@ -363,6 +375,11 @@ class ConversationStore {
     if (d.containsKey('badge')) it.badge = (d['badge'] ?? '').toString();
     if (d.containsKey('icon')) it.icon = (d['icon'] ?? 'chat').toString();
     if (d.containsKey('private')) it.private = d['private'] == true;
+    if (d.containsKey('sealable')) it.sealable = d['sealable'] != false;
+    if (d.containsKey('ownLine')) {
+      it.ownLine = (d['ownLine'] ?? '').toString();
+      it.ownTs = (d['ownTs'] as num?)?.toInt() ?? 0;
+    }
     // A wapp that owns a per-room notifications switch (chat) states it on
     // the row; muted then gates notifications and the app-wide badge
     // ([mayNotifyFor], [totalUnread]) in both engines.
@@ -375,7 +392,9 @@ class ConversationStore {
     it.noPost = d['nopost'] == true;
     if (d.containsKey('unread')) {
       final nv = (d['unread'] as num?)?.toInt() ?? it.unread;
-      if (nv > it.unread) it.activityTs = _nowMs(); // new unread = activity
+      // Not a time stamp: a real arrival is stamped by its message or by
+      // `bump`. A count stated again at start (the wapp restating its rows)
+      // made every unread room read "now" after each launch.
       it.unread = nv;
     }
     if (d['bump'] == true) {

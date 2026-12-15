@@ -491,10 +491,16 @@ class _RoomsFieldState extends State<RoomsField> {
     // (or they gave themselves), with the callsign beside it. A chat on
     // another network (a bridge) by its name alone: its address is a number
     // nobody reads.
-    if (!id.startsWith('#')) {
+    // Inside a group its own conversation is "General", whatever the group
+    // is called (the bar above names the group).
+    if (!general && !id.startsWith('#')) {
       final n = ChatViewField.nameOf?.call(id);
       if (n != null && n.isNotEmpty && !name.contains(n)) {
         name = xprsNetworkOf(id) != null ? n : '$n ($id)';
+        // A bridged folder (a Telegram topic) is named by its path too.
+        if (browse && widget.browseId != null) {
+          name = roomsLeaf(name);
+        }
       }
     }
     final depth = browse ? 0 : (r['depth'] as num?)?.toInt() ?? 0;
@@ -528,6 +534,10 @@ class _RoomsFieldState extends State<RoomsField> {
     // meant every room on the rail had to have its messages loaded, which is
     // the whole history in the database for a line of text per row.
     var lastMsg = item?.lastLine ?? '';
+    // A group with folders: on the list it reads as its newest folder does
+    // (the wapp's subtitle), inside as its own "General".
+    final own = item?.ownLine;
+    if (own != null) lastMsg = general ? own : (item?.subtitle ?? '');
     // A room already open (its tail is in memory) can still refine it — and an
     // older row written before lastLine existed has nothing else to fall back
     // on until its next message.
@@ -556,8 +566,12 @@ class _RoomsFieldState extends State<RoomsField> {
     }
     if (sub.startsWith(': ')) sub = sub.substring(2);
 
-    final ts = item?.activityTs ?? 0;
-    final seenSec = (r['seen'] as num?)?.toInt() ?? 0;
+    var ts = item?.activityTs ?? 0;
+    var seenSec = (r['seen'] as num?)?.toInt() ?? 0;
+    if (own != null) {
+      ts = 0;
+      seenSec = general ? item!.ownTs : seenSec;
+    }
     final age = _ago(ts > 0 ? ts : seenSec * 1000);
 
     var icon = _avatar(cs, id, fullName, selected, expanded ? 48 : 44);

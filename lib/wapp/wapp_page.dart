@@ -4389,10 +4389,13 @@ class _WappPageState extends State<WappPage>
       privacyOn: openId == null
           ? true
           : (store.items[openId]?.private ?? true),
-      onTogglePrivacy: () {
-        _fieldValues['${field}_convo'] = _roomsOpenId ?? '';
-        _sendCommand('${field}_private');
-      },
+      // No switch where the wapp says nothing can be sealed.
+      onTogglePrivacy: openId != null && store.items[openId]?.sealable == false
+          ? null
+          : () {
+              _fieldValues['${field}_convo'] = _roomsOpenId ?? '';
+              _sendCommand('${field}_private');
+            },
       rooms: rooms,
       store: store,
       openId: openId,
@@ -5460,7 +5463,11 @@ class _WappPageState extends State<WappPage>
     // that) and not its callsign (the group's page does).
     String nameOf(Map<String, dynamic> r) {
       final id = '${r['id'] ?? ''}';
-      final t = store.items[id]?.title ?? '';
+      var t = store.items[id]?.title ?? '';
+      // A chat on another network goes by its name there, never its number.
+      if (!id.startsWith('#') && xprsNetworkOf(id) != null) {
+        t = ChatViewField.nameOf?.call(id) ?? t;
+      }
       return roomsLeaf(t.isNotEmpty ? t : '${r['name'] ?? id}')
           .replaceFirst(RegExp(r'\s*\(X5[A-Z0-9]+\)$'), '');
     }

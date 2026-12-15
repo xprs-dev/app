@@ -1986,6 +1986,34 @@ its steps are buttons, and back goes up a level read off the tree. Any other
 nested list a wapp shows on a phone should use these rather than drawing a
 second header under the bar. `test/rooms_phone_nav_test.dart` is the contract.
 
+## A conversation that is a folder of another (`XprsNames.folderOf`, `in`)
+
+A bridge whose network nests conversations (a Telegram group split into
+topics) registers `XprsNames.folderOf['<network>']`: an address to the
+conversation it is a folder of, or null. `WappDelivery.deliverMessage` asks
+`XprsNames.parentOf(call)` and puts the answer on the delivered event as
+`in`; Chat keeps it on the room's row (`rooms.parent`, `room_set_parent`)
+and the rail names it as `parent`, so the host's tree (above) draws the
+folder under its group with no host code. Any other network with threads
+or sub-channels uses the same hook: give each its own address that starts
+with its parent's, never a prefix in the words.
+
+A conversation with folders reads, on the list, as its newest folder does:
+its row's `subtitle` and rail `seen` are the folder's, and it says its own
+line and time apart as `ownLine` / `ownTs` (Chat: `kids_ts`/`kids_line`,
+lifted by `lift_parent`), which the host shows on its "General" row
+inside (`ConversationItem.ownLine`). A folder's picture is any picture the
+core names for its address (`XprsProfiles.localPictures`); Telegram topics
+get their emoji or a drawn disc (`telegramTopicIcon`, core).
+
+## A conversation that cannot be sealed (`sealable`)
+
+A wapp states `"sealable":false` on a room's row (`ui.convo.upsert`) where
+no message can be sealed (Chat: a chat on another network, through a
+bridge). The host then offers no lock in the composer
+(`ConversationItem.sealable`); Chat also leaves out the clear-text mark on
+those bubbles, which would say nothing the network's tag does not.
+
 ## A room this station cannot write in (`nopost`, `ChatViewField.closedNote`)
 
 A wapp that owns its conversations states `"nopost":true` on a room's row
