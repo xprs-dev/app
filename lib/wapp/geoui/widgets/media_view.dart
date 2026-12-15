@@ -31,7 +31,8 @@ import '../../../services/preferences_service.dart';
 import '../../../services/i18n/core_i18n.dart';
 import '../../../services/i18n/format.dart';
 import '../../../services/media/media_fetch.dart';
-import '../../../services/media/media_ref_index.dart' show MediaRefInfo;
+import '../../../services/media/media_ref_index.dart'
+    show MediaAttachment, MediaRefInfo;
 import '../../../services/xprs/xprs_inline_file.dart' show kInlineMaxBytes;
 import '../../../services/reticulum/rns_service.dart';
 import '../../../util/media_archive.dart';
@@ -827,6 +828,133 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A file a message says it carries without naming it yet (`size:` and
+/// `name:`, the network it came from still holding it): a card to fetch it
+/// by the message, and the file itself once described (XPRS.md 7.7.7).
+/// Nothing for a message that carries no such file.
+class MessageAttachment extends StatefulWidget {
+  const MessageAttachment({super.key, required this.mid, this.from});
+
+  /// The message's identifier (section 5).
+  final String mid;
+  final String? from;
+
+  @override
+  State<MessageAttachment> createState() => _MessageAttachmentState();
+}
+
+class _MessageAttachmentState extends State<MessageAttachment> {
+  MediaAttachment? _a;
+  MediaRef? _file;
+  bool _asked = false, _failed = false;
+  StreamSubscription<MediaEvent>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    // One keyed read, once (performance.md 8.7).
+    _a = MediaFetch.instance.attachmentOf(widget.mid);
+    _file = _a?.file;
+  }
+
+  @override
+  void dispose() {
+    unawaited(_sub?.cancel());
+    super.dispose();
+  }
+
+  void _fetch() {
+    if (_asked) return;
+    setState(() {
+      _asked = true;
+      _failed = false;
+    });
+    // The bytes are said under the message's identifier as they come.
+    _sub ??= MediaFetch.instance.events
+        .where((e) => e.sha == widget.mid)
+        .listen((_) {
+      if (mounted) setState(() {});
+    });
+    unawaited(MediaFetch.instance
+        .wantOfMessage(widget.mid, userTapped: true)
+        .then((ref) {
+      if (!mounted) return;
+      setState(() {
+        _asked = false;
+        _file = ref;
+        _failed = ref == null;
+      });
+    }));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = _a;
+    if (a == null) return const SizedBox.shrink();
+    final file = _file;
+    if (file != null) {
+      return MediaThumbnail(ref: file, size: a.size, from: widget.from);
+    }
+    final cs = Theme.of(context).colorScheme;
+    final size = a.size == null ? '' : formatBytes(a.size!);
+    final name = a.name ?? '';
+    final p = _asked ? MediaFetch.instance.progress(widget.mid) : null;
+    final (title, sub) = p != null && p.received > 0 && p.total > 0
+        ? (
+            tr('geoui.media.downloading_pct',
+                {'pct': ((p.received / p.total) * 100).clamp(0, 100).round()}),
+            '${formatBytes(p.received)} / ${formatBytes(p.total)}'
+          )
+        : (
+            tr(_failed ? 'geoui.media.unavailable' : 'geoui.media.tap_download'),
+            [name, size].where((s) => s.isNotEmpty).join(' · ')
+          );
+    return InkWell(
+      onTap: _asked ? null : _fetch,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        width: 200,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: cs.primaryContainer.withAlpha(120),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: cs.primary.withAlpha(120), width: 0.7),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_asked)
+              const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+            else
+              Icon(_failed ? Icons.refresh : Icons.download,
+                  size: 22, color: cs.primary),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title,
+                      style: const TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  if (sub.isNotEmpty)
+                    Text(sub,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11, color: cs.onSurfaceVariant)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

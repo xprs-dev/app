@@ -1847,11 +1847,17 @@ class _ChatViewFieldState extends State<ChatViewField> {
           if (parent.isNotEmpty &&
               !(inThread && parent == _threadRootMid))
             _quotedParent(parent, outgoing),
-          if (mediaRefs.isEmpty)
+          if (mediaRefs.isEmpty) ...[
             (locked
                 ? _lockedText(revealMid, text, revealTip, outgoing)
-                : _body(shownText, from))
-          else ...[
+                : _body(shownText, from)),
+            // A file the message carries without naming it yet.
+            if ((m['mid'] ?? '').toString().isNotEmpty)
+              MessageAttachment(
+                  key: ValueKey('att:${m['mid']}'),
+                  mid: m['mid'].toString(),
+                  from: from),
+          ] else ...[
             if (_textWithoutTokens(shownText).isNotEmpty)
               _body(_textWithoutTokens(shownText), from),
             Padding(

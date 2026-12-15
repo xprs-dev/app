@@ -2582,6 +2582,32 @@ a read-only reader on the caller's isolate registered as a `MediaHolder`,
 and `MediaArchive.holderPut(sha, size, ext)` when a file is kept, so bubbles
 waiting on `MediaFetch` "ready" draw it.
 
+A file over the automatic limit is said with its message as `size:` and
+`name:` alone (no `file:`): the message carries it and does not name it.
+Each message row also keeps its identifier (`mid`) and the packet it was
+said as (`wire`); `saidOf(chat, topic)` reads a conversation back newest
+first, and the bridge says those packets again when Chat opens it, before
+asking Telegram: the same bytes, the same identifier, one row.
+
+## The file of a message (`XprsFileServer.fileOfMessage`, `MediaFetch.wantOfMessage`)
+
+One door for every file, also for one a message carries before anybody
+can name it (a bridge's message whose network still holds the file):
+
+- the index keeps what such a message said (`media_undescribed`: size,
+  name), and `MediaFetch.attachmentOf(msgId)` reads it with the file once a
+  `t:file r:<msg>` (XPRS.md 7.7.7) described it;
+- `XprsFileServer.addMessageResolver` is where a connector says "I brought
+  this message and can get its file" (the Telegram archive is the first);
+- `MediaFetch.wantOfMessage(msgId, userTapped:)` asks it on a tap only,
+  reports bytes under the message's identifier (`progress`, `events`) and
+  answers the file; the connector then says the `t:file r:` companion
+  through the receive door, so the file is described as any other;
+- the bubble draws it with `MessageAttachment(mid:)` (app `media_view.dart`).
+
+A packet that describes a file is noted (audience, size, name) the same way
+on every lane (`XprsIngest._noteFile`): the internet lane skipped it before.
+
 ## `DigestSink` — the end of a chunked hash (core `util/digest_sink.dart`)
 
 `crypto.sha256.startChunkedConversion(DigestSink())`, feed pieces, close,
