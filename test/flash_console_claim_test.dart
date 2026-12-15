@@ -107,7 +107,10 @@ class FakeConsole implements SerialPort {
 
 const boot = 'I (418) nostr_keys: npub: npub1sqs62k8rca4ag0k...\n'
     '\x1b[0;32mI (418) nostr_keys: NOSTR keys initialized - callsign: X3SQS6\x1b[0m\n'
-    'I (978) xprs: esp32c3-mini XPRS station X3SQS6 — ESP-NOW + LAN + BLE5\n';
+    'I (978) xprs: esp32c3-mini XPRS station X3SQS6 — ESP-NOW + LAN + BLE5\n'
+    // The last line of every boot since 0.6.0-beta.9: the console writes
+    // nothing before it (core station_console.dart, _awaitBoot).
+    'I (2410) xprs: heap after boot: internal 61234 (largest 30720, min 52011)\n';
 
 Future<ConsoleClaim> run(FakeConsole c, {String call = 'X1WATT'}) => claimOverConsole(
     c, ConsoleOwner(npub, call),
