@@ -1,0 +1,4 @@
+Chat bubble: a file deleted from the Telegram archive offers Tap to download instead of searching
+A file missing from a bridge's archive is fetched again on a tap only (MediaFetch.fromConnector)
+Bridges > Telegram > Storage: what the bridge keeps, delete by kind with check boxes, remove all groups, download all files
+Telegram storage: figures, delete by kind, remove all groups, download all files
