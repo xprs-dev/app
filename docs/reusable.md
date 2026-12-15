@@ -2484,3 +2484,22 @@ them:
   puts the name where the address was and adds the picture
   (`stationPictureOf`), which Android shows as the large icon. Any wapp that
   notifies about somebody's words sets `from`; nothing else to do.
+
+## Handing many items to the receive door: one per turn (2026-12-15)
+
+A loop that gives the core many packets at once (a bridge's history, a
+backfill, an import) puts `await Future<void>.delayed(Duration.zero)` after
+each item, and checks it is still wanted (the account or page it served may
+be gone). Each item reaches the courier, the archive and a wapp engine on
+the isolate that draws; fifty in one turn froze a phone for seconds
+(performance.md 8.42). `XprsTelegram._fetchHistory` is the example.
+
+## Where the main isolate's time goes: `tool/vm_samples` (2026-12-15)
+
+A profile build, `adb forward` to its VM service, then
+`dart run bin/vm_samples.dart ws://127.0.0.1:<port>/<token>/ws <seconds>`
+in `tool/vm_samples` (its own package: `dart pub get` there first). It
+prints each component's share, the callers of the hot functions, and the
+longest stretches the isolate never let go, with what filled them: the time
+nothing could draw. Edit the component list at the top of its report for
+the question at hand. performance.md 8.34 and 8.42 were found with it.

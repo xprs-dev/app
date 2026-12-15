@@ -27,6 +27,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/monitored_task.dart';
 import '../profile/storage_paths.dart';
+import '../profile/profile_service.dart';
 import '../services/background_service.dart';
 import '../services/event_bus.dart';
 import 'i18n_context.dart';
@@ -43,9 +44,7 @@ import '../services/preferences_service.dart';
 import 'android_foreground_service.dart';
 import 'functionality_broker.dart';
 import 'hal_permissions.dart';
-import 'wapp_event_broker.dart';
 import 'wapp_engine.dart';
-import '../services/mesh/mesh_service.dart';
 import 'wapp_notes.dart';
 
 class BackgroundWappManager {
@@ -308,6 +307,35 @@ class BackgroundWappManager {
 
   /// Start every installed wapp the user marked autostart. Called at boot.
   Future<void> startAutostart() async {
+    // Another profile is another set of wapps, each with its own store: the
+    // engines of the one before must not stay on. They did, and every message
+    // that arrived after a switch was filed in the previous profile's Chat
+    // (TANK2, 2026-12-15: a new profile's Telegram rooms went to the old one).
+    if (!_followsProfile) {
+      _followsProfile = true;
+      ProfileService.instance.activeProfileNotifier
+          .addListener(() => _switching = _switching.then((_) => _restart()));
+    }
+    await _startInstalled();
+  }
+
+  bool _followsProfile = false;
+  Future<void> _switching = Future<void>.value();
+
+  /// The active profile changed: stop what ran for the last one, start what
+  /// the new one runs. In order, one switch after the other.
+  Future<void> _restart() async {
+    try {
+      for (final name in _running.keys.toList()) {
+        await stop(name);
+      }
+      await _startInstalled();
+    } catch (e) {
+      debugPrint('BackgroundWapp: restart after a profile switch failed: $e');
+    }
+  }
+
+  Future<void> _startInstalled() async {
     final prefs = await PreferencesService.instance();
     await refreshDeclared(prefs);
     // A wapp installed later that declares background starts then, not at

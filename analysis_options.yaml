@@ -42,3 +42,4 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    - tool/vm_samples/**   # its own package (vm_service); dart pub get there

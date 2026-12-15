@@ -2763,3 +2763,47 @@ profiler was switched on, a different moment of the start each time.)
 > **Profile seconds, not totals.** A whole-run share hid that a few
 > seconds were at 75% exactly when the launcher appears; putting each
 > sample in its second since launch named them.
+
+### 8.42 Fifty Telegram messages in one turn, and the commits under them (2026-12-15)
+
+The owner reported the UI hanging for seconds after the Telegram bridge
+arrived. A profile build on TANK2 with the owner's account, sampled through
+the VM service (8.34), named it at once. The Telegram client itself
+(decrypting, inflating, parsing) was 0.0% of the main isolate at start and
+at rest; ahead of time it costs about 100 ms for a whole start on n5. (Under
+`dart run` the JIT took 67 s to inflate one 53 KB answer with
+`package:archive`: measure the code the phone runs, AOT, before blaming a
+library.)
+
+What froze the phone was switching a group on. Its 50 history messages went
+to the receive door in one synchronous loop, about 115 ms each:
+
+| share of the main isolate while 3 groups loaded | what | fixed by |
+|---|---|---|
+| 38.6% | `XprsTelegram._fetchHistory`, one turn for 50 messages | one message per turn (`await Future<void>.delayed(Duration.zero)`), also on the first link |
+| 15.5% of it | `MeshCourier._acknowledge` signing a receipt for each Telegram message, which the publisher then drops | no XPRS receipt for a chat reached through an account on this device (`XprsSend.foreignSend`): the account marks it read |
+| most of the rest | Chat's writes per row: each `hal_db` write a zx commit, and LZ4 cleared its 256 KiB table for every block | zx: positions offset per block instead of clearing (a 4 KiB page 170 µs → 22 µs, output unchanged); an UPDATE that leaves a row as it was counts and writes nothing (Chat's `SET closed=0` on an open room was a commit per message) |
+
+And at rest, unrelated to Telegram, 8.4% was `MeshCourier._reacknowledge`
+signing a new receipt for every repeated copy: a catch-up replays an hour of
+messages and the courier remembered 256. It remembers 1,024 now and sends
+the receipt it already signed (XPRS.md 9.3, "the same receipt"). The read
+receipt (`s:read`, Chat's `hal_xprs_read`) was the same waste a second time:
+signed for every Telegram message a person opened, then held at the door. It
+is not composed for such a chat at all now (`XprsReceipt.composeRead`).
+
+> **A loop that hands items to the receive door gives the isolate back
+> between items.** Each item reaches the courier, the archive and a wapp
+> engine; fifty of them in one turn is a frozen screen, however cheap one
+> looked on the desktop.
+>
+> **Longest stretch, not share.** The sampler's samples are timestamped and
+> taken only while the isolate runs, so the longest run of them is the
+> longest time nothing could draw: that is the number the person feels.
+>
+> **A background engine belongs to one profile.** Switching profiles left
+> every background wapp running on the previous profile's stores, so what
+> arrived next was filed there: a new profile's first Telegram rooms showed
+> up in the old profile's Chat. `BackgroundWappManager` restarts its engines
+> on `activeProfileNotifier`. And a row offered while no engine listens keeps
+> its `history` and `own` marks for the courier's second offer.
