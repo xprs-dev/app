@@ -883,4 +883,51 @@ void main() {
       expect(m.mayPostNow(g, 'X1RD89', nowMs: now, haveKey: false), isTrue);
     });
   });
+
+  group("10.10: a station's open rooms", () {
+    const st = 'X3XZTZ';
+    XprsPacket room(String signer, String when, String rest) => xprsSign(
+          XprsPacket.parse('t:moderate f:$signer d:$st ts:$when $rest')!,
+          _keyFor(signer).d,
+        );
+
+    test('a grant without role: after an appointment invites nobody', () {
+      // TANK2, 2026-12-13: the station appointed X1WATT, then dismissed them
+      // with a plain grant; every phone of theirs asked them to join.
+      m.offer(room(st, '2026-08-08_10:00:00', 'grant:X1WATT role:mod'),
+          nowMs: now);
+      expect(m.rosterOf(st, nowMs: now).roles['X1WATT'], XprsRole.invited,
+          reason: 'an appointment still waits on accept:mod');
+      m.offer(room(st, '2026-08-08_10:40:00', 'grant:X1WATT'), nowMs: now);
+      final r = m.rosterOf(st, nowMs: now);
+      expect(r.roles.containsKey('X1WATT'), isFalse);
+      expect(r.offers.containsKey('X1WATT'), isFalse);
+    });
+
+    test('it ends a moderator\'s role and lifts a revocation', () {
+      final appoint = room(st, '2026-08-08_10:00:00', 'grant:X32DVA role:mod');
+      m.offer(appoint, nowMs: now);
+      m.offer(
+          xprsSign(
+              XprsPacket.parse('t:moderate f:X32DVA d:$st '
+                  'ts:2026-08-08_10:05:00 r:${xprsIdentifier(appoint)} '
+                  'accept:mod')!,
+              _keyFor('X32DVA').d),
+          nowMs: now);
+      expect(m.rosterOf(st, nowMs: now).roles['X32DVA'], XprsRole.mod);
+      m.offer(room(st, '2026-08-08_11:00:00', 'revoke:X1PZ4Q'), nowMs: now);
+      expect(m.rosterOf(st, nowMs: now).away.containsKey('X1PZ4Q'), isTrue);
+      m.offer(room(st, '2026-08-08_12:00:00', 'grant:X32DVA,X1PZ4Q'),
+          nowMs: now);
+      final r = m.rosterOf(st, nowMs: now);
+      expect(r.roles.containsKey('X32DVA'), isFalse);
+      expect(r.roles.containsKey('X1PZ4Q'), isFalse);
+      expect(r.away.containsKey('X1PZ4Q'), isFalse);
+    });
+
+    test('in a closed group the same grant is still an invitation', () {
+      m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X1WATT'), nowMs: now);
+      expect(m.rosterOf(g, nowMs: now).roles['X1WATT'], XprsRole.invited);
+    });
+  });
 }
