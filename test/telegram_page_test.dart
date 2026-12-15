@@ -1,6 +1,6 @@
 // The Telegram page (lib/bridges/telegram_page.dart): not linked, it offers a
-// QR code or a phone number, and asks for an API key when the build has
-// none; the overview lists Telegram beside the other networks.
+// QR code or a phone number (the build carries the API key); the overview
+// lists Telegram beside the other networks.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -43,21 +43,14 @@ void main() {
     expect(find.text('Not linked'), findsOneWidget);
   });
 
-  testWidgets('without an API key it asks for one; with one it offers a QR '
-      'code or a phone number', (tester) async {
+  testWidgets('not linked, it offers a QR code or a phone number',
+      (tester) async {
     tester.view.physicalSize = const Size(900, 2000);
     addTearDown(tester.view.resetPhysicalSize);
     await tester.pumpWidget(
         MaterialApp(home: TelegramBridgePage(service: bridges)));
     await tester.pump();
-    expect(find.text('API ID'), findsOneWidget);
-    expect(find.text('Link with a QR code'), findsNothing);
-    await tester.enterText(find.widgetWithText(TextField, 'API ID'), '12345');
-    await tester.enterText(find.widgetWithText(TextField, 'API hash'),
-        '0123456789abcdef0123456789abcdef');
-    await tester.tap(find.text('Save'));
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pump();
+    expect(find.text('API ID'), findsNothing);
     expect(find.text('Link with a QR code'), findsOneWidget);
     expect(find.text('Use a phone number'), findsOneWidget);
     await tester.tap(find.text('Use a phone number'));

@@ -77,8 +77,5 @@
   "bridges.tg.logout": "Abmelden",
   "bridges.tg.logout.title": "Von Telegram abmelden?",
   "bridges.tg.logout.body": "Dieses Gerät empfängt deine Telegram-Nachrichten nicht mehr. Dein Telegram-Konto bleibt unverändert.",
-  "bridges.tg.stays": "Die Telegram-Sitzung bleibt nur auf diesem Gerät, mit deinem Profil verschlüsselt. Sie wird nie angezeigt oder exportiert.",
-  "bridges.tg.api.help": "Diese Version hat keinen Telegram-API-Schlüssel. Erstelle einen auf my.telegram.org (API development tools) und gib ihn hier ein.",
-  "bridges.tg.api.id": "API-ID",
-  "bridges.tg.api.hash": "API-Hash"
+  "bridges.tg.stays": "Die Telegram-Sitzung bleibt nur auf diesem Gerät, mit deinem Profil verschlüsselt. Sie wird nie angezeigt oder exportiert."
 }

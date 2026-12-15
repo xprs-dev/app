@@ -77,8 +77,5 @@
   "bridges.tg.logout": "Terminar sessão",
   "bridges.tg.logout.title": "Terminar sessão no Telegram?",
   "bridges.tg.logout.body": "Este dispositivo deixa de receber as suas mensagens do Telegram. A sua conta Telegram não é alterada.",
-  "bridges.tg.stays": "A sessão do Telegram fica apenas neste dispositivo, cifrada com o seu perfil. Nunca é mostrada nem exportada.",
-  "bridges.tg.api.help": "Esta versão não tem chave de API do Telegram. Crie uma em my.telegram.org (API development tools) e introduza-a aqui.",
-  "bridges.tg.api.id": "ID da API",
-  "bridges.tg.api.hash": "Hash da API"
+  "bridges.tg.stays": "A sessão do Telegram fica apenas neste dispositivo, cifrada com o seu perfil. Nunca é mostrada nem exportada."
 }

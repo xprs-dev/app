@@ -77,8 +77,5 @@
   "bridges.tg.logout": "Log out",
   "bridges.tg.logout.title": "Log out of Telegram?",
   "bridges.tg.logout.body": "This device stops receiving your Telegram messages. Your Telegram account is not changed.",
-  "bridges.tg.stays": "The Telegram session is kept on this device only, encrypted with your profile. It is never shown or exported.",
-  "bridges.tg.api.help": "This build has no Telegram API key. Create one at my.telegram.org (API development tools) and enter it here.",
-  "bridges.tg.api.id": "API ID",
-  "bridges.tg.api.hash": "API hash"
+  "bridges.tg.stays": "The Telegram session is kept on this device only, encrypted with your profile. It is never shown or exported."
 }

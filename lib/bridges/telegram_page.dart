@@ -29,8 +29,6 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
   final _password = TextEditingController();
-  final _apiId = TextEditingController();
-  final _apiHash = TextEditingController();
   bool _busy = false;
   bool _byPhone = false;
 
@@ -43,7 +41,7 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
   @override
   void dispose() {
     _tg.revision.removeListener(_redraw);
-    for (final c in [_phone, _code, _password, _apiId, _apiHash]) {
+    for (final c in [_phone, _code, _password]) {
       c.dispose();
     }
     super.dispose();
@@ -116,28 +114,14 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
         trailing: Text(value, style: Theme.of(context).textTheme.bodyLarge),
       );
 
-  List<Widget> _apiForm(Map m) => [
-        _note(tr('bridges.tg.api.help')),
-        _field(_apiId, tr('bridges.tg.api.id'), type: TextInputType.number),
-        _field(_apiHash, tr('bridges.tg.api.hash'), secret: true),
-        _button(
-            tr('common.save'),
-            () => _act({
-                  'action': 'telegram.api',
-                  'id': _apiId.text,
-                  'hash': _apiHash.text,
-                })),
-      ];
-
   List<Widget> _signedOut(Map m) => [
         _note(tr('bridges.tg.intro')),
-        if (m['api'] != true) ..._apiForm(m),
-        if (m['api'] == true && !_byPhone) ...[
+        if (!_byPhone) ...[
           _button(tr('bridges.tg.qr'), () => _act({'action': 'telegram.qr'})),
           _button(tr('bridges.tg.phone'), () => setState(() => _byPhone = true),
               primary: false),
         ],
-        if (m['api'] == true && _byPhone) ...[
+        if (_byPhone) ...[
           _field(_phone, tr('bridges.tg.phone.label'),
               type: TextInputType.phone, done: _sendPhone),
           _button(tr('bridges.tg.phone.send'), _sendPhone),

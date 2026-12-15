@@ -77,8 +77,5 @@
   "bridges.tg.logout": "Se déconnecter",
   "bridges.tg.logout.title": "Se déconnecter de Telegram ?",
   "bridges.tg.logout.body": "Cet appareil ne reçoit plus vos messages Telegram. Votre compte Telegram n'est pas modifié.",
-  "bridges.tg.stays": "La session Telegram est conservée sur cet appareil uniquement, chiffrée avec votre profil. Elle n'est jamais affichée ni exportée.",
-  "bridges.tg.api.help": "Cette version n'a pas de clé d'API Telegram. Créez-en une sur my.telegram.org (API development tools) et saisissez-la ici.",
-  "bridges.tg.api.id": "ID d'API",
-  "bridges.tg.api.hash": "Hash d'API"
+  "bridges.tg.stays": "La session Telegram est conservée sur cet appareil uniquement, chiffrée avec votre profil. Elle n'est jamais affichée ni exportée."
 }
