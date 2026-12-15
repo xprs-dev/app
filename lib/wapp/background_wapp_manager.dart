@@ -340,15 +340,8 @@ class BackgroundWappManager {
     await refreshDeclared(prefs);
     // A wapp installed later that declares background starts then, not at
     // the next boot.
-    _installedSub ??= EventBus().on<WappInstalledEvent>((_) async {
-      await refreshDeclared(prefs);
-      await syncBootAutostart(prefs);
-      final installed = installedAppsStorage();
-      for (final name in prefs.declaredBackground) {
-        if (_running.containsKey(name) || !prefs.getWappAutostart(name)) continue;
-        await start(installed.getAbsolutePath(name));
-      }
-    });
+    _installedSub ??= EventBus().on<WappInstalledEvent>(
+        (e) => _switching = _switching.then((_) => _installed(e.wappId)));
     await syncBootAutostart(prefs);
     final installed = installedAppsStorage();
     if (!await installed.directoryExists('')) return;
@@ -356,6 +349,27 @@ class BackgroundWappManager {
       if (!entry.isDirectory) continue;
       if (!prefs.getWappAutostart(entry.name)) continue;
       await start(installed.getAbsolutePath(entry.path));
+    }
+  }
+
+  /// A wapp was installed, updated or removed. An engine already running it
+  /// still runs the code it was started with (an updated Chat kept the old
+  /// one until the app restarted), so it is stopped and, unless the wapp is
+  /// gone, started again from the new files. What arrives in between waits
+  /// at the courier for the next subscriber.
+  Future<void> _installed(String wappId) async {
+    try {
+      final prefs = await PreferencesService.instance();
+      if (_running.containsKey(wappId)) await stop(wappId);
+      await refreshDeclared(prefs);
+      await syncBootAutostart(prefs);
+      final installed = installedAppsStorage();
+      for (final name in prefs.declaredBackground) {
+        if (_running.containsKey(name) || !prefs.getWappAutostart(name)) continue;
+        await start(installed.getAbsolutePath(name));
+      }
+    } catch (e) {
+      debugPrint('BackgroundWapp: restart after installing $wappId failed: $e');
     }
   }
 
