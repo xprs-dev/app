@@ -1,0 +1,7 @@
+Telegram page: the API hash is typed hidden, like a password
+Bridges: Telegram (plan-telegram.md step 1)
+Telegram: the store follows the profile folder in use, never a handle on a folder that is gone
+chat 0.10.52: a Telegram contact's bubbles say Telegram
+Telegram: the person's own account in XPRS conversations (app/docs/plan-telegram.md step 1)
+Devices 1.5.20, and the app says it is the app edition
+...and 2 more changes.
