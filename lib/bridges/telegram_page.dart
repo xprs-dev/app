@@ -119,7 +119,7 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
   List<Widget> _apiForm(Map m) => [
         _note(tr('bridges.tg.api.help')),
         _field(_apiId, tr('bridges.tg.api.id'), type: TextInputType.number),
-        _field(_apiHash, tr('bridges.tg.api.hash')),
+        _field(_apiHash, tr('bridges.tg.api.hash'), secret: true),
         _button(
             tr('common.save'),
             () => _act({
