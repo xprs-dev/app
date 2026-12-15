@@ -123,15 +123,10 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- A board plugged in over USB: Android offers XPRS for the
-                 devices in device_filter.xml, and the permission for that
-                 device is granted with the offer. -->
-            <intent-filter>
-                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"/>
-            </intent-filter>
-            <meta-data
-                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
-                android:resource="@xml/device_filter"/>
+            <!-- No USB_DEVICE_ATTACHED filter: Android asked "Open XPRS?"
+                 on every plug. The Devices list hears a plug through
+                 UsbSerial's own receiver, and Android asks for the
+                 permission once, when the person opens the board. -->
             <!-- Deep links: tapping https://xprs.dev/circle/<key> opens Aurora
                  straight on the "apply to join" flow. autoVerify lets Android open
                  the link without the chooser once the assetlinks are served. -->

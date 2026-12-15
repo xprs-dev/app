@@ -901,7 +901,9 @@ class WappEngine {
     // ── System HAL ──
 
     final halPlatform = WasmFunction(
-      (int ptr, int len) => _writeStr(ptr, len, 'flutter-desktop'),
+      // The platform this engine runs on: Devices names "this device" by
+      // it, Terminal prints it. It said 'flutter-desktop' on a phone too.
+      (int ptr, int len) => _writeStr(ptr, len, _halPlatformName()),
       params: [ValueTy.i32, ValueTy.i32], results: [ValueTy.i32],
     );
     // Device identity (the active profile's callsign) — so a wapp uses THIS
@@ -6296,3 +6298,13 @@ class WappEngine {
   List<String> peekOutbox() => List<String>.unmodifiable(_outbox);
 }
 
+/// hal_platform's answer, in the words wapps already read (Devices:
+/// android, linux-desktop; the rest as the OS calls itself).
+String _halPlatformName() {
+  if (Platform.isAndroid) return 'android';
+  if (Platform.isLinux) return 'linux-desktop';
+  if (Platform.isIOS) return 'ios';
+  if (Platform.isMacOS) return 'macos';
+  if (Platform.isWindows) return 'windows';
+  return 'flutter-desktop';
+}

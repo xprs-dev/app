@@ -14,6 +14,7 @@ import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -63,6 +64,54 @@ object UsbSerial {
 
     private const val USB_TIMEOUT_MS = 1000
     private const val READ_MAX = 4096
+    // What a board says while nobody asks: Linux's tty keeps 64 KB, so do we.
+    private const val RX_CAP = 64 * 1024
+    // How long the reader's one transfer waits before it looks at `reading`.
+    private const val RX_WAIT_MS = 500
+
+    /**
+     * Bytes the board sent, oldest first, bounded: when full the oldest go
+     * (and are counted), as a tty drops what nobody read.
+     */
+    private class Rx {
+        private val buf = ByteArray(RX_CAP)
+        private var head = 0
+        private var size = 0
+        private val lock = Object()
+        var dropped = 0L
+            private set
+
+        fun put(src: ByteArray, n: Int): Unit = synchronized(lock) {
+            for (i in 0 until n) {
+                if (size == RX_CAP) { head = (head + 1) % RX_CAP; size--; dropped++ }
+                buf[(head + size) % RX_CAP] = src[i]
+                size++
+            }
+            lock.notifyAll()
+        }
+
+        /** Up to [max] bytes, waiting at most [timeoutMs] for the first. */
+        fun take(max: Int, timeoutMs: Int): ByteArray {
+            synchronized(lock) {
+                val until = SystemClock.uptimeMillis() + timeoutMs
+                while (size == 0) {
+                    val left = until - SystemClock.uptimeMillis()
+                    if (left <= 0) return ByteArray(0)
+                    lock.wait(left)
+                }
+                val n = minOf(max, size)
+                val out = ByteArray(n)
+                for (i in 0 until n) out[i] = buf[(head + i) % RX_CAP]
+                head = (head + n) % RX_CAP
+                size -= n
+                return out
+            }
+        }
+
+        fun clear(): Unit = synchronized(lock) { head = 0; size = 0 }
+
+        fun wake(): Unit = synchronized(lock) { lock.notifyAll() }
+    }
 
     private enum class Kind { CDC, CP210X, CH34X }
 
@@ -75,13 +124,21 @@ object UsbSerial {
         val writeEndpoint: UsbEndpoint,
         var dtr: Boolean = true,
         var rts: Boolean = true,
-    )
+    ) {
+        val rx = Rx()
+        @Volatile var reading = true
+        var reader: Thread? = null
+    }
 
     private var channel: MethodChannel? = null
     private var engine: FlutterEngine? = null
     private var appContext: Context? = null
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
+    // Reads wait on the buffer, never behind a write stuck on the executor.
+    private val rxExecutor = Executors.newSingleThreadExecutor()
+    // A port being closed: its reader ends it, and a reopen waits for that.
+    private val closing = ConcurrentHashMap<String, Thread>()
     private val open = ConcurrentHashMap<String, Conn>()
     private val pendingPermission = ConcurrentHashMap<String, MethodChannel.Result>()
     private var receiver: BroadcastReceiver? = null
@@ -157,8 +214,7 @@ object UsbSerial {
                 setBaud(c, call.argument<Int>("baudRate") ?: 115200)
             }
             "flush" -> withConn(name, result) { c ->
-                val buf = ByteArray(READ_MAX)
-                c.connection.bulkTransfer(c.readEndpoint, buf, buf.size, 20)
+                c.rx.clear()
                 true
             }
             else -> result.notImplemented()
@@ -223,7 +279,9 @@ object UsbSerial {
             result.success(true)
             return
         }
-        pendingPermission[name] = result
+        // One question per board: an older one still open is answered "no"
+        // (its caller shows "Not allowed" and may ask again).
+        pendingPermission.put(name, result)?.success(false)
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
         else PendingIntent.FLAG_UPDATE_CURRENT
@@ -256,6 +314,9 @@ object UsbSerial {
         }
         executor.execute {
             try {
+                // The same board closed a moment ago (a reopen after its
+                // reset): its interfaces are free once its reader is gone.
+                closing.remove(name)?.join(RX_WAIT_MS + 500L)
                 val conn = m.openDevice(d)
                 if (conn == null) {
                     main.post { result.error("OPEN_FAILED", "cannot open $name", null) }
@@ -269,6 +330,7 @@ object UsbSerial {
                 }
                 init(c, baud)
                 open[name] = c
+                startReader(c, name)
                 Log.d(TAG, "opened $name as $kind at $baud")
                 main.post { result.success(true) }
             } catch (t: Throwable) {
@@ -408,13 +470,11 @@ object UsbSerial {
             result.error("NOT_OPEN", "device not open", null)
             return
         }
-        executor.execute {
+        rxExecutor.execute {
             try {
-                val buf = ByteArray(minOf(max, READ_MAX))
-                // A negative answer is a timeout or a pipe error; both read
-                // as "nothing yet" and the loader's own deadline decides.
-                val n = c.connection.bulkTransfer(c.readEndpoint, buf, buf.size, timeoutMs)
-                val out = if (n > 0) buf.copyOf(n) else ByteArray(0)
+                // Nothing within the time reads as "nothing yet"; the
+                // caller's own deadline decides.
+                val out = c.rx.take(minOf(max, READ_MAX), timeoutMs)
                 main.post { result.success(out) }
             } catch (t: Throwable) {
                 main.post { result.error("READ_ERROR", t.message, null) }
@@ -465,14 +525,14 @@ object UsbSerial {
     /** Read until one complete SLIP frame (END, payload, END) or [timeoutMs]; every byte read. */
     private fun readFrame(c: Conn, timeoutMs: Int): ByteArray {
         val out = java.io.ByteArrayOutputStream()
-        val buf = ByteArray(READ_MAX)
         val deadline = System.currentTimeMillis() + timeoutMs
         var ends = 0
         var payload = false
         while (System.currentTimeMillis() < deadline) {
             val left = (deadline - System.currentTimeMillis()).toInt().coerceIn(1, timeoutMs)
-            val n = c.connection.bulkTransfer(c.readEndpoint, buf, buf.size, left)
-            if (n <= 0) continue
+            val buf = c.rx.take(READ_MAX, left)
+            val n = buf.size
+            if (n == 0) continue
             out.write(buf, 0, n)
             for (i in 0 until n) {
                 if (buf[i] == 0xC0.toByte()) {
@@ -555,6 +615,20 @@ object UsbSerial {
 
     private fun closeDevice(name: String) {
         val c = open.remove(name) ?: return
+        c.reading = false
+        c.rx.wake()
+        val t = c.reader
+        if (t != null) {
+            // The reader is inside a transfer for up to RX_WAIT_MS; it
+            // releases the port itself when it stops, so nobody waits here
+            // (this runs on the main thread for a detach and for "close").
+            closing[name] = t
+            return
+        }
+        release(c)
+    }
+
+    private fun release(c: Conn) {
         try {
             c.connection.releaseInterface(c.dataInterface)
             if (c.controlInterface != null && c.controlInterface != c.dataInterface) {
@@ -564,6 +638,49 @@ object UsbSerial {
         } catch (t: Throwable) {
             Log.w(TAG, "close failed: ${t.message}")
         }
+    }
+
+    /**
+     * The board's half of the cable, read all the time the port is open, as
+     * Linux's cdc_acm does. A running XPRS board logs every packet it hears
+     * to this same port: nobody reading meant its 64-byte send buffer filled,
+     * every printf on the board waited for us, the console task with it, so
+     * it stopped reading its input and our `cfg` lines were refused (write
+     * pipe error) -- while our one thread sat in that refused write and read
+     * nothing. A flashed C3 on a phone never said who it was. The ROM loader
+     * talks only when asked, which is why flashing worked anyway.
+     */
+    private fun startReader(c: Conn, name: String) {
+        val t = Thread({
+            val buf = ByteArray(READ_MAX)
+            var failing = false
+            try {
+                while (c.reading) {
+                    val t0 = SystemClock.uptimeMillis()
+                    val n = try {
+                        c.connection.bulkTransfer(c.readEndpoint, buf, buf.size, RX_WAIT_MS)
+                    } catch (_: Throwable) { -1 }
+                    if (n > 0) {
+                        c.rx.put(buf, n)
+                        failing = false
+                    } else if (n < 0 && SystemClock.uptimeMillis() - t0 < RX_WAIT_MS / 2) {
+                        // Failed at once: a stall, or the board is gone. Say
+                        // so once and back off instead of spinning.
+                        if (!failing) Log.d(TAG, "read error on $name, retrying")
+                        failing = true
+                        Thread.sleep(50)
+                    }
+                }
+            } catch (_: InterruptedException) {
+            } finally {
+                if (c.rx.dropped > 0) Log.d(TAG, "$name: ${c.rx.dropped} bytes nobody read were dropped")
+                release(c)
+                closing.remove(name, Thread.currentThread())
+            }
+        }, "usb-rx")
+        t.isDaemon = true
+        c.reader = t
+        t.start()
     }
 
     private fun closeAll() {
@@ -590,6 +707,12 @@ object UsbSerial {
                     }
                     UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                         device?.deviceName?.let { closeDevice(it) }
+                        // Android never answers a permission request for a
+                        // board that went away (replugged while its dialog
+                        // was coming): the probe waited on it for good and
+                        // the page said "Identifying the board" forever.
+                        val pending = device?.deviceName?.let { pendingPermission.remove(it) }
+                        if (pending != null) main.post { pending.success(false) }
                         main.post { channel?.invokeMethod("onDevicesChanged", null) }
                     }
                     UsbManager.ACTION_USB_DEVICE_ATTACHED -> {

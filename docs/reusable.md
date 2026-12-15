@@ -1648,6 +1648,26 @@ USB-JTAG ring drops a line written in one go), matches each answer the way
 that vanished on the reset. Its text buffer is bounded at 8 KB because it is
 scanned per read.
 
+### Android's USB bridge reads all the time, as Linux does
+
+**File:** `android/app/src/main/kotlin/com/xprs/app/UsbSerial.kt`
+
+Every open port has its own reader (`startReader`) draining the IN endpoint
+into a bounded 64 KB buffer (`Rx`); `read`, `readFrame` and `flush` take
+from that buffer. A running XPRS board logs to the same port: with nobody
+reading, its send buffer filled, its console stalled, and `cfg` lines were
+refused. Anything new that reads a cable on Android reads `Rx`, never
+`bulkTransfer` on the IN endpoint itself.
+
+### `thingPictureProvider` — a picture by URL, kept on disk
+
+**File:** `lib/wapp/geoui/thing_image.dart` (`_io` / `_web`)
+
+An `ImageProvider` for an https picture (a board's photo from the firmware
+catalogue), cached under the app's support folder by the URL's sha256,
+read back streamed and capped at 4 MB. `thingImage` in `avatar_image.dart`
+uses it; the tile cache serves only hosted map tiles.
+
 Anything else the core needs to tell a station over the cable it already
 holds (WiFi for a board no radio can reach yet, a pinned key) should be one
 more `_ask` here, not a second console reader. `FakeConsole` in
