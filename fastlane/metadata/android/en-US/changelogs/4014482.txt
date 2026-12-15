@@ -1,0 +1,2 @@
+Telegram page: no API key form; the build carries it
+Telegram: XPRS's API id and hash are in every build; nobody is asked for one
