@@ -22,6 +22,7 @@
  */
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -101,6 +102,7 @@ class SystemTrayNotificationBackend implements NotificationBackend {
       convo: n.convo,
       view: n.view,
       id: NotificationService.idOf(n),
+      picture: n.picture,
     )
         .then((acted) async {
       if (!acted || wapp == null || wapp.isEmpty) return;
@@ -296,6 +298,31 @@ class NotificationService with WidgetsBindingObserver {
     }
   }
 
+  /// Who [XprsNotification.from] is to the person: the name to show for
+  /// that address and their picture's bytes, or null for nothing known.
+  /// Wired at boot (lib/boot/core_host_app.dart).
+  static ({String? name, Uint8List? picture})? Function(String from)? senderOf;
+
+  /// [n] naming its sender: their name where the address was (the title, and
+  /// the `<address>: ` a room's line starts with) and their picture.
+  XprsNotification _named(XprsNotification n) {
+    final from = n.from, look = senderOf;
+    if (from == null || from.isEmpty || look == null || n.picture != null) {
+      return n;
+    }
+    final s = look(from);
+    if (s == null) return n;
+    final name = s.name;
+    var title = n.title, body = n.body;
+    if (name != null && name.isNotEmpty && name != from) {
+      title = title.replaceAll(from, name);
+      if (body != null && body.startsWith('$from: ')) {
+        body = '$name: ${body.substring(from.length + 2)}';
+      }
+    }
+    return n.withSender(title: title, body: body, picture: s.picture);
+  }
+
   /// Tagged notifications that arrived before [AnnouncedTagsStore] finished
   /// loading the active profile's announced set. Replayed through [show]'s
   /// guard once the store is ready, so boot-time behavior does not depend on
@@ -319,6 +346,7 @@ class NotificationService with WidgetsBindingObserver {
   /// — a launcher badge, say — must not act on a suppressed duplicate: it told
   /// the user nothing.
   bool show(XprsNotification n) {
+    n = _named(n);
     final tag = n.tag;
     if (tag != null && tag.isNotEmpty) {
       final guard = AnnouncedTagsStore.instance;

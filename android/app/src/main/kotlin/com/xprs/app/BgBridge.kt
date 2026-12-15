@@ -96,6 +96,7 @@ object BgBridge {
                         convo = call.argument<String>("convo"),
                         view = call.argument<String>("view"),
                         n = call.argument<String>("n"),
+                        picture = call.argument<ByteArray>("picture"),
                     )
                     result.success(true)
                 }
@@ -217,6 +218,42 @@ object BgBridge {
      * to [convo] or [view] inside it) via xprs://open, the same route the in-app
      * notification center takes. A notification that names a conversation
      * must open that conversation, not a front page. */
+    /// The sender's picture as a round icon of at most 192 px, or null when
+    /// there is none or it does not decode.
+    private fun roundIcon(bytes: ByteArray?): android.graphics.Bitmap? {
+        if (bytes == null || bytes.isEmpty()) return null
+        return try {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= 192 && bounds.outHeight / (sample * 2) >= 192) sample *= 2
+            val src = android.graphics.BitmapFactory.decodeByteArray(
+                bytes, 0, bytes.size,
+                android.graphics.BitmapFactory.Options().apply { inSampleSize = sample },
+            ) ?: return null
+            val side = minOf(src.width, src.height, 192)
+            val square = android.graphics.Bitmap.createScaledBitmap(
+                android.graphics.Bitmap.createBitmap(
+                    src, (src.width - minOf(src.width, src.height)) / 2,
+                    (src.height - minOf(src.width, src.height)) / 2,
+                    minOf(src.width, src.height), minOf(src.width, src.height),
+                ),
+                side, side, true,
+            )
+            val out = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(out)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.BitmapShader(
+                    square, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawCircle(side / 2f, side / 2f, side / 2f, paint)
+            out
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     fun notify(
         context: Context,
         id: Int,
@@ -226,6 +263,7 @@ object BgBridge {
         convo: String? = null,
         view: String? = null,
         n: String? = null,
+        picture: ByteArray? = null,
     ) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -268,6 +306,7 @@ object BgBridge {
             .setContentTitle(title)
             .apply { if (!body.isNullOrEmpty()) setContentText(body) }
             .setSmallIcon(R.drawable.ic_stat_xprs)
+            .apply { roundIcon(picture)?.let { setLargeIcon(it) } }
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .apply { if (pi != null) setContentIntent(pi) }

@@ -58,4 +58,39 @@ void main() {
     expect(find.text('Phone number with country code'), findsOneWidget);
     expect(find.textContaining('kept on this device only'), findsOneWidget);
   });
+
+  testWidgets('groups are chosen for Chat one by one, found by name',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 2000);
+    addTearDown(tester.view.resetPhysicalSize);
+    XprsTelegram.instance.debugChats([
+      (key: 'ch1352835624', title: 'Escola de Radio', forum: true),
+      (key: 'c19315837', title: 'Hams of Lisbon', forum: false),
+      (key: 'u555666777', title: 'Bob', forum: false),
+    ]);
+    await tester.pumpWidget(
+        MaterialApp(home: TelegramGroupsPage(service: bridges)));
+    await tester.pump();
+    expect(find.text('Escola de Radio'), findsOneWidget);
+    expect(find.text('Hams of Lisbon'), findsOneWidget);
+    expect(find.text('Bob'), findsNothing); // a person, always in Chat
+    expect(find.text('Topics'), findsOneWidget);
+    // None is in Chat until chosen.
+    for (final s in tester.widgetList<SwitchListTile>(find.byType(SwitchListTile))) {
+      expect(s.value, isFalse);
+    }
+    await tester.enterText(find.byType(TextField), 'escola');
+    await tester.pump();
+    expect(find.text('Hams of Lisbon'), findsNothing);
+    await tester.runAsync(() async {
+      await tester.tap(find.byType(Switch));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isTrue);
+    expect(
+        XprsTelegram.instance.stationOf('TG1352835624H')!['carried'], isTrue);
+    expect(XprsTelegram.instance.stationOf('TG19315837G')!['carried'], isFalse);
+  });
 }

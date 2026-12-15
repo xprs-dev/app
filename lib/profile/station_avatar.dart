@@ -93,6 +93,22 @@ MediaRef? stationPictureRef(String call) {
   return XprsProfiles.instance.pictureFor(call);
 }
 
+/// The bytes of [call]'s picture, or null when none is here yet (asked for,
+/// as [stationAvatarImage] does) or it is too big to hand around (a
+/// notification's icon).
+Uint8List? stationPictureOf(String call, {int maxBytes = 512 * 1024}) {
+  final ref = stationPictureRef(call);
+  if (ref == null) return null;
+  final bytes = _bytesOf(ref.sha256);
+  if (bytes == null) {
+    if (!isOwnCallsign(call) && _freshMiss) {
+      XprsProfiles.instance.wantPicture(call);
+    }
+    return null;
+  }
+  return bytes.length > maxBytes ? null : bytes;
+}
+
 /// The picture of [call] decoded at [px] pixels, or null when it has none
 /// here yet. Asks for a stranger's picture when [want] (a screen showing it).
 ImageProvider? stationAvatarImage(String call, {int px = 128, bool want = true}) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:xprs_core/src/services/xprs/xprs_presence.dart' show xprsNetworkOf;
 
 import '../conversation_store.dart';
 import '../../../services/reticulum/rns_service.dart';
@@ -487,10 +488,14 @@ class _RoomsFieldState extends State<RoomsField> {
             ? roomsLeaf(fullName)
             : fullName;
     // A conversation with one person reads by the name the owner gave them
-    // (or they gave themselves), with the callsign beside it.
+    // (or they gave themselves), with the callsign beside it. A chat on
+    // another network (a bridge) by its name alone: its address is a number
+    // nobody reads.
     if (!id.startsWith('#')) {
       final n = ChatViewField.nameOf?.call(id);
-      if (n != null && n.isNotEmpty && !name.contains(n)) name = '$n ($id)';
+      if (n != null && n.isNotEmpty && !name.contains(n)) {
+        name = xprsNetworkOf(id) != null ? n : '$n ($id)';
+      }
     }
     final depth = browse ? 0 : (r['depth'] as num?)?.toInt() ?? 0;
     // The wapp rarely knows the unread count — the conversation store does

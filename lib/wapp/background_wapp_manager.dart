@@ -735,6 +735,7 @@ class _WappBackgroundService extends BackgroundService {
             scope: NotificationScope.both,
             convo: data['convo'] as String?,
             view: data['view'] as String?,
+            from: data['from'] as String?,
           ),
         );
         // A background wapp can't render UI, so surface activity as an unread

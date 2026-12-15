@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 /*
  * Platform abstraction — web stubs.
  *
@@ -37,6 +39,7 @@ Future<bool> showSystemNotification({
   String? convo,
   String? view,
   String? id,
+  Uint8List? picture,
 }) async {
   // no-op: on web the in-app layer is the only notification surface
   return false;

@@ -74,6 +74,7 @@ import 'geoui/activity_archive.dart';
 import 'package:xprs_core/src/services/social/feed_backfill.dart';
 import 'package:xprs_core/src/services/xprs/xprs_distance.dart';
 import 'package:xprs_core/src/services/xprs/xprs_monitor.dart';
+import 'package:xprs_core/src/services/xprs/xprs_presence.dart' show xprsNetworkOf;
 import 'geoui/widgets/conversations_field.dart';
 import 'geoui/widgets/people_view_field.dart';
 import 'geoui/widgets/members_panel_field.dart';
@@ -2828,6 +2829,7 @@ class _WappPageState extends State<WappPage>
               scope: scope,
               convo: data['convo'] as String?,
               view: data['view'] as String?,
+              from: data['from'] as String?,
             ),
           );
         } else if (type == 'unread') {
@@ -5369,12 +5371,20 @@ class _WappPageState extends State<WappPage>
     // gone for a 1:1 the bar is the only place left to say who you are talking
     // to, and the wapp only sends a nav title on some paths.
     final open = _convStore('conversations').items[id];
-    final title = (open?.title ?? '').isNotEmpty ? open!.title : fallback;
+    var title = (open?.title ?? '').isNotEmpty ? open!.title : fallback;
     final direct = !id.startsWith('#');
     // A room draws its own header row under the bar (avatar, the whole name,
     // the members button), so naming it here too said it twice, the bar's
     // copy cut short. The bar keeps the wapp's name.
     if (!direct) return Text(fallback);
+    // A chat on another network (a bridge) goes by its name: its address is
+    // a number nobody reads, and whether it is reachable is that network's
+    // business, so no dot.
+    if (xprsNetworkOf(id) != null) {
+      final n = ChatViewField.nameOf?.call(id);
+      if (n != null && n.isNotEmpty) title = n;
+      return Text(title, maxLines: 1, overflow: TextOverflow.ellipsis);
+    }
     final reachable = _peerReachable(id);
     return Row(
       mainAxisSize: MainAxisSize.min,

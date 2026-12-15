@@ -2464,3 +2464,23 @@ them:
   `XprsNames.foreign['<network>'] = (query, limit) => rows`.
 - **The page**: state and acts through `XprsBridges.state()['<network>']` and
   `XprsBridges.act({'action': '<network>.…'})`, like `TelegramBridgePage`.
+- **History when a conversation opens**: Chat already cues it with
+  `hal_xprs_history` naming the address; `XprsFetch.requestStation` hands a
+  foreign address to `XprsFetch.foreignHistory['<network>'] = (call) =>`.
+  Mark each fetched message `WappDelivery.instance.asHistory(id)` before the
+  receive door: it reaches the wapp with `history: true` and Chat files it
+  as a replay (no ring, no unread).
+- **Which conversations come here at all**:
+  `XprsMonitor.foreignStation['<network>'] = (call) => {call, kind, name,
+  carried}` answers `hal_xprs_station`; Chat drops a room whose answer says
+  `carried: false`, at start and on `core.names`, so the bridge calls
+  `CoreState.instance.changed(CoreState.names)` when its choice changes.
+  Answer null when it cannot know yet (no store open): nobody drops a room
+  on a guess. Telegram's chosen groups (`setShown`, kv `shown`) are the
+  first; the Bridges list of switches is `TelegramGroupsPage`.
+- **A notification names its sender**: a wapp's `notify` carries `from`
+  (the address); `NotificationService.senderOf` (wired in
+  `core_host_app.dart`: people book, profile name, another network's name)
+  puts the name where the address was and adds the picture
+  (`stationPictureOf`), which Android shows as the large icon. Any wapp that
+  notifies about somebody's words sets `from`; nothing else to do.

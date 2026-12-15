@@ -73,9 +73,15 @@
   "bridges.tg.delivered": "Empfangene Nachrichten",
   "bridges.tg.sent": "Gesendete Nachrichten",
   "bridges.tg.failed": "Nicht gesendet",
-  "bridges.tg.online.help": "Starte im Chat eine Unterhaltung und tippe TG:, um einen Kontakt oder eine Gruppe zu finden.",
+  "bridges.tg.online.help": "Nachrichten deiner Kontakte erscheinen im Chat. Wähle Gruppen unter Gruppen im Chat, oder tippe im Chat TG:, um einen Kontakt oder eine Gruppe zu finden.",
   "bridges.tg.logout": "Abmelden",
   "bridges.tg.logout.title": "Von Telegram abmelden?",
   "bridges.tg.logout.body": "Dieses Gerät empfängt deine Telegram-Nachrichten nicht mehr. Dein Telegram-Konto bleibt unverändert.",
-  "bridges.tg.stays": "Die Telegram-Sitzung bleibt nur auf diesem Gerät, mit deinem Profil verschlüsselt. Sie wird nie angezeigt oder exportiert."
+  "bridges.tg.stays": "Die Telegram-Sitzung bleibt nur auf diesem Gerät, mit deinem Profil verschlüsselt. Sie wird nie angezeigt oder exportiert.",
+  "bridges.tg.groups.inchat": "Gruppen im Chat",
+  "bridges.tg.groups.count": "{n} von {total}",
+  "bridges.tg.groups.help": "Wähle die Gruppen, deren Nachrichten im Chat erscheinen. Eine ausgeschaltete Gruppe wird aus dem Chat entfernt.",
+  "bridges.tg.groups.search": "Gruppen suchen",
+  "bridges.tg.groups.none": "Keine passende Gruppe.",
+  "bridges.tg.groups.topics": "Themen"
 }

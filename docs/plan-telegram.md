@@ -83,6 +83,18 @@ A Bridges network beside Meshtastic, MeshCore and LXMF (`plan-bridges.md`):
   minute while listening; a gap or a reconnect is filled by
   `updates.getDifference` (`UpdateKeeper`, done).
 
+- **Groups only when chosen (2026-12-15):** persons and bots always come to
+  Chat; a group comes only once the person chooses it (Bridges > Telegram >
+  Groups in Chat, a switch per group, searchable), opens it from Chat's
+  search, or writes to it. Switched off, its room leaves Chat. The choice is
+  kept in `telegram.zx` (kv `shown`).
+- **History:** opening a conversation brings its last 50 messages, filed
+  where they were said without ringing; our own messages from here are not
+  shown twice (kv `sent.<chat>/<msg>`).
+- **Topics:** in a forum group each message reads `Topic › Author: text`; a
+  reply goes into the topic of the message it answers, a new message into
+  General.
+
 Package work left: peers with access hashes, contacts, dialogs, history,
 sending, files (upload in 512 KB parts, download, other data centres), a
 second data centre's authorization, the session in a zx store of the

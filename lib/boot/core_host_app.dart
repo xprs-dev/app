@@ -20,6 +20,11 @@ import '../services/reticulum/rns_service.dart';
 import '../connections/bluetooth/ble_service.dart';
 import '../services/hero/launcher_visibility.dart';
 import '../services/notification_service.dart';
+import '../profile/station_avatar.dart' show stationPictureOf;
+import 'package:xprs_core/src/services/people/people_book.dart';
+import 'package:xprs_core/src/services/xprs/xprs_monitor.dart';
+import 'package:xprs_core/src/services/xprs/xprs_presence.dart' show xprsNetworkOf;
+import 'package:xprs_core/src/services/xprs/xprs_profiles.dart';
 import '../wapp/android_foreground_service.dart';
 import '../wapp/geoui/widgets/media_view.dart' show sharedMediaArchive;
 import '../connections/bluetooth/ble_rns_radio.dart';
@@ -79,6 +84,21 @@ void wireCoreHost() {
   CoreHost.requestHub = (reason, hold) =>
       RnsSession.instance.request(reason, hold: hold);
   CoreHost.notify = (n) => NotificationService.instance.show(routeCoreNotification(n));
+  // A notification of somebody's words names them as a bubble does (the
+  // owner's nickname, then their own, then another network's name) and
+  // shows their picture. A chat on another network by its name alone; one
+  // of ours with the callsign beside it, as the chat list shows it.
+  NotificationService.senderOf = (c) {
+    final n = PeopleBook.instance.nickFor(c) ??
+        XprsProfiles.instance.nickFor(c) ??
+        XprsMonitor.instance.foreignNickOf(c);
+    final name = n == null || n.isEmpty
+        ? null
+        : xprsNetworkOf(c) != null
+            ? n
+            : '$n ($c)';
+    return (name: name, picture: stationPictureOf(c));
+  };
   CoreHost.openPreferences = SharedPreferencesStore.open;
   CoreHost.secureStore = const FlutterSecureStore(FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),

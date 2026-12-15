@@ -114,6 +114,27 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
         trailing: Text(value, style: Theme.of(context).textTheme.bodyLarge),
       );
 
+  /// The groups shown in Chat, out of all of them; opens the list to
+  /// choose them.
+  Widget _groupsRow(Map m) {
+    final chats = (m['chats'] as List?) ?? const [];
+    final shown = chats.where((c) => c is Map && c['shown'] == true).length;
+    return ListTile(
+      dense: true,
+      title: Text(tr('bridges.tg.groups.inchat')),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(
+            tr('bridges.tg.groups.count',
+                {'n': shown, 'total': m['groups'] ?? chats.length}),
+            style: Theme.of(context).textTheme.bodyLarge),
+        const Icon(Icons.chevron_right),
+      ]),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => TelegramGroupsPage(
+              service: widget.service, telegram: widget.telegram))),
+    );
+  }
+
   List<Widget> _signedOut(Map m) => [
         _note(tr('bridges.tg.intro')),
         if (!_byPhone) ...[
@@ -193,7 +214,7 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
             subtitle: Text(user),
           ),
           _row(tr('bridges.tg.contacts'), '${m['contacts'] ?? 0}'),
-          _row(tr('bridges.tg.groups'), '${m['groups'] ?? 0}'),
+          _groupsRow(m),
           _row(tr('bridges.tg.delivered'), '${m['delivered'] ?? 0}'),
           _row(tr('bridges.tg.sent'), '${m['sent'] ?? 0}'),
           if ((m['failed'] ?? 0) != 0)
@@ -226,6 +247,97 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
                 child: Text(tr('bridges.tg.stays'),
                     style: Theme.of(context).textTheme.bodySmall)),
           ])),
+        ],
+      ),
+    );
+  }
+}
+
+/// Which of the account's groups appear in Chat: one switch each, found by
+/// name. A screen only: the list is XprsTelegram's state, a switch forwards
+/// `telegram.show`, and it redraws on XprsTelegram.revision.
+class TelegramGroupsPage extends StatefulWidget {
+  const TelegramGroupsPage({super.key, this.service, this.telegram});
+  final XprsBridges? service;
+  final XprsTelegram? telegram;
+
+  @override
+  State<TelegramGroupsPage> createState() => _TelegramGroupsPageState();
+}
+
+class _TelegramGroupsPageState extends State<TelegramGroupsPage> {
+  XprsBridges get _bridges => widget.service ?? XprsBridges.instance;
+  XprsTelegram get _tg => widget.telegram ?? XprsTelegram.instance;
+  final _search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _tg.revision.addListener(_redraw);
+  }
+
+  @override
+  void dispose() {
+    _tg.revision.removeListener(_redraw);
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _redraw() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _show(String call, bool on) async {
+    final why =
+        await _bridges.act({'action': 'telegram.show', 'call': call, 'on': on});
+    if (!mounted || why == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(why)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = (_bridges.state()['telegram'] as Map?) ?? const {};
+    final q = _search.text.trim().toLowerCase();
+    final chats = [
+      for (final c in (m['chats'] as List?) ?? const [])
+        if (c is Map && (q.isEmpty || '${c['name']}'.toLowerCase().contains(q)))
+          c
+    ];
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('bridges.tg.groups.inchat'))),
+      body: ListView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            child: Text(tr('bridges.tg.groups.help'),
+                style: Theme.of(context).textTheme.bodyMedium),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            child: TextField(
+              controller: _search,
+              decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  labelText: tr('bridges.tg.groups.search'),
+                  border: const OutlineInputBorder()),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          if (chats.isEmpty)
+            Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(tr('bridges.tg.groups.none'))),
+          for (final c in chats)
+            SwitchListTile(
+              title: Text('${c['name']}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: c['topics'] == true
+                  ? Text(tr('bridges.tg.groups.topics'))
+                  : null,
+              value: c['shown'] == true,
+              onChanged: (v) => _show('${c['call']}', v),
+            ),
         ],
       ),
     );

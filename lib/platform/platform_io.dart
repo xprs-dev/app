@@ -10,6 +10,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/services.dart' show MethodChannel;
@@ -77,6 +78,7 @@ Future<bool> showSystemNotification({
   String? convo,
   String? view,
   String? id,
+  Uint8List? picture,
 }) async {
   try {
     if (Platform.isLinux) {
@@ -141,6 +143,8 @@ Future<bool> showSystemNotification({
         // The notification's identity: it rides the tap link back
         // (xprs://open?...&n=) so the tap marks exactly this one read.
         if (id != null && id.isNotEmpty) 'n': id,
+        // The sender's picture, shown beside the words (the large icon).
+        if (picture != null && picture.isNotEmpty) 'picture': picture,
       });
     }
     // Windows native balloon not implemented — use winrt toast later.

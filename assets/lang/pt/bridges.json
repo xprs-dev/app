@@ -73,9 +73,15 @@
   "bridges.tg.delivered": "Mensagens recebidas",
   "bridges.tg.sent": "Mensagens enviadas",
   "bridges.tg.failed": "Não foi possível enviar",
-  "bridges.tg.online.help": "No Chat, inicie uma conversa e escreva TG: para encontrar um contacto ou grupo.",
+  "bridges.tg.online.help": "As mensagens dos seus contactos aparecem no Chat. Escolha grupos em Grupos no Chat, ou escreva TG: no Chat para encontrar um contacto ou grupo.",
   "bridges.tg.logout": "Terminar sessão",
   "bridges.tg.logout.title": "Terminar sessão no Telegram?",
   "bridges.tg.logout.body": "Este dispositivo deixa de receber as suas mensagens do Telegram. A sua conta Telegram não é alterada.",
-  "bridges.tg.stays": "A sessão do Telegram fica apenas neste dispositivo, cifrada com o seu perfil. Nunca é mostrada nem exportada."
+  "bridges.tg.stays": "A sessão do Telegram fica apenas neste dispositivo, cifrada com o seu perfil. Nunca é mostrada nem exportada.",
+  "bridges.tg.groups.inchat": "Grupos no Chat",
+  "bridges.tg.groups.count": "{n} de {total}",
+  "bridges.tg.groups.help": "Escolha os grupos cujas mensagens aparecem no Chat. Desligar um grupo remove-o do Chat.",
+  "bridges.tg.groups.search": "Procurar grupos",
+  "bridges.tg.groups.none": "Nenhum grupo corresponde.",
+  "bridges.tg.groups.topics": "Tópicos"
 }
