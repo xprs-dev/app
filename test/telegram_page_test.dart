@@ -76,7 +76,7 @@ void main() {
     expect(find.text('Bob'), findsNothing); // a person, always in Chat
     expect(find.text('Topics'), findsOneWidget);
     // None is in Chat until chosen.
-    for (final s in tester.widgetList<SwitchListTile>(find.byType(SwitchListTile))) {
+    for (final s in tester.widgetList<Switch>(find.byType(Switch))) {
       expect(s.value, isFalse);
     }
     await tester.enterText(find.byType(TextField), 'escola');
@@ -87,10 +87,30 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pump();
-    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-        isTrue);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     expect(
         XprsTelegram.instance.stationOf('TG1352835624H')!['carried'], isTrue);
     expect(XprsTelegram.instance.stationOf('TG19315837G')!['carried'], isFalse);
+  });
+
+  testWidgets('a group opens to its latest messages, with the same switch',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 2000);
+    addTearDown(tester.view.resetPhysicalSize);
+    XprsTelegram.instance.debugChats([
+      (key: 'c19315837', title: 'Hams of Lisbon', forum: false),
+    ]);
+    await tester.pumpWidget(
+        MaterialApp(home: TelegramGroupsPage(service: bridges)));
+    await tester.pump();
+    await tester.tap(find.text('Hams of Lisbon'));
+    await tester.pumpAndSettle();
+    // The preview: the group's name on top, its switch, and (no account
+    // here) nothing to read.
+    expect(find.byType(TelegramGroupPreviewPage), findsOneWidget);
+    expect(find.text('Show in Chat'), findsOneWidget);
+    expect(find.text('No messages to show.'), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isFalse);
   });
 }

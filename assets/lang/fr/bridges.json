@@ -80,8 +80,14 @@
   "bridges.tg.stays": "La session Telegram est conservée sur cet appareil uniquement, chiffrée avec votre profil. Elle n'est jamais affichée ni exportée.",
   "bridges.tg.groups.inchat": "Groupes dans Chat",
   "bridges.tg.groups.count": "{n} sur {total}",
-  "bridges.tg.groups.help": "Choisissez les groupes dont les messages apparaissent dans Chat. Désactiver un groupe le retire de Chat.",
+  "bridges.tg.groups.help": "Activez les groupes dont les messages doivent apparaître dans le Chat. Touchez un groupe pour lire d'abord ses derniers messages.",
   "bridges.tg.groups.search": "Rechercher des groupes",
   "bridges.tg.groups.none": "Aucun groupe ne correspond.",
-  "bridges.tg.groups.topics": "Sujets"
+  "bridges.tg.groups.topics": "Sujets",
+  "bridges.tg.groups.choose": "Choisir les groupes du Chat",
+  "bridges.tg.groups.choose.sub": "{n} sur {total} affichés. Touchez pour choisir les groupes qui apparaissent dans le Chat.",
+  "bridges.tg.preview.show": "Afficher dans le Chat",
+  "bridges.tg.preview.empty": "Aucun message à afficher.",
+  "bridges.tg.preview.failed": "Impossible de charger les messages.",
+  "bridges.tg.preview.you": "Vous"
 }

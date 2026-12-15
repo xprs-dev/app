@@ -80,8 +80,14 @@
   "bridges.tg.stays": "A sessão do Telegram fica apenas neste dispositivo, cifrada com o seu perfil. Nunca é mostrada nem exportada.",
   "bridges.tg.groups.inchat": "Grupos no Chat",
   "bridges.tg.groups.count": "{n} de {total}",
-  "bridges.tg.groups.help": "Escolha os grupos cujas mensagens aparecem no Chat. Desligar um grupo remove-o do Chat.",
+  "bridges.tg.groups.help": "Ligue os grupos cujas mensagens devem aparecer no Chat. Toque num grupo para ler primeiro as mensagens mais recentes.",
   "bridges.tg.groups.search": "Procurar grupos",
   "bridges.tg.groups.none": "Nenhum grupo corresponde.",
-  "bridges.tg.groups.topics": "Tópicos"
+  "bridges.tg.groups.topics": "Tópicos",
+  "bridges.tg.groups.choose": "Escolher grupos para o Chat",
+  "bridges.tg.groups.choose.sub": "{n} de {total} visíveis. Toque para escolher os grupos que aparecem no Chat.",
+  "bridges.tg.preview.show": "Mostrar no Chat",
+  "bridges.tg.preview.empty": "Não há mensagens para mostrar.",
+  "bridges.tg.preview.failed": "Não foi possível carregar as mensagens.",
+  "bridges.tg.preview.you": "Você"
 }

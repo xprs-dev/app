@@ -11,6 +11,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:xprs_core/src/services/bridges/telegram/xprs_telegram.dart';
 import 'package:xprs_core/src/services/bridges/xprs_bridges.dart';
 
+import '../profile/station_avatar.dart';
 import '../services/i18n/core_i18n.dart';
 
 class TelegramBridgePage extends StatefulWidget {
@@ -114,24 +115,39 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
         trailing: Text(value, style: Theme.of(context).textTheme.bodyLarge),
       );
 
-  /// The groups shown in Chat, out of all of them; opens the list to
-  /// choose them.
+  /// The way to choose which groups appear in Chat: a card that reads as
+  /// something to tap (a plain row with a count was missed), with how many
+  /// are shown out of all of them.
   Widget _groupsRow(Map m) {
     final chats = (m['chats'] as List?) ?? const [];
     final shown = chats.where((c) => c is Map && c['shown'] == true).length;
-    return ListTile(
-      dense: true,
-      title: Text(tr('bridges.tg.groups.inchat')),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(
-            tr('bridges.tg.groups.count',
-                {'n': shown, 'total': m['groups'] ?? chats.length}),
-            style: Theme.of(context).textTheme.bodyLarge),
-        const Icon(Icons.chevron_right),
-      ]),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => TelegramGroupsPage(
-              service: widget.service, telegram: widget.telegram))),
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Card(
+        margin: EdgeInsets.zero,
+        color: scheme.secondaryContainer,
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          leading: Icon(Icons.playlist_add_check,
+              size: 32, color: scheme.onSecondaryContainer),
+          title: Text(tr('bridges.tg.groups.choose'),
+              style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSecondaryContainer)),
+          subtitle: Text(
+              tr('bridges.tg.groups.choose.sub',
+                  {'n': shown, 'total': m['groups'] ?? chats.length}),
+              style: TextStyle(color: scheme.onSecondaryContainer)),
+          trailing:
+              Icon(Icons.chevron_right, color: scheme.onSecondaryContainer),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => TelegramGroupsPage(
+                  service: widget.service, telegram: widget.telegram))),
+        ),
+      ),
     );
   }
 
@@ -329,17 +345,180 @@ class _TelegramGroupsPageState extends State<TelegramGroupsPage> {
                 padding: const EdgeInsets.all(16),
                 child: Text(tr('bridges.tg.groups.none'))),
           for (final c in chats)
-            SwitchListTile(
+            ListTile(
+              leading: StationAvatar(callsign: '${c['call']}', size: 44),
               title: Text('${c['name']}',
                   maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: c['topics'] == true
                   ? Text(tr('bridges.tg.groups.topics'))
                   : null,
-              value: c['shown'] == true,
-              onChanged: (v) => _show('${c['call']}', v),
+              trailing: Switch(
+                value: c['shown'] == true,
+                onChanged: (v) => _show('${c['call']}', v),
+              ),
+              // The group's latest words, to see what it is before
+              // switching it on.
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => TelegramGroupPreviewPage(
+                      call: '${c['call']}',
+                      name: '${c['name']}',
+                      service: widget.service,
+                      telegram: widget.telegram))),
             ),
         ],
       ),
+    );
+  }
+}
+
+/// One group's latest messages, read from Telegram when the page opens and
+/// kept nowhere, with the switch that shows the group in Chat. A screen
+/// only: the words are XprsTelegram.peek, the switch forwards
+/// `telegram.show`, and it redraws on XprsTelegram.revision.
+class TelegramGroupPreviewPage extends StatefulWidget {
+  const TelegramGroupPreviewPage(
+      {super.key,
+      required this.call,
+      required this.name,
+      this.service,
+      this.telegram});
+  final String call;
+  final String name;
+  final XprsBridges? service;
+  final XprsTelegram? telegram;
+
+  @override
+  State<TelegramGroupPreviewPage> createState() =>
+      _TelegramGroupPreviewPageState();
+}
+
+class _TelegramGroupPreviewPageState extends State<TelegramGroupPreviewPage> {
+  XprsBridges get _bridges => widget.service ?? XprsBridges.instance;
+  XprsTelegram get _tg => widget.telegram ?? XprsTelegram.instance;
+  late final Future<List<Map<String, Object>>> _words = _tg.peek(widget.call);
+
+  @override
+  void initState() {
+    super.initState();
+    _tg.revision.addListener(_redraw);
+  }
+
+  @override
+  void dispose() {
+    _tg.revision.removeListener(_redraw);
+    super.dispose();
+  }
+
+  void _redraw() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _shown {
+    final m = (_bridges.state()['telegram'] as Map?) ?? const {};
+    for (final c in (m['chats'] as List?) ?? const []) {
+      if (c is Map && c['call'] == widget.call) return c['shown'] == true;
+    }
+    return false;
+  }
+
+  Future<void> _show(bool on) async {
+    final why = await _bridges
+        .act({'action': 'telegram.show', 'call': widget.call, 'on': on});
+    if (!mounted || why == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(why)));
+  }
+
+  static String _when(int ms) {
+    final t = DateTime.fromMillisecondsSinceEpoch(ms);
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final hm = '${two(t.hour)}:${two(t.minute)}';
+    if (t.year == now.year && t.month == now.month && t.day == now.day) {
+      return hm;
+    }
+    return '${two(t.day)}/${two(t.month)}/${t.year} $hm';
+  }
+
+  Widget _bubble(Map<String, Object> w) {
+    final scheme = Theme.of(context).colorScheme;
+    final mine = w['out'] == true;
+    final who = mine ? tr('bridges.tg.preview.you') : '${w['from']}';
+    final topic = w['topic'];
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.8),
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        decoration: BoxDecoration(
+          color: mine ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!mine && who.isNotEmpty)
+              Text(topic == null ? who : '$topic › $who',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w600, color: scheme.primary)),
+            Text('${w['text']}'),
+            Align(
+              alignment: Alignment.bottomRight,
+              child: Text(_when(w['ts'] as int),
+                  style: Theme.of(context).textTheme.bodySmall),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Row(children: [
+          StationAvatar(callsign: widget.call, size: 36),
+          const SizedBox(width: 12),
+          Expanded(
+              child: Text(widget.name,
+                  maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ]),
+      ),
+      body: Column(children: [
+        SwitchListTile(
+          title: Text(tr('bridges.tg.preview.show')),
+          value: _shown,
+          onChanged: _show,
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: FutureBuilder<List<Map<String, Object>>>(
+            future: _words,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snap.hasError) {
+                return Center(child: Text(tr('bridges.tg.preview.failed')));
+              }
+              final words = snap.data ?? const [];
+              if (words.isEmpty) {
+                return Center(child: Text(tr('bridges.tg.preview.empty')));
+              }
+              // Newest at the foot, where a conversation ends.
+              return ListView.builder(
+                reverse: true,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                itemCount: words.length,
+                itemBuilder: (_, i) => _bubble(words[words.length - 1 - i]),
+              );
+            },
+          ),
+        ),
+      ]),
     );
   }
 }

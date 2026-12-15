@@ -80,8 +80,14 @@
   "bridges.tg.stays": "Die Telegram-Sitzung bleibt nur auf diesem Gerät, mit deinem Profil verschlüsselt. Sie wird nie angezeigt oder exportiert.",
   "bridges.tg.groups.inchat": "Gruppen im Chat",
   "bridges.tg.groups.count": "{n} von {total}",
-  "bridges.tg.groups.help": "Wähle die Gruppen, deren Nachrichten im Chat erscheinen. Eine ausgeschaltete Gruppe wird aus dem Chat entfernt.",
+  "bridges.tg.groups.help": "Schalten Sie die Gruppen ein, deren Nachrichten im Chat erscheinen sollen. Tippen Sie auf eine Gruppe, um zuerst ihre neuesten Nachrichten zu lesen.",
   "bridges.tg.groups.search": "Gruppen suchen",
   "bridges.tg.groups.none": "Keine passende Gruppe.",
-  "bridges.tg.groups.topics": "Themen"
+  "bridges.tg.groups.topics": "Themen",
+  "bridges.tg.groups.choose": "Gruppen für den Chat auswählen",
+  "bridges.tg.groups.choose.sub": "{n} von {total} sichtbar. Tippen, um die Gruppen im Chat auszuwählen.",
+  "bridges.tg.preview.show": "Im Chat zeigen",
+  "bridges.tg.preview.empty": "Keine Nachrichten vorhanden.",
+  "bridges.tg.preview.failed": "Die Nachrichten konnten nicht geladen werden.",
+  "bridges.tg.preview.you": "Du"
 }
