@@ -13,6 +13,7 @@ import 'package:xprs_core/src/services/bridges/xprs_bridges.dart';
 
 import '../profile/station_avatar.dart';
 import '../services/i18n/core_i18n.dart';
+import 'package:xprs_core/src/services/i18n/format.dart' show trBytes;
 
 class TelegramBridgePage extends StatefulWidget {
   const TelegramBridgePage({super.key, this.service, this.telegram});
@@ -114,6 +115,41 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
         title: Text(label),
         trailing: Text(value, style: Theme.of(context).textTheme.bodyLarge),
       );
+
+  /// The longest file kept by itself as it arrives, and what the archive
+  /// holds so far.
+  Widget _filesRow(Map m) {
+    const mb = 1024 * 1024;
+    const all = 1 << 50;
+    final now = (m['files_auto'] as int?) ?? 20 * mb;
+    final choices = [0, 5 * mb, 20 * mb, 100 * mb, 1024 * mb, all];
+    String label(int v) => v == 0
+        ? tr('bridges.tg.files.off')
+        : v >= all
+            ? tr('bridges.tg.files.all')
+            : tr('bridges.tg.files.upto', {'size': trBytes(v)});
+    final n = m['archive_files'] as int?;
+    return ListTile(
+      title: Text(tr('bridges.tg.files')),
+      subtitle: n == null
+          ? null
+          : Text(tr('bridges.tg.files.kept',
+              {'n': n, 'size': trBytes((m['archive_bytes'] as int?) ?? 0)})),
+      trailing: DropdownButton<int>(
+        value: choices.contains(now) ? now : null,
+        hint: Text(trBytes(now)),
+        onChanged: _busy
+            ? null
+            : (v) => v == null
+                ? null
+                : _act({'action': 'telegram.files', 'bytes': v}),
+        items: [
+          for (final v in choices)
+            DropdownMenuItem(value: v, child: Text(label(v))),
+        ],
+      ),
+    );
+  }
 
   /// The way to choose which groups appear in Chat: a card that reads as
   /// something to tap (a plain row with a count was missed), with how many
@@ -231,6 +267,7 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
           ),
           _row(tr('bridges.tg.contacts'), '${m['contacts'] ?? 0}'),
           _groupsRow(m),
+          _filesRow(m),
           _row(tr('bridges.tg.delivered'), '${m['delivered'] ?? 0}'),
           _row(tr('bridges.tg.sent'), '${m['sent'] ?? 0}'),
           if ((m['failed'] ?? 0) != 0)

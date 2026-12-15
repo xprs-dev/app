@@ -2807,3 +2807,45 @@ is not composed for such a chat at all now (`XprsReceipt.composeRead`).
 > up in the old profile's Chat. `BackgroundWappManager` restarts its engines
 > on `activeProfileNotifier`. And a row offered while no engine listens keeps
 > its `history` and `own` marks for the courier's second offer.
+
+### 8.43 Telegram files: what downloading costs and where it runs (2026-12-15)
+
+Files from Telegram are kept in one zx archive (`telegram/Telegram.zx`,
+reusable.md "The Telegram archive"). The first build ran it with the
+archive's writer already on a worker and measured it on TANK2 while
+Memetics' 18.5 MB of pictures and videos came in:
+
+| what | where | measured |
+|---|---|---|
+| SHA-256 + SHA-1, cutting into 256 KiB pieces, the SQL | `tg-archive` worker (`StoreWorker`) | 5.4 s for 10 files, 18.5 MB; nothing on the main isolate |
+| AES-IGE decrypt + SHA-256 check of each 512 KiB part | **main isolate**, inside mtproto-dart's `MtSession._onPacket` | `main isolate held 254 ms` / `260 ms by _onPacket`, once per part |
+
+A quarter of a second per part on the isolate that draws, 43 times in a
+minute for those files. Fixed by `MtSession.openOffThread`: packets from
+32 KiB up go to the `tg-crypto` worker, smaller ones (every chat message)
+are still opened in place, all in arrival order. Measured again on the same
+download: `tgCrypto parts=43 bytes=18.6 MB workerMs=8369` (about 195 ms per
+part, now off the main isolate) and no `held … _onPacket` line left. The
+minute holding both the app's start and the download was 34% busy (a start
+minute alone measured 36% the same day); the minutes after it 14 to 21%,
+as before Telegram files existed.
+
+Kept as they were, and why:
+
+- **One file at a time, one part in flight to the writer.** Memory stays
+  at one part (512 KiB) per stage whatever the file's size; the cost is that
+  a history burst waits behind a big file. The automatic limit (20 MB by
+  default, Bridges → Telegram) bounds that wait.
+- **The reader on the main isolate** opens the archive read-only with 1 MiB
+  caches and answers keyed lookups (`tokenOfTelegram`, `sizeOf`, `metaOf`)
+  and a bubble's pieces. A video's poster and playback read the whole file
+  with `archive.get`, as every `media.zx` video does; a ranged reader for
+  big videos is the next step, for both stores at once.
+- **Rows batched**: message rows commit once per 2 s burst or per 200
+  messages, files once per 8 MiB of pieces.
+
+> **A library's hot path is the host's main isolate unless the library
+> says otherwise.** mtproto-dart is pure Dart with no isolates, so all of
+> its work ran where its caller was. The fix keeps it that way: a pure
+> function and a hook, filled by the host's worker.
+

@@ -2551,3 +2551,63 @@ prints each component's share, the callers of the hot functions, and the
 longest stretches the isolate never let go, with what filled them: the time
 nothing could draw. Edit the component list at the top of its report for
 the question at hand. performance.md 8.34 and 8.42 were found with it.
+
+## Files held elsewhere on this device: `MediaArchive.holders` (2026-12-15)
+
+reticulum-dart `MediaHolder` (`sizeOf(key)`, `readRange(key, off, len)`,
+`metaOf(key)`: screens decide "it is here" from `getMeta`, so a holder
+must describe its files too;
+keys are the store's 43-char base64url SHA-256). Anything that keeps files
+by hash in its own store registers itself in `MediaArchive.holders`; the
+media store's `has`, `sizeOf`, `get` and `readRange` ask the holders when
+`media.zx` misses, so a chat bubble, a thumbnail or the viewer opens the
+file from there with no copy. First holder: the Telegram archive. Remove the
+holder when its store closes.
+
+## The Telegram archive: one zx file, a private collection (2026-12-15)
+
+core `bridges/telegram/telegram_archive_io.dart`, at
+`<profile>/telegram/Telegram.zx` (never in `collections/`: the shelf
+sweeps archives it did not make there; own signing key in the bridge's KV,
+profile store secret). Chats (`tg_chats`), people (`tg_people`), messages
+(`tg_messages`, file named by SHA-256), files once by SHA-256 (`media`, with
+SHA-1, and 256 KiB `media_part` pieces of a numbered blob), Telegram file
+id → hash (`tg_file_ids`), the collection descriptor `.collection.json`, its
+catalog `xprs_refs` and `zx_meta`. `keep(source:)` streams a file in piece by
+piece (hashing as it goes), dedups before (Telegram id) and after (hash);
+`noteMessage` batches rows into one commit per burst. The pattern for any
+other bridge that brings files in: one writer on a `StoreWorker`
+(`storage/store_worker.dart`, here `tg-archive`: hashing, cutting and SQL),
+a read-only reader on the caller's isolate registered as a `MediaHolder`,
+and `MediaArchive.holderPut(sha, size, ext)` when a file is kept, so bubbles
+waiting on `MediaFetch` "ready" draw it.
+
+## `DigestSink` — the end of a chunked hash (core `util/digest_sink.dart`)
+
+`crypto.sha256.startChunkedConversion(DigestSink())`, feed pieces, close,
+read `.value`. Replaced three private copies (disk_folder, mesh_bulk_spool,
+esp_rom_loader); use it for any streamed hash.
+
+## `TgAccount.downloadTo(file, onPart)` (mtproto-dart)
+
+Streams a Telegram file in 512 KiB parts to a callback (return false to
+stop); refreshes an expired file reference once. Never whole in memory.
+
+## `MtSession.openOffThread` — big MTProto packets opened on a worker (mtproto-dart + core)
+
+mtproto-dart stays free of isolates: `MtSession.openBody(cipher, key, iv,
+checkKey, msgKey)` is pure (AES-IGE plus the msg_key check), and a host
+sets `MtSession.openOffThread` to run it elsewhere for packets from
+`offThreadFrom` (32 KiB) up; packets still reach the session in the order
+they came. The core's answer is `TelegramOpenWorker.install()` (a
+`StoreWorker` named `tg-crypto`, `perf: tgCrypto`). Any other library doing
+heavy pure work per message takes the same shape: a pure static function
+plus a nullable async hook the host fills.
+
+## Chat: a file token said as a word (`apps/chat/room.c` `preview_words`)
+
+A one-line preview (the conversation list, a folder's line) says
+`📷 Photo` / `🎬 Video` / `🎤 Audio` / `📎 File` for a `file:<ref>` token,
+by its extension (`file_word`), in the wapp's language. Use it for any line
+that shows a message body outside its bubble.
+
