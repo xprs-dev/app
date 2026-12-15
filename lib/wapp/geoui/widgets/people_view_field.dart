@@ -745,7 +745,7 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
 /// generated avatar until they land (so the row is never blank).
 /// The callsign a row id names, if it names one station: a bare callsign or
 /// a wapp's `go:`/`arc:` link to one. Rooms (`#...`) and anything else, null.
-final RegExp _callsignShape = RegExp(r'^[A-Z0-9]{3,10}$');
+final RegExp _callsignShape = RegExp(r'^[A-Z0-9]{3,15}$');
 ///
 /// [icon] null means the identicon, seeded by the CALLSIGN for a station (as
 /// every other screen seeds it: `go:X1MEZA` drew a different face from the

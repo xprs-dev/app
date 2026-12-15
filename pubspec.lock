@@ -928,6 +928,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.9.0"
+  mtproto:
+    dependency: transitive
+    description:
+      path: "../mtproto-dart"
+      relative: true
+    source: path
+    version: "0.1.0"
   node_preamble:
     dependency: transitive
     description:
@@ -1371,6 +1378,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.4.0"
+  t:
+    dependency: transitive
+    description:
+      name: t
+      sha256: "507d203932b3233360fd9db3e895c0ae1d906bae162bbcbd8e99daf6bd0db234"
+      url: "https://pub.dev"
+    source: hosted
+    version: "237.0.0"
   term_glyph:
     dependency: transitive
     description:

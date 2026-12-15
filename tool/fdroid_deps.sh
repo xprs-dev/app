@@ -5,6 +5,7 @@
 #
 #   deps/reticulum-dart  -> ../reticulum-dart    Dart path dependency
 #   deps/core            -> ../core              Dart path dependency
+#   deps/mtproto-dart    -> ../mtproto-dart      the core's path dependency
 #   deps/zx              -> ../../x1watt/zx      reached by core and
 #                                                reticulum-dart at that path
 #   deps/apps            -> ../apps              wapp sources (bundled wapps,
@@ -41,6 +42,7 @@ place() {
 
 place reticulum-dart ../reticulum-dart .reticulum-dart-commit
 place core ../core .core-commit
+place mtproto-dart ../mtproto-dart .mtproto-dart-commit
 place zx ../../x1watt/zx .zx-commit
 place apps ../apps .wapps-commit
 place xcc ../xcc .xcc-commit

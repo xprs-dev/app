@@ -49,6 +49,7 @@ jobs:
       - name: The submodules are at the pinned commits
         run: |
           for p in reticulum-dart:.reticulum-dart-commit core:.core-commit \
+                   mtproto-dart:.mtproto-dart-commit \
                    zx:.zx-commit apps:.wapps-commit xcc:.xcc-commit; do
             d=deps/${p%%:*}; f=${p#*:}
             link=$(git ls-tree HEAD "$d" | awk '{print $3}')

@@ -2440,3 +2440,27 @@ declares this field; do not build another editor or another reader.
   `hal_xprs_groups` lists groups in (administered, in or invited, followed,
   the rest), so a wapp that keeps a few dozen never cuts the person's own.
   The HAL also trims what does not fit instead of answering nothing.
+
+## Chats of another network the person holds an account on (2026-12-15)
+
+Telegram (core `services/bridges/telegram/`, the package `mtproto-dart`) is
+the first; the next network of the same kind reuses these, it does not copy
+them:
+
+- **An address per chat** that `xprsNetworkOf` names (`TG<id>`, `TG<id>G`,
+  `TG<id>H`: `telegram_ids.dart`). One regex in `xprs_callsign.dart` and
+  `xprs_presence.dart`; everything else (Chat's room kind, never sealed, not
+  an open group) follows from `foreign:<network>`.
+- **In**: build `t:message f:<chat> d:<us> ts: zmid: m: via:<our X3>`,
+  unsigned (XPRS.md 9.11.5), and hand it to
+  `PacketGateway.receiveInternet(..., bearer: '<network>')`. Text to `m:` and
+  back with `XprsLxmfBridge.wordsOf` / `textOf` (7.6 "Lines").
+- **Out**: `XprsSend.foreignSend['<network>'] = (to, text, replyTo, id) =>`
+  in `message()`; the copy is filed as ours and the tick is
+  `XprsOutbox.noteReceipt(id, state: 'ack')` once the network has it.
+  `XprsPublisher.publishWire` drops any other wire addressed there.
+- **Names and pictures**: `XprsProfiles.localNames` / `localPictures` /
+  `dropLocal` (never signed, never stored); the finder:
+  `XprsNames.foreign['<network>'] = (query, limit) => rows`.
+- **The page**: state and acts through `XprsBridges.state()['<network>']` and
+  `XprsBridges.act({'action': '<network>.…'})`, like `TelegramBridgePage`.

@@ -11,9 +11,11 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:xprs_core/src/services/bridges/bridge_identities.dart'
     show BridgeNetwork;
+import 'package:xprs_core/src/services/bridges/telegram/xprs_telegram.dart';
 import 'package:xprs_core/src/services/bridges/xprs_bridges.dart';
 
 import '../services/i18n/core_i18n.dart';
+import 'telegram_page.dart';
 
 String _netTitle(String n) => tr('bridges.net.$n');
 
@@ -31,12 +33,14 @@ mixin _FollowsBridges<T extends StatefulWidget> on State<T> {
   void initState() {
     super.initState();
     bridges.revision.addListener(_redraw);
+    XprsTelegram.instance.revision.addListener(_redraw);
     bridges.ensureIdentities();
   }
 
   @override
   void dispose() {
     bridges.revision.removeListener(_redraw);
+    XprsTelegram.instance.revision.removeListener(_redraw);
     super.dispose();
   }
 
@@ -93,10 +97,30 @@ class _BridgesPageState extends State<BridgesPage>
                       onTap: () => _open(n),
                     ),
                   ),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.send_outlined),
+                    title: Text(_netTitle('telegram')),
+                    subtitle: Text(_telegramSummary(
+                        (st['telegram'] as Map?) ?? const {})),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => TelegramBridgePage(
+                                service: widget.service))),
+                  ),
+                ),
               ],
             ),
     );
   }
+
+  String _telegramSummary(Map m) => m['status'] == 'online'
+      ? [
+          '${m['name'] ?? ''}',
+          if (m['username'] != null) '@${m['username']}',
+        ].join(' · ')
+      : tr('bridges.tg.not_linked');
 
   String _summary(String n, Map m) {
     final id = switch (n) {

@@ -9,6 +9,9 @@
 [submodule "deps/core"]
 	path = deps/core
 	url = https://github.com/xprs-dev/core.git
+[submodule "deps/mtproto-dart"]
+	path = deps/mtproto-dart
+	url = https://github.com/xprs-dev/mtproto-dart.git
 [submodule "deps/zx"]
 	path = deps/zx
 	url = https://github.com/x1watt/zx.git

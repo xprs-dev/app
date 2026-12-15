@@ -100,6 +100,7 @@ pin_of() {
 }
 RD_PIN=$(pin_of ../reticulum-dart)
 CORE_PIN=$(pin_of ../core)
+MT_PIN=$(pin_of ../mtproto-dart)
 ZX_PIN=$(pin_of ../../x1watt/zx)
 WAPPS_PIN=$(pin_of ../apps)
 # xcc is not ours: its pin moves by hand, in .xcc-commit (the compiler build).
@@ -160,7 +161,7 @@ if ! "$FLUTTER_BIN" pub get --enforce-lockfile --offline >/dev/null 2>&1; then
 fi
 
 echo ">> current: $current   new: $VERSION+$CODE"
-echo ">> pins: reticulum-dart $RD_PIN, core $CORE_PIN, zx $ZX_PIN, wapps $WAPPS_PIN, xcc $XCC_PIN"
+echo ">> pins: reticulum-dart $RD_PIN, core $CORE_PIN, mtproto-dart $MT_PIN, zx $ZX_PIN, wapps $WAPPS_PIN, xcc $XCC_PIN"
 if [[ "$YES" -ne 1 ]]; then
   read -r -p ">> proceed? [y/N] " ans; [[ "$ans" == "y" || "$ans" == "Y" ]] || exit 1
 fi
@@ -202,12 +203,14 @@ verblob=$(git hash-object -w lib/version.dart)
 declare -A put=( [pubspec.yaml]="$pubblob" [lib/version.dart]="$verblob"
   [.reticulum-dart-commit]=$(echo "$RD_PIN" | git hash-object -w --stdin)
   [.core-commit]=$(echo "$CORE_PIN" | git hash-object -w --stdin)
+  [.mtproto-dart-commit]=$(echo "$MT_PIN" | git hash-object -w --stdin)
   [.zx-commit]=$(echo "$ZX_PIN" | git hash-object -w --stdin)
   [.wapps-commit]=$(echo "$WAPPS_PIN" | git hash-object -w --stdin) )
 # The same pins as git submodules under deps/ (mode 160000), which F-Droid's
 # build checks out (recipe `submodules: true`, tool/fdroid_deps.sh). They need
 # no checkout here: only the gitlink is written.
 declare -A link=( [deps/reticulum-dart]="$RD_PIN" [deps/core]="$CORE_PIN"
+  [deps/mtproto-dart]="$MT_PIN"
   [deps/zx]="$ZX_PIN" [deps/apps]="$WAPPS_PIN" [deps/xcc]="$XCC_PIN" )
 drop=()
 clblob="$CLBLOB"

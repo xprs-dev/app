@@ -4,6 +4,7 @@
 # Clone the path dependencies a CI job needs next to the workspace, where
 # pubspec.yaml (and the core's own pubspec) expect them:
 #   ../reticulum-dart, ../core       (xprs-dev)
+#   ../mtproto-dart                  (xprs-dev, Telegram; the core needs it)
 #   ../../x1watt/zx                  (zx, the stores' database; core and
 #                                     reticulum-dart reach it as ../../x1watt/zx)
 #   ../apps                          (xprs-dev, the wapps: fixtures the app's
@@ -33,6 +34,9 @@ fetch() {
 fetch https://github.com/xprs-dev/reticulum-dart.git ../reticulum-dart \
   "$RETICULUM_REF" .reticulum-dart-commit
 fetch https://github.com/xprs-dev/core.git ../core "$CORE_REF" .core-commit
+# Telegram (the core's bridges/telegram): ../mtproto-dart, from the core too.
+fetch https://github.com/xprs-dev/mtproto-dart.git ../mtproto-dart \
+  "${MTPROTO_REF:-main}" .mtproto-dart-commit
 mkdir -p ../../x1watt
 fetch https://github.com/x1watt/zx.git ../../x1watt/zx "$ZX_REF" .zx-commit
 # The wapps (../apps): app tests read what the wapps' own native suites
