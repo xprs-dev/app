@@ -1024,7 +1024,9 @@ class _ChatViewFieldState extends State<ChatViewField> {
 
   /// One-line snippet of a message for quoted-reply display.
   String _snippet(Map<String, dynamic> m) {
-    final from = (m['from'] ?? '').toString();
+    final call = (m['from'] ?? '').toString();
+    final n = call.isEmpty ? null : ChatViewField.nameOf?.call(call);
+    final from = (n == null || n.isEmpty) ? call : n;
     var text = (m['text'] ?? '').toString().replaceAll('\n', ' ');
     if (text.length > 60) text = '${text.substring(0, 60)}…';
     return from.isEmpty ? text : '$from: $text';
