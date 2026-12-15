@@ -222,8 +222,15 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     // Auto-fetching (small/unknown size) → run/resume an attempt window. Large
     // files — and anything in tap-only mode (Activity) — wait for an explicit
     // tap (download chip; no auto window).
-    if (!have && !_tooLargeForAuto && !_tapOnly) _maybeBeginWindow();
+    // Not here, and a connector on this device brought it (Telegram's
+    // archive): offered for a tap, which fetches it again from there.
+    _byConnector = !have && MediaFetch.instance.fromConnector(ref.sha256);
+    if (!have && !_tooLargeForAuto && !_tapOnly && !_byConnector) {
+      _maybeBeginWindow();
+    }
   }
+
+  bool _byConnector = false;
 
   @override
   void didUpdateWidget(covariant MediaThumbnail old) {
@@ -651,7 +658,7 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     if (archive == null || meta == null) {
       if (widget.inlineThumb != null) return _inlinePreview(cs);
       if (_watching) return _lookingChip(cs);
-      if ((_tooLargeForAuto || _tapOnly) && !_requested) {
+      if ((_tooLargeForAuto || _tapOnly || _byConnector) && !_requested) {
         return _downloadChip(cs);
       }
       return _notAvailableChip(cs);
