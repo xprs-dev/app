@@ -83,10 +83,13 @@ class ChatViewField extends StatefulWidget {
   /// gateway as much as one of ours. Null, or a null answer, shows nothing.
   static String? Function(String call)? distanceOf;
 
-  /// What a bubble calls [from].
+  /// What a bubble calls [from]: the name with the callsign beside it; a
+  /// chat on another network (a bridge) by its name alone, its address
+  /// being a number nobody reads.
   static String senderLabel(String from) {
     final n = from.isEmpty ? null : nameOf?.call(from);
-    return (n == null || n.isEmpty) ? from : '$n ($from)';
+    if (n == null || n.isEmpty) return from;
+    return xprsNetworkOf(from) != null ? n : '$n ($from)';
   }
 
   final String fieldName;
