@@ -1,0 +1,5 @@
+Background wapps restart on a profile switch; Chat 0.10.57; perf 8.42: Telegram history one per turn, no receipts for account chats, VM sampler
+Chat 0.10.57: one-to-one previews read 'You: …' for own words and drop the peer's name
+Telegram: keep history/own marks until an engine hears the row, no read receipts for account chats, TG: finds any part of a name
+chat 0.10.56: words the person wrote elsewhere (own) are on their side of the conversation
+...and 15 more changes.
