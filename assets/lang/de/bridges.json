@@ -54,7 +54,7 @@
   "bridges.others.hint.lxmf": "LXMF-Adresse (32 Hex-Ziffern)",
   "bridges.net.telegram": "Telegram",
   "bridges.tg.not_linked": "Nicht verknüpft",
-  "bridges.tg.intro": "Verknüpfe dein Telegram-Konto, um deine Telegram-Chats und -Gruppen in XPRS zu lesen und zu beantworten. Deine Kontakte erscheinen als TG: gefolgt von ihrem Namen.",
+  "bridges.tg.intro": "Verknüpfe dein Telegram-Konto, um deine Telegram-Chats und -Gruppen in XPRS zu lesen und zu beantworten.",
   "bridges.tg.qr": "Mit QR-Code verknüpfen",
   "bridges.tg.phone": "Telefonnummer verwenden",
   "bridges.tg.phone.label": "Telefonnummer mit Ländervorwahl",

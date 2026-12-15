@@ -54,7 +54,7 @@
   "bridges.others.hint.lxmf": "Dirección LXMF (32 dígitos hex)",
   "bridges.net.telegram": "Telegram",
   "bridges.tg.not_linked": "No vinculado",
-  "bridges.tg.intro": "Vincula tu cuenta de Telegram para leer y responder tus chats y grupos de Telegram en XPRS. Tus contactos aparecen como TG: seguido de su nombre.",
+  "bridges.tg.intro": "Vincula tu cuenta de Telegram para leer y responder tus chats y grupos de Telegram en XPRS.",
   "bridges.tg.qr": "Vincular con código QR",
   "bridges.tg.phone": "Usar número de teléfono",
   "bridges.tg.phone.label": "Número de teléfono con prefijo del país",
