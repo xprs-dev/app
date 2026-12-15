@@ -1,0 +1,4 @@
+Chat bubble: a file a message carries before it is named, fetched by the message on a tap (MessageAttachment)
+The file of a message through the one file door; Telegram history from its archive first
+Chat 0.10.65: a bridged picture said again with its file takes its placeholder's place; previews say Photo, Video, Audio or File instead of a file token
+...and 20 more changes.
