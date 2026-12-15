@@ -73,7 +73,7 @@
   "bridges.tg.delivered": "Empfangene Nachrichten",
   "bridges.tg.sent": "Gesendete Nachrichten",
   "bridges.tg.failed": "Nicht gesendet",
-  "bridges.tg.online.help": "Nachrichten deiner Kontakte erscheinen im Chat. Wähle Gruppen unter Gruppen im Chat, oder tippe im Chat TG:, um einen Kontakt oder eine Gruppe zu finden.",
+  "bridges.tg.online.help": "Nachrichten deiner Kontakte erscheinen im Chat. Eine Gruppe erscheint erst, wenn du sie oben auswählst. Tippe im Chat TG:, um einen Kontakt oder eine Gruppe zu finden.",
   "bridges.tg.logout": "Abmelden",
   "bridges.tg.logout.title": "Von Telegram abmelden?",
   "bridges.tg.logout.body": "Dieses Gerät empfängt deine Telegram-Nachrichten nicht mehr. Dein Telegram-Konto bleibt unverändert.",

@@ -73,7 +73,7 @@
   "bridges.tg.delivered": "Messages reçus",
   "bridges.tg.sent": "Messages envoyés",
   "bridges.tg.failed": "Envoi impossible",
-  "bridges.tg.online.help": "Les messages de vos contacts apparaissent dans Chat. Choisissez des groupes dans Groupes dans Chat, ou tapez TG: dans Chat pour trouver un contact ou un groupe.",
+  "bridges.tg.online.help": "Les messages de vos contacts apparaissent dans Chat. Un groupe n'apparaît qu'après l'avoir choisi ci-dessus. Tapez TG: dans Chat pour trouver un contact ou un groupe.",
   "bridges.tg.logout": "Se déconnecter",
   "bridges.tg.logout.title": "Se déconnecter de Telegram ?",
   "bridges.tg.logout.body": "Cet appareil ne reçoit plus vos messages Telegram. Votre compte Telegram n'est pas modifié.",

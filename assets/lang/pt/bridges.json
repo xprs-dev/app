@@ -73,7 +73,7 @@
   "bridges.tg.delivered": "Mensagens recebidas",
   "bridges.tg.sent": "Mensagens enviadas",
   "bridges.tg.failed": "Não foi possível enviar",
-  "bridges.tg.online.help": "As mensagens dos seus contactos aparecem no Chat. Escolha grupos em Grupos no Chat, ou escreva TG: no Chat para encontrar um contacto ou grupo.",
+  "bridges.tg.online.help": "As mensagens dos seus contactos aparecem no Chat. Um grupo só aparece depois de o escolher acima. Escreva TG: no Chat para encontrar um contacto ou grupo.",
   "bridges.tg.logout": "Terminar sessão",
   "bridges.tg.logout.title": "Terminar sessão no Telegram?",
   "bridges.tg.logout.body": "Este dispositivo deixa de receber as suas mensagens do Telegram. A sua conta Telegram não é alterada.",
