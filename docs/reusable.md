@@ -2605,6 +2605,22 @@ can name it (a bridge's message whose network still holds the file):
   through the receive door, so the file is described as any other;
 - the bubble draws it with `MessageAttachment(mid:)` (app `media_view.dart`).
 
+A file missing on this device is asked of the connector that brought its
+message too (`MediaFetch._askConnector`, inside the door's lanes): a file
+deleted from a bridge's archive comes back from its network when wanted.
+
+## Clearing a bridge's archive (`TelegramArchive.storage`, `.clear`)
+
+Figures and deletes run on the archive's worker: `storage(bigBytes:)` counts
+(no queue behind file writes), `clear(filesOver:, files:, messages:,
+everything:, groups:)` deletes page by page and compacts (`maybeCompact(force:
+true)`, which seals a signed store again). The screen is
+`TelegramStoragePage`; a message keeps its words when its file goes.
+`XprsTelegram.forgetGroups` takes groups out of Chat by switching them off
+(Chat's `foreign_prune` drops a room no longer carried) and forgets their
+packets (`XprsArchive.forgetGroup`). A message said before is said again from
+its stored packet (`TelegramArchive.wireOf`), never rebuilt.
+
 A packet that describes a file is noted (audience, size, name) the same way
 on every lane (`XprsIngest._noteFile`): the internet lane skipped it before.
 

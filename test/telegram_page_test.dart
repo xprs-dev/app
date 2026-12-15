@@ -130,4 +130,31 @@ void main() {
     expect(find.byType(SwitchListTile), findsNothing);
     expect(find.text('No messages to show.'), findsOneWidget);
   });
+
+  testWidgets('storage: the figures, and Delete only once something is '
+      'chosen; Everything chooses all', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+        MaterialApp(home: TelegramStoragePage(service: bridges)));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    expect(find.text('Archive on this device'), findsOneWidget);
+    expect(find.text('Not downloaded'), findsOneWidget);
+    expect(find.textContaining('Files over '), findsNWidgets(2),
+        reason: 'a figure and a choice');
+    FilledButton delete() => tester.widget<FilledButton>(
+        find.ancestor(of: find.text('Delete').last, matching: find.byWidgetPredicate((w) => w is FilledButton)));
+    expect(delete().onPressed, isNull);
+    await tester.tap(find.text('Everything'));
+    await tester.pump();
+    final boxes = tester.widgetList<CheckboxListTile>(
+        find.byType(CheckboxListTile)).toList();
+    expect(boxes.every((b) => b.value == true), isTrue);
+    expect(boxes.where((b) => b.onChanged == null).length, 3,
+        reason: 'the others follow Everything');
+    expect(delete().onPressed, isNotNull);
+    await tester.scrollUntilVisible(find.text('Remove all groups'), 300);
+    expect(find.text('Remove all groups'), findsOneWidget);
+  });
 }

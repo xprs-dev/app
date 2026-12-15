@@ -6,6 +6,8 @@
 // redraws on XprsTelegram.revision. The session is never in what it is
 // handed, so none can be shown.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:xprs_core/src/services/bridges/telegram/xprs_telegram.dart';
@@ -268,6 +270,14 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
           _row(tr('bridges.tg.contacts'), '${m['contacts'] ?? 0}'),
           _groupsRow(m),
           _filesRow(m),
+          ListTile(
+            leading: const Icon(Icons.storage_outlined),
+            title: Text(tr('bridges.tg.storage')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => TelegramStoragePage(
+                    service: widget.service, telegram: widget.telegram))),
+          ),
           _row(tr('bridges.tg.delivered'), '${m['delivered'] ?? 0}'),
           _row(tr('bridges.tg.sent'), '${m['sent'] ?? 0}'),
           if ((m['failed'] ?? 0) != 0)
@@ -624,6 +634,229 @@ class _TelegramGroupPreviewPageState extends State<TelegramGroupPreviewPage> {
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// What the Telegram bridge keeps on this device, and deleting it: files
+/// over the large size, all files, messages or everything, chosen with check
+/// boxes; every group taken out of Chat; every file not downloaded yet,
+/// downloaded. A screen only: the figures are XprsTelegram.storage, each
+/// button forwards one act, and it reads the figures again on
+/// XprsTelegram.revision.
+class TelegramStoragePage extends StatefulWidget {
+  const TelegramStoragePage({super.key, this.service, this.telegram});
+  final XprsBridges? service;
+  final XprsTelegram? telegram;
+
+  @override
+  State<TelegramStoragePage> createState() => _TelegramStoragePageState();
+}
+
+class _TelegramStoragePageState extends State<TelegramStoragePage> {
+  XprsBridges get _bridges => widget.service ?? XprsBridges.instance;
+  XprsTelegram get _tg => widget.telegram ?? XprsTelegram.instance;
+
+  Map<String, int>? _s;
+  bool _reading = false, _again = false, _busy = false;
+  bool _large = false, _files = false, _messages = false, _everything = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tg.revision.addListener(_read);
+    _read();
+  }
+
+  @override
+  void dispose() {
+    _tg.revision.removeListener(_read);
+    super.dispose();
+  }
+
+  /// The figures, read again when the bridge says something changed: one
+  /// read at a time, and one more if it changed meanwhile.
+  Future<void> _read() async {
+    if (_reading) {
+      _again = true;
+      return;
+    }
+    _reading = true;
+    do {
+      _again = false;
+      final s = await _tg.storage();
+      if (!mounted) return;
+      setState(() => _s = s);
+    } while (_again);
+    _reading = false;
+  }
+
+  Future<bool> _confirm(String text, String yes) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          content: Text(text),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('common.cancel'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true), child: Text(yes)),
+          ],
+        ),
+      ) ==
+      true;
+
+  Future<void> _act(Map<String, dynamic> b, String done) async {
+    setState(() => _busy = true);
+    final why = await _bridges.act(b);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(why ?? done)));
+    unawaited(_read());
+  }
+
+  Future<void> _delete() async {
+    if (!await _confirm(tr('bridges.tg.storage.delete.confirm'),
+        tr('bridges.tg.storage.delete'))) {
+      return;
+    }
+    await _act({
+      'action': 'telegram.clear',
+      if (_large) 'files_over': XprsTelegram.largeFile,
+      'files': _files,
+      'messages': _messages,
+      'everything': _everything,
+    }, tr('bridges.tg.storage.deleted'));
+    if (mounted) {
+      setState(() => _large = _files = _messages = _everything = false);
+    }
+  }
+
+  Future<void> _fetchAll(int n, int bytes) async {
+    final args = {'n': n, 'size': trBytes(bytes)};
+    if (!await _confirm(tr('bridges.tg.storage.fetch.confirm', args),
+        tr('bridges.tg.storage.fetch'))) {
+      return;
+    }
+    await _act({'action': 'telegram.fetch_all'},
+        tr('bridges.tg.storage.fetch.started', args));
+  }
+
+  Future<void> _removeGroups() async {
+    if (!await _confirm(tr('bridges.tg.storage.groups.confirm'),
+        tr('bridges.tg.storage.groups'))) {
+      return;
+    }
+    await _act({'action': 'telegram.groups.clear'},
+        tr('bridges.tg.storage.groups.done'));
+  }
+
+  Widget _row(String label, String value) => ListTile(
+        dense: true,
+        title: Text(label),
+        trailing: Text(value, style: Theme.of(context).textTheme.bodyLarge),
+      );
+
+  Widget _box(String label, bool value, ValueChanged<bool> on,
+          {bool enabled = true}) =>
+      CheckboxListTile(
+        dense: true,
+        title: Text(label),
+        value: value,
+        onChanged: enabled && !_busy ? (v) => setState(() => on(v ?? false)) : null,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _s;
+    final large = trBytes(XprsTelegram.largeFile);
+    String count(String n, String b) => tr('bridges.tg.storage.count',
+        {'n': s?[n] ?? 0, 'size': trBytes(s?[b] ?? 0)});
+    final missing = s?['missing'] ?? 0;
+    final any = _large || _files || _messages || _everything;
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(tr('bridges.tg.storage')),
+        // Deleting compacts the archive: on a large one, minutes.
+        bottom: _busy
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(4),
+                child: LinearProgressIndicator())
+            : null,
+      ),
+      body: s == null
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              children: [
+                _row(tr('bridges.tg.storage.total'),
+                    trBytes(s['file_bytes'] ?? 0)),
+                _row(tr('bridges.tg.storage.messages'),
+                    '${s['messages'] ?? 0}'),
+                _row(tr('bridges.tg.storage.chats'), '${s['chats'] ?? 0}'),
+                _row(tr('bridges.tg.storage.files'),
+                    count('files', 'files_bytes')),
+                _row(tr('bridges.tg.storage.large', {'size': large}),
+                    count('big_files', 'big_bytes')),
+                _row(tr('bridges.tg.storage.missing'),
+                    count('missing', 'missing_bytes')),
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Text(tr('bridges.tg.storage.delete'),
+                      style: theme.textTheme.titleMedium),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Text(tr('bridges.tg.storage.delete.help'),
+                      style: theme.textTheme.bodySmall),
+                ),
+                _box(tr('bridges.tg.storage.opt.large', {'size': large}),
+                    _large || _files || _everything, (v) => _large = v,
+                    enabled: !_files && !_everything),
+                _box(tr('bridges.tg.storage.opt.files'), _files || _everything,
+                    (v) => _files = v,
+                    enabled: !_everything),
+                _box(tr('bridges.tg.storage.opt.messages'),
+                    _messages || _everything, (v) => _messages = v,
+                    enabled: !_everything),
+                _box(tr('bridges.tg.storage.opt.everything'), _everything,
+                    (v) => _everything = v),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(tr('bridges.tg.storage.delete')),
+                    style: FilledButton.styleFrom(
+                        backgroundColor: theme.colorScheme.error,
+                        foregroundColor: theme.colorScheme.onError),
+                    onPressed: any && !_busy ? _delete : null,
+                  ),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.download_outlined),
+                  title: Text(tr('bridges.tg.storage.fetch')),
+                  subtitle: Text(tr('bridges.tg.storage.fetch.sub', {
+                    'n': missing,
+                    'size': trBytes(s['missing_bytes'] ?? 0),
+                  })),
+                  enabled: missing > 0 && !_busy,
+                  onTap: () => _fetchAll(missing, s['missing_bytes'] ?? 0),
+                ),
+                ListTile(
+                  leading: Icon(Icons.group_remove_outlined,
+                      color: theme.colorScheme.error),
+                  title: Text(tr('bridges.tg.storage.groups')),
+                  subtitle: Text(tr('bridges.tg.storage.groups.sub')),
+                  enabled: !_busy,
+                  onTap: _removeGroups,
+                ),
+              ],
+            ),
     );
   }
 }
