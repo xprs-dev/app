@@ -8232,6 +8232,7 @@ function loadAccounts(){
   h+='</div><div class="btnrow"><button class="act" onclick="accNew()">New identity</button>'+
     '<button class="act" onclick="accImport()">Add a key (nsec)</button>'+
     (nostrAvailable()&&!extMode?'<button class="act" onclick="useExtension(false,null)">Use my NOSTR extension</button>':'')+
+    tgLinkButton()+
     '</div>';
   h+='<h3>My archivers</h3><div class="accs">';
   if(!mine.length)h+='<p class="dim">'+(sess?'None yet':'Proving your identity to the station…')+'</p>';
@@ -9255,18 +9256,18 @@ function tgBack(){
 }
 /* The person's own key, from their phone (the core's XprsKeyHandover).
    The page starts with a key of its own, as everywhere. Inside Telegram it
-   asks who states this Telegram account (XPRS.md 6.3.3); if somebody does,
-   it writes to them: a private message carrying one file (.xkey) that holds
-   Telegram's signed launch data, sealed to them from a throwaway key. Their
-   phone checks Telegram's signature and that the account is theirs, and
-   answers with their key sealed to the throwaway key. No answer: the page
-   keeps its own key and says nothing. */
-var tgAsk=null;
+   asks the station who states this Telegram account (XPRS.md 6.3.3); when
+   that is somebody else than the key in use, it asks their phone at once:
+   a private message sealed with the page's key, in parts (6.6), carrying
+   idtype:telegram and Telegram's signed launch data. The phone answers with
+   a sealed private message: the person's nsec, or why not. A bar at the top
+   says what is going on and offers Retry; Accounts offers the same. */
+var tgLink=null;   /* {x1, k, uid, from, state:'asking'|'failed', why, timer} */
 function tgKeyAsk(){
   var u=XprsTg.user();
-  if(!XprsTg.on()||!u||!u.id||extMode||!priv||tgAsk||!sess)return;
+  if(!XprsTg.on()||!u||!u.id||extMode||!priv||!sess)return;
+  if(tgLink&&tgLink.state==='asking')return;
   var tgc='TG'+u.id;
-  if(stGet('xprs_tg_'+u.id)===mycall)return;
   getJSON('/api/xprs/history?kind=identity&idtype=telegram&data='+tgc,function(d){
     var rows=(d&&d.rows)||[],x1='',i;
     /* Only a signed statement of exactly this account: a station that does
@@ -9276,60 +9277,128 @@ function tgKeyAsk(){
       if(rows[i].sig==='verified'&&xpGet(rw,'idtype')==='telegram'&&
          (xpGet(rw,'data')||'').split(',').indexOf(tgc)>=0)x1=baseCall(xpGet(rw,'f')||'');
     }
-    if(!x1)return;
-    if(x1===mycall){stSet('xprs_tg_'+u.id,x1);return;}
+    if(!x1||x1===mycall){tgLink=null;tgBar();return;}
     var a=accList(),j=accIndex(a,x1),b=j>=0&&a[j].nsec?nsecDecode(a[j].nsec):null;
-    if(b){tgKeyUse(b,u.id);return;}
+    if(b){tgKeyUse(b,mycall);return;}
     XprsTg.kept('xprs_nsec_'+x1,function(v){
       var kb=v?nsecDecode(v):null;
-      if(kb&&callsignFromNpub(npubEncode(pubkeyX(kb)))===x1){tgKeyUse(kb,u.id);return;}
-      tgKeyWrite(x1,u.id);
+      if(kb&&callsignFromNpub(npubEncode(pubkeyX(kb)))===x1){tgKeyUse(kb,mycall);return;}
+      tgKeySend(x1,u.id);
     });
   },20000);
 }
-function tgKeyWrite(x1,uid){
+/* The ask itself: Telegram's launch data (without its hash, which only the
+   bot can check) cut into pieces that each fit one packet once sealed. */
+function tgKeySend(x1,uid){
+  tgLink={x1:x1,uid:uid,from:mycall,state:'asking'};
+  tgBar();
   fetchKey(x1,function(k){
-    var tg=XprsTg.initData();
-    if(!k||!tg||tgAsk||!sess)return;
-    var e=randKey(),x=sealBody(e,k,JSON.stringify({tg:tg}));
-    if(!x)return;
-    var bytes=utf8Enc(JSON.stringify({v:1,e:hex(pubkeyX(e)),x:x})),ref=refOf(bytes,'xkey');
-    var up=new XMLHttpRequest();
-    up.open('POST','/api/xprs/file/'+ref+'?session='+encodeURIComponent(sess),true);
-    up.timeout=30000;
-    up.setRequestHeader('Content-Type','application/octet-stream');
-    up.onload=function(){
-      if(up.status!==200)return;
-      signAny({t:'message',f:mycall,d:x1,ts:tsNow(),file:ref,size:String(bytes.length)},function(w){
-        if(!w)return;
-        tgAsk={id:wireId(w),x1:x1,k:k,e:e,uid:uid};
-        postWire(w,null);
-        /* An answer comes within minutes or not at all. */
-        setTimeout(function(){if(tgAsk&&tgAsk.id===wireId(w))tgAsk=null;},300000);
+    var tg=XprsTg.initData().split('&').filter(function(f){return f.indexOf('hash=')!==0;}).join('&');
+    if(!k||!tg)return tgFail('Your phone could not be reached. Try again.');
+    tgLink.k=k;
+    /* Sealed once to the person (6.2), then said as a split message (6.6):
+       its words are the sealed text cut into short words, which the phone
+       joins back without the spaces. Only the last part carries the
+       signature (9.1.1), so the others have the room. */
+    var sealed=sealBody(priv,k,tg),words=[],i;
+    if(!sealed)return tgFail('The request could not be sealed.');
+    for(i=0;i<sealed.length;i+=20)words.push(sealed.substr(i,20));
+    var head={t:'message',f:mycall,d:x1,ts:tsNow(),idtype:'telegram'};
+    var room=250-(stationCall?5+stationCall.length:0)-u8(xpEncode(head)).length-' n:9/9 m:'.length;
+    var parts=[],cur='';
+    for(i=0;i<words.length;i++){
+      var next=cur?cur+' '+words[i]:words[i];
+      if(u8(next).length>room){parts.push(cur);cur=words[i];}else cur=next;
+    }
+    parts.push(cur);
+    /* The last part also carries sig: (80 characters from this page). */
+    while(u8(parts[parts.length-1]).length>room-86){
+      var last=parts[parts.length-1].split(' ');
+      if(last.length<2)return tgFail('The request could not be split.');
+      parts[parts.length-1]=last.slice(0,-1).join(' ');
+      parts.push(last[last.length-1]);
+    }
+    if(parts.length>9)return tgFail('Your Telegram profile is too long to send. Sorry.');
+    signAny(Object.assign({},head,{m:parts.join(' ')}),function(signed){
+      var sig=signed&&xpGet(signed,'sig');
+      if(!sig)return tgFail('The request could not be signed.');
+      var wires=parts.map(function(pt,j){
+        return xpEncode(Object.assign({},head,{n:(j+1)+'/'+parts.length,m:pt,sig:j===parts.length-1?sig:null}));});
+      postWires(wires,0,function(ok,why){
+        if(!ok)return tgFail('The station did not take the request'+(why?' ('+why+')':'')+'.');
+        clearTimeout(tgLink.timer);
+        tgLink.timer=setTimeout(function(){
+          if(tgLink&&tgLink.state==='asking')tgFail('Your phone did not answer. Is XPRS running on it?');
+        },120000);
+        /* The answer comes as mail: look for it soon, not at the next turn. */
+        if(sess)setTimeout(function(){fetchMail(0);},15000);
       });
-    };
-    up.send(bytes);
+    });
   });
 }
-/* A row this hand-over owns: the ask itself (never shown), or the answer. */
+function tgFail(why){
+  if(!tgLink)return;
+  clearTimeout(tgLink.timer);
+  tgLink.state='failed';tgLink.why=why;tgBar();
+}
+/* The phone's answer: a sealed message from that person to this key. The
+   key proves itself (it must be the one behind their callsign); anything
+   else they wrote back is the reason. Never shown as a message. */
 function tgKeyTake(row){
+  if(!tgLink||!tgLink.k)return false;
   var w=row.wire||'';
-  if(/\.xkey$/i.test(xpGet(w,'file')||''))return true;
-  if(!tgAsk||xpGet(w,'r')!==tgAsk.id)return false;
-  if(baseCall(row.from||xpGet(w,'f')||'')!==tgAsk.x1||!xpGet(w,'x'))return false;
-  var t=openBody(tgAsk.e,tgAsk.k,xpGet(w,'x')),b=t?nsecDecode(t):null;
-  if(!b||hex(pubkeyX(b))!==hex(tgAsk.k))return true;
-  var uid=tgAsk.uid;tgAsk=null;
-  tgKeyUse(b,uid);
+  if(baseCall(row.from||xpGet(w,'f')||'')!==tgLink.x1||baseCall(xpGet(w,'d')||'')!==mycall||!xpGet(w,'x'))return false;
+  var t=openBody(priv,tgLink.k,xpGet(w,'x'));
+  if(t===null)return false;
+  var b=/^nsec1[0-9a-z]+$/.test(t)?nsecDecode(t):null;
+  if(b&&hex(pubkeyX(b))===hex(tgLink.k)){tgKeyUse(b,tgLink.from);return true;}
+  if(tgLink.state==='asking')tgFail('Your phone said: '+t);
   return true;
 }
-function tgKeyUse(b,uid){
+/* The person's key in use; the key this page made for itself is dropped
+   (inside Telegram the map is the person, not a stranger). */
+function tgKeyUse(b,old){
+  var u=XprsTg.user();
+  if(tgLink)clearTimeout(tgLink.timer);
+  tgLink=null;
   stSet('xprs_ext','0');
   useKey(b);
-  stSet('xprs_tg_'+uid,mycall);
+  if(u&&u.id)stSet('xprs_tg_'+u.id,mycall);
   XprsTg.keep('xprs_nsec_'+mycall,nsecEncode(b));
-  accFresh();
+  if(old&&old!==mycall){
+    var a=accList(),i=accIndex(a,old);
+    if(i>=0){a.splice(i,1);accSave(a);}
+  }
+  accFresh();tgBar();
   snack('Now '+mycall);
+}
+/* The bar at the top, while there is something to say. */
+function tgBar(){
+  var bar=el('tgbar');
+  if(!tgLink){if(bar)bar.remove();return;}
+  if(!bar){
+    bar=document.createElement('div');bar.id='tgbar';
+    bar.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2000;display:flex;gap:10px;align-items:center;'+
+      'padding:10px 14px;background:var(--panel);color:var(--text);border-bottom:1px solid var(--border);font-size:14px';
+    document.body.appendChild(bar);
+  }
+  var asking=tgLink.state==='asking';
+  bar.innerHTML='<span style="flex:1">'+(asking?
+      'Getting your identity '+esc(tgLink.x1)+' from your phone…':
+      esc(tgLink.why||'Your identity '+tgLink.x1+' was not received.'))+'</span>'+
+    (asking?'':'<button class="act" onclick="tgRetry()">Retry</button>'+
+      '<button class="act" onclick="tgLink=null;tgBar()">Close</button>');
+}
+function tgRetry(){
+  if(!tgLink)return;
+  if(tgLink.uid)tgKeySend(tgLink.x1,tgLink.uid);
+  else{tgLink=null;tgKeyAsk();}
+}
+/* In Accounts: the same, whenever this Telegram account is somebody's. */
+function tgLinkButton(){
+  var u=XprsTg.user();
+  return XprsTg.on()&&u&&u.id&&!extMode?
+    '<button class="act" onclick="tgLink=null;tgKeyAsk();snack(\'Asking your phone…\')">Get my identity from my phone</button>':'';
 }
 function mapuiOn(){
   if(mapui)return;
