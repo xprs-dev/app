@@ -166,7 +166,7 @@ its files stay with the people holding them and the archivers index them
 
 1. **The sender's phone uploads once.** The message goes to every chosen
    archiver, as every publication does. The bytes go to ONE of them: the
-   first in the list that is reachable. A 1 GB file is sent once, not once per
+   first in the list that is reachable on a good link. A 1 GB file is sent once, not once per
    archiver. Until that upload is done the phone's own `X3` is the holder.
 2. **The archiver says it is receiving.** While the upload runs, the
    receiving archiver answers a `cmd:file` for that hash with `code:202`
@@ -203,6 +203,29 @@ core's (architecture.md §3: who holds and who carries bytes is a transport
 decision); Chat sends a message with a file and is called back when it
 arrives. A file a bridge brought (Telegram) keeps its own path: its network
 holds it, and a missing one is fetched again on a tap (`MediaFetch.fromConnector`).
+
+**"Best first"** is read off each archiver's own `t:observation` (13.0.5):
+one saying `uplink:cellular` or `plan:limited` is on a metered link (a
+phone on mobile data, often the person's own `X3`, which the list names
+first) and is asked last, with the person's device; the others keep the
+person's order (`xprsArchiversByLink`).
+
+**Where it lives (core):**
+
+| piece | does |
+|---|---|
+| `XprsPublisher._placeFile`, `xprsUploadOrder` | the sender: the bytes of its own publication's file (up to `archiverFileMax`, 256 KB) to one archiver, reachable and unmetered first, the next one only if that one did not take it |
+| `RnsService` deposit gate | an archiver takes a file deposit from a station whose `t:mailbox hold:` names it (`XprsArchive.hasActiveDecl`), as from a followed author |
+| `XprsAttachmentCopy` | an archiver named in the sender's list copies a public attachment it saw (from `XprsIngest._noteFile`): the person's other archivers first; the first of the list then asks the person's device, each later one waits `turn` per place before doing the same, so it finds the copy at the first; `mayKeep` is the policy (hosting on, `meteredMax` 50 MB on a metered link, `unmeteredMax`, the host ceiling) |
+| `XprsFileFetch` `lastResort` | a holder kept for last: asked when every other holder refused, or when none said `202` within `lastResortGrace`; a `m:try` naming it waits too |
+| `MediaFetch.senderArchivers`, `_runFromArchivers` | the reader: a public file of a sender with declared archivers is asked of up to three of them (packet lane to the first, bulk and internet lanes), the sender and metered archivers as the last resort; the packet and internet lanes ask the sender only after the grace |
+
+**Not yet (2026-12-16):** an archiver still receiving a file does not
+answer `202` for it, and a reader shows "Looking for a peer" rather than
+"uploading" meanwhile (steps 2 and 5). A file over 256 KB is not pushed by
+the phone: the first archiver of the list pulls it from the person's device
+(step 3), which is the one upload; a 1 GB file therefore goes once, but
+with no progress shown to the others.
 
 A station hands archivers the files of its own publications only. A
 publication it relays or deposits for a visitor carries its file reference,

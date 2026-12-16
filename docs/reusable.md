@@ -1456,6 +1456,27 @@ core `test/bridges_test.dart`, app `test/bridges_page_test.dart`.
 
 ## Routing
 
+### A file from the best holders first — `XprsFileFetch.fetch(lastResort:)`, `xprsArchiversByLink`
+
+Anything that fetches a file and has a source it would rather not use
+(the sender's phone, a metered archiver) passes it as `lastResort`: it is
+asked only when every other holder refused, or none said `202` within
+`XprsFileFetch.lastResortGrace`, and a `m:try` naming it waits too. The
+order of a person's archivers is `xprsArchiversByLink(holdersFor(call))`:
+those whose `t:observation` says `uplink:cellular` or `plan:limited` go
+last. Used by the chat reader (`MediaFetch._runFromArchivers`) and by the
+archivers copying each other (`XprsAttachmentCopy`); archiver.md,
+"Attachments of public messages".
+
+```dart
+XprsFileFetch.instance.fetch(
+  archiver: archivers.first, shaHex: sha, selfCallsign: me, ext: ext,
+  lastResort: [...metered, senderCallsign]);
+for (final c in archivers.skip(1)) {
+  XprsFileFetch.instance.fetch(archiver: c, shaHex: sha, selfCallsign: me);
+}
+```
+
 ### Injected sends — `XprsMailbox`, `XprsForwarder` (and the simulation that runs them)
 
 A core routine that decides WHERE a packet goes must not reach for
