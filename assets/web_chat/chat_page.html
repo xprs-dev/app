@@ -989,7 +989,10 @@ img.shot{max-width:100%;image-rendering:pixelated;border:1px solid var(--border)
                                         handed to Telegram, Back calls fn
      XprsTg.paint(header, bar, back)    Telegram's header and bottom bar in
                                         the page's colours ('#rrggbb'), its
-                                        Back button shown when back is true */
+                                        Back button shown when back is true
+     XprsTg.user(), XprsTg.initData()   who opened it, and Telegram's signed
+                                        word for it
+     XprsTg.keep(k, v), kept(k, cb)     Telegram's secure storage */
 var XprsTg = (function () {
   var inside = /[#&]tgWebApp/.test(location.hash) || /[?&]tgWebApp/.test(location.search);
   if (inside) document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
@@ -1063,12 +1066,39 @@ var XprsTg = (function () {
     try { /^https:\/\/t\.me\//.test(u.href) ? w.openTelegramLink(u.href) : w.openLink(u.href); } catch (x) {}
   }
 
+  /* Telegram's own storage for this app on this device: SecureStorage (the
+     phone's keychain) where the client has it, DeviceStorage otherwise.
+     keep(k, v); kept(k, cb) calls cb(value or ''). Nothing outside Telegram. */
+  function store() {
+    if (!w) return null;
+    try {
+      if (w.isVersionAtLeast('9.0')) return w.SecureStorage || w.DeviceStorage || null;
+    } catch (e) {}
+    return null;
+  }
+  function keep(k, v) {
+    var s = store();
+    if (!s) return;
+    try { s.setItem(k, v, function () {}); } catch (e) {}
+  }
+  function kept(k, cb) {
+    var s = store(), done = false;
+    function end(v) { if (!done) { done = true; cb(v || ''); } }
+    if (!s) return end('');
+    try { s.getItem(k, function (err, v) { end(err ? '' : v); }); } catch (e) { end(''); }
+    setTimeout(function () { end(''); }, 3000);
+  }
+
   return {
     inside: inside, app: app, tidy: tidy, start: start, hex: hex, paint: paint,
     on: function () { return !!w; },
     /* Telegram's signed launch data, for the station to check
        (telegramInitDataCheck) before it believes who this is. */
-    initData: function () { return w ? w.initData || '' : ''; }
+    initData: function () { return w ? w.initData || '' : ''; },
+    /* Who opened the app, as Telegram says it ({id, first_name, ...}), or
+       null. Unchecked: a station or the person's phone checks initData. */
+    user: function () { return (w && w.initDataUnsafe && w.initDataUnsafe.user) || null; },
+    keep: keep, kept: kept
   };
 })();
 </script>
@@ -2717,6 +2747,7 @@ function tsPlus(sec){
     '_'+p(d.getUTCHours())+':'+p(d.getUTCMinutes())+':'+p(d.getUTCSeconds());}
 function onSession(j){
   sessHolders=j.holders||null;
+  tgKeyAsk();
   if(canSign())profileArchivers(j,function(mine,adopted){
     /* The account's archivers (accHold): the person's own, as the network
        knows them (profileArchivers); the station that offers when nobody
@@ -4151,6 +4182,7 @@ function quoteFill(id,from,text){
 }
 function render(row){
   var w=row.wire||'';
+  if(tgKeyTake(row))return;
   if((row.type||'')==='reaction'||xpGet(w,'t')==='reaction'){
     var rk=wireId(w);
     if(!seen[rk]){seen[rk]=1;applyReaction(row);}
@@ -9220,6 +9252,84 @@ function tgBack(){
   if(!mapui||sheetState==='peek')return;
   if(!sheetIndex)sheetBack();
   else sheetTo('peek');
+}
+/* The person's own key, from their phone (the core's XprsKeyHandover).
+   The page starts with a key of its own, as everywhere. Inside Telegram it
+   asks who states this Telegram account (XPRS.md 6.3.3); if somebody does,
+   it writes to them: a private message carrying one file (.xkey) that holds
+   Telegram's signed launch data, sealed to them from a throwaway key. Their
+   phone checks Telegram's signature and that the account is theirs, and
+   answers with their key sealed to the throwaway key. No answer: the page
+   keeps its own key and says nothing. */
+var tgAsk=null;
+function tgKeyAsk(){
+  var u=XprsTg.user();
+  if(!XprsTg.on()||!u||!u.id||extMode||!priv||tgAsk||!sess)return;
+  var tgc='TG'+u.id;
+  if(stGet('xprs_tg_'+u.id)===mycall)return;
+  getJSON('/api/xprs/history?kind=identity&idtype=telegram&data='+tgc,function(d){
+    var rows=(d&&d.rows)||[],x1='',i;
+    /* Only a signed statement of exactly this account: a station that does
+       not know the question answers with any identity rows. */
+    for(i=0;i<rows.length&&!x1;i++){
+      var rw=rows[i].wire||'';
+      if(rows[i].sig==='verified'&&xpGet(rw,'idtype')==='telegram'&&
+         (xpGet(rw,'data')||'').split(',').indexOf(tgc)>=0)x1=baseCall(xpGet(rw,'f')||'');
+    }
+    if(!x1)return;
+    if(x1===mycall){stSet('xprs_tg_'+u.id,x1);return;}
+    var a=accList(),j=accIndex(a,x1),b=j>=0&&a[j].nsec?nsecDecode(a[j].nsec):null;
+    if(b){tgKeyUse(b,u.id);return;}
+    XprsTg.kept('xprs_nsec_'+x1,function(v){
+      var kb=v?nsecDecode(v):null;
+      if(kb&&callsignFromNpub(npubEncode(pubkeyX(kb)))===x1){tgKeyUse(kb,u.id);return;}
+      tgKeyWrite(x1,u.id);
+    });
+  },20000);
+}
+function tgKeyWrite(x1,uid){
+  fetchKey(x1,function(k){
+    var tg=XprsTg.initData();
+    if(!k||!tg||tgAsk||!sess)return;
+    var e=randKey(),x=sealBody(e,k,JSON.stringify({tg:tg}));
+    if(!x)return;
+    var bytes=utf8Enc(JSON.stringify({v:1,e:hex(pubkeyX(e)),x:x})),ref=refOf(bytes,'xkey');
+    var up=new XMLHttpRequest();
+    up.open('POST','/api/xprs/file/'+ref+'?session='+encodeURIComponent(sess),true);
+    up.timeout=30000;
+    up.setRequestHeader('Content-Type','application/octet-stream');
+    up.onload=function(){
+      if(up.status!==200)return;
+      signAny({t:'message',f:mycall,d:x1,ts:tsNow(),file:ref,size:String(bytes.length)},function(w){
+        if(!w)return;
+        tgAsk={id:wireId(w),x1:x1,k:k,e:e,uid:uid};
+        postWire(w,null);
+        /* An answer comes within minutes or not at all. */
+        setTimeout(function(){if(tgAsk&&tgAsk.id===wireId(w))tgAsk=null;},300000);
+      });
+    };
+    up.send(bytes);
+  });
+}
+/* A row this hand-over owns: the ask itself (never shown), or the answer. */
+function tgKeyTake(row){
+  var w=row.wire||'';
+  if(/\.xkey$/i.test(xpGet(w,'file')||''))return true;
+  if(!tgAsk||xpGet(w,'r')!==tgAsk.id)return false;
+  if(baseCall(row.from||xpGet(w,'f')||'')!==tgAsk.x1||!xpGet(w,'x'))return false;
+  var t=openBody(tgAsk.e,tgAsk.k,xpGet(w,'x')),b=t?nsecDecode(t):null;
+  if(!b||hex(pubkeyX(b))!==hex(tgAsk.k))return true;
+  var uid=tgAsk.uid;tgAsk=null;
+  tgKeyUse(b,uid);
+  return true;
+}
+function tgKeyUse(b,uid){
+  stSet('xprs_ext','0');
+  useKey(b);
+  stSet('xprs_tg_'+uid,mycall);
+  XprsTg.keep('xprs_nsec_'+mycall,nsecEncode(b));
+  accFresh();
+  snack('Now '+mycall);
 }
 function mapuiOn(){
   if(mapui)return;
