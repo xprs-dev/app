@@ -1,0 +1,8 @@
+Karma: one-word banner titles in every language
+Karma: the first banner is titled Intro
+Bots: a script that posts (http_post) uses the web, like one that gets
+Karma answers on Telegram with banners she draws, in the language of whoever writes
+Telegram accounts fold into the XPRS callsign that states them (6.3.3)
+XprsBots.adopt: a bot from a key made elsewhere, its X2 at the length asked
+Karma: a natural voice; on XPRS her help is general, no network named
+...and 6 more changes.
