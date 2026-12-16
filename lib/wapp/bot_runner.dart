@@ -341,7 +341,9 @@ Set<String> botHalImports(Uint8List b) {
 List<String> botUses(Uint8List wasm, String source) {
   final imp = botHalImports(wasm);
   return [
-    if (source.contains('http_get(') && imp.contains('http_request2')) 'web',
+    if ((source.contains('http_get(') || source.contains('http_post(')) &&
+        imp.contains('http_request2'))
+      'web',
     if ((source.contains('db_exec(') || source.contains('db_query(')) &&
         imp.contains('db_open'))
       'database',
