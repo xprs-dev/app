@@ -14,6 +14,8 @@ import 'package:xprs/services/xprs/xprs_groups.dart';
 import 'package:xprs/services/xprs/xprs_id.dart';
 import 'package:xprs/services/xprs/xprs_packet.dart';
 import 'package:xprs/services/xprs/xprs_publisher.dart';
+import 'package:xprs/services/xprs/xprs_self.dart';
+import 'package:xprs/profile/iwi_profile.dart';
 import 'package:xprs/services/xprs/xprs_sig.dart';
 import 'package:xprs/services/xprs/xprs_vocab.dart';
 import 'package:xprs/util/nostr_crypto.dart';
@@ -506,12 +508,17 @@ void _archiverDeposit() {
     PreferencesService.resetForTest();
   });
 
-  test('the bytes behind a publication go to the same archivers, once (12.9.2)', () async {
+  test('the bytes behind our publication go to ONE archiver, once (archiver.md)', () async {
     SharedPreferences.setMockInitialValues({
       'flutter.xprs.namedArchivers': ['X3ARC1', 'X3ARC2'],
     });
     PreferencesService.resetForTest();
     await PreferencesService.instance();
+    final self = XprsSelf.instance;
+    final before = self.profile;
+    self.profile = () => const IwiProfile(
+        id: 'X1TEST', nickname: '', callsign: 'X1TEST',
+        npub: 'npub1x', nsec: 'nsec1x', createdAt: 1);
     final pub = XprsPublisher.instance;
     final files = <String>[];
     var accept = false;
@@ -523,36 +530,42 @@ void _archiverDeposit() {
     addTearDown(() {
       pub.depositTo = null;
       pub.depositFileTo = null;
+      self.profile = before;
     });
+    Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
     const ref = 'Uc3nRw8kFa5xPd1qGz7mYb0tJe6vHs2iLoA9XfCqK4E.png';
     const badge = 't:file f:X1TEST ts:2026-09-10_10:00:00 file:$ref size:640B m:badge';
 
-    // Refused: tried, and tried again on the next airing.
+    // Refused by the first: the next one is offered it; refused by all:
+    // tried again on the next airing.
     pub.depositArchivers([badge], what: 'file');
-    await Future<void>.delayed(Duration.zero);
+    await settle();
     expect(files, ['X3ARC1|$ref', 'X3ARC2|$ref']);
     files.clear();
     accept = true;
     pub.depositArchivers([badge], what: 'file');
-    await Future<void>.delayed(Duration.zero);
-    expect(files, ['X3ARC1|$ref', 'X3ARC2|$ref'],
-        reason: 'a refusal leaves the pair free to be placed again');
+    await settle();
+    expect(files, ['X3ARC1|$ref'],
+        reason: 'one archiver takes it; the others copy it from there');
 
     // Taken: an event revised with the same picture sends nothing again.
     files.clear();
     pub.depositArchivers(
         ['t:event f:X1TEST ts:2026-09-10_11:00:00 title:fd file:$ref m:again'],
         what: 'event');
-    await Future<void>.delayed(Duration.zero);
-    expect(files, isEmpty, reason: 'already placed with both archivers');
+    await settle();
+    expect(files, isEmpty, reason: 'already placed');
 
-    // Mail and Local-room publications never reach an archiver, nor their files.
+    // A visitor's packet this station deposits carries no bytes of ours;
+    // mail and Local-room publications never reach an archiver, nor their
+    // files.
     const other = 'Zc3nRw8kFa5xPd1qGz7mYb0tJe6vHs2iLoA9XfCqK4E.png';
     pub.depositArchivers([
+      't:event f:X1OTHR ts:2026-09-10_12:00:02 title:y file:$other',
       't:result f:X1TEST d:X1FRND ts:2026-09-10_12:00:00 r:abc123 code:200 file:$other',
       't:event f:X1TEST ts:2026-09-10_12:00:01 scope:local title:x file:$other',
     ], what: 'result');
-    await Future<void>.delayed(Duration.zero);
+    await settle();
     expect(files, isEmpty);
 
     PreferencesService.resetForTest();
