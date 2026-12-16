@@ -137,6 +137,79 @@ internet, public traffic is pushed to them and pulled from them; broadcasts do
 not cross shared transports (12.12.2). The radio carries one replay at a time,
 but an always-on archiver answers many askers at once on directed lanes.
 
+## Attachments of public messages: one upload, the archivers copy (2026-12-16)
+
+A picture in Global took minutes to show, or never did: the only copy was on
+the sender's phone, on mobile data behind a hub, and every reader asked that
+phone. A phone is the worst source a file can have (metered, on battery,
+asleep, reconnecting); archivers are mostly on Wi-Fi or a cable and on mains.
+So the attachment of a public message lives with the sender's archivers, and
+the phone sends it once.
+
+**Who is who.** `X1` is a person's identity; it only signs. `X3` is a device's
+archive (architecture.md, "The device and its people"): a phone is an `X3`
+too, carrying one or more `X1`s. A file is held by an `X3`, never by an `X1`.
+Every `X1` has chosen archivers: with none named the phone adopts one it can
+reach (12.8.3, step zero), so "a person without archivers" exists only while
+all of them are down. The chosen list, in order, is what the person's
+`t:mailbox hold:` declares, best first.
+
+**What it covers.** The `file:` of a message nobody addressed (no `d:`), in a
+room whose reach includes the internet (Global, an open group). A 1:1 or a
+closed group's file never goes to an archiver: it travels from the sender's
+`X3` to the reader, as before, under its audience (11.2). Local and Regional
+stay on the air they were said on (9.11). A collection is not an attachment:
+its files stay with the people holding them and the archivers index them
+(the section above).
+
+**The procedure.**
+
+1. **The sender's phone uploads once.** The message goes to every chosen
+   archiver, as every publication does. The bytes go to ONE of them: the
+   first in the list that is reachable. A 1 GB file is sent once, not once per
+   archiver. Until that upload is done the phone's own `X3` is the holder.
+2. **The archiver says it is receiving.** While the upload runs, the
+   receiving archiver answers a `cmd:file` for that hash with `code:202`
+   (accepted, in progress, with how much it has), and its `t:file f:<X3>
+   file: size:` goes to the others once the file is whole (12.9.8). An upload
+   in progress is not a "no": nobody asks the phone again because the bytes
+   have not all arrived.
+3. **The other archivers copy from each other.** An archiver holding the
+   message but not its file asks the sender's other chosen archivers first,
+   in the sender's order: one that holds it serves it, one that is receiving
+   it answers 202 and is asked again when its `t:file` comes. Only when none
+   of them has it and none is receiving it does ONE archiver ask the sender's
+   `X3`, and the rest copy from that archiver.
+4. **Each archiver copies what its own policy allows.** An archiver on a
+   metered link or a daily data budget refuses large files (up to about 50 MB
+   is the reasonable default; more only on an unmetered link); one short of
+   disk evicts attachments as its storage rules say (12.11). Refusing is
+   allowed and said out loud (`429`, `m:try` naming a peer, 12.11). The rule
+   is the direction: copy from another archiver whenever one has it; the
+   phone is the last source.
+5. **A reader asks the sender's archivers, best first.** A chat that needs an
+   attachment asks the sender's chosen archivers in the sender's order, at
+   most three at a time; a miss answers `404 m:try` naming who else holds it.
+   The sender's `X3` is asked only when none of them has it and none is
+   receiving it. While an upload is in progress the reader shows it as
+   uploading, with how far it is, not as "Looking for a peer".
+6. **All of the person's archivers down.** Then the phone's `X3` is the only
+   holder, and readers ask it directly, as before. When an archiver is back,
+   step 1 runs.
+
+No new wire words: `t:file` (who holds), `cmd:file` with `202` (receiving),
+`404 m:try` (who else) and `429` (refused) already exist. All of it is the
+core's (architecture.md §3: who holds and who carries bytes is a transport
+decision); Chat sends a message with a file and is called back when it
+arrives. A file a bridge brought (Telegram) keeps its own path: its network
+holds it, and a missing one is fetched again on a tap (`MediaFetch.fromConnector`).
+
+A station hands archivers the files of its own publications only. A
+publication it relays or deposits for a visitor carries its file reference,
+not its bytes. (Measured 2026-12-16: a phone on 1.17.14 sent n5 back files
+n5 had just served it, its 57 KB directory among them, about every ten
+minutes: 628 uploads in six days, on mobile data.)
+
 ## How a station asks (spec 12.10–12.10.2)
 
 - Each archiver gets its **own watermark**, which advances on `200` or `404`. A
