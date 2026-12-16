@@ -1,0 +1,6 @@
+Web page from portal c814e2a: the person's own key in the Telegram Mini App
+The person's key for a Telegram Mini App their own account opened
+Karma opens the map: her menu button, a button under her introduction, and /map
+Web page from portal 74a97ab: a Telegram Mini App, the first of many (Karma's map at hub1.xprs.dev/map/)
+Telegram Mini Apps, the server half: the page at /<app>/, framed by Telegram web, signed launch data checked
+...and 2 more changes.
