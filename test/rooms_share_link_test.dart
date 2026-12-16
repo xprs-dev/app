@@ -8,6 +8,7 @@ import 'package:xprs/wapp/geoui/conversation_store.dart';
 import 'package:xprs/wapp/geoui/widgets/rooms_field.dart';
 
 import 'i18n_english.dart';
+import 'rooms_row_menu.dart';
 
 void main() {
   installEnglishForTest();
@@ -47,7 +48,7 @@ void main() {
   testWidgets('a group with a callsign offers Share link in its menu',
       (tester) async {
     final asked = await pumpRooms(tester);
-    await tester.longPress(find.text('town').first);
+    await openRowMenu(tester, 'town');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Share link'));
     await tester.pumpAndSettle();
@@ -56,7 +57,7 @@ void main() {
 
   testWidgets('so does an open group by name', (tester) async {
     final asked = await pumpRooms(tester);
-    await tester.longPress(find.text('lisboa').first);
+    await openRowMenu(tester, 'lisboa');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Share link'));
     await tester.pumpAndSettle();
@@ -65,7 +66,7 @@ void main() {
 
   testWidgets('a room by range has no link to share', (tester) async {
     await pumpRooms(tester);
-    await tester.longPress(find.text('local chat').first);
+    await openRowMenu(tester, 'local chat');
     await tester.pumpAndSettle();
     expect(find.text('Share link'), findsNothing);
   });

@@ -6,6 +6,7 @@ import 'package:xprs/wapp/geoui/conversation_store.dart';
 import 'package:xprs/wapp/geoui/widgets/rooms_field.dart';
 
 import 'i18n_english.dart';
+import 'rooms_row_menu.dart';
 
 void main() {
   installEnglishForTest();
@@ -43,7 +44,7 @@ void main() {
 
   testWidgets('a muted room offers to turn notifications on', (tester) async {
     final toggled = await pumpRooms(tester, globalMuted: true);
-    await tester.longPress(find.text('Global chat').first);
+    await openRowMenu(tester, 'Global chat');
     await tester.pumpAndSettle();
     expect(find.text('Turn on notifications'), findsOneWidget);
     await tester.tap(find.text('Turn on notifications'));
@@ -53,12 +54,22 @@ void main() {
 
   testWidgets('a room that notifies offers to mute', (tester) async {
     final toggled = await pumpRooms(tester, globalMuted: true);
-    await tester.longPress(find.text('Local chat').first);
+    await openRowMenu(tester, 'Local chat');
     await tester.pumpAndSettle();
     expect(find.text('Mute notifications'), findsOneWidget);
     await tester.tap(find.text('Mute notifications'));
     await tester.pumpAndSettle();
     expect(toggled, ['#LOCAL']);
+  });
+
+  testWidgets('a long press on a row opens no menu', (tester) async {
+    await pumpRooms(tester, globalMuted: true);
+    await tester.longPress(find.text('Global chat').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Turn on notifications'), findsNothing);
+    expect(find.text('Archive'), findsNothing);
+    expect(rowMenuButton('Global chat'), findsOneWidget,
+        reason: 'the three dots are the way in');
   });
 
   testWidgets('a muted row shows a bell, and the open room has the switch',

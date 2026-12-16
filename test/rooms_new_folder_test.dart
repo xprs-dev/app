@@ -8,6 +8,7 @@ import 'package:xprs/wapp/geoui/conversation_store.dart';
 import 'package:xprs/wapp/geoui/widgets/rooms_field.dart';
 
 import 'i18n_english.dart';
+import 'rooms_row_menu.dart';
 
 void main() {
   installEnglishForTest();
@@ -44,7 +45,7 @@ void main() {
   testWidgets('a group the wapp lets us nest in offers New folder',
       (tester) async {
     final asked = await pumpRooms(tester);
-    await tester.longPress(find.text('town').first);
+    await openRowMenu(tester, 'town');
     await tester.pumpAndSettle();
     await tester.tap(find.text('New folder'));
     await tester.pumpAndSettle();
@@ -53,7 +54,7 @@ void main() {
 
   testWidgets('a group without nest has no New folder', (tester) async {
     await pumpRooms(tester);
-    await tester.longPress(find.text('club').first);
+    await openRowMenu(tester, 'club');
     await tester.pumpAndSettle();
     expect(find.text('New folder'), findsNothing);
   });

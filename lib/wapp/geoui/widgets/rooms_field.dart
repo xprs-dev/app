@@ -613,8 +613,8 @@ class _RoomsFieldState extends State<RoomsField> {
         widget.onToggleNotify != null ||
         (!browse && _nests(id));
     final tile = InkWell(
-      // Right-click on a desktop, long-press on a phone (below): the same
-      // menu as the three dots, which the collapsed rail has no room for.
+      // Right-click on a desktop: the same menu as the three dots, which
+      // the collapsed rail has no room for. A phone has the three dots only.
       onSecondaryTapUp: hasMenu
           ? (d) => _menuAt(d.globalPosition, id, name)
           : null,
@@ -805,16 +805,12 @@ class _RoomsFieldState extends State<RoomsField> {
         ),
       ),
     );
-    // The menu opens where the finger is.
-    final pressable = hasMenu
-        ? GestureDetector(
-            onLongPressStart: (d) => _menuAt(d.globalPosition, id, name),
-            child: tile,
-          )
-        : tile;
+    // No long-press menu: a press held a little long while scrolling or
+    // tapping opened it by accident. The three dots open it (and a right
+    // click on a desktop).
     // Collapsed: hovering tells the full name (desktop); the abbreviated
     // avatar label already carries the gist.
-    return expanded ? pressable : Tooltip(message: name, child: pressable);
+    return expanded ? tile : Tooltip(message: name, child: tile);
   }
 
   /// The head of the list when anything is archived, as in WhatsApp: an icon,

@@ -8,6 +8,7 @@ import 'package:xprs/wapp/geoui/conversation_store.dart';
 import 'package:xprs/wapp/geoui/widgets/rooms_field.dart';
 
 import 'i18n_english.dart';
+import 'rooms_row_menu.dart';
 
 const _rows = <Map<String, dynamic>>[
   {'id': '#X5FAMI', 'name': 'Family', 'nest': true},
@@ -75,7 +76,7 @@ void main() {
   testWidgets('no New folder from the list: a folder is made inside',
       (tester) async {
     await pump(tester);
-    await tester.longPress(find.text('Club'));
+    await openRowMenu(tester, 'Club');
     await tester.pumpAndSettle();
     expect(find.text('New folder'), findsNothing);
   });
