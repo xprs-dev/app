@@ -57,7 +57,13 @@ ExternalLibrary createLibraryImpl() {
     } else if (Platform.isWindows) {
       library = DynamicLibrary.open(windowsLib);
     } else {
-      library = DynamicLibrary.open(linuxLib);
+      // PATCHED (xprs): a program that is not a Flutter bundle (the server
+      // edition) keeps the library in lib/ beside itself, as a bundle does.
+      final beside =
+          '${File(Platform.resolvedExecutable).parent.path}/lib/$linuxLib';
+      library = File(beside).existsSync()
+          ? DynamicLibrary.open(beside)
+          : DynamicLibrary.open(linuxLib);
     }
 
     return _validateLibrary(library);

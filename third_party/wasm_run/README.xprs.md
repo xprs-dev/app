@@ -216,3 +216,10 @@ What changed in behaviour, on the web only (the public API is identical):
   memory's `ArrayBuffer` (no copy, but each element access is a JS call).
 * `Atomics.wait`/`notify` are bound now (upstream declared them without
   `external`, so calling them failed).
+
+## Library beside the program (server edition)
+
+`lib/src/ffi/io.dart` also opens `lib/libwasm_run_dart.so` beside the running
+executable before the plain name. A Flutter Linux bundle already has it there;
+the server edition (plain Dart, runs bot scripts in `lib/bots/bot_host.dart`)
+ships the same file in `lib/` next to `xprs-server`.
