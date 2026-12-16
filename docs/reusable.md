@@ -2674,3 +2674,14 @@ A one-line preview (the conversation list, a folder's line) says
 by its extension (`file_word`), in the wapp's language. Use it for any line
 that shows a message body outside its bubble.
 
+
+## A picture in a chat bubble
+
+`chatPictureBox(aspect, maxW:)` (`lib/wapp/geoui/widgets/media_view.dart`)
+is the box a picture gets in a bubble, Telegram's way: the bubble width for
+an ordinary picture with its shape kept, at most 1.15 x the width in height
+(a tall one narrows, not under 150), at least 100 tall (a wide one), cut to
+the box past those limits. `MediaThumbnail(wholePicture: true)` uses it and
+learns the shape from the decode that draws it (`_learnAspect`, an
+ImageStream listener, cached per file). Any other surface that shows a
+picture in a message reuses both.

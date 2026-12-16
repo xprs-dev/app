@@ -1847,31 +1847,35 @@ class _ChatViewFieldState extends State<ChatViewField> {
           if (parent.isNotEmpty &&
               !(inThread && parent == _threadRootMid))
             _quotedParent(parent, outgoing),
+          // A picture comes first and its words below it, as in Telegram.
           if (mediaRefs.isEmpty) ...[
-            (locked
-                ? _lockedText(revealMid, text, revealTip, outgoing)
-                : _body(shownText, from)),
             // A file the message carries without naming it yet.
             if ((m['mid'] ?? '').toString().isNotEmpty)
               MessageAttachment(
                   key: ValueKey('att:${m['mid']}'),
                   mid: m['mid'].toString(),
                   from: from),
+            (locked
+                ? _lockedText(revealMid, text, revealTip, outgoing)
+                : _body(shownText, from)),
           ] else ...[
-            if (_textWithoutTokens(shownText).isNotEmpty)
-              _body(_textWithoutTokens(shownText), from),
             Padding(
-              padding: const EdgeInsets.only(top: 4, bottom: 2),
+              padding: const EdgeInsets.only(top: 2, bottom: 4),
               child: Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
                   for (final r in mediaRefs)
                     MediaThumbnail(
-                        ref: r, size: mediaSizeHint(text), from: from),
+                        ref: r,
+                        size: mediaSizeHint(text),
+                        from: from,
+                        wholePicture: true),
                 ],
               ),
             ),
+            if (_textWithoutTokens(shownText).isNotEmpty)
+              _body(_textWithoutTokens(shownText), from),
           ],
           // A moderator changed these words: say who, never a bare "edited"
           // (XPRS.md 10.4.1), so nobody's words change without attribution.

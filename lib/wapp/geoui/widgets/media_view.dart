@@ -50,6 +50,25 @@ MediaArchive? sharedMediaArchive() {
   return MediaArchive.forDirectory(wappsDataStorage(prefs).getAbsolutePath(''));
 }
 
+/// The box a picture gets in a chat bubble, as Telegram lays one out: the
+/// bubble's width for an ordinary picture, its own shape kept; a tall one is
+/// held to [maxW] x 1.15 in height (what Telegram on Android shows of a
+/// tall picture) and narrows to keep its shape, down to [minW]; a wide one
+/// keeps at least [minH] of height. Past those limits the picture is cut to
+/// the box (cover), so a screenshot or a panorama never fills the screen.
+Size chatPictureBox(double aspect,
+    {required double maxW, double minW = 150, double minH = 100}) {
+  if (aspect <= 0 || !aspect.isFinite) return Size(maxW, maxW * 0.75);
+  final maxH = maxW * 1.15;
+  var w = maxW, h = maxW / aspect;
+  if (h > maxH) {
+    h = maxH;
+    w = (h * aspect).clamp(minW, maxW);
+  }
+  if (h < minH) h = minH;
+  return Size(w, h);
+}
+
 /// Compact preview card for one media token inside a chat bubble. While the
 /// bytes aren't in the local archive yet it shows a "looking on the network"
 /// spinner (a fetch was triggered by the chat for incoming media) and swaps to
@@ -81,6 +100,11 @@ class MediaThumbnail extends StatefulWidget {
   /// isn't local yet, this is shown as the thumbnail so the user sees a preview
   /// WITHOUT downloading; tapping fetches the full-resolution media.
   final Uint8List? inlineThumb;
+
+  /// A picture that is here is shown whole, at its own shape, up to the
+  /// bubble's width, with no size badge: what a chat app does (Telegram,
+  /// WhatsApp). Off, it is cropped to the fixed tile a gallery lines up.
+  final bool wholePicture;
   const MediaThumbnail(
       {super.key,
       required this.ref,
@@ -89,7 +113,8 @@ class MediaThumbnail extends StatefulWidget {
       this.tapOnly = false,
       this.fetchSmallOnSight = false,
       this.showSize = true,
-      this.inlineThumb});
+      this.inlineThumb,
+      this.wholePicture = false});
 
   @override
   State<MediaThumbnail> createState() => _MediaThumbnailState();
@@ -97,6 +122,38 @@ class MediaThumbnail extends StatefulWidget {
 
 class _MediaThumbnailState extends State<MediaThumbnail> {
   static const double _w = 200, _h = 140;
+  /// Width a chat picture is decoded at ([wholePicture]): sharp at the
+  /// largest box on a dense screen, never the full camera image.
+  static const int _decodeW = 960;
+
+  /// Width / height of each chat picture, by file, learned from its decode
+  /// (the archive does not keep dimensions). Bounded, oldest out.
+  static final Map<String, double> _aspects = {};
+  ImageStream? _aspectStream;
+  ImageStreamListener? _aspectListener;
+
+  void _learnAspect(ImageProvider provider) {
+    if (_aspectStream != null) return;
+    final sha = ref.sha256;
+    final stream = provider.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener l;
+    l = ImageStreamListener((info, _) {
+      final w = info.image.width, h = info.image.height;
+      if (w > 0 && h > 0) {
+        if (_aspects.length >= 500) _aspects.remove(_aspects.keys.first);
+        _aspects[sha] = w / h;
+      }
+      stream.removeListener(l);
+      _aspectStream = null;
+      if (mounted) setState(() {});
+    }, onError: (_, __) {
+      stream.removeListener(l);
+      _aspectStream = null;
+    });
+    _aspectStream = stream;
+    _aspectListener = l;
+    stream.addListener(l);
+  }
   // Try actively for 5 minutes, then back off. A thumbnail whose bytes can't be
   // found (the seeder is gone) stops spinning and waits — auto-retrying at most
   // once a day, or immediately when the user taps the retry button. The attempt
@@ -396,6 +453,8 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
   @override
   void dispose() {
     _stopWatch();
+    final l = _aspectListener;
+    if (l != null) _aspectStream?.removeListener(l);
     super.dispose();
   }
 
@@ -701,6 +760,38 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     }
     final preview = _preview;
 
+    // A picture in a chat: the box Telegram gives it ([chatPictureBox]).
+    // Its shape is learned from the decode that draws it, once per file.
+    if (widget.wholePicture && ref.kind == MediaKind.image && preview != null) {
+      final maxW = (MediaQuery.sizeOf(context).shortestSide * 0.7)
+          .clamp(180.0, 320.0);
+      final provider = ResizeImage(MemoryImage(preview), width: _decodeW);
+      final aspect = _aspects[ref.sha256];
+      if (aspect == null) _learnAspect(provider);
+      final box = aspect == null
+          ? Size(maxW, maxW * 0.75)
+          : chatPictureBox(aspect, maxW: maxW);
+      return InkWell(
+        onTap: () => MediaViewerPage.open(context, ref),
+        borderRadius: BorderRadius.circular(10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            width: box.width,
+            height: box.height,
+            child: aspect == null
+                ? ColoredBox(color: cs.surfaceContainerHighest)
+                : Image(
+                    image: provider,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, __, ___) => _iconBox(cs),
+                  ),
+          ),
+        ),
+      );
+    }
+
     final Widget inner;
     if (preview != null) {
       inner = Stack(
@@ -905,7 +996,8 @@ class _MessageAttachmentState extends State<MessageAttachment> {
     if (a == null) return const SizedBox.shrink();
     final file = _file;
     if (file != null) {
-      return MediaThumbnail(ref: file, size: a.size, from: widget.from);
+      return MediaThumbnail(
+          ref: file, size: a.size, from: widget.from, wholePicture: true);
     }
     final cs = Theme.of(context).colorScheme;
     final size = a.size == null ? '' : formatBytes(a.size!);
