@@ -1,0 +1,7 @@
+Chat: pictures laid out as Telegram does, caption below
+Open-group pictures: public, uploaded once, asked of archivers
+Attachments: open groups are public too
+Karma: a banner card Telegram on Android shows whole (576 x 624)
+Attachments of public messages: one upload, the archivers copy, the phone last
+Karma: no Python cache in the tree
+Karma: upright banners a phone shows whole, slash commands on XPRS too
