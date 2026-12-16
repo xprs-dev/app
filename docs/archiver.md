@@ -219,6 +219,15 @@ person's order (`xprsArchiversByLink`).
 | `XprsAttachmentCopy` | an archiver named in the sender's list copies a public attachment it saw (from `XprsIngest._noteFile`): the person's other archivers first; the first of the list then asks the person's device, each later one waits `turn` per place before doing the same, so it finds the copy at the first; `mayKeep` is the policy (hosting on, `meteredMax` 50 MB on a metered link, `unmeteredMax`, the host ceiling) |
 | `XprsFileFetch` `lastResort` | a holder kept for last: asked when every other holder refused, or when none said `202` within `lastResortGrace`; a `m:try` naming it waits too |
 | `MediaFetch.senderArchivers`, `_runFromArchivers` | the reader: a public file of a sender with declared archivers is asked of up to three of them (packet lane to the first, bulk and internet lanes), the sender and metered archivers as the last resort; the packet and internet lanes ask the sender only after the grace |
+| `XprsFileAcl.bindFromMessage` | a file said to Global or to an open group is public; any other `d:` is a 1:1 or a closed group's |
+| `MediaFetch.ownArchivers` | a reader that never heard the sender's `t:mailbox` asks its own archivers first; they hold it or answer `m:try` |
+| `MeshService` `onFileShared` | no inline push of a public file (Global, open group): its members pull it from the archivers |
+
+**Checked on hardware (2026-12-16):** a picture posted to an open group
+from the desktop and from a phone reached n5 once each, within a second of
+Send (`RnsService` host log `stored <sha> (<size>B)`). The same run found the
+three rows above it: an open group's file had been private to its sender,
+pushed as packets to every member, and asked only of the sender.
 
 **Not yet (2026-12-16):** an archiver still receiving a file does not
 answer `202` for it, and a reader shows "Looking for a peer" rather than
