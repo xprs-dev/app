@@ -1,7 +1,8 @@
 /*
  * A closed group's reading key (xprs_group_read): what keeps its words
- * private without handing its authority to every member. The admin's device
- * mints it, hands it to each member sealed from the group, and mints a new one
+ * private without handing any authority to every member. The admin's device
+ * mints it, hands it to each member sealed and signed by the admin (XPRS.md
+ * 10.7.1), and mints a new one
  * when somebody leaves or is removed; a member's post sealed to it opens for
  * every holder, the older keys included.
  */
@@ -19,9 +20,12 @@ import 'package:xprs/services/xprs/xprs_group_read.dart';
 import 'package:xprs/services/xprs/xprs_groups.dart';
 import 'package:xprs/services/xprs/xprs_id.dart';
 import 'package:xprs/services/xprs/xprs_packet.dart';
+import 'package:xprs_core/src/services/xprs/xprs_parts.dart';
 import 'package:xprs/services/xprs/xprs_sig.dart';
 import 'package:xprs/services/xprs/xprs_vocab.dart';
 import 'package:xprs/util/nostr_crypto.dart';
+
+import 'support/founded_group.dart';
 
 ({BigInt d, String pubHex}) _person() {
   final kp = NostrCrypto.generateKeyPair();
@@ -35,7 +39,8 @@ import 'package:xprs/util/nostr_crypto.dart';
 void main() {
   late Directory tmp;
   late String g;
-  late BigInt gd;
+  late TestGroup group;
+  final adm = TestPerson('X1ADMN');
   final keys = <String, String>{};
   final aired = <String>[];
   const admin = 'X1ADMN';
@@ -44,12 +49,11 @@ void main() {
   final now = DateTime.now().millisecondsSinceEpoch;
   String at(int secondsAgo) => xprsNowTs(now - secondsAgo * 1000);
 
-  void act(String rest, String when) => XprsGroups.instance.offer(
-      xprsSign(XprsPacket.parse('t:moderate f:$g d:$g ts:$when $rest')!, gd));
+  void act(String rest, String when) =>
+      XprsGroups.instance.offer(group.act(rest, when));
 
   void join(String who, BigInt d, int grantAgo) {
-    final grant =
-        xprsSign(XprsPacket.parse('t:moderate f:$g d:$g ts:${at(grantAgo)} grant:$who')!, gd);
+    final grant = group.act('grant:$who', at(grantAgo));
     XprsGroups.instance.offer(grant);
     XprsGroups.instance.offer(xprsSign(
         XprsPacket.parse('t:moderate f:$who d:$g ts:${at(grantAgo - 10)} '
@@ -58,34 +62,57 @@ void main() {
   }
 
   /// What [member] reads in a key message: the `nsec:` line, opened with
-  /// their own key against the group's.
+  /// their own key against the admin's.
   String opened(String wire, BigInt member) {
     final p = XprsPacket.parse(wire)!;
-    return xprsReadBody(p, ownKey: member, senderKeyHex: keys[g]).clear ?? '';
+    return xprsReadBody(p, ownKey: member, senderKeyHex: adm.pubHex).clear ?? '';
   }
 
   List<String> to(String call) =>
       aired.where((w) => w.contains(' d:$call ')).toList();
 
+  /// The messages [call] reads, each joined from its parts (6.6) as the
+  /// courier joins them: the text opened with [member]'s own key.
+  List<String> joined(List<String> wires, BigInt member, String group) {
+    final parts = XprsPartTable();
+    final out = <String>[];
+    for (final w in wires) {
+      final p = XprsPacket.parse(w)!;
+      final clear =
+          xprsReadBody(p, ownKey: member, senderKeyHex: adm.pubHex).clear;
+      if (!p.has('n')) {
+        out.add(clear ?? '');
+        continue;
+      }
+      final whole = parts.offer(p, clear: clear);
+      if (whole != null) out.add(whole.text);
+    }
+    return out;
+  }
+  List<String> keysTo(String call, BigInt member) =>
+      joined(to(call), member, g);
+
+
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('xprsgroupread');
     XprsGroupKeys.instance.init('${tmp.path}/g.zx');
-    final own = XprsGroupKeys.instance.create(nick: 'Family')!;
-    g = own.callsign;
-    gd = XprsGroupKeys.instance.scalarFor(g)!;
     keys
       ..clear()
-      ..[g] = NostrCrypto.decodeNpub(own.npub)
+      ..[admin] = adm.pubHex
       ..['X1BEA'] = bea.pubHex
       ..['X1CAI'] = cai.pubHex;
     XprsGroups.instance
       ..clear()
       ..keyResolver = (c) =>
           keys[c] == null ? null : Uint8List.fromList(HEX.decode(keys[c]!));
+    group = TestGroup.found(adm, nick: 'Family', ours: true);
+    g = group.call;
     aired.clear();
     XprsGroupRead.instance
       ..init('${tmp.path}/r.zx')
       ..self = (() => admin)
+      ..adminScalar = (() => adm.d)
+      ..adminNpub = (() => adm.npub)
       ..keyOf = ((c) => keys[c])
       ..air = ((w) async => aired.add(w))
       ..autoTend = false;
@@ -100,19 +127,23 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  test('the admin mints a reading key and hands it to a member, sealed from '
-      'the group', () async {
+  test('the admin mints a reading key and hands it to a member, sealed and '
+      'signed by the admin', () async {
     join('X1BEA', bea.d, 120);
     await XprsGroupRead.instance.tend();
     final mine = to('X1BEA');
-    expect(mine, hasLength(1));
-    expect(mine.single, startsWith('t:message f:$g d:X1BEA '));
-    expect(mine.single, contains(' x:'));
-    expect(mine.single, isNot(contains('nsec')), reason: 'never in the clear');
-    final body = opened(mine.single, bea.d);
-    expect(body, startsWith('nsec:'));
-    expect(opened(mine.single, cai.d), isEmpty,
-        reason: 'sealed to the member it names');
+    expect(mine, isNotEmpty);
+    for (final w in mine) {
+      expect(w, startsWith('t:message f:$admin d:X1BEA '));
+      expect(w, contains(' x:'));
+      expect(w, isNot(contains('nsec')), reason: 'never in the clear');
+      expect(opened(w, cai.d), isEmpty,
+          reason: 'sealed to the member it names');
+    }
+    final bodies = keysTo('X1BEA', bea.d);
+    expect(bodies, hasLength(1));
+    expect(bodies.single, startsWith('nsec:'));
+    expect(bodies.single, endsWith(' r:$g'), reason: 'names the group, sealed');
     // And the group says its name again, for a member who never heard it.
     expect(aired.where((w) => w.startsWith('t:identity f:$g ') && w.contains('nick:Family')),
         hasLength(1));
@@ -160,8 +191,8 @@ void main() {
     final second = XprsGroupRead.instance.currentPubHex(g)!;
     expect(second, isNot(first));
     expect(to('X1BEA'), isEmpty, reason: 'the removed member is not told');
-    expect(to('X1CAI'), hasLength(1));
-    expect(opened(to('X1CAI').single, cai.d), startsWith('nsec:'));
+    expect(keysTo('X1CAI', cai.d), hasLength(1));
+    expect(keysTo('X1CAI', cai.d).single, startsWith('nsec:'));
     // What was said before stays readable to whoever holds the old key.
     expect(
         XprsGroupRead.instance
@@ -176,9 +207,9 @@ void main() {
     join('X1CAI', cai.d, 100);
     aired.clear();
     await XprsGroupRead.instance.tend();
-    final mine = to('X1CAI');
+    final mine = keysTo('X1CAI', cai.d);
     expect(mine, hasLength(2));
-    final last = opened(mine.last, cai.d).substring(5);
+    final last = mine.last.substring(5).split(' ').first;
     expect(XprsGroupRead.instance.keysOf(g).first.nsec, last);
   });
 
@@ -220,46 +251,46 @@ void main() {
     XprsGroupRead.instance.close();
     XprsGroupRead.instance.init('${tmp.path}/pub.zx');
     XprsGroupRead.instance.autoTend = false;
-    final fresh = XprsGroupKeys.instance.create(nick: 'Choir')!;
-    final c = fresh.callsign;
-    final cd = XprsGroupKeys.instance.scalarFor(c)!;
-    keys[c] = NostrCrypto.decodeNpub(fresh.npub);
-    final grant = xprsSign(
-        XprsPacket.parse('t:moderate f:$c d:$c ts:${at(100)} grant:X1BEA')!, cd);
+    final choir = TestGroup.found(adm, nick: 'Choir', ours: true,
+        nowMs: now - 20 * 24 * 3600 * 1000);
+    final c = choir.call;
+    final grant = choir.act('grant:X1BEA', at(100));
     XprsGroups.instance.offer(grant);
     XprsGroups.instance.offer(xprsSign(
         XprsPacket.parse('t:moderate f:X1BEA d:$c ts:${at(90)} '
             'r:${xprsIdentifier(grant)} accept:member')!,
         bea.d));
     String read(String wire) => xprsReadBody(XprsPacket.parse(wire)!,
-                ownKey: bea.d, senderKeyHex: keys[c])
+                ownKey: bea.d, senderKeyHex: adm.pubHex)
             .clear ??
         '';
     List<String> toBea() =>
-        aired.where((w) => w.startsWith('t:message f:$c d:X1BEA ')).toList();
+        aired.where((w) => w.startsWith('t:message f:$admin d:X1BEA ')).toList();
 
     expect(XprsGroupRead.instance.isPublic(c), isTrue);
     await XprsGroupRead.instance.tend();
-    expect(toBea().map(read), ['nsec:-']);
+    expect(toBea().map(read), ['nsec:- r:$c']);
     expect(XprsGroupRead.instance.currentPubHex(c), isNull);
 
     aired.clear();
     expect(XprsGroupRead.instance.setPrivate(c, true), isTrue);
     await XprsGroupRead.instance.tend();
-    expect(read(toBea().single), startsWith('nsec:nsec1'));
+    expect(joined(toBea(), bea.d, c).single, startsWith('nsec:nsec1'));
+    expect(joined(toBea(), bea.d, c).single, endsWith(' r:$c'));
     expect(XprsGroupRead.instance.currentPubHex(c), isNotNull);
 
     aired.clear();
     XprsGroupRead.instance.setPrivate(c, false);
     await XprsGroupRead.instance.tend();
-    expect(toBea().map(read), ['nsec:-']);
+    expect(toBea().map(read), ['nsec:- r:$c']);
   });
 
   test('a member told nsec:- knows the group is public', () {
-    expect(XprsGroupRead.instance.takeKeyMessage(g, 'nsec:-'), isTrue);
+    expect(XprsGroupRead.instance.takeKeyMessage(admin, 'nsec:- r:$g'),
+        isTrue);
     expect(XprsGroupRead.instance.isPublic(g), isTrue);
     final kp = NostrCrypto.generateKeyPair();
-    XprsGroupRead.instance.takeKeyMessage(g, 'nsec:${kp.nsec}');
+    XprsGroupRead.instance.takeKeyMessage(admin, 'nsec:${kp.nsec} r:$g');
     expect(XprsGroupRead.instance.isPublic(g), isFalse);
   });
 
@@ -299,13 +330,16 @@ void main() {
     expect(r.modeOf(g), 'private', reason: "the admin's own say stands");
   });
 
-  test('a key message is taken only from a group, and only as nsec:', () {
-    expect(XprsGroupRead.instance.takeKeyMessage('X1BEA', 'nsec:x'), isFalse);
-    expect(XprsGroupRead.instance.takeKeyMessage(g, 'hello'), isFalse);
-    expect(XprsGroupRead.instance.takeKeyMessage('X5ZZZZ', 'nsec:x'), isFalse,
+  test('a key message is taken only from the admin, and only as nsec:', () {
+    final r = XprsGroupRead.instance;
+    expect(r.takeKeyMessage('X1BEA', 'nsec:x r:$g'), isFalse,
+        reason: 'a member is not the admin');
+    expect(r.takeKeyMessage(admin, 'hello r:$g'), isFalse);
+    expect(r.takeKeyMessage(admin, 'nsec:x r:X5ZZZZ'), isFalse,
         reason: 'a group this station knows nothing of');
+    expect(r.takeKeyMessage(admin, 'nsec:x'), isFalse, reason: 'no r:');
     final kp = NostrCrypto.generateKeyPair();
-    expect(XprsGroupRead.instance.takeKeyMessage(g, 'nsec:${kp.nsec}'), isTrue);
+    expect(r.takeKeyMessage(admin, 'nsec:${kp.nsec} r:$g'), isTrue);
     expect(XprsGroupRead.instance.currentPubHex(g), kp.publicKeyHex);
   });
 }

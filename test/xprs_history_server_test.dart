@@ -31,6 +31,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xprs/services/preferences_service.dart';
 
+import 'support/founded_group.dart';
+
 final BigInt _d =
     BigInt.parse('1234567890abcdef1234567890abcdef', radix: 16);
 
@@ -263,7 +265,9 @@ void main() {
   // talk as its own mail, and serves it to a fellow member asking `only:` the
   // group; anybody else still gets this station's own publications only.
   group('a closed group, asked by a member', () {
-    const g = 'X5FAM1';
+    final adm = TestPerson('X1ADMN');
+    late String g;
+    late TestGroup group;
     final keys = <String, ({BigInt d, Uint8List pub})>{};
     ({BigInt d, Uint8List pub}) keyFor(String c) => keys.putIfAbsent(c, () {
           final kp = NostrCrypto.generateKeyPair();
@@ -274,8 +278,7 @@ void main() {
           return (d: d, pub: Uint8List.fromList(HEX.decode(kp.publicKeyHex)));
         });
     void join(String who, String at) {
-      final grant = xprsSign(
-          _p('t:moderate f:$g d:$g ts:2026-08-13_09:00:00 grant:$who'), keyFor(g).d);
+      final grant = group.act('grant:$who', '2026-08-13_09:00:00');
       XprsGroups.instance.offer(grant);
       XprsGroups.instance.offer(xprsSign(
           _p('t:moderate f:$who d:$g ts:$at r:${xprsIdentifier(grant)} accept:member'),
@@ -286,7 +289,10 @@ void main() {
       await PreferencesService.instanceSync!.setXprsPublicArchiver(false);
       XprsGroups.instance
         ..clear()
-        ..keyResolver = (c) => keyFor(c).pub;
+        ..keyResolver = (c) => c == adm.call ? adm.pub : keyFor(c).pub;
+      group = TestGroup.found(adm,
+          nowMs: DateTime.parse('2026-08-01T00:00:00Z').millisecondsSinceEpoch);
+      g = group.call;
       join('X1SELF', '2026-08-13_09:01:00');
       join('X1CAI', '2026-08-13_09:02:00');
       a.admit(_p('t:message f:X1BEA d:$g ts:2026-08-13_10:00:00 m:lunch on sunday'),
@@ -332,7 +338,8 @@ void main() {
       XprsGroupRead.instance
         ..init('${tmpR.path}/r.zx')
         ..autoTend = false;
-      XprsGroupRead.instance.takeKeyMessage(g, 'nsec:-');
+      XprsGroupRead.instance.takeKeyMessage(adm.call, 'nsec:- r:$g',
+          tsMs: DateTime.parse('2026-08-13T11:00:00Z').millisecondsSinceEpoch);
       fakeAsync((async) {
         expect(replayed(async, 'X1EVE').single, contains('m:lunch on sunday'));
       });

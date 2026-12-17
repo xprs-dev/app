@@ -446,9 +446,10 @@ class FunctionalityRegistry {
           ReturnDef('int', 'Bytes written, negated required size if too small')),
       EndpointDef(
           'hal_xprs_group_create',
-          'Mint a closed group (XPRS \u00a726.1) and announce it. The core '
-          'generates and keeps the group key, records this station as a '
-          'member and writes the group\'s X5 callsign into out',
+          'Found a closed group (XPRS \u00a710.1) and announce it. The core '
+          'signs the founding with the profile key, naming the chosen '
+          'archivers as its witnesses; this person is its admin. Writes the '
+          'group\'s X5 callsign into out',
           [
             ParamDef('nick', 'string', 'Readable name for the group, may be empty'),
           ],
@@ -466,29 +467,10 @@ class FunctionalityRegistry {
           ],
           ReturnDef('int', 'Bytes written, negated required size if too small')),
       EndpointDef(
-          'hal_xprs_group_candidates',
-          'Callsigns a new closed group could have (XPRS \u00a726.1), comma '
-          'separated. The core mints a key for each and holds it in memory '
-          'until hal_xprs_group_create_as picks one; the wapp sees only the '
-          'callsigns',
-          [
-            ParamDef('count', 'int', 'How many to offer (1..64)'),
-          ],
-          ReturnDef('int', 'Bytes written, negated required size if too small, -1 with no profile')),
-      EndpointDef(
-          'hal_xprs_group_create_as',
-          'hal_xprs_group_create with the callsign picked among '
-          'hal_xprs_group_candidates; one not offered mints a fresh key',
-          [
-            ParamDef('nick', 'string', 'Readable name for the group, may be empty'),
-            ParamDef('call', 'string', 'The X5 callsign picked, may be empty'),
-          ],
-          ReturnDef('int', 'Bytes written, -1 when no group could be minted')),
-      EndpointDef(
           'hal_xprs_group_invite',
           'Offer membership of a closed group to one station (XPRS \u00a726.3, '
-          'a grant with role member). Signed by the core with the group key; '
-          'only the admin holds it. Not a member until they accept (\u00a726.3.1)',
+          'a grant with role member). Signed by the core as the admin, with '
+          'the profile key (\u00a710.6). Not a member until they accept (\u00a726.3.1)',
           [
             ParamDef('group', 'string', 'The group, "X5..." or "#X5..."'),
             ParamDef('call', 'string',
@@ -498,8 +480,8 @@ class FunctionalityRegistry {
       EndpointDef(
           'hal_xprs_group_remove',
           'Take a member\'s place in a closed group away (XPRS \u00a726.3, a '
-          'revoke). Signed by the core with the group key; only the admin '
-          'holds it. Needs no acceptance (\u00a726.3.1)',
+          'revoke). Signed by the core as the admin, with the profile key '
+          '(\u00a710.6). Needs no acceptance (\u00a726.3.1)',
           [
             ParamDef('group', 'string', 'The group, "X5..." or "#X5..."'),
             ParamDef('call', 'string', 'The callsign to remove'),
@@ -581,8 +563,8 @@ class FunctionalityRegistry {
       EndpointDef(
           'hal_xprs_group_picture',
           'Set a closed group\'s picture: its own t:identity with file: '
-          '(XPRS \u00a76.3.2, \u00a710.1), signed with the group key, so only '
-          'its admin can. The token is a picture the host\'s picker made; '
+          '(XPRS \u00a76.3.2, \u00a710.1), signed by its admin with their own '
+          'key, so only its admin can. The token is a picture the host\'s picker made; '
           'empty takes the picture back',
           [
             ParamDef('group', 'string', 'The group, "X5..." or "#X5..."'),
@@ -598,6 +580,16 @@ class FunctionalityRegistry {
             ParamDef('group', 'string', 'The group, "X5..." or "#X5..."'),
           ],
           ReturnDef('int', '0 joined, -1 refused (no offer for this station)')),
+      EndpointDef(
+          'hal_xprs_group_handover',
+          'The admin hands a closed group to another person (XPRS \u00a710.6): '
+          'a handover naming the newest link, signed with the profile key. '
+          'It is theirs once they accept with hal_xprs_group_accept',
+          [
+            ParamDef('group', 'string', 'The group, "X5..." or "#X5..."'),
+            ParamDef('call', 'string', 'The next admin'),
+          ],
+          ReturnDef('int', '0 offered, -1 refused (not the admin)')),
       EndpointDef(
           'hal_xprs_post',
           'Say anything: words, a status (kind:"status"), a reply, a like or '

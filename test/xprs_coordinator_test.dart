@@ -23,6 +23,8 @@ import 'package:hex/hex.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'support/founded_group.dart';
+
 /// A bearer that records what it was asked to carry.
 class FakeBearer implements XprsBearer {
   FakeBearer(this.name,
@@ -305,8 +307,7 @@ void _funnel() {
       //
       // Membership is what makes this bite, so the roster has to be real: an
       // act nobody can verify moves nothing (26.4).
-      const g = 'X5A3F2';
-      final gk = NostrCrypto.generateKeyPair();
+      final adm = TestPerson('X1ADMN');
       final mk = NostrCrypto.generateKeyPair();
       BigInt scalar(String hex) {
         var d = BigInt.zero;
@@ -317,17 +318,16 @@ void _funnel() {
       }
 
       final pubs = {
-        g: Uint8List.fromList(HEX.decode(gk.publicKeyHex)),
+        adm.call: adm.pub,
         'X1SELF': Uint8List.fromList(HEX.decode(mk.publicKeyHex)),
       };
       XprsGroups.instance
         ..clear()
         ..keyResolver = (c) => pubs[c];
-      final grant = xprsSign(
-          XprsPacket.parse(
-              't:moderate f:$g d:$g ts:2026-08-08_10:00:00 grant:X1SELF '
-              'role:member')!,
-          scalar(gk.privateKeyHex));
+      final group = TestGroup.found(adm,
+          nowMs: DateTime.parse('2026-08-01T00:00:00Z').millisecondsSinceEpoch);
+      final g = group.call;
+      final grant = group.act('grant:X1SELF role:member', '2026-08-08_10:00:00');
       XprsGroups.instance.offer(grant);
       XprsGroups.instance.offer(xprsSign(
           XprsPacket.parse('t:moderate f:X1SELF d:$g ts:2026-08-08_10:01:00 '

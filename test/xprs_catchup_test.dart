@@ -29,6 +29,8 @@ import 'package:xprs_core/src/services/xprs/xprs_own_devices.dart';
 import 'package:xprs/services/xprs/xprs_sig.dart';
 import 'package:xprs/util/nostr_crypto.dart';
 
+import 'support/founded_group.dart';
+
 /// A short-range bearer that is up. Without one the poller correctly refuses
 /// to ask anything at all, and every test below would pass for the wrong
 /// reason.
@@ -529,7 +531,8 @@ void main() {
   // A member who joined late, or was away, reads what was said from the other
   // members: the group is fetched like a followed station, its talk and acts.
   group('a group we are in', () {
-    const g = 'X5FAM1';
+    final adm = TestPerson('X1ADMN');
+    late String g;
     const archiver = 'X3ARK';
     final keys = <String, ({BigInt d, Uint8List pub})>{};
     ({BigInt d, Uint8List pub}) keyFor(String c) => keys.putIfAbsent(c, () {
@@ -544,11 +547,11 @@ void main() {
     setUp(() {
       PreferencesService.instanceSync!.xprsNamedArchivers = const [archiver];
       final groups = XprsGroups.instance..clear();
-      groups.keyResolver = (c) => keyFor(c).pub;
+      groups.keyResolver = (c) => c == adm.call ? adm.pub : keyFor(c).pub;
+      final group = TestGroup.found(adm, nowMs: now - 86400000);
+      g = group.call;
       final t = xprsNowTs(now - 60000);
-      final grant = xprsSign(
-          XprsPacket.parse('t:moderate f:$g d:$g ts:$t grant:$_self')!,
-          keyFor(g).d);
+      final grant = group.act('grant:$_self', t);
       groups.offer(grant, nowMs: now);
       groups.offer(
           xprsSign(

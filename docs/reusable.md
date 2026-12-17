@@ -2735,3 +2735,21 @@ open alone. Without a gallery above it the viewer shows the one item.
 `ChatViewField` provides it for its messages, so every chat surface (Chat,
 bridged groups, the map's chat, rooms, conversations) swipes with no change
 of its own. `media_shelf_field.dart` provides it for a listing's shelf.
+
+## A founded group in a test (`test/support/founded_group.dart`, 2026-12-17)
+
+A closed group has no key (XPRS.md 10.1): a person founds it and its admin is
+whoever the chain of handovers names (10.6), witnessed by its chosen
+archivers. Tests never mint a group key or sign `f:<X5> d:<X5>` any more.
+
+- `TestPerson('X1ADMN')`: a callsign with a key; `pub`, `npub`, `d`, and
+  `sign(wire)` for any packet that person says.
+- `TestGroup.found(admin, {nick, hold, nowMs, ours, keys})`: the founding,
+  offered to `XprsGroups`; `call` is the derived X5. `nowMs` dates the
+  founding (before the acts the test offers); `ours` makes this station the
+  witness and the admin's key its own (for the read key and the host verbs).
+- `group.act('grant:X1RD89', ts)`: an admin act, signed by the admin, `f:`
+  the admin's callsign.
+
+The same file lives in `../core/test/support/` (imports through
+`package:xprs_core/src/...`). Keep the two in step.

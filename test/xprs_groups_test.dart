@@ -13,9 +13,21 @@ import 'package:xprs/services/xprs/xprs_sig.dart';
 import 'package:xprs/util/nostr_crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xprs/services/xprs/xprs_group_keys.dart';
+import 'package:xprs_core/src/services/xprs/xprs_group_act.dart';
 import 'package:hex/hex.dart';
 
-const g = 'X5A3F2';
+/// The founder and first admin (XPRS.md 10.1), and the group's chosen
+/// archiver, which this station is in these tests: every act it holds is
+/// one its witness recorded (10.6.1).
+const adm = 'X1ADMN';
+const witness = 'X3WTNS';
+final XprsPacket _founding = XprsGroupAct.found(
+    npub: NostrCrypto.encodeNpub(HEX.encode(_keyFor(adm).pub)),
+    scalar: _keyFor(adm).d,
+    hold: const [witness],
+    nick: 'Lisboa',
+    nowMs: DateTime.parse('2026-08-01T00:00:00Z').millisecondsSinceEpoch)!;
+final String g = _founding['f']!;
 int _ts(String s) => DateTime.parse('${s}Z').millisecondsSinceEpoch;
 
 BigInt _scalar(String privHex) {
@@ -68,11 +80,15 @@ void main() {
     m = XprsGroups.instance;
     m.clear();
     m.keyResolver = (call) => _keys[call]?.pub;
+    m.isOurs = (c) => c == witness;
+    m.isOurKey = null;
+    m.callForKey = null;
+    m.offerIdentity(_founding);
   });
 
   group('membership', () {
     test('a grant alone is an OFFER — nobody is a member without saying so', () {
-      m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X1RD89,X32DVA'),
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X1RD89,X32DVA'),
           nowMs: now);
       final r = m.rosterOf(g, nowMs: now);
       expect(r.roles['X1RD89'], XprsRole.invited);
@@ -82,7 +98,7 @@ void main() {
     });
 
     test('acceptance makes the member', () {
-      final grant = _act(g, '2026-08-08_10:00:00', 'grant:X1RD89');
+      final grant = _act(adm, '2026-08-08_10:00:00', 'grant:X1RD89');
       m.offer(grant, nowMs: now);
       m.offer(_accept('X1RD89', '2026-08-08_11:00:00', xprsIdentifier(grant)),
           nowMs: now);
@@ -97,21 +113,21 @@ void main() {
       // must not drop the acceptance because the id tie-break happened to sort
       // it before its own grant.
       const when = '2026-08-08_10:00:00';
-      final grant = _act(g, when, 'grant:X1RD89');
+      final grant = _act(adm, when, 'grant:X1RD89');
       m.offer(_accept('X1RD89', when, xprsIdentifier(grant)), nowMs: now);
       m.offer(grant, nowMs: now); // arrival order deliberately reversed too
       expect(m.rosterOf(g, nowMs: now).roles['X1RD89'], XprsRole.member);
     });
 
     test('an acceptance naming the wrong grant does nothing', () {
-      m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X1RD89'), nowMs: now);
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X1RD89'), nowMs: now);
       m.offer(_accept('X1RD89', '2026-08-08_11:00:00', 'ffffff'), nowMs: now);
       expect(m.mayPost(g, 'X1RD89', nowMs: now), isFalse,
           reason: 'the acceptance is evidence of a SPECIFIC offer');
     });
 
     test('a stranger cannot accept their way in', () {
-      final grant = _act(g, '2026-08-08_10:00:00', 'grant:X1RD89');
+      final grant = _act(adm, '2026-08-08_10:00:00', 'grant:X1RD89');
       m.offer(grant, nowMs: now);
       // X1PZ4Q was never offered anything, and names somebody else's grant.
       m.offer(_accept('X1PZ4Q', '2026-08-08_11:00:00', xprsIdentifier(grant)),
@@ -120,7 +136,7 @@ void main() {
     });
 
     test('leaving ends it, and consent does not carry across a departure', () {
-      final g1 = _act(g, '2026-08-08_10:00:00', 'grant:X1RD89');
+      final g1 = _act(adm, '2026-08-08_10:00:00', 'grant:X1RD89');
       m.offer(g1, nowMs: now);
       m.offer(_accept('X1RD89', '2026-08-08_11:00:00', xprsIdentifier(g1)),
           nowMs: now);
@@ -128,32 +144,35 @@ void main() {
       expect(m.mayPost(g, 'X1RD89', nowMs: now), isFalse);
 
       // Re-offered, but silent this time: an old offer must not re-add them.
-      m.offer(_act(g, '2026-08-10_10:00:00', 'grant:X1RD89'), nowMs: now);
+      m.offer(_act(adm, '2026-08-10_10:00:00', 'grant:X1RD89'), nowMs: now);
       expect(m.mayPost(g, 'X1RD89', nowMs: now), isFalse,
           reason: 'a later grant needs a NEW acceptance (26.4)');
     });
 
-    test('the group itself is the admin', () {
-      m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X1RD89'), nowMs: now);
-      expect(m.rosterOf(g, nowMs: now).roles[g], XprsRole.admin);
+    test('the founder is the admin; the group signs nothing (10.1)', () {
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X1RD89'), nowMs: now);
+      final r = m.rosterOf(g, nowMs: now);
+      expect(r.roles[adm], XprsRole.admin);
+      expect(r.admin, adm);
+      expect(r.roles[g], isNull);
     });
 
     test('revoke removes', () {
-      m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X1PZ4Q'), nowMs: now);
-      m.offer(_act(g, '2026-08-09_10:00:00', 'revoke:X1PZ4Q'), nowMs: now);
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X1PZ4Q'), nowMs: now);
+      m.offer(_act(adm, '2026-08-09_10:00:00', 'revoke:X1PZ4Q'), nowMs: now);
       expect(m.mayPost(g, 'X1PZ4Q', nowMs: now), isFalse);
     });
   });
 
   group('two tiers — only the admin may appoint', () {
     test('a moderator may revoke — once they have accepted the role', () {
-      final appoint = _act(g, '2026-08-08_10:00:00', 'grant:X32DVA role:mod');
+      final appoint = _act(adm, '2026-08-08_10:00:00', 'grant:X32DVA role:mod');
       m.offer(appoint, nowMs: now);
       m.offer(
           _accept('X32DVA', '2026-08-08_10:30:00', xprsIdentifier(appoint),
               role: 'mod'),
           nowMs: now);
-      final gr = _act(g, '2026-08-08_11:00:00', 'grant:X1PZ4Q');
+      final gr = _act(adm, '2026-08-08_11:00:00', 'grant:X1PZ4Q');
       m.offer(gr, nowMs: now);
       m.offer(_accept('X1PZ4Q', '2026-08-08_11:30:00', xprsIdentifier(gr)),
           nowMs: now);
@@ -165,9 +184,9 @@ void main() {
     });
 
     test('an appointed moderator who never accepted cannot act', () {
-      m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X32DVA role:mod'),
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X32DVA role:mod'),
           nowMs: now);
-      final gr = _act(g, '2026-08-08_11:00:00', 'grant:X1PZ4Q');
+      final gr = _act(adm, '2026-08-08_11:00:00', 'grant:X1PZ4Q');
       m.offer(gr, nowMs: now);
       m.offer(_accept('X1PZ4Q', '2026-08-08_11:30:00', xprsIdentifier(gr)),
           nowMs: now);
@@ -178,7 +197,7 @@ void main() {
     });
 
     test('a moderator may NOT appoint', () {
-      m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X32DVA role:mod'),
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X32DVA role:mod'),
           nowMs: now);
       m.offer(_act('X32DVA', '2026-08-09_10:00:00', 'grant:X1PZ4Q'),
           nowMs: now);
@@ -189,7 +208,7 @@ void main() {
     // 10.3 as amended: a moderator lets people in (somebody who asked to
     // join), but appointing stays the admin's.
     void appointMod(String who, String at, String acceptAt) {
-      final ap = _act(g, at, 'grant:$who role:mod');
+      final ap = _act(adm, at, 'grant:$who role:mod');
       m.offer(ap, nowMs: now);
       m.offer(_accept(who, acceptAt, xprsIdentifier(ap), role: 'mod'),
           nowMs: now);
@@ -212,7 +231,7 @@ void main() {
     // never dated earlier; one that is still answers nothing (26.4).
     test('the offer says when it was made; an earlier acceptance answers nothing',
         () {
-      final gr = _act(g, '2026-08-09_10:00:05', 'grant:X1PZ4Q');
+      final gr = _act(adm, '2026-08-09_10:00:05', 'grant:X1PZ4Q');
       m.offer(gr, nowMs: now);
       final r = m.rosterOf(g, nowMs: now);
       expect(r.offerTs['X1PZ4Q'],
@@ -250,11 +269,11 @@ void main() {
     // 10.3: the admin's grant to somebody already in changes their role,
     // never their place.
     test('a member asked to moderate keeps posting until they accept', () {
-      final gr = _act(g, '2026-08-08_10:00:00', 'grant:X1PZ4Q');
+      final gr = _act(adm, '2026-08-08_10:00:00', 'grant:X1PZ4Q');
       m.offer(gr, nowMs: now);
       m.offer(_accept('X1PZ4Q', '2026-08-08_10:30:00', xprsIdentifier(gr)),
           nowMs: now);
-      final ap = _act(g, '2026-08-09_10:00:00', 'grant:X1PZ4Q role:mod');
+      final ap = _act(adm, '2026-08-09_10:00:00', 'grant:X1PZ4Q role:mod');
       m.offer(ap, nowMs: now);
       var r = m.rosterOf(g, nowMs: now);
       expect(r.roles['X1PZ4Q'], XprsRole.member);
@@ -271,7 +290,7 @@ void main() {
 
     test("the admin's plain grant takes the moderator role back at once", () {
       appointMod('X32DVA', '2026-08-08_10:00:00', '2026-08-08_10:30:00');
-      m.offer(_act(g, '2026-08-09_10:00:00', 'grant:X32DVA'),
+      m.offer(_act(adm, '2026-08-09_10:00:00', 'grant:X32DVA'),
           nowMs: now);
       final r = m.rosterOf(g, nowMs: now);
       expect(r.roles['X32DVA'], XprsRole.member);
@@ -280,16 +299,16 @@ void main() {
     });
 
     test('the admin re-inviting a member does not unseat them', () {
-      final gr = _act(g, '2026-08-08_10:00:00', 'grant:X1PZ4Q');
+      final gr = _act(adm, '2026-08-08_10:00:00', 'grant:X1PZ4Q');
       m.offer(gr, nowMs: now);
       m.offer(_accept('X1PZ4Q', '2026-08-08_10:30:00', xprsIdentifier(gr)),
           nowMs: now);
-      m.offer(_act(g, '2026-08-09_10:00:00', 'grant:X1PZ4Q'), nowMs: now);
+      m.offer(_act(adm, '2026-08-09_10:00:00', 'grant:X1PZ4Q'), nowMs: now);
       expect(m.mayPost(g, 'X1PZ4Q', nowMs: now), isTrue);
     });
 
     test('a stranger may do nothing', () {
-      final gr = _act(g, '2026-08-08_10:00:00', 'grant:X1RD89');
+      final gr = _act(adm, '2026-08-08_10:00:00', 'grant:X1RD89');
       m.offer(gr, nowMs: now);
       m.offer(_accept('X1RD89', '2026-08-08_10:30:00', xprsIdentifier(gr)),
           nowMs: now);
@@ -301,12 +320,12 @@ void main() {
 
   group('a suspension is a revocation with an end', () {
     test('in force before its moment, lapsed after', () {
-      final gr = _act(g, '2026-08-08_10:00:00', 'grant:X1PZ4Q');
+      final gr = _act(adm, '2026-08-08_10:00:00', 'grant:X1PZ4Q');
       m.offer(gr, nowMs: now);
       m.offer(_accept('X1PZ4Q', '2026-08-08_10:30:00', xprsIdentifier(gr)),
           nowMs: now);
       m.offer(
-          _act(g, '2026-08-09_10:00:00',
+          _act(adm, '2026-08-09_10:00:00',
               'revoke:X1PZ4Q until:2026-08-15_00:00:00'),
           nowMs: now);
       expect(m.mayPost(g, 'X1PZ4Q', nowMs: _ts('2026-08-10T00:00:00')), isFalse);
@@ -315,9 +334,9 @@ void main() {
     });
 
     test('an until: more than a year past its ts is discarded', () {
-      m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X1PZ4Q'), nowMs: now);
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X1PZ4Q'), nowMs: now);
       m.offer(
-          _act(g, '2026-08-09_10:00:00',
+          _act(adm, '2026-08-09_10:00:00',
               'revoke:X1PZ4Q until:2030-01-01_00:00:00'),
           nowMs: now);
       expect(m.mayPost(g, 'X1PZ4Q', nowMs: now), isFalse,
@@ -327,48 +346,46 @@ void main() {
 
   group('reading the log', () {
     test('a ts far in the future is discarded', () {
-      expect(m.offer(_act(g, '2030-01-01_00:00:00', 'grant:X1RD89'), nowMs: now),
+      expect(m.offer(_act(adm, '2030-01-01_00:00:00', 'grant:X1RD89'), nowMs: now),
           isFalse);
-      // Nothing was taken: the record holds no act, so the group is
-      // unverified (10.7 fails open and says so), not X1RD89's.
+      // Nothing was taken.
       expect(m.rosterOf(g, nowMs: now).roles['X1RD89'], isNull);
-      expect(m.rosterOf(g, nowMs: now).verified, isFalse);
     });
 
     test('authority is judged at the moment of the act', () {
       // The moderator acts, and is only removed afterwards. The act stands.
-      final ap = _act(g, '2026-08-01_10:00:00', 'grant:X32DVA role:mod');
+      final ap = _act(adm, '2026-08-01_10:00:00', 'grant:X32DVA role:mod');
       m.offer(ap, nowMs: now);
       m.offer(
           _accept('X32DVA', '2026-08-01_10:30:00', xprsIdentifier(ap),
               role: 'mod'),
           nowMs: now);
-      final gr = _act(g, '2026-08-01_11:00:00', 'grant:X1PZ4Q');
+      final gr = _act(adm, '2026-08-01_11:00:00', 'grant:X1PZ4Q');
       m.offer(gr, nowMs: now);
       m.offer(_accept('X1PZ4Q', '2026-08-01_11:30:00', xprsIdentifier(gr)),
           nowMs: now);
       m.offer(_act('X32DVA', '2026-08-02_10:00:00', 'revoke:X1PZ4Q'),
           nowMs: now);
-      m.offer(_act(g, '2026-08-03_10:00:00', 'revoke:X32DVA'), nowMs: now);
+      m.offer(_act(adm, '2026-08-03_10:00:00', 'revoke:X32DVA'), nowMs: now);
       expect(m.mayPost(g, 'X1PZ4Q', nowMs: now), isFalse,
           reason: 'removing a moderator must not undo their legitimate work');
     });
 
     test('the admin can void a moderator record with since:', () {
-      final ap = _act(g, '2026-08-01_10:00:00', 'grant:X32DVA role:mod');
+      final ap = _act(adm, '2026-08-01_10:00:00', 'grant:X32DVA role:mod');
       m.offer(ap, nowMs: now);
       m.offer(
           _accept('X32DVA', '2026-08-01_10:30:00', xprsIdentifier(ap),
               role: 'mod'),
           nowMs: now);
-      final gr = _act(g, '2026-08-01_11:00:00', 'grant:X1PZ4Q');
+      final gr = _act(adm, '2026-08-01_11:00:00', 'grant:X1PZ4Q');
       m.offer(gr, nowMs: now);
       m.offer(_accept('X1PZ4Q', '2026-08-01_11:30:00', xprsIdentifier(gr)),
           nowMs: now);
       m.offer(_act('X32DVA', '2026-08-02_10:00:00', 'revoke:X1PZ4Q'),
           nowMs: now);
       m.offer(
-          _act(g, '2026-08-03_10:00:00',
+          _act(adm, '2026-08-03_10:00:00',
               'revoke:X32DVA since:2026-08-02_00:00:00'),
           nowMs: now);
       expect(m.mayPost(g, 'X1PZ4Q', nowMs: now), isTrue,
@@ -377,12 +394,12 @@ void main() {
 
     test('order of arrival does not change the answer', () {
       // Same packets, reversed. The replay sorts, so the result must match.
-      final g1 = _act(g, '2026-08-01_10:00:00', 'grant:X1RD89');
-      final g2 = _act(g, '2026-08-03_10:00:00', 'grant:X1RD89');
+      final g1 = _act(adm, '2026-08-01_10:00:00', 'grant:X1RD89');
+      final g2 = _act(adm, '2026-08-03_10:00:00', 'grant:X1RD89');
       final wires = [
         g1,
         _accept('X1RD89', '2026-08-01_11:00:00', xprsIdentifier(g1)),
-        _act(g, '2026-08-02_10:00:00', 'revoke:X1RD89'),
+        _act(adm, '2026-08-02_10:00:00', 'revoke:X1RD89'),
         g2,
         _accept('X1RD89', '2026-08-03_11:00:00', xprsIdentifier(g2)),
       ];
@@ -399,7 +416,7 @@ void main() {
     });
 
     test('a repeated act is heard once', () {
-      final a = _act(g, '2026-08-08_10:00:00', 'grant:X1RD89');
+      final a = _act(adm, '2026-08-08_10:00:00', 'grant:X1RD89');
       m.offer(a, nowMs: now);
       m.offer(a, nowMs: now);
       expect(m.groupJson(g)['acts'], 1);
@@ -409,7 +426,8 @@ void main() {
   group('keeping the record', () {
     test('a group act concerns us when it names us, even though d: is the group',
         () {
-      final act = _act(g, '2026-08-08_10:00:00', 'grant:X1RD89');
+      m.clear(); // a group whose record this station does not keep yet
+      final act = _act(adm, '2026-08-08_10:00:00', 'grant:X1RD89');
       // The funnel's "addressed to us" test is about d:, and d: is the GROUP.
       expect(m.concernsUs(act, 'X1RD89'), isTrue,
           reason: 'being granted is our own record, not somebody else’s');
@@ -417,17 +435,17 @@ void main() {
     });
 
     test('a restart replays the roster from the acts we kept', () {
-      final grant = _act(g, '2026-08-08_10:00:00', 'grant:X1RD89');
+      final grant = _act(adm, '2026-08-08_10:00:00', 'grant:X1RD89');
       final accept =
           _accept('X1RD89', '2026-08-08_10:01:00', xprsIdentifier(grant));
-      final wires = [grant.encode(), accept.encode()];
+      final wires = [_founding.encode(), grant.encode(), accept.encode()];
 
       m.clear();
       m.keyResolver = (call) => _keys[call]?.pub;
       expect(m.rosterOf(g, nowMs: now).roles['X1RD89'], isNull,
           reason: 'a fresh station knows nothing');
 
-      expect(m.hydrate(wires), 2);
+      expect(m.hydrate(wires), 3);
       expect(m.rosterOf(g, nowMs: now).roles['X1RD89'], XprsRole.member,
           reason: 'the record replays to the same answer it had before');
     });
@@ -435,7 +453,7 @@ void main() {
 
   group('what a client shows', () {
     test('an acceptance is not a hide — `r:` alone hides nothing (26.3.1)', () {
-      final grant = _act(g, '2026-08-08_10:00:00', 'grant:X1RD89');
+      final grant = _act(adm, '2026-08-08_10:00:00', 'grant:X1RD89');
       m.offer(grant, nowMs: now);
       m.offer(_accept('X1RD89', '2026-08-08_10:01:00', xprsIdentifier(grant)),
           nowMs: now);
@@ -446,7 +464,7 @@ void main() {
     });
 
     test('hide:message collects the identifier', () {
-      final ap = _act(g, '2026-08-08_10:00:00', 'grant:X32DVA role:mod');
+      final ap = _act(adm, '2026-08-08_10:00:00', 'grant:X32DVA role:mod');
       m.offer(ap, nowMs: now);
       m.offer(
           _accept('X32DVA', '2026-08-08_10:30:00', xprsIdentifier(ap),
@@ -458,11 +476,14 @@ void main() {
     });
 
     test('without the key it fails OPEN and says so', () {
-      m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X1RD89'), nowMs: now);
-      final r = m.rosterOf(g, nowMs: now, haveKey: false);
+      // A group whose founding this station never received (10.6.2).
+      m.clear();
+      m.keyResolver = (call) => _keys[call]?.pub;
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X1RD89'), nowMs: now);
+      final r = m.rosterOf(g, nowMs: now);
       expect(r.verified, isFalse);
-      expect(m.mayPost(g, 'X1PZ4Q', nowMs: now, haveKey: false), isTrue,
-          reason: 'must look broken rather than empty (26.7)');
+      expect(m.mayPost(g, 'X1PZ4Q', nowMs: now), isTrue,
+          reason: 'must look broken rather than empty (10.7)');
     });
   });
 
@@ -475,13 +496,11 @@ void main() {
           _keyFor('X1NOPE').d);
       expect(m.offer(impostor, nowMs: now), isFalse);
       expect(m.rosterOf(g, nowMs: now).roles['X1PZ4Q'], isNull);
-      expect(m.rosterOf(g, nowMs: now).verified, isFalse,
-          reason: 'no act held: unverified, never the impostor\'s member');
     });
 
     test('a key we do not hold yet is counted, not trusted', () {
       m.keyResolver = (_) => null; // nothing learned yet
-      expect(m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X1RD89'), nowMs: now),
+      expect(m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X1RD89'), nowMs: now),
           isFalse);
       expect(m.statusJson()['unverified'], 1);
       expect(m.statusJson()['rejected'], 0,
@@ -495,9 +514,9 @@ void main() {
       final asked = <String>[];
       m.onUnknownSigner = asked.add;
       addTearDown(() => m.onUnknownSigner = null);
-      final known = <String>{g};
+      final known = <String>{adm};
       m.keyResolver = (call) => known.contains(call) ? _keys[call]?.pub : null;
-      final grant = _act(g, '2026-08-08_10:00:00', 'grant:X1RD89');
+      final grant = _act(adm, '2026-08-08_10:00:00', 'grant:X1RD89');
       m.offer(grant, nowMs: now);
       final accept =
           _accept('X1RD89', '2026-08-08_11:00:00', xprsIdentifier(grant));
@@ -516,7 +535,7 @@ void main() {
   });
 
   test('role:sub lists a subgroup and confers nothing', () {
-    m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X5K2M9 role:sub'),
+    m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X5K2M9 role:sub'),
         nowMs: now);
     final r = m.rosterOf(g, nowMs: now);
     expect(r.roles['X5K2M9'], XprsRole.sub);
@@ -526,7 +545,7 @@ void main() {
 
   group('folders: the tree role:sub listings make (10.2)', () {
     test('a listed group hangs under the group that lists it', () {
-      m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X5K2M9,X5T4WD role:sub'),
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X5K2M9,X5T4WD role:sub'),
           nowMs: now);
       final t = m.parents();
       expect(t['X5K2M9'], g);
@@ -535,9 +554,9 @@ void main() {
     });
 
     test('a delisted folder is a root again', () {
-      m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X5K2M9 role:sub'),
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X5K2M9 role:sub'),
           nowMs: now);
-      m.offer(_act(g, '2026-08-08_11:00:00', 'revoke:X5K2M9'), nowMs: now);
+      m.offer(_act(adm, '2026-08-08_11:00:00', 'revoke:X5K2M9'), nowMs: now);
       expect(m.parents()['X5K2M9'], isNull);
     });
 
@@ -597,80 +616,67 @@ void main() {
     });
 
     void wireStore() {
-      m.onActVerified = (grp, id, wire, ts) {
-        final store = XprsGroupKeys.instance;
-        store.putAct(grp, id, wire, ts);
-        final pub = _keys[grp]?.pub;
-        if (pub != null) {
-          store.rememberGroupKey(grp, NostrCrypto.encodeNpub(HEX.encode(pub)));
-        }
-      };
+      final store = XprsGroupKeys.instance;
+      m.onActVerified = (grp, id, wire, ts) => store.putAct(grp, id, wire, ts);
+      m.onIdentityKept = (grp, id, wire, ts) => store.putAct(grp, id, wire, ts);
+      m.onWitnessed = store.putWitnessed;
+      // A member's station, not the witness: what counts is what the
+      // chosen archiver served.
+      m.isOurs = null;
     }
 
-    void restartResolvingFromStore() {
+    void restart() {
       m.clear();
-      // After a restart the in-memory key map is empty; the resolver falls back
-      // to the group's own durable store, exactly as rns_service wires it.
-      m.keyResolver = (call) {
-        // A GROUP's key comes only from its per-group store — the general
-        // archive never kept it, which is the whole bug. A STATION's key comes
-        // from the general identity archive, modelled by _keys here.
-        if (call.startsWith('X5')) {
-          final npub = XprsGroupKeys.instance.npubFor(call);
-          if (npub == null || npub.isEmpty) return null;
-          try {
-            return Uint8List.fromList(HEX.decode(NostrCrypto.decodeNpub(npub)));
-          } catch (_) {
-            return null;
-          }
-        }
-        return _keys[call]?.pub;
-      };
+      m.keyResolver = (call) => _keys[call]?.pub;
       var replayed = 0;
       for (final grp in XprsGroupKeys.instance.followedGroups()) {
+        m.witnessedFromStore(grp, XprsGroupKeys.instance.witnessedFor(grp));
         m.hydrate(XprsGroupKeys.instance.actsFor(grp));
         replayed++;
       }
       expect(replayed, greaterThan(0));
     }
 
-    test('the key and acts are replayed, and the roster is FULL after a restart',
+    tearDown(() {
+      m.onIdentityKept = null;
+      m.onWitnessed = null;
+    });
+
+    test('the founding and acts are replayed, and the roster is FULL after a restart',
         () {
+      m.clear();
+      m.keyResolver = (call) => _keys[call]?.pub;
       wireStore();
-      final grant = _act(g, '2026-08-08_10:00:00', 'grant:X1RD89');
-      m.offer(grant, nowMs: now);
+      m.offerIdentity(_founding, carrier: witness);
+      final grant = _act(adm, '2026-08-08_10:00:00', 'grant:X1RD89');
+      m.offer(grant, nowMs: now, carrier: witness);
       m.offer(_accept('X1RD89', '2026-08-08_11:00:00', xprsIdentifier(grant)),
-          nowMs: now);
+          nowMs: now, carrier: witness);
       expect(m.rosterOf(g, nowMs: now).roles['X1RD89'], XprsRole.member);
 
-      restartResolvingFromStore();
+      restart();
 
-      final haveKey = m.keyResolver?.call(g) != null;
-      final r = m.rosterOf(g, nowMs: now, haveKey: haveKey);
-      expect(haveKey, isTrue, reason: 'the group key is in the store');
-      expect(r.verified, isTrue, reason: 'the stored group key verifies the acts');
+      final r = m.rosterOf(g, nowMs: now);
+      expect(m.foundingOf(g), isNotNull, reason: 'the founding is in the store');
+      expect(r.verified, isTrue);
+      expect(r.admin, adm);
       expect(r.roles['X1RD89'], XprsRole.member,
           reason: 'membership survived the restart, from the group store');
     });
 
-    test('without the stored key the same acts collapse — the bug this fixes',
-        () {
-      // Persist the ACTS but not the KEY (rememberGroupKey never called).
-      m.onActVerified = (grp, id, wire, ts) =>
-          XprsGroupKeys.instance.putAct(grp, id, wire, ts);
-      final grant = _act(g, '2026-08-08_10:00:00', 'grant:X1RD89');
-      m.offer(grant, nowMs: now);
+    test('an admin act no witness served stays void after a restart', () {
+      m.clear();
+      m.keyResolver = (call) => _keys[call]?.pub;
+      wireStore();
+      m.offerIdentity(_founding, carrier: witness);
+      final grant = _act(adm, '2026-08-08_10:00:00', 'grant:X1RD89');
+      m.offer(grant, nowMs: now, carrier: 'X1SOME');
       m.offer(_accept('X1RD89', '2026-08-08_11:00:00', xprsIdentifier(grant)),
-          nowMs: now);
+          nowMs: now, carrier: 'X1SOME');
 
-      restartResolvingFromStore();
+      restart();
 
-      final haveKey = m.keyResolver?.call(g) != null;
-      final r = m.rosterOf(g, nowMs: now, haveKey: haveKey);
-      expect(haveKey, isFalse, reason: 'the group key was never stored');
-      expect(r.verified, isFalse, reason: 'no key → cannot verify');
-      expect(r.roles['X1RD89'], isNot(XprsRole.member),
-          reason: 'the group-signed grant does not stand → roster collapses');
+      expect(m.rosterOf(g, nowMs: now).roles['X1RD89'], isNot(XprsRole.member));
     });
   });
 
@@ -680,13 +686,13 @@ void main() {
   group('moderating what somebody said (10.4.1)', () {
     // admin g, moderator X32DVA, member X1PZ4Q, all accepted.
     void roster() {
-      final ap = _act(g, '2026-08-01_10:00:00', 'grant:X32DVA role:mod');
+      final ap = _act(adm, '2026-08-01_10:00:00', 'grant:X32DVA role:mod');
       m.offer(ap, nowMs: now);
       m.offer(
           _accept('X32DVA', '2026-08-01_10:30:00', xprsIdentifier(ap),
               role: 'mod'),
           nowMs: now);
-      final gr = _act(g, '2026-08-01_11:00:00', 'grant:X1PZ4Q');
+      final gr = _act(adm, '2026-08-01_11:00:00', 'grant:X1PZ4Q');
       m.offer(gr, nowMs: now);
       m.offer(_accept('X1PZ4Q', '2026-08-01_11:30:00', xprsIdentifier(gr)),
           nowMs: now);
@@ -710,7 +716,7 @@ void main() {
 
     test('the admin signs as the group, and ranks above a moderator', () {
       roster();
-      m.offer(_act(g, '2026-08-09_10:00:00', 'r:49e3cd remove:message'),
+      m.offer(_act(adm, '2026-08-09_10:00:00', 'r:49e3cd remove:message'),
           nowMs: now);
       expect(m.moderationOf(g).single.signerRole, XprsRole.admin);
     });
@@ -729,7 +735,7 @@ void main() {
       // The moderator acts, and is revoked afterwards: the act stands.
       m.offer(_act('X32DVA', '2026-08-09_10:00:00', 'edit:49e3cd m:fixed'),
           nowMs: now);
-      m.offer(_act(g, '2026-08-10_10:00:00', 'revoke:X32DVA'), nowMs: now);
+      m.offer(_act(adm, '2026-08-10_10:00:00', 'revoke:X32DVA'), nowMs: now);
       expect(m.moderationOf(g), hasLength(1));
       // Acting before being appointed counts for nothing.
       m.offer(_act('X1PZ4Q', '2026-07-30_10:00:00', 'edit:111111 m:early'),
@@ -742,7 +748,7 @@ void main() {
       m.offer(_act('X32DVA', '2026-08-09_10:00:00', 'edit:49e3cd m:fixed'),
           nowMs: now);
       m.offer(
-          _act(g, '2026-08-10_10:00:00',
+          _act(adm, '2026-08-10_10:00:00',
               'revoke:X32DVA since:2026-08-05_00:00:00'),
           nowMs: now);
       expect(m.moderationOf(g), isEmpty,
@@ -756,10 +762,10 @@ void main() {
           isNot(XprsRole.mod), reason: 'appointed, not yet accepted');
       expect(m.roleAt(g, 'X32DVA', at('2026-08-02T00:00:00')), XprsRole.mod);
       expect(m.roleAt(g, 'X1PZ4Q', at('2026-08-02T00:00:00')), XprsRole.member);
-      expect(m.roleAt(g, g, at('2026-08-02T00:00:00')), XprsRole.admin);
+      expect(m.roleAt(g, adm, at('2026-08-02T00:00:00')), XprsRole.admin);
       expect(m.roleAt(g, 'X9ZZZZ', at('2026-08-02T00:00:00')), XprsRole.none);
       // Demoted later: it still says what they were then.
-      m.offer(_act(g, '2026-08-10_10:00:00', 'revoke:X32DVA'), nowMs: now);
+      m.offer(_act(adm, '2026-08-10_10:00:00', 'revoke:X32DVA'), nowMs: now);
       expect(m.roleAt(g, 'X32DVA', at('2026-08-09T00:00:00')), XprsRole.mod);
       expect(m.roleAt(g, 'X32DVA', at('2026-08-11T00:00:00')), XprsRole.none);
       // roleAt never disturbs the cache a normal roster read uses.
@@ -770,7 +776,7 @@ void main() {
   // Findings of the 2026-11-19 review, each a rule of section 10.
   group('the record cannot be bent', () {
     void join(String who, String at, {bool mod = false}) {
-      final gr = _act(g, at, 'grant:$who${mod ? ' role:mod' : ''}');
+      final gr = _act(adm, at, 'grant:$who${mod ? ' role:mod' : ''}');
       m.offer(gr, nowMs: now);
       m.offer(
           _accept(who, at, xprsIdentifier(gr), role: mod ? 'mod' : 'member'),
@@ -779,7 +785,7 @@ void main() {
 
     test('a member cannot slip authority into their own acceptance', () {
       join('X1RD89', '2026-08-08_10:00:00');
-      final gr = _act(g, '2026-08-09_10:00:00', 'grant:X1PZ4Q');
+      final gr = _act(adm, '2026-08-09_10:00:00', 'grant:X1PZ4Q');
       m.offer(gr, nowMs: now);
       // X1PZ4Q accepts, and in the same act tries to remove X1RD89 and hide a
       // message: only the acceptance is theirs to sign (10.3, 10.4.1).
@@ -796,16 +802,16 @@ void main() {
     });
 
     test('a revoked grant cannot be accepted afterwards', () {
-      final gr = _act(g, '2026-08-09_10:00:00', 'grant:X1PZ4Q');
+      final gr = _act(adm, '2026-08-09_10:00:00', 'grant:X1PZ4Q');
       m.offer(gr, nowMs: now);
-      m.offer(_act(g, '2026-08-09_10:30:00', 'revoke:X1PZ4Q'), nowMs: now);
+      m.offer(_act(adm, '2026-08-09_10:30:00', 'revoke:X1PZ4Q'), nowMs: now);
       m.offer(_accept('X1PZ4Q', '2026-08-09_11:00:00', xprsIdentifier(gr)),
           nowMs: now);
       expect(m.rosterOf(g, nowMs: now).roles['X1PZ4Q'], isNot(XprsRole.member));
     });
 
     test('a grant with until: lapses', () {
-      final gr = _act(g, '2026-08-09_10:00:00',
+      final gr = _act(adm, '2026-08-09_10:00:00',
           'grant:X1PZ4Q until:2026-08-10_00:00:00');
       m.offer(gr, nowMs: now);
       m.offer(_accept('X1PZ4Q', '2026-08-09_11:00:00', xprsIdentifier(gr)),
@@ -820,7 +826,7 @@ void main() {
   // XPRS.md 10.4.2: a group closed to new posts.
   group('closed to new posts', () {
     void join(String who, String at, {bool mod = false}) {
-      final gr = _act(g, at, 'grant:$who${mod ? ' role:mod' : ''}');
+      final gr = _act(adm, at, 'grant:$who${mod ? ' role:mod' : ''}');
       m.offer(gr, nowMs: now);
       m.offer(
           _accept(who, at, xprsIdentifier(gr), role: mod ? 'mod' : 'member'),
@@ -838,24 +844,24 @@ void main() {
     });
 
     test('closed: its admin and moderators post, a member does not', () {
-      m.offer(_act(g, '2026-08-09_12:00:00', 'state:closed'), nowMs: now);
+      m.offer(_act(adm, '2026-08-09_12:00:00', 'state:closed'), nowMs: now);
       expect(m.rosterOf(g, nowMs: now).closed, isTrue);
       expect(m.mayPostNow(g, 'X1RD89', nowMs: now), isFalse);
       expect(m.mayPostNow(g, 'X32DVA', nowMs: now), isTrue);
-      expect(m.mayPostNow(g, g, nowMs: now), isTrue);
+      expect(m.mayPostNow(g, adm, nowMs: now), isTrue);
       expect(m.mayPost(g, 'X1RD89', nowMs: now), isTrue,
           reason: 'closing removes nobody: they are still a member');
     });
 
     test('what was said before it closed stands, what came after does not', () {
-      m.offer(_act(g, '2026-08-09_12:00:00', 'state:closed'), nowMs: now);
+      m.offer(_act(adm, '2026-08-09_12:00:00', 'state:closed'), nowMs: now);
       expect(m.postStands(g, 'X1RD89', _ts('2026-08-09T11:59:00')), isTrue);
       expect(m.postStands(g, 'X1RD89', _ts('2026-08-09T12:01:00')), isFalse);
       expect(m.postStands(g, 'X32DVA', _ts('2026-08-09T12:01:00')), isTrue);
     });
 
     test('a moderator may open it again, and the newest act decides', () {
-      m.offer(_act(g, '2026-08-09_12:00:00', 'state:closed'), nowMs: now);
+      m.offer(_act(adm, '2026-08-09_12:00:00', 'state:closed'), nowMs: now);
       m.offer(_act('X32DVA', '2026-08-10_09:00:00', 'state:open'), nowMs: now);
       expect(m.rosterOf(g, nowMs: now).closed, isFalse);
       expect(m.mayPostNow(g, 'X1RD89', nowMs: now), isTrue);
@@ -874,13 +880,16 @@ void main() {
     });
 
     test('a device state on the act says nothing about the group', () {
-      m.offer(_act(g, '2026-08-09_12:00:00', 'state:locked'), nowMs: now);
+      m.offer(_act(adm, '2026-08-09_12:00:00', 'state:locked'), nowMs: now);
       expect(m.rosterOf(g, nowMs: now).closed, isFalse);
     });
 
     test('unverifiable fails open', () {
-      m.offer(_act(g, '2026-08-09_12:00:00', 'state:closed'), nowMs: now);
-      expect(m.mayPostNow(g, 'X1RD89', nowMs: now, haveKey: false), isTrue);
+      // A station that never received the founding (10.6.2).
+      m.clear();
+      m.keyResolver = (call) => _keys[call]?.pub;
+      m.offer(_act(adm, '2026-08-09_12:00:00', 'state:closed'), nowMs: now);
+      expect(m.mayPostNow(g, 'X1RD89', nowMs: now), isTrue);
     });
   });
 
@@ -926,8 +935,122 @@ void main() {
     });
 
     test('in a closed group the same grant is still an invitation', () {
-      m.offer(_act(g, '2026-08-08_10:00:00', 'grant:X1WATT'), nowMs: now);
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X1WATT'), nowMs: now);
       expect(m.rosterOf(g, nowMs: now).roles['X1WATT'], XprsRole.invited);
+    });
+  });
+
+  group('the chain of admins (10.6)', () {
+    const b = 'X1BBBB', c = 'X1CCCC';
+    String foundingId() => xprsIdentifier(_founding);
+    XprsPacket handover(String from, String to, String when, String link) =>
+        _act(from, when, 'r:$link grant:$to role:admin');
+
+    test('a handover counts once accepted; the old admin keeps a place', () {
+      final h = handover(adm, b, '2026-08-08_10:00:00', foundingId());
+      m.offer(h, nowMs: now);
+      expect(m.rosterOf(g, nowMs: now).admin, adm, reason: 'not accepted yet');
+      expect(m.rosterOf(g, nowMs: now).handover?.to, b);
+      m.offer(_accept(b, '2026-08-08_10:05:00', xprsIdentifier(h), role: 'admin'),
+          nowMs: now);
+      final r = m.rosterOf(g, nowMs: now);
+      expect(r.admin, b);
+      expect(r.roles[b], XprsRole.admin);
+      expect(r.roles[adm], XprsRole.member);
+      expect(r.handover, isNull);
+    });
+
+    test('after the acceptance the previous admin counts for nothing', () {
+      final h = handover(adm, b, '2026-08-08_10:00:00', foundingId());
+      m.offer(h, nowMs: now);
+      m.offer(_accept(b, '2026-08-08_10:05:00', xprsIdentifier(h), role: 'admin'),
+          nowMs: now);
+      m.offer(_act(adm, '2026-08-09_10:00:00', 'grant:X1PZ4Q'), nowMs: now);
+      m.offer(_act(adm, '2026-08-09_10:01:00', 'revoke:$b'), nowMs: now);
+      final r = m.rosterOf(g, nowMs: now);
+      expect(r.roles['X1PZ4Q'], isNull);
+      expect(r.admin, b);
+      // The new admin's own act counts.
+      m.offer(_act(b, '2026-08-09_11:00:00', 'grant:X1PZ4Q'), nowMs: now);
+      expect(m.rosterOf(g, nowMs: now).roles['X1PZ4Q'], XprsRole.invited);
+    });
+
+    test('a handover not naming the newest link makes nobody admin', () {
+      final h = handover(adm, b, '2026-08-08_10:00:00', 'abcdef');
+      m.offer(h, nowMs: now);
+      m.offer(_accept(b, '2026-08-08_10:05:00', xprsIdentifier(h), role: 'admin'),
+          nowMs: now);
+      expect(m.rosterOf(g, nowMs: now).admin, adm);
+    });
+
+    test('of two accepted continuations from one link the oldest wins (10.6.2)', () {
+      final hc = handover(adm, c, '2026-08-08_10:00:00', foundingId());
+      final hb = handover(adm, b, '2026-08-08_11:00:00', foundingId());
+      // Arrival order must not matter.
+      m.offer(hb, nowMs: now);
+      m.offer(_accept(b, '2026-08-08_11:01:00', xprsIdentifier(hb), role: 'admin'),
+          nowMs: now);
+      m.offer(hc, nowMs: now);
+      m.offer(_accept(c, '2026-08-08_12:00:00', xprsIdentifier(hc), role: 'admin'),
+          nowMs: now);
+      expect(m.rosterOf(g, nowMs: now).admin, c);
+    });
+
+    test('only what a chosen archiver recorded counts as the admin\'s (10.6.1)', () {
+      m.isOurs = (_) => false; // a member's station, not the witness
+      m.clear();
+      m.keyResolver = (call) => _keys[call]?.pub;
+      m.offerIdentity(_founding);
+      final gr = _act(adm, '2026-08-08_10:00:00', 'grant:X1PZ4Q');
+      m.offer(gr, nowMs: now, carrier: 'X1SOME');
+      expect(m.rosterOf(g, nowMs: now).roles['X1PZ4Q'], isNull,
+          reason: 'heard from a station that is no witness');
+      m.offer(gr, nowMs: now, carrier: witness);
+      expect(m.rosterOf(g, nowMs: now).roles['X1PZ4Q'], XprsRole.invited,
+          reason: 'served by the chosen archiver');
+    });
+
+    test('a founding without chosen archivers confirms no admin (10.6.2)', () {
+      m.clear();
+      m.keyResolver = (call) => _keys[call]?.pub;
+      final bare = XprsGroupAct.found(
+          npub: NostrCrypto.encodeNpub(HEX.encode(_keyFor(adm).pub)),
+          scalar: _keyFor(adm).d,
+          hold: const [],
+          nowMs: DateTime.parse('2026-08-02T00:00:00Z').millisecondsSinceEpoch)!;
+      expect(m.offerIdentity(bare), isTrue);
+      final g2 = bare['f']!;
+      expect(m.rosterOf(g2, nowMs: now).verified, isFalse);
+    });
+
+    test('the witness refuses a former admin and a misdated act', () {
+      final h = handover(adm, b, '2026-08-08_10:00:00', foundingId());
+      m.offer(h, nowMs: now);
+      final acc = _accept(b, '2026-08-08_10:05:00', xprsIdentifier(h), role: 'admin');
+      m.offer(acc, nowMs: now);
+      final soon = _ts('2026-08-09T10:00:00');
+      expect(m.refusesAsWitness(_act(adm, '2026-08-09_10:00:00', 'grant:X1PZ4Q'),
+          nowMs: soon), isTrue, reason: 'no longer the admin');
+      expect(m.refusesAsWitness(_act(b, '2026-08-09_09:00:00', 'grant:X1PZ4Q'),
+          nowMs: soon), isTrue, reason: 'dated an hour off');
+      expect(m.refusesAsWitness(_act(b, '2026-08-09_10:00:00', 'grant:X1PZ4Q'),
+          nowMs: soon), isFalse);
+      expect(m.refusesAsWitness(
+              handover(b, c, '2026-08-09_10:00:00', foundingId()), nowMs: soon),
+          isTrue, reason: 'a handover must name the newest link');
+      expect(m.refusesAsWitness(
+              handover(b, c, '2026-08-09_10:00:00', xprsIdentifier(acc)), nowMs: soon),
+          isFalse);
+    });
+
+    test('the founding derives the callsign; another key cannot found it', () {
+      expect(g.startsWith('X5'), isTrue);
+      final forged = xprsSign(
+          XprsPacket.parse(_founding.encode().replaceAll(RegExp(r' sig:\S+'), ''))!,
+          _keyFor('X1NOPE').d);
+      m.clear();
+      expect(m.offerIdentity(forged), isFalse);
+      expect(m.foundingOf(g), isNull);
     });
   });
 }

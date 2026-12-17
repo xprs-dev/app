@@ -21,6 +21,8 @@ import 'package:xprs/services/xprs/xprs_vocab.dart';
 import 'package:xprs/util/nostr_crypto.dart';
 import 'package:pointycastle/ecc/curves/secp256k1.dart';
 
+import 'support/founded_group.dart';
+
 class _FakeBearer implements XprsBearer {
   _FakeBearer(this.name, {required this.shortRange});
   final bool up = true;
@@ -115,12 +117,12 @@ void main() {
           }
           return (d: d, pub: Uint8List.fromList(HEX.decode(kp.publicKeyHex)));
         });
-    g.keyResolver = (c) => keys[c]?.pub;
-    const grp = 'X5A3F2';
-    final grant = xprsSign(
-        XprsPacket.parse(
-            't:moderate f:$grp d:$grp ts:2026-08-08_10:00:00 grant:X1RD89')!,
-        keyFor(grp).d);
+    final adm = TestPerson('X1ADMN');
+    g.keyResolver = (c) => c == adm.call ? adm.pub : keys[c]?.pub;
+    final group = TestGroup.found(adm,
+        nowMs: DateTime.parse('2026-08-01T00:00:00Z').millisecondsSinceEpoch);
+    final grp = group.call;
+    final grant = group.act('grant:X1RD89', '2026-08-08_10:00:00');
     g.offer(grant);
     g.offer(xprsSign(
         XprsPacket.parse('t:moderate f:X1RD89 d:$grp ts:2026-08-08_11:00:00 '

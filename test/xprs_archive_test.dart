@@ -25,6 +25,8 @@ import 'package:pointycastle/ecc/curves/secp256k1.dart';
 import 'package:xprs/services/xprs/xprs_presence.dart';
 import 'package:xprs/services/social/retention_tier.dart';
 
+import 'support/founded_group.dart';
+
 final BigInt _d =
     BigInt.parse('1234567890abcdef1234567890abcdef', radix: 16);
 
@@ -308,16 +310,15 @@ void main() {
       () {
     final g = XprsGroups.instance;
     g.clear();
-    g.keyResolver = (c) => c == 'X5A3F2' ? _pubOf(_d) : null;
+    final adm = TestPerson('X1ADMN');
+    g.keyResolver = (c) => c == adm.call ? adm.pub : null;
+    final group = TestGroup.found(adm);
     Uint8List wire(String s) => Uint8List.fromList(utf8.encode(s));
+    // Dated now: this station is the group's witness, which records only
+    // what is dated within minutes of its clock (10.6.1).
     XprsIngest.reticulum(
-        'aa11',
-        wire(xprsSign(
-                _p('t:moderate f:X5A3F2 d:X5A3F2 ts:2026-08-13_10:00:00 '
-                    'grant:X1SELF'),
-                _d)
-            .encode()));
-    expect(g.rosterOf('X5A3F2').roles['X1SELF'], XprsRole.invited,
+        'aa11', wire(group.act('grant:X1SELF', xprsNowTs()).encode()));
+    expect(g.rosterOf(group.call).roles['X1SELF'], XprsRole.invited,
         reason: 'the offer is live the moment it is heard, on this lane too');
     g.clear();
   });
@@ -776,20 +777,21 @@ void main() {
   test('a moderator removal drops the group message and its edit', () {
     final g = XprsGroups.instance;
     final prior = g.keyResolver;
-    g.keyResolver = (c) => c == 'X5A3F2' ? _pubOf(_d) : null;
+    final adm = TestPerson('X1ADMN');
+    g.keyResolver = (c) => c == adm.call ? adm.pub : null;
+    final group = TestGroup.found(adm,
+        nowMs: DateTime.utc(2026, 10, 1).millisecondsSinceEpoch);
+    final gc = group.call;
     try {
-      final msg = _p('t:message f:X1AAA d:X5A3F2 ts:2026-10-15_09:00:00 m:abuse');
+      final msg = _p('t:message f:X1AAA d:$gc ts:2026-10-15_09:00:00 m:abuse');
       final id = xprsIdentifier(msg);
-      final edit = _p('t:message f:X1AAA d:X5A3F2 ts:2026-10-15_09:05:00 '
+      final edit = _p('t:message f:X1AAA d:$gc ts:2026-10-15_09:05:00 '
           'edit:$id m:abuse 2');
       a.admit(msg, bearer: 'ble', nowMs: 1000);
       a.admit(edit, bearer: 'ble', nowMs: 1000);
       a.flush(nowMs: 1000);
       expect(a.query(types: const ['message']), hasLength(2));
-      final act = xprsSign(
-          _p('t:moderate f:X5A3F2 d:X5A3F2 ts:2026-10-15_10:00:00 r:$id '
-              'remove:message'),
-          _d);
+      final act = group.act('r:$id remove:message', '2026-10-15_10:00:00');
       expect(g.offer(act, nowMs: DateTime.utc(2026, 10, 16).millisecondsSinceEpoch),
           isTrue);
       expect(a.query(types: const ['message']), isEmpty);

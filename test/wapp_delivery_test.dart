@@ -29,6 +29,8 @@ import 'package:xprs/services/xprs/xprs_sig.dart';
 import 'package:xprs/util/nostr_crypto.dart';
 import 'package:xprs/wapp/wapp_event_broker.dart';
 
+import 'support/founded_group.dart';
+
 void main() {
   _outboxHookContract();
   late WappEventBroker bus;
@@ -168,12 +170,12 @@ void main() {
             pub: Uint8List.fromList(HEX.decode(kp.publicKeyHex)),
           );
         });
-    m.keyResolver = (c) => keys[c]?.pub;
-    const g = 'X5A3F2';
-    final grant = xprsSign(
-        XprsPacket.parse(
-            't:moderate f:$g d:$g ts:2026-08-08_10:00:00 grant:X1RD89')!,
-        keyFor(g).d);
+    final adm = TestPerson('X1ADMN');
+    m.keyResolver = (c) => c == adm.call ? adm.pub : keys[c]?.pub;
+    final group = TestGroup.found(adm,
+        nowMs: DateTime.parse('2026-08-01T00:00:00Z').millisecondsSinceEpoch);
+    final g = group.call;
+    final grant = group.act('grant:X1RD89', '2026-08-08_10:00:00');
     m.offer(grant);
     m.offer(xprsSign(
         XprsPacket.parse('t:moderate f:X1RD89 d:$g ts:2026-08-08_11:00:00 '

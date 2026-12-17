@@ -1875,25 +1875,40 @@ class RemoteApiService {
       }
       // Where can a callsign be reached (12.9.4 gossip + 13.12): the
       // internet sender's question, answered in layers.
-      // Mint a group (section 26.1): a keypair, the X5 callsign it produces,
-      // and the ordinary t:identity that says so. "A group needs no
-      // announcement packet of its own, no registry and no creation ceremony.
-      // It exists once somebody generates a key and says so."
+      // Found a group (XPRS.md 10.1): signed by this person, naming their
+      // chosen archivers as its witnesses. A group has no key.
       if (req.method == 'POST' && path == '/api/xprs/group/create') {
         final data = await _body(req);
         final nick = (data['nick'] ?? '').toString();
         final g = XprsGroupOps.create(nick: nick);
         if (g == null) {
-          return _json(res, {'ok': false, 'error': 'could not mint a group'},
+          return _json(res, {'ok': false, 'error': 'could not found a group'},
               status: HttpStatus.serviceUnavailable);
         }
         return _json(res, {
           'ok': true,
           'group': g.callsign,
-          'npub': g.npub,
           'nick': g.nick,
+          'hold': XprsGroups.instance.holdOf(g.callsign),
           'announced': true,
         });
+      }
+
+      // Handing the group on (10.6): the admin names the next one, who
+      // takes it over by accepting.
+      if (req.method == 'POST' &&
+          (path == '/api/xprs/group/handover' ||
+              path == '/api/xprs/group/takeover')) {
+        final data = await _body(req);
+        final g = (data['d'] ?? '').toString().trim().toUpperCase();
+        final r = path.endsWith('handover')
+            ? XprsGroupOps.handOver(g, (data['to'] ?? '').toString())
+            : XprsGroupOps.takeOver(g);
+        if (!r.ok) {
+          return _json(res, {'ok': false, 'error': r.error},
+              status: HttpStatus.badRequest);
+        }
+        return _json(res, {'ok': true, 'wire': r.wire});
       }
 
       // An act of authority (26.3). One shape for grant and revoke, because

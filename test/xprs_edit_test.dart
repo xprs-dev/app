@@ -101,8 +101,9 @@ void main() {
 
     test('a removal names its target in r: with remove:message', () {
       final p = XprsGroupAct.moderateRemove(
-          group: 'X5A3F2', messageId: '49e3cd', scalar: key)!;
-      expect(p['f'], 'X5A3F2', reason: 'the admin signs as the group');
+          group: 'X5A3F2', messageId: '49e3cd', scalar: key, signer: 'X1QZ3N')!;
+      expect(p['f'], 'X1QZ3N', reason: 'the admin signs as themselves');
+      expect(p['d'], 'X5A3F2');
       expect(p['r'], '49e3cd');
       expect(p['remove'], 'message');
       expect(p.has('m'), isFalse);
@@ -114,7 +115,8 @@ void main() {
               group: 'X5A3F2',
               messageId: '49e3cd',
               text: 'x' * 400,
-              scalar: key),
+              scalar: key,
+              signer: 'X1QZ3N'),
           isNull);
     });
   });

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/mesh/mesh_service.dart';
-import '../services/xprs/xprs_group_keys.dart';
 import '../services/xprs/xprs_group_ops.dart';
 import '../services/xprs/xprs_groups.dart';
 import '../services/i18n/core_i18n.dart';
@@ -56,10 +55,10 @@ class _GroupsPageState extends State<GroupsPage> {
 
   /// Ours first — they are the ones we can act on — then everything heard of.
   List<({String call, String nick, bool mine})> _groups() {
-    final mine = XprsGroupKeys.instance.mine();
-    final seen = <String>{for (final g in mine) g.callsign};
+    final mine = XprsGroups.instance.administered();
+    final seen = <String>{for (final g in mine) g.call};
     return [
-      for (final g in mine) (call: g.callsign, nick: g.nick, mine: true),
+      for (final g in mine) (call: g.call, nick: g.nick, mine: true),
       for (final c in XprsGroups.instance.known)
         if (!seen.contains(c)) (call: c, nick: '', mine: false),
     ];
@@ -319,7 +318,7 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
   }
 
   String get _me => MeshService.instance.tableCallsign.trim().toUpperCase();
-  bool get _amAdmin => XprsGroupKeys.instance.scalarFor(widget.group) != null;
+  bool get _amAdmin => XprsGroups.instance.administers(widget.group);
 
   @override
   Widget build(BuildContext context) {

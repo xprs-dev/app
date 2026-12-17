@@ -10,9 +10,8 @@
  * keys are made, and that is a [CallsignKeySource]: [IsolateCallsignSource]
  * searches on a worker isolate (callsign_search_io.dart; docs/performance.md
  * 8.1) and hands the chosen key back. Who keeps it is the caller's business:
- * a person's profile, a station the Firmwares wapp hands it to sealed, or the
- * core's group-key pool (XprsGroupKeys.offer, 26.1: a wapp never holds a
- * group's key).
+ * a person's profile, or a station the Firmwares wapp hands it to sealed. A
+ * group has no key (XPRS.md 10.1).
  *
  * Returns the chosen [PickedCallsign] via Navigator.pop, or null when the
  * person backs out. Nothing is written anywhere here.

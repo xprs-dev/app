@@ -4165,16 +4165,15 @@ class _WappPageState extends State<WappPage>
   /// callsign picker ([CallsignPickerPage]) and hand the choice back as the
   /// command `<field>_picked` with `<field>_call` among its fields.
   ///
-  /// X5 (a group): the core's group-key pool keeps the chosen key, and the
-  /// wapp gets the callsign and creates the group by it
-  /// (hal_xprs_group_create_as). Any other kind's key comes back too, as
-  /// `<field>_nsec`, a secret field: it rides
+  /// The key comes back too, as `<field>_nsec`, a secret field: it rides
   /// that one command, is never stored with the wapp's settings, and is
   /// dropped right after.
   Future<void> _pickCallsign(Map<String, dynamic> data) async {
     final field = (data['field'] ?? 'callsign').toString();
     var prefix = (data['prefix'] ?? 'X1').toString().toUpperCase();
-    if (!RegExp(r'^X[1-5]$').hasMatch(prefix)) prefix = 'X1';
+    // A group's callsign derives from its founding (XPRS.md 10.1), so X5 is
+    // not picked.
+    if (!RegExp(r'^X[1-4]$').hasMatch(prefix)) prefix = 'X1';
     final want = (data['length'] as num?)?.toInt();
     final length = want != null &&
             want >= kMinCallsignLength &&
@@ -4198,30 +4197,18 @@ class _WappPageState extends State<WappPage>
   }
 
   /// The callsign picker for a kind. Every kind searches on the picker's
-  /// worker isolate (docs/performance.md 8.1). A group's chosen key is then
-  /// offered to the core's group-key pool, which keeps it, and only the
-  /// callsign comes back: the wapp creates the group by it
-  /// (hal_xprs_group_create_as) and never holds the key.
+  /// worker isolate (docs/performance.md 8.1).
   Future<PickedCallsign?> _openCallsignPicker(String prefix,
       {String current = '', int? length}) async {
-    final group = prefix == 'X5';
-    final picked = await Navigator.of(context).push<PickedCallsign>(
+    return Navigator.of(context).push<PickedCallsign>(
       MaterialPageRoute(
         builder: (_) => CallsignPickerPage(
           source: IsolateCallsignSource(prefix),
           currentCallsign: current,
-          // The pool derives at the default length; offering another would
-          // find callsigns it cannot create.
-          fixedLength: group ? kDefaultCallsignLength : length,
+          fixedLength: length,
         ),
       ),
     );
-    if (picked == null || !group) return picked;
-    final call = XprsGroupKeys.instance.offer(NostrKeyPair(
-      privateKeyHex: NostrCrypto.decodeNsec(picked.nsec),
-      publicKeyHex: NostrCrypto.decodeNpub(picked.npub),
-    ));
-    return call == null ? null : PickedCallsign(callsign: call);
   }
 
   /// Close an open `ui.screen.open` panel AND tell the wapp it went.
@@ -4892,7 +4879,6 @@ class _WappPageState extends State<WappPage>
     // picker for that kind, and the one chosen joins the values, shown. Only
     // a group's, whose keys the core pool keeps: the dialog hands back the
     // value, so the key behind it has to be somewhere the wapp can create by.
-    final cycleSearch = (cycle?['search'] ?? '').toString() == 'X5';
     var cycleAsked = false;
     var cycleWaiting = false;
     void Function(VoidCallback)? cycleSet;
@@ -4999,22 +4985,6 @@ class _WappPageState extends State<WappPage>
                       ),
                     ),
                   ),
-                  if (cycleSearch)
-                    IconButton(
-                      icon: const Icon(Icons.search),
-                      tooltip: tr('onboarding.vanity.title'),
-                      onPressed: () async {
-                        final p = await _openCallsignPicker('X5');
-                        if (p == null) return;
-                        setLocal(() {
-                          if (!cycleValues.contains(p.callsign)) {
-                            cycleValues.add(p.callsign);
-                          }
-                          cycleShown.add(cycleAt);
-                          cycleAt = cycleValues.indexOf(p.callsign);
-                        });
-                      },
-                    ),
                   IconButton(
                     icon: const Icon(Icons.undo),
                     tooltip: cycleBack.isNotEmpty ? cycleBack : null,

@@ -4778,8 +4778,7 @@ class WappEngine {
     // answer is a replay of signed acts against a key map the host owns — and
     // it is not a transport decision, so it belongs here rather than in a wapp.
     // A group's readable name travels in its own `t:identity` (`nick:`), so a
-    // MEMBER can know it — but only the admin holds it in XprsGroupKeys, and
-    // reading it from there alone left everybody else looking at a callsign.
+    // MEMBER can know it.
     //
     // Latched, because the answer stops changing: an identity is re-announced
     // every half hour and collapses to one row per callsign, so this is a
@@ -4814,7 +4813,7 @@ class WappEngine {
         if (outCap <= 0) return 0;
         final me = MeshService.instance.tableCallsign.trim().toUpperCase();
         final mine = {
-          for (final g in XprsGroupKeys.instance.mine()) g.callsign: g.nick
+          for (final g in XprsGroups.instance.administered()) g.call: g.nick
         };
         // And the closed groups this station only READS (followed by name,
         // 10.7.1): their rooms are named like any other.
@@ -4840,12 +4839,8 @@ class WappEngine {
         for (final c in ordered) {
           final r = XprsGroups.instance.rosterOf(c,
               haveKey: XprsGroups.instance.keyResolver?.call(c) != null);
-          // 26.1 makes the GROUP its own admin — `f:` equals `d:` on its own
-          // acts — and names the human admin only as "whoever holds the key".
-          // So the person running a group is never in `roles`, and reading the
-          // role straight out of the roster reported `none` for the one
-          // station that can sign for it: the admin got no room in Chat for
-          // the group they had just created.
+          // The admin is the person the chain of handovers names now
+          // (XPRS.md 10.6); `mine` is that answer for this person.
           final held = r.roles[me] ?? XprsRole.none;
           final holds = held == XprsRole.member || held == XprsRole.mod;
           // A member offered the moderator role stays a member while the
@@ -4874,6 +4869,12 @@ class WappEngine {
             // 10.4.2: closed to new posts (its admin and moderators still post).
             if (r.closed) 'closed': true,
             if (holds && r.offerRoles[me] == XprsRole.mod) 'offer': 'mod',
+            // Who runs it (10.6), and a handover waiting: to the admin, whom
+            // it names; to the one named, an offer to take it over.
+            if (r.admin.isNotEmpty) 'adminCall': r.admin,
+            if (r.handover != null && mine.containsKey(c))
+              'handover': r.handover!.to,
+            if (r.handover?.to == NostrCrypto.bareCallsign(me)) 'offer': 'admin',
             if (tree[c] != null) 'parent': tree[c],
           });
         }
@@ -4933,17 +4934,8 @@ class WappEngine {
             });
           }
         }
-        // The key-holder belongs even when an old group never recorded it.
-        // One indexed row (`holdsKey`), not `mine()` — that is a full SELECT
-        // plus a list build to answer a yes/no about ONE group, and this runs
-        // on every roster change while the room is open (performance.md 8.7).
-        // Not `npubFor`: a member keeps the group's public key too, and was
-        // listed here as the admin.
-        final weHoldKey = XprsGroupKeys.instance.holdsKey(g);
-        if (weHoldKey && me.isNotEmpty) {
-          // Holding the key IS being the admin (26.1); the self-grant at
-          // creation only made us a member on the record, which is what the
-          // panel showed for the one person who runs the group.
+        // The admin is whoever the chain of handovers names now (10.6).
+        if (XprsGroups.instance.administers(g) && me.isNotEmpty) {
           out.removeWhere((m) => m['call'] == me);
           out.insert(0, {'call': me, 'role': 'admin', 'state': 'member'});
         }
@@ -4985,7 +4977,7 @@ class WappEngine {
         // not an exception through the wasm boundary. And never with the
         // exception's text: a failed INSERT here carries the group's nsec in
         // its bound parameters.
-        final ({String callsign, String npub, String nick})? g;
+        final ({String callsign, String nick})? g;
         try {
           g = XprsGroupOps.create(nick: nick);
         } catch (e) {
@@ -4998,41 +4990,24 @@ class WappEngine {
       params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],
     );
-    // hal_xprs_group_candidates(count, out, cap): callsigns a new group could
-    // have, comma separated -- each from a key the core mints now and holds
-    // in memory until hal_xprs_group_create_as picks one. The callsign
-    // derives from the key (26.1), so letting the person choose it means
-    // offering keys; the wapp sees the callsigns, never the keys.
-    // count < 0: |count| more, keeping the pool (an older host clears it).
-    // Bytes written, negated size if `out` is small, -1 with no profile open.
+    // hal_xprs_group_candidates(count, out, cap): none. A group's callsign
+    // derives from its founding (XPRS.md 10.1), so there is nothing to pick
+    // before it is founded; 0 tells a wapp to found it with
+    // hal_xprs_group_create.
     final halXprsGroupCandidates = WasmFunction(
-      (int count, int outPtr, int outCap) {
-        if (!XprsGroupKeys.instance.ready) return -1;
-        // A negative count asks for that many MORE, keeping the ones already
-        // offered (the dialog turns through callsigns without end).
-        final s = XprsGroupKeys.instance
-            .candidates(count.abs(), more: count < 0)
-            .join(',');
-        final n = utf8.encode(s).length;
-        if (n > outCap) return -n;
-        return _writeStr(outPtr, outCap, s);
-      },
+      (int count, int outPtr, int outCap) => 0,
       params: [ValueTy.i32, ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],
     );
-    // hal_xprs_group_create_as(nick, call, out, cap): hal_xprs_group_create
-    // with the callsign the person picked among hal_xprs_group_candidates.
-    // A callsign that was not offered (or no longer is) mints a fresh key, so
-    // what comes back in `out` is the group's callsign either way.
+    // hal_xprs_group_create_as(nick, call, out, cap): hal_xprs_group_create;
+    // [call] is ignored, the founding decides the callsign (10.1).
     final halXprsGroupCreateAs = WasmFunction(
       (int nPtr, int nLen, int cPtr, int cLen, int outPtr, int outCap) {
         if (outCap <= 0) return -1;
         final nick = nLen > 0 ? _readStr(nPtr, nLen) : '';
-        final call = cLen > 0 ? _readStr(cPtr, cLen) : '';
-        final ({String callsign, String npub, String nick})? g;
+        final ({String callsign, String nick})? g;
         try {
-          g = XprsGroupOps.create(
-              nick: nick, callsign: call.isEmpty ? null : call);
+          g = XprsGroupOps.create(nick: nick);
         } catch (e) {
           LogService.instance.add('xprs: group create failed (${e.runtimeType})');
           return -1;
@@ -5129,7 +5104,7 @@ class WappEngine {
             return -1;
           }
         }
-        if (g.isEmpty || c.isEmpty || !XprsGroupKeys.instance.holdsKey(g)) {
+        if (g.isEmpty || c.isEmpty || !XprsGroups.instance.administers(g)) {
           return -1;
         }
         try {
@@ -5354,7 +5329,7 @@ class WappEngine {
             _readStr(pPtr, pLen).trim().replaceFirst('#', '').toUpperCase();
         final nick = nLen > 0 ? _readStr(nPtr, nLen) : '';
         if (parent.isEmpty) return -1;
-        final ({String callsign, String npub, String nick})? g;
+        final ({String callsign, String nick})? g;
         try {
           g = XprsGroupOps.createFolder(parent, nick: nick);
         } catch (e) {
@@ -5454,7 +5429,8 @@ class WappEngine {
       results: [ValueTy.i32],
     );
     // hal_xprs_group_accept(group): this station takes up the membership it
-    // was offered (26.3.1, the member's own half). Signed with the PROFILE
+    // was offered (26.3.1, the member's own half), or the group itself when a
+    // handover names it (10.6, `accept:admin`). Signed with the PROFILE
     // key, the person speaking for themselves. The core finds the offer that
     // names us, so the wapp never handles a grant id; an offer that is gone
     // (withdrawn, or never made) is a refusal. Same door as the Groups page
@@ -5467,6 +5443,10 @@ class WappEngine {
         final me = MeshService.instance.tableCallsign.trim().toUpperCase();
         if (g.isEmpty || me.isEmpty) return -1;
         try {
+          final h = XprsGroups.instance.chainOf(g)?.pending;
+          if (h != null && h.to == NostrCrypto.bareCallsign(me)) {
+            return XprsGroupOps.takeOver(g).ok ? 0 : -1;
+          }
           final r = XprsGroups.instance.rosterOf(g,
               haveKey: XprsGroups.instance.keyResolver?.call(g) != null);
           final offer = r.offers[me];
@@ -5481,6 +5461,27 @@ class WappEngine {
         }
       },
       params: [ValueTy.i32, ValueTy.i32],
+      results: [ValueTy.i32],
+    );
+    // hal_xprs_group_handover(group, call): the admin hands the group to
+    // `call` (XPRS.md 10.6, `grant:<call> role:admin`, naming the newest
+    // link). It is theirs when they accept with hal_xprs_group_accept; until
+    // then this station stays its admin. Same door as POST
+    // /api/xprs/group/handover. 0 = offered, -1 = refused (not the admin).
+    final halXprsGroupHandover = WasmFunction(
+      (int gPtr, int gLen, int cPtr, int cLen) {
+        final g =
+            _readStr(gPtr, gLen).trim().replaceFirst('#', '').toUpperCase();
+        final c = _readStr(cPtr, cLen).trim().toUpperCase();
+        if (g.isEmpty || c.isEmpty) return -1;
+        try {
+          return XprsGroupOps.handOver(g, c).ok ? 0 : -1;
+        } catch (e) {
+          LogService.instance.add('xprs: group handover failed (${e.runtimeType})');
+          return -1;
+        }
+      },
+      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],
     );
     // hal_xprs_set_pref("key=value"): archive / archiveMaxMb / archiveMaxDays
@@ -5983,6 +5984,7 @@ class WappEngine {
       WasmImport('hal', 'xprs_group_role_at', halXprsGroupRoleAt),
       WasmImport('hal', 'xprs_group_moderate', halXprsGroupModerate),
       WasmImport('hal', 'xprs_group_accept', halXprsGroupAccept),
+      WasmImport('hal', 'xprs_group_handover', halXprsGroupHandover),
       WasmImport('hal', 'xprs_group_folder', halXprsGroupFolder),
       WasmImport('hal', 'xprs_group_picture', halXprsGroupPicture),
       WasmImport('hal', 'xprs_group_rename', halXprsGroupRename),

@@ -21,6 +21,8 @@ import 'package:xprs/services/xprs/xprs_sig.dart';
 import 'package:xprs/util/media_ref.dart';
 import 'package:xprs/util/nostr_crypto.dart';
 
+import 'support/founded_group.dart';
+
 ({BigInt d, Uint8List pub}) _key() {
   final kp = NostrCrypto.generateKeyPair();
   var d = BigInt.zero;
@@ -102,34 +104,33 @@ void main() {
     expect(b.pictureFor('X16JK8'), isNull);
   });
 
-  // A group is a station (10.1): its picture is a decoration signed with the
-  // GROUP's key. The group has no mailbox and holds no bytes, so a member
-  // asks the stations its roster lists, the admin who made it first.
-  test('a group picture: signed by the group, fetched from its members',
+  // A group has no key (10.1): its picture is a decoration signed by its
+  // admin, naming the admin's key in k:. The group has no mailbox and holds
+  // no bytes, so a member asks the stations its roster lists, the admin who
+  // made it first.
+  test('a group picture: signed by its admin, fetched from its members',
       () async {
-    final grp = _key(), admin = _key();
-    const gc = 'X5GULF', ac = 'X1ANNA';
-    final keys = {gc: grp.pub, ac: admin.pub};
+    final anna = TestPerson('X1ANNA'), other = _key();
+    const ac = 'X1ANNA';
+    final keys = <String, Uint8List>{ac: anna.pub};
     final groups = XprsGroups.instance
       ..clear()
       ..keyResolver = (c) => keys[c];
+    final group = TestGroup.found(anna,
+        nowMs: DateTime.parse('2026-10-06T09:00:00Z').millisecondsSinceEpoch);
+    final gc = group.call;
     // The admin's own creation acts: a self-grant, then the acceptance.
-    final grant = xprsSign(
-        XprsPacket.parse(
-            't:moderate f:$gc d:$gc ts:2026-10-06_10:00:00 grant:$ac')!,
-        grp.d);
+    final grant = group.act('grant:$ac', '2026-10-06_10:00:00');
     groups.offer(grant);
-    groups.offer(xprsSign(
-        XprsPacket.parse('t:moderate f:$ac d:$gc ts:2026-10-06_10:00:01 '
-            'r:${xprsIdentifier(grant)} accept:member')!,
-        admin.d));
+    groups.offer(anna.sign('t:moderate f:$ac d:$gc ts:2026-10-06_10:00:01 '
+        'r:${xprsIdentifier(grant)} accept:member'));
 
     final thumb = MediaPreviews.avatarThumb(
         img.encodeJpg(img.Image(width: 64, height: 64)))!;
     final token = _token(thumb);
     final wires = XprsPublisher.composeDecoration(
         call: gc, nick: 'Gulf-net', fileToken: token, about: '',
-        ts: '2026-10-06_10:30:00', signingKey: grp.d);
+        ts: '2026-10-06_10:30:00', signingKey: anna.d, key: anna.npub);
     expect(wires, isNotEmpty);
     expect(XprsPacket.parse(wires.first)!['f'], gc);
 
@@ -158,10 +159,12 @@ void main() {
     expect(askedOf, [ac], reason: 'asked of the member, never of the X5');
     expect(held[MediaRef.parse(token)!.sha256], thumb);
 
-    // A decoration signed by somebody else is not the group's.
+    // A decoration signed by somebody who is not the admin is not the
+    // group's, whatever key it names.
     final forged = XprsPublisher.composeDecoration(
         call: gc, nick: 'Taken', fileToken: '', about: '',
-        ts: '2026-10-07_10:30:00', signingKey: admin.d);
+        ts: '2026-10-07_10:30:00', signingKey: other.d,
+        key: NostrCrypto.encodeNpub(HEX.encode(other.pub)));
     for (final w in forged) {
       b.offer(gc, XprsPacket.parse(w)!);
     }
