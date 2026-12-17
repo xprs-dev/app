@@ -572,8 +572,9 @@ void main() {
     test('its talk is asked for, a week back the first time', () async {
       expect(XprsGroups.instance.memberGroups(_self), [g]);
       await XprsCatchup.instance.tick(_self);
-      final ask = fetches().single;
-      expect(ask, contains('d:$archiver'));
+      // Its witness first (10.1 hold:), the one place that holds its record.
+      final ask = fetches().first;
+      expect(ask, contains('d:$kTestWitness'));
       expect(ask, contains('cmd:history kind:identity,mailbox,moderate,message,reaction'));
       final since = RegExp(r'since:(\S+)').firstMatch(ask)!.group(1)!;
       expect(xprsParseTs(since), now - XprsCatchup.maxWindow.inMilliseconds);
@@ -593,6 +594,30 @@ void main() {
       final since = RegExp(r'since:(\S+)').firstMatch(next)!.group(1)!;
       expect(xprsParseTs(since), asked ~/ 1000 * 1000);
     });
+  });
+
+  // An invitation heard second-hand counts only once the group's witness
+  // recorded it (XPRS.md 10.6.1), so the invitee asks the witness for the
+  // group before joining it (the desktop/TANK2 round, 2026-12-17).
+  test('a group that names us in an act is asked of its witness', () async {
+    PreferencesService.instanceSync!.xprsNamedArchivers = const ['X3ARK'];
+    final adm = TestPerson('X1ADMN');
+    final groups = XprsGroups.instance..clear();
+    groups.keyResolver = (c) => c == adm.call ? adm.pub : null;
+    addTearDown(() {
+      groups.clear();
+      groups.isOurs = null;
+      PreferencesService.instanceSync!.xprsNamedArchivers = const [];
+    });
+    final group = TestGroup.found(adm, nowMs: now - 86400000);
+    groups.isOurs = (_) => false; // somebody else is the witness
+    groups.offer(group.act('grant:$_self', xprsNowTs(now - 60000)), nowMs: now);
+    expect(groups.rosterOf(group.call, nowMs: now).roles[_self], isNot(XprsRole.invited),
+        reason: 'not recorded by the witness yet');
+    await XprsCatchup.instance.tick(_self);
+    final ask = aired.where((w) => w.contains('only:${group.call}')).toList();
+    expect(ask, isNotEmpty);
+    expect(ask.first, contains('d:$kTestWitness'));
   });
 
   // One station's answer says nothing about what another holds: a public
