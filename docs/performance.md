@@ -2906,4 +2906,19 @@ Telegram itself, from the same reading:
 > for a big index to keep an archive small; the phone paid it at every
 > commit of every store.
 
-Measurement after the change on TANK2: owed until the next profile build.
+The first profile after these changes (TANK2, 180 s, Chat and ten
+conversations opened) had none of the four left, and named one more: a
+1157 ms and a 342 ms stretch, `XprsLineClient._onData` handing a whole
+catch-up page from the archiver socket to the receive door in one turn,
+and `MeshCourier._reacknowledge` signing a new receipt for every repeated
+copy it had not signed before (pure-Dart secp256k1, about 100 ms each).
+The socket now hands one line per turn and pauses while lines wait; a
+receipt never signed before is signed on the crypto worker
+(`XprsReceipt.composeOffThread`, `RnsCrypto.xprsSign`, reticulum-dart
+9d2a8c2, core 0396955).
+
+| TANK2, 180 s, same steps | stretches over 100 ms | longest | main isolate busy |
+|---|---|---|---|
+| 1.17.21 (before) | 12 | 207 ms | about 12% |
+| core 6b684c4 | 6 | 1157 ms (the receipts above) | about 12% |
+| core 0396955 | 1 | 239 ms (signing our identity and mailbox once when the archiver socket comes up) | about 10% |
