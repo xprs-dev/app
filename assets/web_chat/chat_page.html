@@ -2851,11 +2851,18 @@ function ackOnce(row,id){
   if(ackedIds.indexOf(id)>=0)return;
   ackedIds.push(id);while(ackedIds.length>200)ackedIds.shift();
   stSet('xprs_acked',JSON.stringify(ackedIds));
-  signAny({t:'receipt',f:mycall,d:baseCall(row.from),ts:tsNow(),r:id,s:'ack'},function(w){
-    if(!w)return;
-    postWire(w,null);
-    /* Every archiver keeping this account's mail releases its copy. */
-    remoteEach(function(c){remotePost(c,w);});});
+  function one(r){
+    signAny({t:'receipt',f:mycall,d:baseCall(row.from),ts:tsNow(),r:r,s:'ack'},function(w){
+      if(!w)return;
+      postWire(w,null);
+      /* Every archiver keeping this account's mail releases its copy. */
+      remoteEach(function(c){remotePost(c,w);});});
+  }
+  one(id);
+  /* A split message: its parts too, each by the identifier its holder
+   * computed from the bytes it keeps (a sealed part's holder cannot compute
+   * the whole's), as the app's courier does. */
+  (row.partIds||[]).forEach(function(p){if(p!==id)one(p);});
 }
 function sendIdentity(){
   var now=Date.now();
@@ -4151,18 +4158,50 @@ function callLink(c){
  * station filing them as it heard them. One bubble for the whole, drawn
  * once every part is in (6.6: joined with one space; a hole is never shown);
  * the head of part 1 carries file:, the last part the signature. Kept across
- * redraws, so a part heard on a later poll completes its set. */
+ * redraws, so a part heard on a later poll completes its set. A private
+ * message's parts are each sealed on their own (6.2): each is opened, and
+ * the words joined, as the app's courier does; drawn sealed. */
 var partSets={};
+/* The words of one part: m:, or its sealed body opened with the peer's key;
+ * undefined while that key (or the NOSTR extension) is still to answer
+ * (drawn again then), null when it cannot be opened. */
+function partWords(row,po){
+  if(po.m!=null)return po.m;
+  if(!canSign())return null;
+  var other=baseCall(row.from===mycall?(row.to||''):row.from),k=keys[other];
+  if(!k){
+    if(other&&!(keyMiss[other]&&Date.now()-keyMiss[other]<10000))
+      fetchKey(other,function(kk){if(kk)rerender();});
+    return undefined;
+  }
+  if(extMode){
+    var pk=wireId(row.wire||''),pc=plainCache[pk];
+    if(pc===undefined){
+      plainCache[pk]=null;
+      nostrOpen(hex(k),po.x,function(t){plainCache[pk]=t===null?false:t;rerender();});
+      return undefined;
+    }
+    return pc===null?undefined:(pc===false?null:pc);
+  }
+  return openBody(priv,k,po.x);
+}
 function joinPart(row){
   var po=xpParse(row.wire||'')||{},n=po.n||'';
   if(!n)return row;
   var nm=/^([1-9])\/([1-9])$/.exec(n);
-  if(!nm||po.m==null)return row;             /* sealed parts: as before */
+  if(!nm||(po.m==null&&!po.x))return row;
   var idx=+nm[1],of=+nm[2];if(idx>of)return null;
   var key=baseCall(row.from||'')+'|'+(po.ts||'')+'|'+of;
-  var s=partSets[key]||(partSets[key]={parts:{},got:0,first:null,whole:null});
+  var s=partSets[key]||(partSets[key]={parts:{},got:0,first:null,whole:null,ids:[],sealed:false});
   if(s.whole)return s.whole;
-  if(s.parts[idx]===undefined){s.parts[idx]=po.m;s.got++;}
+  if(s.parts[idx]===undefined){
+    var words=partWords(row,po);
+    if(words===undefined)return null;
+    s.parts[idx]=words===null?'(a sealed part that could not be opened)':words;
+    s.got++;
+    s.ids.push(wireId(row.wire||''));
+    if(po.m==null)s.sealed=true;
+  }
   if(idx===1)s.first=row;
   if(idx===of)s.sig=row.sig;
   if(s.got<of||!s.first)return null;
@@ -4170,7 +4209,10 @@ function joinPart(row){
   for(k=1;k<=of;k++)text.push(s.parts[k]);
   var o={};for(k in s.first)o[k]=s.first[k];
   if(s.sig!=null)o.sig=s.sig;
-  o.wire=xpEncode(Object.assign(xpWithout(xpParse(fw)||{},['n','sig','via']),{m:text.join(' ')}));
+  o.wire=xpEncode(Object.assign(xpWithout(xpParse(fw)||{},['n','sig','via','x']),{m:text.join(' ')}));
+  if(s.sealed){o.plain=text.join(' ');o.sealed=true;}
+  /* Each part is released by its own receipt where it is held (ackOnce). */
+  o.partIds=s.ids.slice();
   return s.whole=o;
 }
 /* A quoted message: who, and the start of what they said. */
