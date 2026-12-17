@@ -112,6 +112,31 @@ or browser backends.
   encrypted/IndexedDB backend lands the install flow will need to
   unzip into a temp dir then `copyFromExternal` each entry.
 
+### A KV store written behind — `KvWriteBehind`
+
+**File:** core `lib/src/storage/kv_write_behind.dart`.
+
+For a zx KV store written once per event (a heard packet, a delivered
+message): wrap it, and writes stay in memory until one commit two seconds
+after the first of the burst. `getString` and `entries()` read through what
+is not committed yet; a write of the value already held writes nothing;
+call `flush()` in the owner's `close()`. Every commit is a generation on the
+caller's isolate (performance.md 8.44), so this replaces each bare
+`kv.putString` on a hot path. Only for bookkeeping a later event rebuilds
+(file permissions, hand-over notes): custody still commits before returning.
+Used by `XprsFileAcl` and `XprsOutbox`.
+
+### Timing the steps of a callback — `PerfLaps`
+
+**File:** core `lib/src/services/perf_laps.dart`.
+
+When the stall watch names a timer or a callback but not what ran inside
+it: `final laps = PerfLaps('Mesh/beacon');`, `laps.lap('step')` after each
+step, `laps.done()` at the end (in a `finally` when there are early
+returns). One `perf:` line only when the whole took 100 ms or more, naming
+the steps of 20 ms or more. Used by the transfer scheduler tick and the
+beacon; the minute sweep's own `lap()` is the same idea, older.
+
 ### Renaming a preference key — `PreferencesService._migrateArchiverKeys`
 
 **File:** `lib/services/preferences_service.dart` (called right after

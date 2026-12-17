@@ -2849,3 +2849,61 @@ Kept as they were, and why:
 > its work ran where its caller was. The fix keeps it that way: a pure
 > function and a hook, filled by the host's worker.
 
+### 8.44 Commits on the isolate that draws, and the index they wrote (2026-12-17)
+
+The owner felt the UI go sluggish again after the Telegram work, most of all
+when opening a chat group. Read off their phone (X1WATT, 1.17.20, log over
+the remote API) and two TANK2 profiles (1.17.21 profile build, 8.34):
+
+- **At rest** the main isolate was 17 to 20% busy, with stretches of 280 to
+  440 ms every 10 s from the transfer scheduler's tick, up to 384 ms from the
+  beacon timer and 808 ms from the minute sweep.
+- **Opening a Telegram group** was not the bridge: its history came from the
+  archive, one message per turn (8.42), and Telegram was 0.0 to 2.3% of the
+  samples. One frame of 120 ms on the phone.
+- **The longest stretches on TANK2** while five conversations were opened:
+  207 ms `XprsOutbox.noteKept`, 201 ms `XprsFileAcl.bind` (from
+  `XprsIngest._noteFile`, for every message with a file), 191 ms
+  `XprsGossip.notePointers`, 129 to 187 ms `xprsKnownArchivers` answering a
+  visitor's request. zx was about 9% of all samples.
+
+Three of those four were one zx commit each. A KV write outside a batch is
+a commit, a commit is a generation, and every generation wrote the store's
+index; once an index passes 64 KB it went out LZMA2-compressed, at every
+commit, whatever the store's own compression. On n5 a store of 8,000
+single-put commits took 23 ms for the commit that wrote its 180 KB index;
+a phone is about ten times slower.
+
+| where | was | now |
+|---|---|---|
+| zx `_GenWriter.writeIndex` | the index of a store past 64 KB LZMA2-compressed at every commit | a `fast` store (every KV tree and SQL store here) writes its index with LZ4 like its pages: 8 ms where it was 23 on n5; compaction rewrites it anyway (zx 66d8c46) |
+| `XprsFileAcl` | a commit per file binding | written behind (`KvWriteBehind`, reusable.md): one commit per two seconds of bursts, reads see what is pending |
+| `XprsOutbox` | a commit per sent row and per "kept at" note | the same, both stores |
+| `xprsKnownArchivers` | the whole list rebuilt from the archive for every caller, a request from a visitor included | kept a minute, dropped when an announcement is filed (`xprsArchiverNews`) or the archive reopens; `xprsArchiverMetered` kept a minute per callsign |
+| scheduler tick, beacon | a stall watch line naming only the timer | `PerfLaps`: one line naming the steps when the whole took 100 ms or more |
+
+Telegram itself, from the same reading:
+
+- Link previews came as `[attachment]`: mtproto-dart called every media that
+  was not a photo or a document `other`. It names them now, a link preview
+  adds no words (the link is in the text), and a place, a contact, a poll
+  and a die are said in words (mtproto-dart b4b2da3).
+- A photo whose download failed once stayed `[photo]` for good: the failure
+  was kept for the life of the process, and the archived placeholder was
+  said again by the "said before" path before anything could replace it. A
+  failure now waits ten minutes, and a copy said with words for its file or
+  media (`XprsTelegram.saidStale`) is replaced by the better one
+  (`asReplacing`), also when the conversation is opened again.
+- A history fetch read the archive once per message for what it had said;
+  it reads the conversation once (`saidOf`).
+
+> **Count the commits of a callback, not its queries.** A keyed read is
+> microseconds; a write that is its own commit is a generation with its
+> index, pages and seal. Anything written once per event is written behind
+> or joins a batch (`MeshStore._gather`, `KvWriteBehind`).
+>
+> **A library's defaults are paid by its busiest caller.** zx chose LZMA2
+> for a big index to keep an archive small; the phone paid it at every
+> commit of every store.
+
+Measurement after the change on TANK2: owed until the next profile build.
