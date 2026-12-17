@@ -978,6 +978,24 @@ void main() {
       expect(m.offer(forged), isFalse);
     });
 
+    // Over Reticulum the carrier is the sender's LXMF address, not a
+    // callsign: an act from the witness's address is the witness's record
+    // (the desktop/TANK2 round, 2026-12-17).
+    test('an act carried from the witness\'s internet address counts', () {
+      const witnessLx = '0123456789abcdef0123456789abcdef';
+      const strangerLx = 'ffffffffffffffffffffffffffffffff';
+      m.isOurs = (_) => false; // somebody else is the witness
+      m.carrierIs = (c, call) => call == witness && c.toLowerCase() == witnessLx;
+      addTearDown(() => m.carrierIs = null);
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X1RD89'),
+          nowMs: now, carrier: strangerLx);
+      expect(m.rosterOf(g, nowMs: now).roles['X1RD89'], isNot(XprsRole.invited),
+          reason: 'carried by somebody who is not the witness');
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X1RD89'),
+          nowMs: now, carrier: witnessLx);
+      expect(m.rosterOf(g, nowMs: now).roles['X1RD89'], XprsRole.invited);
+    });
+
     test('a handover counts once accepted; the old admin keeps a place', () {
       final h = handover(adm, b, '2026-08-08_10:00:00', foundingId());
       m.offer(h, nowMs: now);
