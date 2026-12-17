@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xprs/services/xprs/xprs_group_keys.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_act.dart';
 import 'package:hex/hex.dart';
+import 'package:xprs_core/src/services/xprs/xprs_vocab.dart' show xprsNowTs;
 
 /// The founder and first admin (XPRS.md 10.1), and the group's chosen
 /// archiver, which this station is in these tests: every act it holds is
@@ -499,8 +500,10 @@ void main() {
     });
 
     test('a key we do not hold yet is counted, not trusted', () {
+      // The admin's key is the founding's (10.1); somebody else's is not
+      // known until their identity arrives.
       m.keyResolver = (_) => null; // nothing learned yet
-      expect(m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X1RD89'), nowMs: now),
+      expect(m.offer(_act('X1RD89', '2026-08-08_10:00:00', 'grant:X1ZZZZ'), nowMs: now),
           isFalse);
       expect(m.statusJson()['unverified'], 1);
       expect(m.statusJson()['rejected'], 0,
@@ -945,6 +948,35 @@ void main() {
     String foundingId() => xprsIdentifier(_founding);
     XprsPacket handover(String from, String to, String when, String link) =>
         _act(from, when, 'r:$link grant:$to role:admin');
+
+    // A member who has not met the founder yet still names the admin: the
+    // callsign the founder's key derives, then the f: of the founder's own
+    // act once one is heard (the desktop/TANK2 round, 2026-12-17).
+    test('the founder is named before this station knows their key', () {
+      final derived =
+          'X1${NostrCrypto.deriveCallsign(HEX.encode(_keyFor(adm).pub))}';
+      expect(m.rosterOf(g, nowMs: now).admin, derived);
+      m.offer(_act(adm, '2026-08-08_10:00:00', 'grant:X1RD89'), nowMs: now);
+      expect(m.rosterOf(g, nowMs: now).admin, adm);
+      expect(m.chainOf(g)!.links.single.call, adm);
+    });
+
+    // A brand-new admin whose key nobody announced yet: the founding names
+    // it (k:), so members and the witness check the admin's acts with it.
+    test('the founder\'s key comes from the founding when nothing else knows it',
+        () {
+      m.keyResolver = (call) => call == adm ? null : _keys[call]?.pub;
+      final act = _act(adm, xprsNowTs(), 'grant:X1RD89');
+      expect(m.refusesAsWitness(act), isFalse,
+          reason: 'the witness records it: the chain names the key');
+      expect(m.offer(act), isTrue);
+      expect(m.rosterOf(g).roles['X1RD89'], XprsRole.invited);
+      // Somebody else signing as the admin is still refused.
+      final forged = xprsSign(
+          XprsPacket.parse('t:moderate f:$adm d:$g ts:${xprsNowTs()} grant:X1EVIL')!,
+          _keyFor('X1EVIL').d);
+      expect(m.offer(forged), isFalse);
+    });
 
     test('a handover counts once accepted; the old admin keeps a place', () {
       final h = handover(adm, b, '2026-08-08_10:00:00', foundingId());
