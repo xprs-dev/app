@@ -332,14 +332,38 @@ void main() {
 
   test('a key message is taken only from the admin, and only as nsec:', () {
     final r = XprsGroupRead.instance;
-    expect(r.takeKeyMessage('X1BEA', 'nsec:x r:$g'), isFalse,
-        reason: 'a member is not the admin');
+    final before = r.currentPubHex(g);
+    expect(r.takeKeyMessage('X1BEA', 'nsec:x r:$g'), isTrue,
+        reason: 'held, never shown as words');
+    expect(r.currentPubHex(g), before, reason: 'a member is not the admin');
     expect(r.takeKeyMessage(admin, 'hello r:$g'), isFalse);
-    expect(r.takeKeyMessage(admin, 'nsec:x r:X5ZZZZ'), isFalse,
-        reason: 'a group this station knows nothing of');
+    expect(r.takeKeyMessage(admin, 'nsec:x r:X5ZZZZ'), isTrue,
+        reason: 'a group this station knows nothing of yet: held');
     expect(r.takeKeyMessage(admin, 'nsec:x'), isFalse, reason: 'no r:');
     final kp = NostrCrypto.generateKeyPair();
     expect(r.takeKeyMessage(admin, 'nsec:${kp.nsec} r:$g'), isTrue);
     expect(XprsGroupRead.instance.currentPubHex(g), kp.publicKeyHex);
+  });
+
+  // The new admin tells the members right after taking the group over; a
+  // member that has not heard the handover confirmed yet showed the word as
+  // a chat bubble (the desktop/TANK2 round, 2026-12-17). Held until the
+  // record says the sender is the admin, then taken.
+  test('a key message from the next admin waits for the handover', () async {
+    final r = XprsGroupRead.instance;
+    final link = XprsGroups.instance.chainOf(g)!.admin.id;
+    final ho = group.act('grant:X1BEA role:admin r:$link', at(100));
+    XprsGroups.instance.offer(ho);
+    final kp = NostrCrypto.generateKeyPair();
+    expect(r.takeKeyMessage('X1BEA', 'nsec:${kp.nsec} r:$g'), isTrue);
+    expect(r.currentPubHex(g), isNot(kp.publicKeyHex),
+        reason: 'not taken before the handover is accepted');
+    XprsGroups.instance.offer(xprsSign(
+        XprsPacket.parse('t:moderate f:X1BEA d:$g ts:${at(90)} '
+            'r:${xprsIdentifier(ho)} accept:admin')!,
+        bea.d));
+    await Future<void>.delayed(Duration.zero);
+    expect(XprsGroups.instance.chainOf(g)!.admin.call, 'X1BEA');
+    expect(r.currentPubHex(g), kp.publicKeyHex);
   });
 }
