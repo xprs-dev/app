@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 import 'package:reticulum/reticulum.dart' show MediaRef;
 
+import 'media_gallery.dart';
 import 'media_view.dart';
 
 class MediaShelfField extends StatelessWidget {
@@ -42,29 +43,40 @@ class MediaShelfField extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     MediaRef? ref(Object? t) => t == null || '$t'.isEmpty ? null : MediaRef.parse('$t');
 
+    // The pictures and videos of the shelf: a viewer opened on one swipes
+    // through the others.
     if (value['layout'] == 'grid') {
-      return GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 180, mainAxisSpacing: 6, crossAxisSpacing: 6),
-        itemCount: items.length,
-        itemBuilder: (context, i) {
-          final it = items[i];
-          final shown = ref(it['preview']) ?? ref(it['token']);
-          if (shown == null) return const SizedBox.shrink();
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: FittedBox(
-              fit: BoxFit.cover,
-              clipBehavior: Clip.hardEdge,
-              child: MediaThumbnail(
-                  ref: shown, showSize: false),
-            ),
-          );
-        },
+      final shown = [
+        for (final it in items) ?ref(it['preview']) ?? ref(it['token']),
+      ];
+      return MediaGallery(
+        source: ListMediaGallerySource(shown),
+        child: GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 180,
+            mainAxisSpacing: 6,
+            crossAxisSpacing: 6,
+          ),
+          itemCount: items.length,
+          itemBuilder: (context, i) {
+            final it = items[i];
+            final shown = ref(it['preview']) ?? ref(it['token']);
+            if (shown == null) return const SizedBox.shrink();
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: MediaThumbnail(ref: shown, showSize: false),
+              ),
+            );
+          },
+        ),
       );
     }
+    final shelf = [for (final it in items) ?ref(it['token'])];
     return Column(
       children: [
         for (final it in items)
@@ -82,7 +94,7 @@ class MediaShelfField extends StatelessWidget {
                   : Text('${it['subtitle']}',
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => MediaViewerPage.open(context, r),
+              onTap: () => MediaViewerPage.open(context, r, items: shelf),
             ),
       ],
     );

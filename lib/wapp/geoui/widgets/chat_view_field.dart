@@ -29,6 +29,7 @@ import '../../../services/xprs/xprs_presence.dart';
 import 'chat_palette.dart';
 import 'chat_refs.dart';
 import 'compose_draft.dart';
+import 'media_gallery.dart';
 import 'media_view.dart';
 import 'message_info_page.dart';
 import 'xprs_md_text.dart';
@@ -416,7 +417,20 @@ class _ChatViewFieldState extends State<ChatViewField> {
       final p = (m['parent'] ?? '').toString();
       if (p.isNotEmpty) _replyCount[p] = (_replyCount[p] ?? 0) + 1;
     }
+    _gallery.invalidate();
   }
+
+  /// The pictures and videos of the messages drawn, oldest first, that a
+  /// viewer opened from a bubble swipes through ([MediaGallery]). Read only
+  /// when a viewer opens or, while one is open, after the list changed.
+  late final LazyMediaGallerySource _gallery =
+      LazyMediaGallerySource(_galleryItems, onOlder: _askOlder);
+
+  List<MediaRef> _galleryItems() => [
+        for (final m in _visible)
+          if (m['deleted'] != true)
+            ..._refsIn((m['text'] ?? '').toString()),
+      ];
 
   static const _outColor = ChatPalette.outBubble;
   static const _inColor = ChatPalette.inBubble;
@@ -632,6 +646,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
     _draft.dispose();
     _inputFocus.dispose();
     _scroll.dispose();
+    _gallery.dispose();
     super.dispose();
   }
 
@@ -1126,6 +1141,10 @@ class _ChatViewFieldState extends State<ChatViewField> {
   double _bubbleMaxW = 440;
 
   Widget _messageList(ColorScheme cs, List<Map<String, dynamic>> messages) =>
+      MediaGallery(source: _gallery, child: _messageListBody(cs, messages));
+
+  Widget _messageListBody(
+          ColorScheme cs, List<Map<String, dynamic>> messages) =>
       LayoutBuilder(builder: (context, c) {
         _bubbleMaxW = (c.maxWidth * 0.8).clamp(160.0, 560.0);
         final rows = NotificationListener<ScrollEndNotification>(

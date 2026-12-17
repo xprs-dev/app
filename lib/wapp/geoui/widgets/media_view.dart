@@ -23,8 +23,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'
+    show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey;
 
 import '../../../profile/storage_paths.dart';
 import '../../../services/preferences_service.dart';
@@ -40,6 +43,7 @@ import '../../../util/media_ref.dart';
 import '../../shared_media_fetch.dart' show resolveSharedMedia;
 import '../../native/inline_video_player.dart';
 import '../../native/wasm_video_player.dart';
+import 'media_gallery.dart';
 
 /// The device's shared media archive (devices/&lt;id&gt;/data/media.zx),
 /// or null when storage isn't ready (e.g. web).
@@ -1061,15 +1065,35 @@ class _MessageAttachmentState extends State<MessageAttachment> {
 
 String formatBytes(int b) => trBytes(b);
 
-/// Full-size media view: zoomable image, capability-backed video player, or
-/// a details card. Pushed as a full route so it gets its own back arrow.
+/// The full-size viewer, pushed as a route with its own back arrow. Opened
+/// inside a [MediaGallery] it swipes through the gallery's pictures and
+/// videos (left for the next, right for the previous; the arrow keys and the
+/// edge buttons on a desktop); otherwise it shows the one item.
 class MediaViewerPage extends StatefulWidget {
-  final MediaRef mediaRef;
-  const MediaViewerPage({super.key, required this.mediaRef});
+  const MediaViewerPage({super.key, required this.mediaRef, this.gallery});
 
-  static void open(BuildContext context, MediaRef ref) {
+  final MediaRef mediaRef;
+  final MediaGallerySource? gallery;
+
+  /// Opens [ref]: in the gallery of [items] when given, else in the nearest
+  /// [MediaGallery] above [context] that holds it, else on its own.
+  static void open(
+    BuildContext context,
+    MediaRef ref, {
+    List<MediaRef>? items,
+  }) {
+    MediaGallerySource? g;
+    if (mediaInGallery(ref)) {
+      g = items != null
+          ? ListMediaGallerySource(items)
+          : MediaGallery.maybeOf(context);
+      if (g != null && mediaGalleryIndex(g.items, ref) < 0) g = null;
+    }
     Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => MediaViewerPage(mediaRef: ref)));
+      MaterialPageRoute(
+        builder: (_) => MediaViewerPage(mediaRef: ref, gallery: g),
+      ),
+    );
   }
 
   @override
@@ -1077,6 +1101,242 @@ class MediaViewerPage extends StatefulWidget {
 }
 
 class _MediaViewerPageState extends State<MediaViewerPage> {
+  late List<MediaRef> _items;
+  late int _index;
+  PageController? _pages;
+  bool _zoomed = false;
+  final FocusNode _focus = FocusNode();
+
+  MediaRef get _current => _items[_index];
+
+  @override
+  void initState() {
+    super.initState();
+    final g = widget.gallery;
+    _items = g == null ? [widget.mediaRef] : g.items;
+    _index = g == null ? 0 : mediaGalleryIndex(_items, widget.mediaRef);
+    if (_index < 0) {
+      _items = [widget.mediaRef];
+      _index = 0;
+    }
+    if (g != null) {
+      _pages = PageController(initialPage: _index);
+      g.addListener(_onItems);
+      if (_index == 0) g.wantOlder();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.gallery?.removeListener(_onItems);
+    _pages?.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// The gallery changed (older items arrived, a new one came in): the item
+  /// on screen stays on screen, wherever it now stands.
+  void _onItems() {
+    final g = widget.gallery;
+    if (g == null || !mounted) return;
+    final now = _current;
+    final next = g.items;
+    final at = mediaGalleryIndex(next, now);
+    if (at < 0) return; // it left the list: keep what is shown
+    // Items joined in front: a new controller that starts where the item now
+    // stands, so the page view never shows another item for a frame (a jump
+    // made now would be clamped to the old page count).
+    final old = _pages;
+    final moved = at != _index;
+    setState(() {
+      _items = next;
+      _index = at;
+      if (moved) _pages = PageController(initialPage: at);
+    });
+    if (moved) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
+    }
+  }
+
+  void _onPage(int i) {
+    setState(() {
+      _index = i;
+      _zoomed = false;
+    });
+    if (i == 0) widget.gallery?.wantOlder();
+  }
+
+  void _go(int delta) {
+    final p = _pages;
+    final to = _index + delta;
+    if (p == null || to < 0 || to >= _items.length) return;
+    p.animateToPage(
+      to,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
+  static bool get _desktop =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
+  @override
+  Widget build(BuildContext context) {
+    final many = _items.length > 1;
+    final title = MediaViewerItem.titleOf(_current);
+    final Widget body;
+    final p = _pages;
+    if (p == null) {
+      body = MediaViewerItem(
+        key: ValueKey(_current.sha256),
+        mediaRef: _current,
+      );
+    } else {
+      // A mouse and a trackpad swipe too: Flutter drags pages by touch only
+      // on a desktop.
+      body = ScrollConfiguration(
+        behavior: ScrollConfiguration.of(
+          context,
+        ).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+        child: PageView.builder(
+          key: ObjectKey(p),
+          controller: p,
+          physics: _zoomed
+              ? const NeverScrollableScrollPhysics()
+              : const PageScrollPhysics(),
+          onPageChanged: _onPage,
+          itemCount: _items.length,
+          itemBuilder: (_, i) => MediaViewerItem(
+            key: ValueKey(_items[i].sha256),
+            mediaRef: _items[i],
+            active: i == _index,
+            onZoomed: (z) {
+              if (i == _index && z != _zoomed) setState(() => _zoomed = z);
+            },
+          ),
+        ),
+      );
+    }
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontSize: 16),
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (many)
+              Text(
+                tr('geoui.media.position', {
+                  'n': _index + 1,
+                  'total': _items.length,
+                }),
+                style: const TextStyle(fontSize: 12, color: Colors.white70),
+              ),
+          ],
+        ),
+      ),
+      body: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        onKeyEvent: (_, e) {
+          if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
+            return KeyEventResult.ignored;
+          }
+          if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
+            _go(1);
+            return KeyEventResult.handled;
+          }
+          if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
+            _go(-1);
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            body,
+            if (many && _desktop && _index > 0)
+              _edge(
+                Alignment.centerLeft,
+                Icons.chevron_left,
+                tr('geoui.media.previous'),
+                () => _go(-1),
+              ),
+            if (many && _desktop && _index < _items.length - 1)
+              _edge(
+                Alignment.centerRight,
+                Icons.chevron_right,
+                tr('geoui.media.next'),
+                () => _go(1),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _edge(Alignment at, IconData icon, String tip, VoidCallback go) =>
+      Align(
+        alignment: at,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: IconButton.filledTonal(
+            tooltip: tip,
+            iconSize: 32,
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.black54,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: go,
+            icon: Icon(icon),
+          ),
+        ),
+      );
+}
+
+/// One item of the viewer, full size: a zoomable picture, a video player, or
+/// a details card, with the button that fetches a carried preview's original.
+/// [active]: the page on screen; a video plays only there, and a file this
+/// device does not hold is fetched only there (landing on it is the tap).
+class MediaViewerItem extends StatefulWidget {
+  const MediaViewerItem({
+    super.key,
+    required this.mediaRef,
+    this.active = true,
+    this.onZoomed,
+  });
+
+  final MediaRef mediaRef;
+  final bool active;
+
+  /// Told when the picture is zoomed in (true) or back to fit (false): the
+  /// viewer stops changing pages while a zoomed picture is being panned.
+  final ValueChanged<bool>? onZoomed;
+
+  /// The name the viewer's bar shows for [ref].
+  static String titleOf(MediaRef ref) {
+    final meta = sharedMediaArchive()?.getMeta(ref.sha256);
+    return meta?.name ??
+        MediaFetch.instance.describe(ref.sha256)?.name ??
+        'file.${ref.ext}';
+  }
+
+  @override
+  State<MediaViewerItem> createState() => _MediaViewerItemState();
+}
+
+class _MediaViewerItemState extends State<MediaViewerItem> {
   /// What is on screen: the reference opened, or the original behind it once
   /// that has arrived.
   late MediaRef _ref = widget.mediaRef;
@@ -1097,9 +1357,55 @@ class _MediaViewerPageState extends State<MediaViewerPage> {
     _originalRef = o == null ? null : MediaRef.parse('file:${o.sha}.${o.ext}');
     final r = _originalRef;
     if (r != null && (sharedMediaArchive()?.has(r.sha256) ?? false)) _ref = r;
-    // Opened on a file this device does not hold (a track or a document in a
-    // station's listing): opening it IS the tap, so it is fetched, through
-    // the one door, and shown when it lands.
+    _zoom.addListener(_onZoom);
+    if (widget.active) _getIfMissing();
+  }
+
+  @override
+  void didUpdateWidget(MediaViewerItem old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _getIfMissing();
+    if (!widget.active && old.active && _zoomed) {
+      _zoomed = false; // this build draws it at fit; no second one
+      _zoom.value = Matrix4.identity();
+    }
+  }
+
+  final TransformationController _zoom = TransformationController();
+  bool _zoomed = false;
+  Offset _tapAt = Offset.zero;
+
+  void _onZoom() {
+    final z = _zoom.value.getMaxScaleOnAxis() > 1.01;
+    if (z == _zoomed) return;
+    if (mounted) setState(() => _zoomed = z);
+    widget.onZoomed?.call(z);
+  }
+
+  /// A mouse is in use (it hovered): see the picture in [_body].
+  bool _mouse = false;
+
+  /// Double tap: in to 2.5x around the finger, or back to fit.
+  void _toggleZoom() {
+    if (_zoomed) {
+      _zoom.value = Matrix4.identity();
+      return;
+    }
+    const k = 2.5;
+    // Scale k around the finger: x' = k x + (1 - k) tap.
+    _zoom.value = Matrix4.diagonal3Values(k, k, 1)
+      ..setTranslationRaw(-_tapAt.dx * (k - 1), -_tapAt.dy * (k - 1), 0);
+  }
+
+  bool _gotten = false;
+
+  /// Opened on a file this device does not hold (a track or a document in a
+  /// station's listing, a picture not fetched yet): landing on it IS the
+  /// tap, so it is fetched, through the one door, and shown when it lands.
+  void _getIfMissing() {
+    if (_gotten) return;
+    _gotten = true;
+    final r = _originalRef;
     if (r == null && !(sharedMediaArchive()?.has(_ref.sha256) ?? false)) {
       _getting = true;
       final want = _ref;
@@ -1115,12 +1421,13 @@ class _MediaViewerPageState extends State<MediaViewerPage> {
     }
   }
 
-  /// The opened file itself is being fetched (see [initState]).
+  /// The opened file itself is being fetched (see [_getIfMissing]).
   bool _getting = false;
 
   @override
   void dispose() {
     _events?.cancel();
+    _zoom.dispose();
     super.dispose();
   }
 
@@ -1184,21 +1491,13 @@ class _MediaViewerPageState extends State<MediaViewerPage> {
   Widget build(BuildContext context) {
     final archive = sharedMediaArchive();
     final meta = archive?.getMeta(_ref.sha256);
-    // The name the message that carried it gave (a listing's `name:`), when
-    // the archive holds none.
-    final title = meta?.name ??
-        MediaFetch.instance.describe(_ref.sha256)?.name ??
-        'file.${_ref.ext}';
-
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text(title, style: const TextStyle(fontSize: 16)),
-      ),
-      body: Center(child: _body(archive, meta)),
-      bottomNavigationBar: _originalBar(),
+    final bar = _originalBar();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Center(child: _body(archive, meta)),
+        if (bar != null) Align(alignment: Alignment.bottomCenter, child: bar),
+      ],
     );
   }
 
@@ -1226,16 +1525,68 @@ class _MediaViewerPageState extends State<MediaViewerPage> {
         // Decoded at most 2048 px wide: a phone photograph at its full 12
         // megapixels is a 48 MB texture for a screen a fraction of that
         // (performance.md 8.14), and the zoom has room to spare at 2048.
-        return InteractiveViewer(
-          minScale: 0.5,
-          maxScale: 6,
+        Widget picture = SizedBox.expand(
           child: Image(
-              image: ResizeImage(MemoryImage(data),
-                  width: 2048, allowUpscaling: false),
-              fit: BoxFit.contain),
+            image: ResizeImage(
+              MemoryImage(data),
+              width: 2048,
+              allowUpscaling: false,
+            ),
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+          ),
+        );
+        // A zoom layer takes a mouse drag from the pages even with its own
+        // gestures off (touch is not taken). So with a mouse, a picture at
+        // fit is drawn without it, a double click zooms, and the layer
+        // comes back for panning only while zoomed.
+        if (!_mouse || _zoomed) {
+          picture = InteractiveViewer(
+            transformationController: _zoom,
+            minScale: 1,
+            maxScale: 6,
+            child: picture,
+          );
+        }
+        return MouseRegion(
+          onHover: (_) {
+            if (!_mouse) setState(() => _mouse = true);
+          },
+          child: Listener(
+            onPointerDown: (e) {
+              if (e.kind == PointerDeviceKind.touch && _mouse) {
+                setState(() => _mouse = false);
+              }
+            },
+            child: GestureDetector(
+              onDoubleTapDown: (d) => _tapAt = d.localPosition,
+              onDoubleTap: _toggleZoom,
+              child: picture,
+            ),
+          ),
         );
       case MediaKind.video:
       case MediaKind.audio:
+        // A video next to the one on screen shows its poster: it plays only
+        // where it is looked at, and stops when swiped away.
+        if (!widget.active) {
+          final poster = archive.getScreenshot(_ref.sha256);
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              if (poster != null)
+                Image(
+                  image: ResizeImage(MemoryImage(poster), width: 1024),
+                  fit: BoxFit.contain,
+                ),
+              const Icon(
+                Icons.play_circle_outline,
+                size: 72,
+                color: Colors.white70,
+              ),
+            ],
+          );
+        }
         final data = archive.get(_ref.sha256);
         if (data == null) {
           return _fallback(Icons.broken_image, tr('geoui.media.media_missing'));

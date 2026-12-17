@@ -308,5 +308,8 @@
   "geoui.editor.too_long.one": "{n} caractère en trop",
   "geoui.editor.too_long.other": "{n} caractères en trop",
   "geoui.editor.left.one": "{n} caractère restant",
-  "geoui.editor.left.other": "{n} caractères restants"
+  "geoui.editor.left.other": "{n} caractères restants",
+  "geoui.media.position": "{n} sur {total}",
+  "geoui.media.previous": "Précédent",
+  "geoui.media.next": "Suivant"
 }

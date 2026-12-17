@@ -2710,3 +2710,28 @@ the box past those limits. `MediaThumbnail(wholePicture: true)` uses it and
 learns the shape from the decode that draws it (`_learnAspect`, an
 ImageStream listener, cached per file). Any other surface that shows a
 picture in a message reuses both.
+
+## Swiping through the pictures of a list — `MediaGallery` (2026-12-17)
+
+`lib/wapp/geoui/widgets/media_gallery.dart`. A list that shows media puts
+`MediaGallery(source: ..., child: list)` above itself; `MediaViewerPage.open`
+finds the nearest one and opens the viewer at the tapped item, swiping left
+for the next and right for the previous (arrow keys and edge buttons on a
+desktop, "3 of 17" in the bar, double tap to zoom, no page change while
+zoomed). Pictures and videos only (`mediaInGallery`); audio and documents
+open alone. Without a gallery above it the viewer shows the one item.
+
+- `ListMediaGallerySource(items, onOlder)`: a fixed list (a listing's
+  shelf). Or pass the list directly: `MediaViewerPage.open(c, ref, items:)`.
+- `LazyMediaGallerySource(compute, onOlder:)`: a list that changes often (a
+  conversation). Call `invalidate()` when it changes: free while no viewer
+  is open; an open viewer is told after the frame, never inside a build.
+- `wantOlder()` is asked when the viewer stands on the first item; answer by
+  changing the items. The item on screen stays on screen.
+- `MediaViewerItem(mediaRef:, active:)` is one page: zoom, the original's
+  button, progress. A file not held is fetched only on the page on screen
+  (landing on it is the tap); a video plays only there.
+
+`ChatViewField` provides it for its messages, so every chat surface (Chat,
+bridged groups, the map's chat, rooms, conversations) swipes with no change
+of its own. `media_shelf_field.dart` provides it for a listing's shelf.

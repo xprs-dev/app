@@ -308,5 +308,8 @@
   "geoui.editor.too_long.one": "{n} Zeichen zu lang",
   "geoui.editor.too_long.other": "{n} Zeichen zu lang",
   "geoui.editor.left.one": "Noch {n} Zeichen",
-  "geoui.editor.left.other": "Noch {n} Zeichen"
+  "geoui.editor.left.other": "Noch {n} Zeichen",
+  "geoui.media.position": "{n} von {total}",
+  "geoui.media.previous": "Zurück",
+  "geoui.media.next": "Weiter"
 }
