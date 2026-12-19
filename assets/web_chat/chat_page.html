@@ -842,7 +842,7 @@ body.mapui.focus #content{top:0;bottom:0;height:auto!important;border-radius:0;b
 body.mapui.focus #shead{padding:calc(8px + var(--sat)) 10px 8px;background:var(--panel);touch-action:auto}
 body.mapui.focus #shead b{font-size:19px}
 body.mapui.focus .input-area{padding-bottom:calc(8px + var(--sab))}
-/* Accounts and archivers: one row each, its actions at the end. */
+/* Accounts and archives: one row each, its actions at the end. */
 .accs{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .acc{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .acc:last-child{border-bottom:0}
@@ -1117,7 +1117,7 @@ var XprsTg = (function () {
       <button id="extbtn" style="display:none" onclick="toggleExtension()">Use my NOSTR extension</button>
       <button onclick="showNpub()">Show my npub</button>
       <button onclick="exportNsec()">Export nsec</button>
-      <button onclick="openView('accounts')">Accounts and archivers</button>
+      <button onclick="openView('accounts')">Accounts and archives</button>
       <div class="menu-sec">This station</div>
       <button onclick="closeMenu();goHome()">Chat</button>
       <button onclick="openView('map')">Map</button>
@@ -6389,7 +6389,7 @@ function loadRank(){
       return '<div class="card rank" data-g="'+esc(g.g)+'"><b>'+(i+1)+'. '+esc(g.name)+'</b>'+
         '<div class="lead">'+esc(bits.join(' \u00b7 '))+'</div></div>';}).join(''):
       '<div class="roomnote">'+(d&&d.sources?'No public groups counted yet.':
-        'No archiver has published a groups index yet.')+'</div>';
+        'No archive has published a groups index yet.')+'</div>';
     lookDone();
     box.innerHTML='<div class="card"><b>Public groups</b><div class="lead">'+tabs+'</div></div>'+list;
     [].forEach.call(box.querySelectorAll('.rank'),function(e){
@@ -8276,7 +8276,7 @@ function loadAccounts(){
     (nostrAvailable()&&!extMode?'<button class="act" onclick="useExtension(false,null)">Use my NOSTR extension</button>':'')+
     tgLinkButton()+
     '</div>';
-  h+='<h3>My archivers</h3><div class="accs">';
+  h+='<h3>My archives</h3><div class="accs">';
   if(!mine.length)h+='<p class="dim">'+(sess?'None yet':'Proving your identity to the station…')+'</p>';
   mine.forEach(function(c,i){
     h+='<div class="acc"><b>'+esc(c)+'</b>'+(c===stationCall?'<span class="dim">this station</span>':'')+
@@ -8289,7 +8289,7 @@ function loadAccounts(){
   if(!R&&stationCall&&mine.indexOf(stationCall)<0&&sess)
     more=[{call:stationCall}];
   if(more.length){
-    h+='<h3>Archivers in reach</h3><div class="accs">';
+    h+='<h3>Archives in reach</h3><div class="accs">';
     more.slice(0,20).forEach(function(x){
       h+='<div class="acc"><b>'+esc(x.call)+'</b>'+(x.at?'<span class="dim">'+esc(ago(Date.now()/1000-x.at))+'</span>':'')+
         '<span class="sp"></span>'+useBtn(x.call)+'<button class="act" onclick="holdAdd(\''+esc(x.call)+'\')">Add</button></div>';
@@ -8307,7 +8307,7 @@ function loadAccounts(){
    visitor's mail is kept is not changed: that is Add. */
 function canSwitch(){var R=remote();return !!(R&&R.use);}
 function useBtn(c){
-  return canSwitch()&&baseCall(c)!==baseCall(stationCall)?'<button class="act" title="Visit this archiver" onclick="baseSwitch(\''+esc(c)+'\')">Visit</button>':'';
+  return canSwitch()&&baseCall(c)!==baseCall(stationCall)?'<button class="act" title="Visit this archive" onclick="baseSwitch(\''+esc(c)+'\')">Visit</button>':'';
 }
 var MAP_VIEW='xprs.in.view';
 function baseSwitch(c){
@@ -8880,7 +8880,7 @@ function mapCluster(pts,project,near){
 }
 /* What a station is, for the filter over the map: an archiver whatever it
    runs on, a person (X1), or any other station (boards, relays, gateways). */
-var MAP_KINDS=[['all','All'],['archive','Archivers'],['people','People'],['other','Other']];
+var MAP_KINDS=[['all','All'],['archive','Archives'],['people','People'],['other','Other']];
 var MAP_SHOW='xprs.in.mapshow';
 var mapShowKind=(function(){try{var v=localStorage.getItem(MAP_SHOW);
   return /^(all|archive|people|other)$/.test(v||'')?v:'all';}catch(e){return 'all';}})();
@@ -9136,12 +9136,12 @@ function mapWrite(c){
 // (serve:archive, source:solar...), so a new kind of station is a new chip
 // without a change here.
 var mapFilter={q:'',area:'',tags:{}};
-var MAP_TAG_NAMES={'serve:archive':'Archivers','serve:relay':'Relays','serve:internet':'Internet',
+var MAP_TAG_NAMES={'serve:archive':'Archives','serve:relay':'Relays','serve:internet':'Internet',
   'serve:aprs':'APRS','serve:files':'Files','serve:meshtastic':'Meshtastic','source:solar':'Solar',
   'source:battery':'Battery','source:mains':'Mains power',placed:NOMAP?'Says where':'On the map',key:'Can be messaged'};
 /* One station's tag, in a popup: what it is (an Archiver), where the chips
    name groups of them (Archivers). */
-var MAP_TAG_ONE={'serve:archive':'Archiver','serve:relay':'Relay','serve:internet':'Internet',
+var MAP_TAG_ONE={'serve:archive':'Archive','serve:relay':'Relay','serve:internet':'Internet',
   'serve:aprs':'APRS','serve:files':'Files','serve:meshtastic':'Meshtastic'};
 function mapTagOne(t){return MAP_TAG_ONE[t]||mapTagName(t);}
 function mapTagName(t){
@@ -9461,7 +9461,7 @@ function mapuiOn(){
     '<svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6M20 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
   el('tabs').innerHTML=t;el('tabs').hidden=false;
   el('call').onclick=function(){sheetOpen('more',function(){showTab('accounts');});};
-  el('call').title='Accounts and archivers';
+  el('call').title='Accounts and archives';
   mapInit(bg);
   if(el('mapbox'))el('v-map').innerHTML='';
   gripWire();
@@ -9561,7 +9561,7 @@ function sheetDraw(){
   for(var i=0;i<bs.length;i++)bs[i].className=bs[i].getAttribute('data-st')===sheetTab&&(wide?!railed:st!=='peek')?'on':'';
   el('stitle').textContent=listy?SHEET_NAMES[sheetTab]:
     (tab==='chat'?(curRoom==='forum'?'Forum':roomTitle(curRoom)):
-     ({accounts:'Accounts and archivers',station:'Station',traffic:'Traffic',devices:'Devices',stats:'Stats',settings:'Settings',admin:'Administration'})[tab]||SHEET_NAMES[sheetTab]);
+     ({accounts:'Accounts and archives',station:'Station',traffic:'Traffic',devices:'Devices',stats:'Stats',settings:'Settings',admin:'Administration'})[tab]||SHEET_NAMES[sheetTab]);
   el('shead').className=listy?'list':'';
   var inRoom=!listy&&tab==='chat';
   /* Full screen, the station's header is gone: which station serves the
@@ -9638,7 +9638,7 @@ function loadMore(){
     row(blogLabel(),'sheetRoom(\'blog\')')+row('Forum','sheetRoom(\'forum\')');
   for(var gk in GAL_KINDS)if(canGallery)h+=row(GAL_KINDS[gk].name,'sheetRoom(\''+gk+'\')');
   h+='</div><h3>You</h3><div class="mlist">'+
-    row('Accounts and archivers','sheetOpen(\'more\',function(){showTab(\'accounts\')})',esc(mycall))+
+    row('Accounts and archives','sheetOpen(\'more\',function(){showTab(\'accounts\')})',esc(mycall))+
     row('Show my npub','prompt(\'Your public key (share freely):\',npub)')+
     (extMode?'':row('Export nsec','prompt(\'Your SECRET key. Anyone holding it IS \'+mycall+\':\',nsecEncode(priv))'))+
     '</div><h3>This station</h3><div class="mlist">';
