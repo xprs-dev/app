@@ -471,6 +471,7 @@ and every host runs the same pieces:
 | `StationHost.serve` | visitors answered over Reticulum links |
 | `StationWebServer` | the page, its libraries, the API, files with `Range:`, the `/rns` gateway, HTTPS |
 | `StationReach` | the direct way in: the station's name, the router (UPnP), a certificate, `dial:`/`url:` |
+| `startFirmwareMirror` | the released board firmware kept, verified against the publisher's key and served by digest (`services/firmware/`), so a board updates from whatever station is near it or on the hubs |
 
 A host passes only what is its own: where settings are kept, its ports and
 config (the server), its installers at `/app` and the switches on its screens
@@ -478,6 +479,18 @@ config (the server), its installers at `/app` and the switches on its screens
 `StationReach` as a server does, on ports 8642/8443 the router maps from
 80/443; on mobile data no port opens, and it stays reachable through the hubs.
 A new station feature goes in `services/station/`, never in one host.
+
+The firmware mirror shows why (2026-12-19). It lived in the app, so only
+phones held board images; the servers, always on and on the hubs, kept the
+signed descriptions but not the bytes. A C3 heard 0.7.14 from a phone on the
+LAN, could not name that phone as a holder (it re-aired the description with
+no `via:`), asked the publisher and an archive, and never updated. Moved to
+the core and started by every host, the mirror re-airs through
+`XprsPublisher.relayedBy` (its name in `via:`), the board asks the `via:`
+stations first, and the same C3 took 0.7.15 from the n5 server in three
+minutes with nobody touching it. What is still owed: archives that answer
+"who holds this digest" for each other, so a board asks any archive and is
+told the holder (the `m:try` hook; archivers index files, people hold them).
 
 ### Reaching a callsign from anywhere is routing, and routing is the core's (2026-10-25)
 
