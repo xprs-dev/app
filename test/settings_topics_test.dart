@@ -116,7 +116,7 @@ void main() {
       expect(find.text(t), findsOneWidget, reason: t);
     }
     final prefs = PreferencesService.instanceSync!;
-    final main = find.widgetWithText(SwitchListTile, 'Archiver');
+    final main = find.widgetWithText(SwitchListTile, 'Archive');
     if (tester.widget<SwitchListTile>(main).value) {
       await tester.tap(main);
       await tester.pumpAndSettle();
