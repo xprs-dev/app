@@ -701,7 +701,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;
 .snackbar{visibility:hidden;min-width:250px;background:var(--snack);color:var(--snack-text);
         text-align:center;border-radius:4px;padding:12px;position:fixed;
         z-index:10;left:50%;bottom:calc(60px + var(--sab));transform:translateX(-50%);
-        font-size:14px}
+        font-size:14px;max-width:calc(100vw - 32px);box-sizing:border-box;overflow-wrap:anywhere}
 .snackbar.show{visibility:visible;animation:fadein .3s,fadeout .3s 2.7s}
 /* Tabs. The station shows seven panels on its own screen; the phone on the
    hotspot gets the same material in five, chat first because that is what
@@ -2446,7 +2446,27 @@ function randKey(){
   if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(b);
   else for(var i=0;i<32;i++)b[i]=Math.floor(Math.random()*256);
   return (b2n(b)===0n||b2n(b)>=N)?randKey():b;}
-function showNpub(){toggleMenu();prompt('Your public key (share freely):',npub);}
+/* Text onto the clipboard; done(true) when it is there. A station's page
+   is plain http, where browsers offer no navigator.clipboard (a secure page
+   only), so a selected text field and execCommand('copy') come next. */
+function copyText(t,done){
+  function old(){
+    var ok=false,ta=document.createElement('textarea');
+    ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();
+    try{ok=document.execCommand('copy');}catch(e){}
+    document.body.removeChild(ta);done(ok);
+  }
+  if(window.isSecureContext&&navigator.clipboard&&navigator.clipboard.writeText)
+    navigator.clipboard.writeText(t).then(function(){done(true);},old);
+  else old();
+}
+function showNpub(){toggleMenu();
+  /* Copied, with the key shown in the snack: a browser prompt is titled
+     with the page's address, which on a captive sign-in is somebody else's. */
+  copyText(npub,function(ok){
+    if(ok)snack('Public key copied: '+npub);
+    else prompt('Your public key (share freely):',npub);});}
 function exportNsec(){toggleMenu();
   if(extMode){snack('Your key is in your extension');return;}
   prompt('Your SECRET key. Anyone holding it IS '+mycall+':',nsecEncode(priv));}
@@ -2608,6 +2628,8 @@ function fetchKey(call,cb){
 }
 /* The station did not answer the last ask for this callsign's key. */
 var keyDown={};
+/* Held here already, so fetchKey answers at once. */
+function keyHeld(call){var c=baseCall(call);return !!(keys[c]||keyKept(c));}
 
 // ---- a session: proof of the key behind our callsign -----------------------
 //
@@ -2683,7 +2705,7 @@ function ensureSession(tries){
   },25000);
 }
 
-// ---- sending: POST -> GET -> Image() (hostile WebViews) ----
+// ---- sending: POST, then GET for a WebView that refuses POST ----
 /* Taken: 200, or 202 for a part of a longer message the station holds
    until its set is whole (7.6), which is no refusal. */
 function sentOk(x){return x.status===200||x.status===202;}
@@ -2721,13 +2743,13 @@ function getFallback(wire,fin){
   try{
     var x=new XMLHttpRequest();
     x.open('GET','/api/xprs/send?wire='+encodeURIComponent(wire),true);
-    x.timeout=4000;
+    x.timeout=20000;
     x.onload=function(){fin(sentOk(x),sentOk(x)?'':replyWhy(x));};
-    x.onerror=x.ontimeout=function(){
-      try{new Image().src='/api/xprs/send?wire='+encodeURIComponent(wire);}catch(e){}
-      fin(true);};
+    /* No answer is no proof: the sender is told and may send again (one
+       packet by its identifier, however often it arrives). */
+    x.onerror=x.ontimeout=function(){fin(false,'the station did not answer; try again');};
     x.send();
-  }catch(e){fin(false);}
+  }catch(e){fin(false,'the station did not answer; try again');}
 }
 
 var identSent=0;
@@ -2946,6 +2968,7 @@ function sendMsg(){
   /* A direct message is sealed to the peer's key by default (XPRS.md 6.2);
      clear text is the visitor's choice for the conversation, and the only
      form amateur bands allow (6.4). Never in the clear by accident. */
+  if(peer&&!dmClear[peer]&&!keyHeld(peer))snack('Looking up the key of '+peer+' to seal the message...');
   if(peer&&!dmClear[peer])fetchKey(peer,function(k){
     /* No answer is not "no key": nothing is offered in clear text then. */
     if(!k&&keyDown[baseCall(peer)]){
@@ -3417,10 +3440,7 @@ function groupLink(g){
 }
 function shareGroup(g){
   var u=groupLink(g);
-  var done=function(){snack('Link copied: '+u);};
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(u).then(done,function(){prompt('Link to this group:',u);});
-  }else prompt('Link to this group:',u);
+  copyText(u,function(ok){if(ok)snack('Link copied: '+u);else prompt('Link to this group:',u);});
 }
 /* The group the address asks for (#g=<name or X5 callsign>): followed and
    opened. How a shared link, a station's own address and the app all say
@@ -4143,6 +4163,7 @@ function startDm(){
   }
   v=v.toUpperCase();
   if(!/^[A-Z0-9]{3,12}(-[A-Z0-9]{1,3})?$/.test(v))return snack('A callsign or an npub, please');
+  if(!keyHeld(v))snack('Looking up the key of '+v+'...');
   fetchKey(v,function(k){
     if(!k)snack('No key heard for '+v+' yet: messages to them go in clear text until it is');
     openDm(v);
@@ -4470,9 +4491,9 @@ function dayLabel(ts){
   var t0=dayStart(Date.now()/1000),d0=dayStart(ts),days=Math.round((t0-d0)/86400),d=new Date(ts*1000);
   if(days===0)return 'Today';
   if(days===1)return 'Yesterday';
-  if(days>1&&days<7)return d.toLocaleDateString(undefined,{weekday:'long'});
+  if(days>1&&days<7)return d.toLocaleDateString('en',{weekday:'long'});
   var o={day:'numeric',month:'long'};if(d.getFullYear()!==new Date().getFullYear())o.year='numeric';
-  return d.toLocaleDateString(undefined,o);
+  return d.toLocaleDateString('en',o);
 }
 var daysTimer=null;
 function daysSoon(){if(!daysTimer)daysTimer=setTimeout(function(){daysTimer=null;drawDays();},0);}
@@ -4973,9 +4994,19 @@ function trafficGroups(rows){
   }
   return order;
 }
+/* As the chat's load(): never two at once, the newest 40 first (every board
+   answers them in about a second), then 120 with time to spare. A station
+   without PSRAM serves 120 rows in 2 to 8 s while its flash is written, so
+   a 6 s ask every 5 s queued at its one HTTP worker and the panel said
+   "unavailable" (C3, 2026-12-19). A refresh that fails keeps what is shown. */
+var trafficBusy=false,trafficShown=false;
 function loadTraffic(){
-  getJSON('/api/xprs/history?limit=120',function(d){
-    if(!d||!d.rows)return fail('v-traffic','History');
+  if(trafficBusy)return;
+  trafficBusy=true;
+  getJSON('/api/xprs/history?limit='+(trafficShown?120:40),function(d){
+    trafficBusy=false;
+    if(!d||!d.rows){if(!trafficShown)fail('v-traffic','History');return;}
+    trafficShown=true;
     var h='',now=Math.floor(Date.now()/1000);
     var gs=trafficGroups(d.rows);
     for(var i=0;i<gs.length&&i<60;i++){
@@ -4999,7 +5030,7 @@ function loadTraffic(){
     }
     el('v-traffic').innerHTML=(d.held!==undefined?
       '<p class="dim">'+d.held+' packets held on this station</p>':'')+h;
-  });
+  },trafficShown?20000:8000);
 }
 
 // Devices: the Reachable panel, same list, same five-minute window.
@@ -7575,10 +7606,8 @@ function ppBack(){
   else personOpen(personView.slice(0,5)==='post:'?'writing':'');
 }
 function sharePerson(c){
-  var u=groupLink(c),done=function(){snack('Link copied: '+u);};
-  if(navigator.clipboard&&navigator.clipboard.writeText)
-    navigator.clipboard.writeText(u).then(done,function(){prompt('Link:',u);});
-  else prompt('Link:',u);
+  var u=groupLink(c);
+  copyText(u,function(ok){if(ok)snack('Link copied: '+u);else prompt('Link:',u);});
 }
 function loadPerson(force){
   var c=personCall;if(!c)return;
