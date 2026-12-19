@@ -7798,7 +7798,9 @@ function postAlert(){
   var text=(el('al-text').value||'').trim().replace(/[\x00-\x1f]/g,' ');
   if(!canSign())return snack('Not ready');
   sendIdentity();
-  var head={t:typ,f:mycall,kind:kind,sev:typ==='warning'?sev:'',
+  /* A place's alert is the room's (scope:local), as the Alerts wapp posts
+   * it: a station gives only local warnings to whoever arrives (25.3). */
+  var head={t:typ,f:mycall,kind:kind,sev:typ==='warning'?sev:'',scope:'local',
             ts:tsNow(),until:tsAt(Date.now()+hours*3600000),m:text};
   signAny(head,function(w,why){
     if(!w)return snack('Not sent: '+(why||'not signed'));
@@ -7812,7 +7814,10 @@ function postAlert(){
 }
 function withdrawAlert(id,typ){
   if(!confirm('Withdraw this alert?'))return;
-  signAny({t:typ,f:mycall,ts:tsNow(),r:id,remove:typ},function(w){
+  /* Withdrawn in the alert's own room and kept as long as it (25.2). */
+  var al=alerts[id],ao=al&&al.row?(xpParse(al.row.wire||'')||{}):{};
+  signAny({t:typ,f:mycall,scope:'local',ts:tsNow(),
+           until:ao.until||tsAt(Date.now()+86400000),r:id,remove:typ},function(w){
     if(!w)return snack('Not signed');
     postWire(w,function(ok,why){
       if(!ok)return snack(why||'The station refused it');
