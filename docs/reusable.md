@@ -145,7 +145,7 @@ beacon; the minute sweep's own `lap()` is the same idea, older.
 The pattern for a stored key whose name changes: a `{old: new}` map, walked
 once at startup — copy the value if the new key is absent, then remove the
 old key, preserving the type (`String` / `List<String>`). Written for the
-indexer → archiver rename (2026-11-06); add further pairs to the map rather
+indexer → archive rename (2026-11-06); add further pairs to the map rather
 than a second migration method, and keep the pairs for a few releases so an
 install skipping versions still carries its settings across.
 
@@ -856,7 +856,7 @@ also fire `ErrorEvent` on `EventBus`.
   reads the profile at boot and then does something slow must re-read it
   afterwards (`ensureRnsAutostart` does; performance.md 8.23).
 
-### XprsLineLane / XprsLineClient / XprsLinePeers — one socket to an archiver
+### XprsLineLane / XprsLineClient / XprsLinePeers — one socket to an archive
 
 **Files:** `lib/services/xprs/xprs_line.dart` (conditional export),
 `xprs_line_io.dart`, `xprs_line_stub.dart` (web), `xprs_dial.dart` (pure
@@ -870,11 +870,11 @@ also fire `ErrorEvent` on `EventBus`.
   a signed line verifies; `sendTo`, `isConnected`.
 - Reuse the lane rather than opening sockets: any directed wire goes down a
   socket by itself through the publisher's `line` bearer when the `d:` is
-  connected, so a feature that wants "send this to my archiver now" just
+  connected, so a feature that wants "send this to my archive now" just
   publishes. Received lines enter the funnel as the internet lane.
 - The only undirected wires the bearer carries are `t:identity` and
-  `t:mailbox` (to every dialled archiver, as `queued` so the radios still
-  air them): they are what gets a station onto the archiver's socket.
+  `t:mailbox` (to every dialled archive, as `queued` so the radios still
+  air them): they are what gets a station onto the archive's socket.
   `MeshService._onLineUp` sends them, then `q:mail`. Do not add a third
   undirected type without a reason of that weight.
 - `XprsPublisher.identityWire(call, npub)`, `ownIdentityWire()`,
@@ -884,7 +884,7 @@ also fire `ErrorEvent` on `EventBus`.
 - `XprsPublisher.depositArchivers(wires, what:)` tries the socket, then a
   hub; with neither it keeps the copy (bounded, never presence) and
   `flushDeferredDeposits()` places it when a socket or a session arrives.
-  A feature that has "something for my archiver" deposits and forgets.
+  A feature that has "something for my archive" deposits and forgets.
 
 ### RnsSession — a hub, on request, for a phone on battery
 
@@ -1039,9 +1039,9 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   out). A wapp gets the same value with `hal_xprs_position`.
 - **`hal_xprs_follow_kind(kind, on)`** — a wapp that needs a packet type from
   anyone (check-in events, polls, offers) follows the TYPE: the core keeps it
-  from every lane and asks archivers for what is new, merged in one archive;
+  from every lane and asks archives for what is new, merged in one archive;
   the wapp reads `hal_xprs_history`. Never a wapp-side copy, never a wapp
-  asking archivers (docs/architecture.md, 2026-11-14).
+  asking archives (docs/architecture.md, 2026-11-14).
 - **`ui.map.locate` (wapp → host)** — switch to the map's screen and centre on
   one place: the "Show on map" of any list.
 - **`ui.prompt` with `copy`** — a sheet with a Copy button: coordinates to
@@ -1060,7 +1060,7 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   `hal_xprs_group_create_as`).
 - **`HostedMap` (`lib/services/hosted_map_io.dart`)** — the one source of
   map tiles: asks this phone's own station for its world map (`/api/services`
-  `maps`; a station holding none borrows an archiver's over Reticulum), reads
+  `maps`; a station holding none borrows an archive's over Reticulum), reads
   the .pmtiles through the same visit a range at a time (`_VisitReadAt`),
   decodes on a long-lived worker, draws in the web map's black
   (`assets/maps/black.json`) and keeps PNGs on disk. Every range of the map
@@ -1116,12 +1116,12 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   Rows sort into three tabs, `People`, `Stations` and `Groups` (the screen's
   `tabs`), and besides who was heard, every tab has a "Found by name"
   section from `hal_xprs_names`: everybody known by a verified identity,
-  which the core also asks its archivers for. `pf_names_on = 0` for a picker
+  which the core also asks its archives for. `pf_names_on = 0` for a picker
   that wants only who is in earshot; `pf_t_*` are the section words.
 - **`hal_xprs_names` / `XprsNames.find` / `core.names`** — the one way to find
   a person, station or group by name. Never build a finder on
   `hal_xprs_stations` alone: that is who THIS device heard in the last hour,
-  and the archivers know everybody else (XPRS.md 12.9.4, 12.12.2).
+  and the archives know everybody else (XPRS.md 12.9.4, 12.12.2).
 - **`apps/checkin/ci.c`** — an operator command and its signed `t:result`
   as packets: build an ask, decide on an `xprs.command` row (signature verdict,
   `inRange`, freshness, rules), build a result whose optional fields go in
@@ -1484,13 +1484,13 @@ core `test/bridges_test.dart`, app `test/bridges_page_test.dart`.
 ### A file from the best holders first — `XprsFileFetch.fetch(lastResort:)`, `xprsArchiversByLink`
 
 Anything that fetches a file and has a source it would rather not use
-(the sender's phone, a metered archiver) passes it as `lastResort`: it is
+(the sender's phone, a metered archive) passes it as `lastResort`: it is
 asked only when every other holder refused, or none said `202` within
 `XprsFileFetch.lastResortGrace`, and a `m:try` naming it waits too. The
-order of a person's archivers is `xprsArchiversByLink(holdersFor(call))`:
+order of a person's archives is `xprsArchiversByLink(holdersFor(call))`:
 those whose `t:observation` says `uplink:cellular` or `plan:limited` go
 last. Used by the chat reader (`MediaFetch._runFromArchivers`) and by the
-archivers copying each other (`XprsAttachmentCopy`); archiver.md,
+archives copying each other (`XprsAttachmentCopy`); archiver.md,
 "Attachments of public messages".
 
 ```dart
@@ -1542,17 +1542,17 @@ it from timestamps.
 `t:observation` for one radio (`link:`, `hears:` cut to a budget with `peers:`
 the true count, `mail:`, `lx:`, uptime, `serve:`, signed, signature room
 reserved before the fit). `MeshService._observation` wraps it with the
-device's values; the LAN beacon and the archiver deposit are the same packet
+device's values; the LAN beacon and the archive deposit are the same packet
 against different budgets. The BLE beacon still has its own builder because
 its placeholders are sized to the advert ceiling — fold it in when touching
 it. The reporter is a pure "is a report due" (new station at our ear → now;
 else on a period; never under a minute), reusable for any claim that should
 go out on change-or-period without a timer per station.
 
-### `XprsFetch` — ask the archivers for one station's words, following the answers
+### `XprsFetch` — ask the archives for one station's words, following the answers
 
 `lib/services/xprs/xprs_fetch.dart`. `requestStation(call)` opens one fetch
-per callsign (ten-minute throttle, skipped in earshot), asks the archiver that
+per callsign (ten-minute throttle, skipped in earshot), asks the archive that
 answered last time, then the chosen ones, follows a `404 m:try` one hop,
 continues a `206` a few pages, and closes. Three things to reuse rather than
 rewrite:
@@ -1571,7 +1571,7 @@ rewrite:
 `requestKey(call)` is the same walk for a station's `t:identity`
 (`cmd:history kind:identity`, XPRS.md 12.12.1): one page, not skipped in
 earshot, keyed apart from the message fetch so both can be open. Anything that
-needs ONE kind of record about a station from the archivers (a mailbox
+needs ONE kind of record about a station from the archives (a mailbox
 declaration, a service announcement) is a new `kind` on `_request`, not a new
 fetcher.
 
@@ -1843,8 +1843,8 @@ Flutter import in the core.
 ## One writer for a setting the API and a page both change
 
 `applyArchiverSettings(Map data, {legacy})` (`lib/services/xprs/
-archiver_settings.dart`) is the only place the archiver's preferences are
-written; the Archiver page and `POST /api/xprs/archiver` both call it with the
+archiver_settings.dart`) is the only place the archive's preferences are
+written; the Archive page and `POST /api/xprs/archiver` both call it with the
 keys they change. Copy the shape for any setting with side effects (a service
 to restart, a policy snapshot to reload): a page and an API that each did the
 writes themselves drifted apart within weeks.
@@ -1935,7 +1935,7 @@ tap is routed by `sourceId` in `launcher_page._openHeroItem`.
 `changeStationCallsign(context)` is the whole flow: a dialog with a fresh X3
 candidate, "another one" (autorenew), "back" (undo through the ones shown) and
 Save, then an offer to exit so every connection uses it. `DeviceIdentityCard`
-(Settings > This device) and the Archiver page's station row both call it.
+(Settings > This device) and the Archive page's station row both call it.
 Reuse it wherever the station's name is shown with an edit action.
 
 ## One XPRS post, one row (`ActivityArchive.isXprsMid`)
@@ -2088,9 +2088,9 @@ out). The app's `hal_xprs_group_rank` and the web chat's
 
 Where a group's posts are: `XprsGroupRanking.holdersOf(group)` (this
 station first when it lists the group, for a link or the web page) and
-`othersHolding(group)` (the other archivers only, a lookup per index read,
+`othersHolding(group)` (the other archives only, a lookup per index read,
 cheap enough for every sweep). `XprsCatchup` asks a followed group's holders
-beside the chosen archivers, so opening a public group from the ranking
+beside the chosen archives, so opening a public group from the ranking
 fetches it from whoever counted it. Anything that needs "who keeps group X"
 reads these, never its own list.
 
@@ -2107,10 +2107,10 @@ what it shows (the wapp-data walk for Storage, hosted usage for Network).
 `CoverageCard` (`lib/launcher/coverage_card.dart`) is the Coverage switch, kept
 beside location sharing so both read the same location, GPS or typed.
 
-### Archiver page building blocks — `_section` / `_switch` / `_choice` / `_tiles`
+### Archive page building blocks — `_section` / `_switch` / `_choice` / `_tiles`
 
 `lib/launcher/archiver_page.dart`. Everything this device stores or serves for
-others is set on the Archiver page, never in Settings: a new control is one
+others is set on the Archive page, never in Settings: a new control is one
 `_switch(title, help, value, onChanged)` or `_choice<T>(title, value, options,
 onChanged)` inside a `_section(context, title, [...], help:)`; pass `null`
 as `onChanged` to grey a row out. Every write goes through
@@ -2120,7 +2120,7 @@ more. `_switchCard` is the shape for a page's one master switch (a tinted
 card, the status of its parts as one line under the title), and `_facts`
 turns what XprsMonitor and the Reticulum relay directory know of a station
 into "Heard 3 min ago over the local network / up 2d · 1.2k records · Grid ·
-Wi-Fi", the line to reuse wherever another archiver is listed.
+Wi-Fi", the line to reuse wherever another archive is listed.
 
 A widget test that opens the page must touch `NodeRoleApi.instance.serveRings`
 in `setUpAll` first: its minute timer otherwise starts inside the test's fake
@@ -2227,7 +2227,7 @@ maxBytes`). Any wapp reading an address it did not vet sends one.
 `ArtifactFetch.overMesh` / `overReticulum` / `overWeb` move one feed asset
 (`ReleaseAsset`: name, url, size, sha256) into a folder the caller names, each
 lane checking the sha256 before it answers. Try them in that order: a station
-in earshot (BLE bulk lane, straight to disk), an always-on archiver or this
+in earshot (BLE bulk lane, straight to disk), an always-on archive or this
 device's own mirror over Reticulum, then the feed's URL. The caller keeps its
 own progress state; the lanes only move and verify bytes. Users: the updater
 (`UpdateService._downloadOverMesh` / `_downloadOverReticulum`) and Share's
@@ -2271,12 +2271,12 @@ to 1, 2 or 5 times a power of ten in decimal units (`50GB`, `2MB/s`), so it
 never overstates and does not change on every megabyte. Show it to a person
 as the same string: `trBytes` is binary and would turn `50GB` into "46.6 GB".
 
-## The archivers this station knows — `xprsKnownArchivers()`
+## The archives this station knows — `xprsKnownArchivers()`
 
 `core/lib/src/services/xprs/xprs_archivers_known.dart`. The cached
-announcements (`t:service` plus the archiver's own observation) read
+announcements (`t:service` plus the archive's own observation) read
 together, best first by `xprsCompareArchivers`. `XprsKnownArchiver.from` is
-pure for tests. It reads the store (one query plus one per archiver), so a
+pure for tests. It reads the store (one query plus one per archive), so a
 loop that runs every minute keeps a copy and re-reads it every ten minutes
 (`MeshService._knownArchivers`); a page reads it on refresh.
 
@@ -2453,7 +2453,7 @@ by the nRF52 bootloader's serial DFU (`core/.../flash/nrf52_dfu.dart`).
 short date, from `common.ago.*` and `common.month.*` in every language once
 the tables are loaded (English words before that). Use it for any "when"
 under a row instead of writing another formatter; it was found English-only
-inside Portuguese lines on the Location, Updates and Archiver pages.
+inside Portuguese lines on the Location, Updates and Archive pages.
 
 ## Drawn pictures on or off: `DrawnPictures` (2026-12-07)
 
@@ -2740,7 +2740,7 @@ of its own. `media_shelf_field.dart` provides it for a listing's shelf.
 
 A closed group has no key (XPRS.md 10.1): a person founds it and its admin is
 whoever the chain of handovers names (10.6), witnessed by its chosen
-archivers. Tests never mint a group key or sign `f:<X5> d:<X5>` any more.
+archives. Tests never mint a group key or sign `f:<X5> d:<X5>` any more.
 
 - `TestPerson('X1ADMN')`: a callsign with a key; `pub`, `npub`, `d`, and
   `sign(wire)` for any packet that person says.

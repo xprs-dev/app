@@ -1,8 +1,8 @@
-# Plan: testing archivers, and one file system
+# Plan: testing archives, and one file system
 
 Status: **plan, 2026-11-21.** Nothing here is built yet except the spec fixes
 of section 6. `spec/XPRS.md` section 12 is normative; `docs/archiver.md` is the
-map of the code. This file says how archiver implementations (ESP32 firmware,
+map of the code. This file says how archive implementations (ESP32 firmware,
 server edition, desktop and phone app) are validated against the spec and
 against each other, and what the file system has to become for its tests to
 have a definition of "correct".
@@ -16,10 +16,10 @@ have a definition of "correct".
   station web API only, one station per run.
 - One script drives three implementations together:
   `portal/test/interop_groups.py`. Groups only.
-- **Nothing makes two archivers of different implementations exchange
+- **Nothing makes two archives of different implementations exchange
   anything**: no history replay, catch-up, gossip, directory, mail hand-off or
-  file. The server exposes no archiver counters. There are no shared vectors
-  for archiver behaviour, and the firmware's packet corpus has drifted (349
+  file. The server exposes no archive counters. There are no shared vectors
+  for archive behaviour, and the firmware's packet corpus has drifted (349
   packets, the spec has 360).
 - File sharing does not work as a whole (section 3), and no test says so.
 
@@ -28,7 +28,7 @@ have a definition of "correct".
 1. **One file system.** One door for every fetch, which adapts to the link
    (section 3). Blossom's model for identity (a file is its SHA-256) and
    BitTorrent's for pieces, fitted to XPRS: no central server, holders found
-   through the archivers.
+   through the archives.
 2. **Every firmware is a file server.** Storage decides how much a board
    holds, never whether it serves. A board with flash only serves what fits
    its flash.
@@ -61,7 +61,7 @@ from the code (each becomes a failing test first, section 7 step 1):
 and runs three steps, the same on every implementation:
 
 1. **Find holders.** The station that named the file, then `q:have` to the
-   chosen archivers, following `404 m:try` (spec 8.1, 12.9.2), then provider
+   chosen archives, following `404 m:try` (spec 8.1, 12.9.2), then provider
    records. Every answer is kept as a holder of that hash.
 2. **Choose lanes by what each link can carry**, several at once:
 
@@ -76,7 +76,7 @@ and runs three steps, the same on every implementation:
    list on any lane.
 3. **Verify and become a holder.** Each piece against the piece list, the
    whole against `file:`. A station that verified pieces may serve them
-   (7.7.2), and says so to its archivers.
+   (7.7.2), and says so to its archives.
 
 **Progress without traffic.** Progress is what this station has verified
 (bytes or pieces of the total, holders in use, the lane), read from local
@@ -106,7 +106,7 @@ push (12.9.2).
 - **Why binary.** 32 bytes a piece against about 49 as text; piece *k* is at
   offset 32·k, so a board verifies a piece by reading 32 bytes from flash
   with no parsing; it is BitTorrent's shape.
-- **Stay text:** folder listings (XFL1), the archiver directory (XDIR1), the
+- **Stay text:** folder listings (XFL1), the archive directory (XDIR1), the
   groups index (XGRP1). Names, small, read by people, already parsed by the
   firmware.
 
@@ -119,7 +119,7 @@ references, torrent piece lengths and infohashes, and history exchanges (an
 archive, an ask, the expected codes and record order). CI fails on drift in
 every repository that holds a copy.
 
-**Layer 2. Archiver conformance, one station at a time.**
+**Layer 2. Archive conformance, one station at a time.**
 `portal/contract/archiver.py`: a test station with its own keys that speaks
 real XPRS to the station under test.
 
@@ -150,17 +150,17 @@ The `interop_groups.py` pattern.
 | A. Admission | verbatim storage; forged packets refused; mail never served to a third party; publications off the internet admitted, mail only under a declaration; tiers; store-full order; the out-loud `429` | 12.1, 12.2, 12.11, 12.12.2 |
 | B. History | `since`/`until`/`kind`/`only`; `only:` is a callsign, never a type; newest first; `202`, records, `200`/`206`; a continuation strictly older; `404 m:try`; budgets (6 / 2 / 12 an hour) and `429`; the same answer on every bearer; a held ask answered late | 11.2, 11.4, 12.0, 12.6, 30.2 |
 | C. Mailbox | signed `hold:`, windows, cancel; `q:mail` with `mail:0`; delivery on hearing; release on a verified receipt, kept across a restart; backlog pages; a held ask handed over once | 9.12, 12.7, 12.8 |
-| D. Between archivers | `t:service` fields; XDIR1 format, position of the XGRP1 line, fetch; the four discovery ways, the Reticulum-announce one included; gossip L1/L2/L3 and its walls; per-archiver marks and intervals; one ask in flight; a replay is admitted as if heard, never imported | 12.9 to 12.10 |
+| D. Between archives | `t:service` fields; XDIR1 format, position of the XGRP1 line, fetch; the four discovery ways, the Reticulum-announce one included; gossip L1/L2/L3 and its walls; per-archive marks and intervals; one ask in flight; a replay is admitted as if heard, never imported | 12.9 to 12.10 |
 | E. Finding | names by `kind:identity`; groups index file, sketch merge, ranking | 12.9.6, 12.9.7 |
 | F. Files | references; inline and packet-lane files with `have:`; `cmd:file` codes and the audience gate; `q:have` directed and broadcast, holder redirect; listings and piece lists; pieces from several holders with one lying; resume; two requesters; lane choice by link; progress; file store full; torrent infohash | 7.7, 8.1, 11.2, 12.9.2, 12.11.1 |
 
 Federation scenarios combine them. Three that must pass:
 
-1. A user posts through archiver 1. A reader that knows only archiver 3
+1. A user posts through archive 1. A reader that knows only archive 3
    finds the user, the post and its attached file.
-2. Mail is deposited with one archiver and delivered by another that hears
+2. Mail is deposited with one archive and delivered by another that hears
    the recipient; one receipt releases both.
-3. Two archivers hold a file. One goes away mid-transfer and the fetch
+3. Two archives hold a file. One goes away mid-transfer and the fetch
    completes from the other, on a different lane.
 
 ## 7. Spec fixes already made (2026-11-21, `spec/XPRS.md`)
@@ -173,7 +173,7 @@ Federation scenarios combine them. Three that must pass:
   answered `404`, with `m:try` when holders are known.
 - **12.8.3**: its exclusions are about mail; a pushed observation or identity
   is a publication. "Addressed copy" means the transport, not `d:`.
-- **12.10.1**: `scope:local` only toward an archiver heard nearby.
+- **12.10.1**: `scope:local` only toward an archive heard nearby.
 - **30.2**: the reference budget is stated (6 known, 2 stranger, 12 in all,
   per hour), and `m:try` is a comma list (readers stay lenient).
 - **11.2.1**: the continuation-must-progress rule, which was only in the
@@ -190,7 +190,7 @@ header differs from the original's (7.7.6), and a full audit of section 37.
 
 ## 8. Small product changes the tests need
 
-- **Server:** expose archiver status and counters (`/api/xprs/archiver`,
+- **Server:** expose archive status and counters (`/api/xprs/archiver`,
   files, gossip), as the app does.
 - **App:** `/api/xprs/send` accepts a raw signed wire, as the server and the
   board do (`spec/API-HTTP.md` already asks for it).
@@ -251,7 +251,7 @@ test failed for its stated reason before anything was fixed.
    is kept as a source of the file; `xprsKnownHolders` is those plus the
    station whose message named it; the holder index answers from it and a
    fetch asks all of them. Still to add: holders learned from a `q:have`
-   answer, and reporting held hashes upward to the chosen archivers.
+   answer, and reporting held hashes upward to the chosen archives.
 5. **Progress** as one reading per file across lanes (done 2026-11-21):
    `MediaProgress` names the lane (`visit`, `packet`, `bulk`, `internet`),
    the bytes or pieces in hand, and the holders asked and holding. All of it
@@ -331,7 +331,7 @@ Open:
 - A restart of a station announces again inside the hub's hourly budget;
   X3PTZM's next announce (13:56) reached nobody, the one after (14:57) did.
   The last own-announce time should survive a restart.
-- A fresh station adopted another archiver (X3VZVS) and asked it for its
+- A fresh station adopted another archive (X3VZVS) and asked it for its
   directory, and its public groups list stayed empty.
 - The holder fix and the retry are proven by unit tests only until a build
   with them is on the phone.
@@ -348,7 +348,7 @@ Open:
   Next: learn the piece list over the files link the fetch already has (or
   give a named holder the file fetch's path wait), and do not walk the
   overlay when a holder is named.
-- After beta.2: directory asks go to every announced archiver, least
+- After beta.2: directory asks go to every announced archive, least
   recently asked first (core 543d4ec).
 
 ### 1.13.0-beta.4 (2026-11-21)
@@ -359,17 +359,17 @@ Released with core 88db90b. Live check on a fresh station (public hubs only,
 packets, directed, beside the radio replay"), but what it re-aired was the
 asker's own identity, not X3PTZM's `t:service`, and the groups list stayed
 empty. Next: check that `cmd:history kind:service only:<archiver>` answers
-with the archiver's own newest `t:service` (does it keep its own? does
+with the archive's own newest `t:service` (does it keep its own? does
 `only:` equal to the answering station match?).
 
 ## 2026-11-27: the federation run exists
 
 `portal/test/interop_federation.py` is the three-station run this plan asked
 for (server edition only so far): rooms (Global crosses, Regional and Local
-do not), who is cared for where, mail from a person at one archiver to a
+do not), who is cared for where, mail from a person at one archive to a
 person at another with the receipt back, a file found by its hash, and a
-public moderator's removal reaching every archiver. Its first run failed 14
-checks and led to XPRS.md 12.9.8 (archivers hand on what they take
+public moderator's removal reaching every archive. Its first run failed 14
+checks and led to XPRS.md 12.9.8 (archives hand on what they take
 first-hand). Still open from this plan: a desktop app and a board as one of
 the three stations.
 

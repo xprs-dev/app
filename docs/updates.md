@@ -24,7 +24,7 @@ Related: [architecture.md](architecture.md) §4 (which lane carries what),
         │
         ├──────────────► every phone: "is there a newer version?"  (one GET, every hour)
         │
-        └──────────────► a SUPER-ARCHIVER downloads the artifacts ONCE
+        └──────────────► an always-on ARCHIVE downloads the artifacts ONCE
                               │
                               │  seeds them
                               ▼
@@ -104,7 +104,7 @@ Android will *install* what was offered. See §7.
 
 ---
 
-## 4. The always-on archiver as the mirror
+## 4. The always-on archive as the mirror
 
 A station that says yes to `update.mirror` becomes the local source of
 binaries. `UpdateMirrorService`:

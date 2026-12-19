@@ -49,8 +49,8 @@ Everything below hangs off one separation, and it is the whole design:
 | Role | Answers | Stores | Typical hardware | Volunteered via |
 |---|---|---|---|---|
 | **Publisher** (leaf) | "here are *my* notes" | its own posts + the authors it follows (notes **and** media) | phone, laptop — anything | nothing to volunteer; this is every user |
-| **Archiver** | "*where* can I find notes from `npub…`" | **pointers only** — a who-has map. Never other people's content | old Android on a charger, home WiFi | the **Archiver page** (top-left menu; it was a wapp until 2026-11-18) |
-| **Archiver** | "I *hold* a copy of that" | other people's content, up to a quota the owner sets | NAS, home server, a phone with a big card, a LoRa/BLE gateway box | the **Archiver page** (top-left menu; it was a wapp until 2026-11-18) |
+| **Archive** | "*where* can I find notes from `npub…`" | **pointers only** — a who-has map. Never other people's content | old Android on a charger, home WiFi | the **Archive page** (top-left menu; it was a wapp until 2026-11-18) |
+| **Archive** | "I *hold* a copy of that" | other people's content, up to a quota the owner sets | NAS, home server, a phone with a big card, a LoRa/BLE gateway box | the **Archive page** (top-left menu; it was a wapp until 2026-11-18) |
 
 A single device can be all three. Most are only a Publisher, and that is fine —
 a network of pure Publishers already works, it just gets slow to search and
@@ -64,56 +64,56 @@ storage decision, not a display filter), and it carries their media. It is
 battery-powered and mostly asleep, so the network must never make it the first
 thing anyone asks.
 
-### Archiver — the phone book
+### Archive — the phone book
 
 If a thousand users each host their own relay, the naive design is a thousand
 devices asking a thousand devices "anything new?". Phones would cook their
 batteries doing nothing but answering. Fan-out is what killed every previous
 attempt at this.
 
-An **Archiver** is an ordinary device that volunteered: plugged into power, on a
+An **Archive** is an ordinary device that volunteered: plugged into power, on a
 home WiFi with a real uplink. An old Android in a drawer is perfectly good
 hardware. It receives, from many users, statements of *what they are willing to
 share*, and it answers one question:
 
 > "Where can I find notes from `npub…`?"
 
-**An Archiver is not a disk drive.** It gives out locations, not content. An
-Archiver that vanishes costs the network a directory, not an archive — which is
+**An Archive is not a disk drive.** It gives out locations, not content. An
+Archive that vanishes costs the network a directory, not an archive — which is
 exactly what stops the whole thing sliding back into "a few big servers that
 have everything", the world we are leaving.
 
-Archivers **self-nominate**, and they **sync with each other**, because
-archiver-to-archiver traffic is fast and spares the small battery-powered devices.
+Archives **self-nominate**, and they **sync with each other**, because
+archive-to-archive traffic is fast and spares the small battery-powered devices.
 When one goes offline you pick another that is still alive with good uptime and
 ask there. No election, no registry, nothing to seize.
 
-### Archiver — the redundancy
+### Archive — the redundancy
 
 Pointers are worthless if every copy they point at is asleep or gone. Somebody
 has to be willing to hold **other people's** bytes. That is a separate,
 explicit, quota-bound offer — never an accident of having volunteered to index.
 
-An **Archiver**:
+An **Archive**:
 
 - **Takes a quota from its owner** ("30 GB, no more") and never exceeds it.
 - **Chooses what it takes**: authors it follows, topics it cares about, or
   *whatever comes over a direct link* (see below). Eviction is oldest-and-least-
   wanted first, and never touches the owner's own data.
 - **Pulls from small devices.** A phone that holds the only copy of a
-  neighbourhood's photos is one drop away from losing them. An Archiver mirrors
+  neighbourhood's photos is one drop away from losing them. An Archive mirrors
   what those devices offer to share, then **publishes itself as a provider** —
-  so the DHT starts pointing at the Archiver instead of waking the phone. The
+  so the DHT starts pointing at the Archive instead of waking the phone. The
   phone's battery, and the data, both survive.
 - **Store-and-forwards on direct connections.** LAN, Bluetooth and LoRa peers
-  come and go and have no route to anywhere. An Archiver on those links accepts
+  come and go and have no route to anywhere. An Archive on those links accepts
   what they hand it, holds it, and passes it on when the other side appears — the
   bridge between an off-grid pocket of the mesh and the rest of the world. The
   machinery for this exists (`RelayCap.storeForward`, `store_forward.dart`,
-  30-day TTL); the Archiver is what makes it a *role a user chooses* instead of
+  30-day TTL); the Archive is what makes it a *role a user chooses* instead of
   a side effect of being plugged in.
 
-An Archiver is not a backup service and makes no promise to any individual. It
+An Archive is not a backup service and makes no promise to any individual. It
 is redundancy: with a handful of them around an author, that author survives the
 loss of any one machine, including their own.
 
@@ -131,22 +131,22 @@ loss of any one machine, including their own.
    └────────▲───────────────────────────────────────▲───────────┘
             │ anchored at                           │
       ┌─────┴──────┐                          ┌─────┴──────┐
-      │  ARCHIVER   │◄──── sync ──────────────►│  ARCHIVER   │
+      │  ARCHIVE    │◄──── sync ──────────────►│  ARCHIVE    │
       │ who-has map│  (fast, wired, spares    │ who-has map│
       │ no content │   the phones)            │ no content │
       └─────┬──────┘                          └────────────┘
-            │ "npub X lives on: phone, laptop, archiver-7"
+            │ "npub X lives on: phone, laptop, archive-7" 
             ▼
       ┌────────────┐   mirrors small devices, publishes itself as a
-      │  ARCHIVER  │   provider, so the DHT points HERE not at a phone
+      │  ARCHIVE   │   provider, so the DHT points HERE not at a phone
       │  quota-set │   ─ and store-and-forwards for LAN/BLE/LoRa peers
       └────────────┘
 ```
 
-A read goes: **local store → DHT resolve (asking an Archiver first) →
+A read goes: **local store → DHT resolve (asking an Archive first) →
 connectionless probe of the returned providers → link only to one that answers
 `HAVE`.** Silence costs nothing, so a sleeping phone is never charged for a query
-it cannot answer. Archivers, being awake and fat, get picked over phones for the
+it cannot answer. Archives, being awake and fat, get picked over phones for the
 same content — that is the point of publishing a capacity class in the record.
 
 ## What is actually built today
@@ -154,17 +154,17 @@ same content — that is the point of publishing a capacity class in the record.
 Verified against the code, July 2026. Paths are `reticulum-dart/lib/src/…`
 unless stated.
 
-### Roles and the directory — BUILT (Archiver only)
+### Roles and the directory — BUILT (Archive only)
 
 `services/social/relay_role.dart`:
 
-- `enum RelayRole { leaf, archiver }` — **there is no Archiver role yet**; see the
+- `enum RelayRole { leaf, archiver }` — **there is no Archive role yet**; see the
   road below.
 - `RelayCap` bit-flags: `search`, `firehose`, `storeForward`, `archive`, `probe`.
 - **Role is derived from hardware, not from a setting**:
   `RelayAnnouncement.forCapacity()` — a device that is not `unlimited`
   (charger + WiFi/Ethernet) is a **leaf** advertising only `probe`. An unlimited
-  device becomes an **archiver** (`search | firehose | storeForward | probe`), and
+  device becomes an **archive** (`search | firehose | storeForward | probe`), and
   one on the top capacity tier (pinned archive / home fibre) also goes `wide` +
   `archive`. `CapacityGovernor` re-derives it live.
 - `InterestSet` — the topics and author pubkeys a node aggregates. The network
@@ -179,7 +179,7 @@ unless stated.
   **`bestArchiver({topic, author})`**, scored: explicit interest match +1000,
   wide/archive +400, capacity `(9-cap)*20`, `−hops*10`, freshness as tiebreak.
 
-So "find another archiver with good uptime and ask there" already works: uptime
+So "find another archive with good uptime and ask there" already works: uptime
 is announced, the directory is live, selection is one call.
 
 ### Asking a peer without waking it — BUILT
@@ -194,7 +194,7 @@ nodes keep getting links exactly as before.
 ### The who-has layer — BUILT (for files and folders)
 
 `services/files/dht/` — Kademlia over RNS links. The property that makes it the
-right substrate for Archivers:
+right substrate for Archives:
 
 > **Holders store pointers only.** The only value in the DHT is a signed
 > `ProviderRecord` = *"pubkey X provides sha256 Y, capacity class C, expires in
@@ -211,9 +211,9 @@ right substrate for Archivers:
   eviction after 5 failed RPCs.
 - **Persistence anchors**: `DhtNode(anchors:)` is a set of always-on nodes that
   every STORE also goes to and every resolve asks *first*, regardless of XOR
-  distance. The app feeds it **the relay archivers** (`rns_service.dart`
+  distance. The app feeds it **the relay archives** (`rns_service.dart`
   `stableAnchors:` = `_relayDir.archivers()` filtered to the good capacity
-  classes, capped to 6). That join — *Archivers are the DHT's anchors* — is the
+  classes, capped to 6). That join — *Archives are the DHT's anchors* — is the
   load-bearing piece of the whole design, and it is live.
 - Records republish every 30 min against a 45-min TTL, so a provider that goes
   away leaves the directory by itself.
@@ -223,7 +223,7 @@ right substrate for Archivers:
 `services/social/store_forward.dart`: a message for an offline recipient is
 deposited at a node advertising `RelayCap.storeForward` (found via the
 directory) and flushed when the recipient's LXMF destination announces. 30-day
-TTL. This is the Archiver's job, already implemented — it just has no owner-facing
+TTL. This is the Archive's job, already implemented — it just has no owner-facing
 role, no quota UI, and no direct-link (LAN/BLE/LoRa) policy yet.
 
 ### The device as a relay — BUILT
@@ -238,7 +238,7 @@ role, no quota UI, and no direct-link (LAN/BLE/LoRa) policy yet.
   the same blobs are fetchable over Reticulum by sha256 through
   `FileTransferNode` + `MediaFileSource`, with a Blossom-style **deposit** opcode
   (`file_transfer.dart`, BIP-340-authorised) for asking a host to keep a blob —
-  the primitive an Archiver accepts on. Blossom-over-Reticulum as an
+  the primitive an Archive accepts on. Blossom-over-Reticulum as an
   HTTP-compatible service does **not** exist; the RNS path is the files layer.
 
 ### Retention: what a node keeps — BUILT
@@ -251,7 +251,7 @@ your `p` tag — is stored at tier 0 the moment it arrives, which is why your
 notifications and the notes they point at are readable with the radio off.
 
 **This is "you keep what matters to you", implemented.** It is also the skeleton
-of the Archiver quota: `HostQuota{ceilingBytes, strangerSliceBytes,
+of the Archive quota: `HostQuota{ceilingBytes, strangerSliceBytes,
 strangerNotesPerMonth, strangerRetentionMs}` already exists and is enforced.
 
 ### Two networks, one store — BUILT
@@ -400,7 +400,7 @@ act pulls the referenced blobs into the local `MediaArchive` (content-addressed 
 sha256, already built), from the internet, **now, while the internet is there** —
 the whole point being that later, it is not. That is a real cost, so it is a real
 setting: notes always; media by size cap, on WiFi, or never (Settings, and the
-Archiver page for the machines with disks). But the default for something you
+Archive page for the machines with disks). But the default for something you
 *liked* is: **take the picture too.**
 
 ### And then it is on Reticulum
@@ -413,10 +413,10 @@ published on Damus this morning and liked by you at lunch.
 Two further steps make it *findable* rather than merely present:
 
 - **Publish the pointer.** A `ProviderRecord` under the author's npub and under
-  the event id — *"I hold this"* — so an Archiver can answer "where can I find that
+  the event id — *"I hold this"* — so an Archive can answer "where can I find that
   note" with your device. (Road item 1.)
 - **Push, don't just hold.** Events you author, and events you kept, are offered
-  to the Reticulum Archivers and Archivers you know, so the copy is not a single
+  to the Reticulum Archives and Archives you know, so the copy is not a single
   point of failure sitting in your pocket.
 
 ### When you write a note
@@ -430,17 +430,17 @@ on purpose:
 2. **To your own store — the note itself, tier 0.** It is yours. It is now
    served over Reticulum by your own `RelayNode`, and it is readable on your
    device with every radio off.
-3. **To the Reticulum Archivers — *information about* the note, not the note.**
-   An Archiver is a phone book, and a new post is a phone-book update: a signed
+3. **To the Reticulum Archives — *information about* the note, not the note.**
+   An Archive is a phone book, and a new post is a phone-book update: a signed
    `ProviderRecord` saying *"npub X has new material; the copy lives here"*,
    under the author key and the event id. Bytes stay with the author. That is
-   what keeps an Archiver from silently turning back into a server, and it is why
+   what keeps an Archive from silently turning back into a server, and it is why
    this scales to a thousand publishers on a hilltop LoRa link — a pointer is
    ~176 bytes whatever the size of the note.
 
-**Archivers may then pull the content** — that is their role, and the pointer is
+**Archives may then pull the content** — that is their role, and the pointer is
 how they find out there is something to pull. So the copy stops being a single
-point of failure sitting in your pocket, without any Archiver ever having been
+point of failure sitting in your pocket, without any Archive ever having been
 asked to hold it.
 
 The mesh side is a **queue, not a blocking step**. If Reticulum is unreachable
@@ -503,14 +503,14 @@ Reticulum, and the round trip has been demonstrated on a phone:
    phone's own `wss://` relay.**
 4. **Findable**, not merely present: touching or following an author publishes a
    signed `ProviderRecord` under their pubkey and under the event id — *"I hold
-   this"* — so an Archiver answers *where*, and `fetchAuthorFromMesh` walks the
+   this"* — so an Archive answers *where*, and `fetchAuthorFromMesh` walks the
    reverse path (resolve → ask the best holders over RNS → verify in the engine
    isolate → store).
 
 Still **not built** on this path: the outbox that lets a publish survive one of
 the two networks being down (a publish to `wss://` while offline is queued in the
-ws client, but the mesh half is not), and pushing kept events to Archivers and
-Archivers rather than waiting to be asked.
+ws client, but the mesh half is not), and pushing kept events to Archives and
+Archives rather than waiting to be asked.
 
 ## Abuse: what a hostile network does to us, and what stops it
 
@@ -521,7 +521,7 @@ cheapest things to do to any system like this:
 | Attack | What it looks like |
 |---|---|
 | **Sybil flood** | ten thousand generated npubs, each publishing junk, each publishing pointers claiming to hold it |
-| **Eviction attack** | fill an Archiver with bogus notes and blobs until the quota rolls over and **the real, old data is thrown out** — the payload is not the junk, it is the deletion |
+| **Eviction attack** | fill an Archive with bogus notes and blobs until the quota rolls over and **the real, old data is thrown out** — the payload is not the junk, it is the deletion |
 | **Blossom stuffing** | upload garbage blobs, or deposit them, until the disk is gone |
 | **Pointer poison** | publish `ProviderRecord`s for content you do not have, so every resolve wastes a fetch on you |
 | **Amplification** | make a phone serve 4 GB to strangers over cellular, on someone else's dime |
@@ -562,7 +562,7 @@ pays to be listened to.
 
 **3. A blob must be spoken for.** This is the Blossom answer, and it is simple:
 **no orphan blobs.** A blob is admitted only if some event *already in our store,
-at a tier we care about*, references its sha256. You cannot fill an Archiver with
+at a tier we care about*, references its sha256. You cannot fill an Archive with
 pictures by uploading pictures — you would first have to get a note referencing
 them accepted, which puts you back at gate 1. Uploads from unknown accounts are
 off by default (they already are); the deposit opcode is BIP-340-authorised
@@ -575,7 +575,7 @@ A `ProviderRecord` is signed by the provider, so nobody can forge one *for*
 somebody else, and the DHT already caps `maxRecordsPerKey` and `maxStoredKeys`
 and counts `storesRejected`. What remains is a provider that lies about *itself*
 — claims to hold a file, then does not serve it. `demoteProvider()` already
-exists: a fetch that fails drops the record locally. Make it social: an Archiver
+exists: a fetch that fails drops the record locally. Make it social: an Archive
 that hears a demotion for a provider it vouched for **lowers that provider's
 standing in its own answers**, and a provider whose records are demoted repeatedly
 stops being handed out. Lying costs you the only thing you have — being chosen.
@@ -615,7 +615,7 @@ So:
   nothing.
 - **Search terms leave the device last of all.** A NIP-50 search against a public
   relay is a search *log entry* on somebody else's disk. Search the local FTS5
-  index and the mesh Archivers first; go to the internet only when the user asked
+  index and the mesh Archives first; go to the internet only when the user asked
   for something we plainly do not have, and prefer relays the user chose.
 - **The user is told which path served them.** A small badge — *served over
   Reticulum* / *fetched from the internet* — because a privacy property nobody can
@@ -627,9 +627,9 @@ real fetch with a real IP. That is a *timeout and a fallback*, not a silent
 preference for whatever answers first — and the user can turn the fallback off
 entirely on a device that must never touch the internet.
 
-## What an Archiver actually answers
+## What an Archive actually answers
 
-An Archiver never says "here is the file". It says **"these N devices have it"** —
+An Archive never says "here is the file". It says **"these N devices have it"** —
 and the redundancy is the *point*, not an accident. But a bare list of npubs is
 almost useless: the client still has to guess which one to call, and guessing
 wrong costs a wasted link, a wasted transmission, or a stranger's cellular data.
@@ -641,7 +641,7 @@ well:
 |---|---|
 | **Provider pubkey + destination** | who to call |
 | **Last heard** (seconds ago) | a holder last seen 3 weeks ago is a lottery ticket; one seen 40 seconds ago is a phone call |
-| **Provenance of that fact** | *"I heard this myself"* vs *"Archiver B told me, and B had heard it 20 minutes before that"*. After sync, freshness is **second-hand**, and the age of the *information* is not the age of the *device*. Both are reported: `heard 5m ago (direct)` vs `heard 30m ago (via B, synced 5m ago)` |
+| **Provenance of that fact** | *"I heard this myself"* vs *"Archive B told me, and B had heard it 20 minutes before that"*. After sync, freshness is **second-hand**, and the age of the *information* is not the age of the *device*. Both are reported: `heard 5m ago (direct)` vs `heard 30m ago (via B, synced 5m ago)` |
 | **Power + uplink** (from the physical profile) | this is the whole reason the profile exists: **prefer the box on mains and WiFi over the phone on battery and a metered data plan.** Same file, very different cost to the person holding it |
 | **Capacity class** | already in the `ProviderRecord` today |
 | **Radios + listening schedule** | if the only path to a holder is LoRa, the caller needs the frequency and the window before it tries |
@@ -656,7 +656,7 @@ gets called.
 
 Wire-wise this is a few extra bytes per holder in the `VALUE` reply (last-heard as
 a varint, a provenance byte, and the announce's capacity/power/uplink nibbles the
-Archiver already holds in its directory). It costs nothing to carry and it removes
+Archive already holds in its directory). It costs nothing to carry and it removes
 the guesswork entirely.
 
 ## Serving quota: bandwidth belongs to the device's owner
@@ -686,11 +686,11 @@ it.
   DHT. The request still gets served, by the machine that volunteered for it. A
   hostile client, meanwhile, learns nothing and gets nothing.
 - **The defaults are the important part.** A phone on cellular serves strangers
-  **nothing**, by default, today (`serveOnCellular`). That stays. An Archiver on
+  **nothing**, by default, today (`serveOnCellular`). That stays. An Archive on
   mains and fibre serves generously, by default — because it *volunteered*, and
   that is what the role means.
 
-The Archiver page's **Files** tab owns the storage half of this; the same panel
+The Archive page's **Files** tab owns the storage half of this; the same panel
 gains the bandwidth half, because to a user they are one question with two
 numbers: *how much of my disk, and how much of my line?*
 
@@ -761,15 +761,15 @@ is in `main` with tests, and the device-validated ones say so.
 
 ### Not built (do not assume it)
 
-1. **Archivers still answer *what*, not *where*.** An Archiver is still a relay
+1. **Archives still answer *what*, not *where*.** An Archive is still a relay
    host that stores stranger events under quota and serves them back. The
    pointer-only model is the target; the DHT implements the primitive and author
-   records now feed it, but the Archiver's *answer* is not yet the pointer map.
-2. ~~Archiver↔Archiver sync~~ — **BUILT end to end**: pointer log, `(epoch, seq)`
+   records now feed it, but the Archive's *answer* is not yet the pointer map.
+2. ~~Archive↔Archive sync~~ — **BUILT end to end**: pointer log, `(epoch, seq)`
    cursor (persisted, so an ESP32 resumes after a reboot),
    `SYNC_REQ`/`SYNC_RES`/`SYNC_RESET` served by `RelayNode`, a merge that verifies
    every record against the provider that signed it, and a scheduler that runs
-   only when this device IS an Archiver and only talks to peers that say they are
+   only when this device IS an Archive and only talks to peers that say they are
    too — battery leaves are never sync partners. **VALIDATED ACROSS TWO INTERNET
    CONNECTIONS**: two phones on different networks, one published a pointer (a
    like → keep → author record) and the other pulled it — `sync: 3b02bb89 +2 -0
@@ -781,7 +781,7 @@ is in `main` with tests, and the device-validated ones say so.
    `SYNC_REQ`/`SYNC_RES`/`SYNC_RESET` on the relay protocol. What is missing is
    the *scheduler*: nothing yet picks sync partners from the directory and runs
    the exchange on a timer.
-3. ~~The Archiver~~ — **BUILT and device-validated.** `ArchiverPolicy` +
+3. ~~The Archive~~ — **BUILT and device-validated.** `ArchiverPolicy` +
    `admitToArchive` (silence is not consent; a quota is a ceiling; a direct-link
    peer gets in on the strength of the link; everything else must be something
    the owner volunteered for), enforced on every deposit. The **direct-link
@@ -789,9 +789,9 @@ is in `main` with tests, and the device-validated ones say so.
    arrival interface, so it remembers it per link and a LAN/Bluetooth/LoRa peer
    is recognised as one with no route to anywhere else. An unknown interface
    reads as the internet — the safe default, asserted by test. The
-   **mirror-the-small-devices loop** runs: an Archiver pulls what the leaves
+   **mirror-the-small-devices loop** runs: an Archive pulls what the leaves
    around it share, then publishes itself, so the DHT hands out the mains box
-   instead of somebody's phone. And the **Archiver page** (top-left menu; it was a wapp until 2026-11-18) ships: opens at 0 GB,
+   instead of somebody's phone. And the **Archive page** (top-left menu; it was a wapp until 2026-11-18) ships: opens at 0 GB,
    raises in 5 GB steps, and lists everything held for others with a drop on
    every row.
 4. ~~Resolve answers are bare.~~ **BUILT.** The `VALUE` reply now carries a
@@ -810,23 +810,23 @@ is in `main` with tests, and the device-validated ones say so.
 7. **The remaining abuse gates.** The WoT-scored admission ladder, the
    postage/PoW cost for the stranger tail (`coin/postage_gate.dart` exists and is
    unwired), the **no-orphan-blobs** rule on deposits and uploads, and demotion
-   feeding back into an Archiver's ranking.
+   feeding back into an Archive's ranking.
 8. **No Blossom over Reticulum** (HTTP only), and BUD-02 upload auth is not
    verified — uploads are gated by a toggle.
-9. ~~The Archiver and Archiver wapps~~ — **BUILT and device-validated.** The
-   Archiver is a statistics-first dashboard on a new native `$type:"stats"` GeoUI
+9. ~~The Archive and Archive wapps~~ — **BUILT and device-validated.** The
+   Archive is a statistics-first dashboard on a new native `$type:"stats"` GeoUI
    widget (stat tiles + a 48-hour requests-per-hour sparkline backed by a
    persisted hourly ring), with the volunteer control, editable indexing topics
    (persisted, re-announced with a typing debounce), and previewed maintenance
    sweeps whose removals propagate through the pointer log. **No per-entity
    lists anywhere** — pointers, authors and peers could be millions, so the UI
-   shows counts and shapes, never rows. The Archiver owns the quota, the policy
+   shows counts and shapes, never rows. The Archive owns the quota, the policy
    and the statistics/cleanup Space screen. HAL families `hal.node` and
    `hal.archive`.
 10. **Search is not yet privacy-ordered.** Media and single notes are (the mesh
     is resolved and asked first, and a kept note now has a pointer of its own so
     it can be found by id). A NIP-50 *search* still goes to the relays before the
-    mesh Archivers are asked.
+    mesh Archives are asked.
 
 ## Planned: the physical profile — what a node is made of
 
@@ -835,9 +835,9 @@ promise on the worst day of the year is a question about **hardware, power and
 antennas**, and today the code asks only two-thirds of one of those questions
 (`CapacityProfile`: is it charging, and what kind of network — that's it).
 
-That is not enough. **A solar-powered Archiver on Starlink is worth more than a
+That is not enough. **A solar-powered Archive on Starlink is worth more than a
 hundred fibre boxes when the grid goes down**, and the network has to be able to
-know that *before* it needs it. So every node — Publisher, Archiver, Archiver —
+know that *before* it needs it. So every node — Publisher, Archive, Archive —
 carries a physical profile, and every node that has to choose a peer can read it.
 
 ### What is announced
@@ -1000,7 +1000,7 @@ Rules, and they are firm because this is the one field that can hurt somebody:
 - **Opt-in, per device, and it defaults to off.** A phone in someone's pocket has
   no business advertising where it sleeps. This field exists for **infrastructure
   that wants to be found**: the gateway on the hill, the solar box on the roof of
-  the community centre, the Archiver in the village hall. Those nodes gain
+  the community centre, the Archive in the village hall. Those nodes gain
   everything by being locatable and risk nothing — they are already a physical
   antenna in a public place.
 - **Coarse by construction.** A truncated geohash cannot be sharpened, and each
@@ -1068,12 +1068,12 @@ only the weights move.
 
 - **`bestArchiver()` / provider selection** — the score replaces the current
   capacity-class-only ordering, and the DHT's `ProviderRecord` capacity class
-  gains the same treatment (prefer an Archiver that is still powered over one
+  gains the same treatment (prefer an Archive that is still powered over one
   that is not).
-- **DHT anchors** — the persistence anchors an Archiver publishes to should skew
+- **DHT anchors** — the persistence anchors an Archive publishes to should skew
   toward grid-independent nodes, because an anchor set that all shares one grid
   is not an anchor set.
-- **Sync partners** — an Archiver in degraded mode syncs with whoever is *still
+- **Sync partners** — an Archive in degraded mode syncs with whoever is *still
   there*, not with whoever is fastest.
 - **Settings → Hardware** (below) — stated once, for the device, and read by
   every role.
@@ -1081,7 +1081,7 @@ only the weights move.
 ### Stated once: Settings → Hardware
 
 The physical profile describes **the device**, not a role. A user who volunteers
-the same box as an Archiver *and* an Archiver must not be asked twice what it is
+the same box as an Archive *and* an Archive must not be asked twice what it is
 plugged into, and two answers that can disagree is a bug waiting to be filed.
 
 So it lives in **Settings, as its own full-size panel** — not a section squeezed
@@ -1126,32 +1126,32 @@ The panel holds:
   hardware should be told, because they are the ones who decide whether to keep
   it running.
 
-Roles **read** this profile; they never restate it. The Archiver and Archiver
+Roles **read** this profile; they never restate it. The Archive and Archive
 wapps each show a one-line summary of it with a link straight into the panel
 (*"Solar · Starlink · LoRa · 96% powered — change in Settings"*), and everything
 else — the announce, the score, anchor choice, sync-partner choice — is derived
 from the single stored profile. One source of truth, one place to edit it.
 
-## Planned: Archiver↔Archiver sync — "what changed?"
+## Planned: Archive↔Archive sync — "what changed?"
 
-Archivers exchange **addresses, never content**: the unit of sync is the signed
+Archives exchange **addresses, never content**: the unit of sync is the signed
 `ProviderRecord` (*"pubkey X provides key K, capacity C, expires at T"*, ~176 B),
 which is exactly what the DHT already stores. Because every record is signed by
-the provider itself, an Archiver can pass on a record it received from a third
-party and the receiver still verifies it end-to-end — a relaying Archiver cannot
+the provider itself, an Archive can pass on a record it received from a third
+party and the receiver still verifies it end-to-end — a relaying Archive cannot
 forge, retarget or resurrect a pointer. That is what makes gossip between them
-safe, and what lets a fresh Archiver fill its map from a peer instead of by
+safe, and what lets a fresh Archive fill its map from a peer instead of by
 waiting for a thousand phones to re-announce.
 
-Archiver-to-archiver traffic is fast and wired, so this is where the load should
-sit: the phones announce once, the Archivers spread it among themselves.
+Archive-to-archive traffic is fast and wired, so this is where the load should
+sit: the phones announce once, the Archives spread it among themselves.
 
 ### The pointer log
 
-Each Archiver keeps its pointer map as an **append-only log**, and every entry
+Each Archive keeps its pointer map as an **append-only log**, and every entry
 gets, at the moment it is accepted:
 
-- **`seq`** — a strictly increasing 64-bit counter, local to this Archiver, that
+- **`seq`** — a strictly increasing 64-bit counter, local to this Archive, that
   never repeats and never goes backwards. It is a *position in my log*, not a
   measure of anything.
 - **`ts`** — the local wall-clock time, **when the node has a clock**. Optional.
@@ -1160,7 +1160,7 @@ gets, at the moment it is accepted:
 
 The log holds insertions *and* removals (a provider that was demoted, a record
 that expired), because "this address is dead" is as important to propagate as
-"this address is new" — otherwise every Archiver's map only ever grows.
+"this address is new" — otherwise every Archive's map only ever grows.
 
 ### Two cursors, because not every node has a clock
 
@@ -1178,7 +1178,7 @@ possibly no route to anything that does. It cannot say "since Tuesday". But it
 *can* persist eight bytes: the last `(epoch, seq)` it read from each peer it
 syncs with. That is a durable, restart-proof, clock-free cursor, and it is why
 `seq` — not time — is the normative one. A time cursor is also inherently
-untrustworthy across a fleet: two Archivers with skewed clocks will silently drop
+untrustworthy across a fleet: two Archives with skewed clocks will silently drop
 or duplicate records at the boundary. `seq` cannot skew, because it is not a
 measurement — it is a position in one node's log, interpreted only by that node.
 
@@ -1197,14 +1197,14 @@ alongside `EVENT`/`REQ`/`COUNT`/`DEPOSIT`/`DROP` — see `relay_protocol.dart`):
 
 | op | payload | meaning |
 |---|---|---|
-| `SYNC_REQ` | `[op, epoch?, since_seq?, since_ts?, filter?, max]` | "what changed since…" — `filter` narrows to an interest set (topics / author prefixes), so a small Archiver syncs only its own shard |
+| `SYNC_REQ` | `[op, epoch?, since_seq?, since_ts?, filter?, max]` | "what changed since…" — `filter` narrows to an interest set (topics / author prefixes), so a small Archive syncs only its own shard |
 | `SYNC_RES` | `[op, epoch, records[], removals[], next_seq, more]` | a bounded batch, plus the cursor to resume from and whether there is more waiting |
 | `SYNC_RESET` | `[op, epoch, oldest_seq]` | "your cursor is not from this log (or is older than what I still hold) — start over" |
 
 Rules that make it survive real networks:
 
 - **Bounded batches, resumable.** `max` caps the batch to what fits a link; the
-  asker loops on `next_seq` while `more` is set. A LoRa-attached Archiver takes
+  asker loops on `next_seq` while `more` is set. A LoRa-attached Archive takes
   the same log in tiny bites over hours; the cursor makes that free.
 - **Idempotent merge.** A record is keyed by `(key, providerPub)` and the newest
   `timestampMs` wins. Replaying an overlapping range is harmless, so a cursor
@@ -1212,7 +1212,7 @@ Rules that make it survive real networks:
   re-ask from slightly before their cursor rather than risk a gap.
 - **Verify on arrival, always.** Every record's signature is checked against
   `providerPub` before it enters the map; unsigned or expired records are
-  dropped, not relayed. An Archiver never has to trust the Archiver it is talking
+  dropped, not relayed. An Archive never has to trust the Archive it is talking
   to.
 - **Removals are TTL-bounded too.** A removal (`demoteProvider`, expiry) is kept
   in the log long enough to propagate, then compacted away — otherwise the log is
@@ -1221,7 +1221,7 @@ Rules that make it survive real networks:
 - **Snapshot for the cold or the reset.** A node with no cursor (or a rejected
   one) asks for a filtered snapshot of the *live* map — expired records already
   gone — and receives it as a normal batched stream ending at the peer's current
-  `next_seq`. A fresh Archiver is useful within one exchange instead of after a
+  `next_seq`. A fresh Archive is useful within one exchange instead of after a
   full announce cycle.
 - **Anti-abuse is the same as everywhere else.** The store caps
   (`maxStoredKeys`, `maxRecordsPerKey`) apply to synced records exactly as to
@@ -1233,12 +1233,12 @@ Rules that make it survive real networks:
 
 From the `RelayDirectory`: peers advertising `RelayCap.search`, preferring high
 uptime and low hop count (both already announced), a handful at a time, at an
-interval scaled to capacity — a home-fibre Archiver every few minutes, a LoRa one
+interval scaled to capacity — a home-fibre Archive every few minutes, a LoRa one
 when the link is idle. **Battery-powered leaves are never sync partners**: they
 announce, they are indexed, they are left alone. That asymmetry is the whole
 reason the role exists.
 
-## Planned: the Archiver wapp
+## Planned: the Archive wapp
 
 **Purpose: let a person volunteer a device, see what it is doing for the network,
 and take the offer back.** Today the role is inferred from the charger and the
@@ -1248,9 +1248,9 @@ home line has no way to say "no, don't".
 
 Screens:
 
-- **Volunteer** — one switch: *Serve as an Archiver*. States: `off` /
+- **Volunteer** — one switch: *Serve as an Archive*. States: `off` /
   `on when plugged in` (the current behaviour) / `always on`. Shows plainly what
-  it costs (uplink, no meaningful disk) and what it does **not** do: *an Archiver
+  it costs (uplink, no meaningful disk) and what it does **not** do: *an Archive
   stores no one else's posts. It remembers where they are. It is not a backup.*
 - **What I answer** — the interest set (`InterestSet`): topics and authors this
   node indexes, or **wide** (index everything it hears). Prefilled from what the
@@ -1259,13 +1259,13 @@ Screens:
   trusts: queries answered/hour, pointers held, distinct authors covered,
   providers demoted (dead pointers pruned), uptime as announced, peers who chose
   us as their anchor.
-- **The network** — the `RelayDirectory` as a list: the other Archivers this
+- **The network** — the `RelayDirectory` as a list: the other Archives this
   device knows, their capacity, uptime and hop distance, which one is currently
   `bestArchiver` for a given author.
 - **Sync** — one row per peer we sync pointers with: its `epoch`, our cursor
   (`seq`, and the time if it has a clock), how far behind we are, records pulled
   and pushed, and when a `SYNC_RESET` last forced a restart. A stuck cursor is
-  the first thing to look at when an Archiver starts giving stale answers, so it
+  the first thing to look at when an Archive starts giving stale answers, so it
   has to be visible.
 
 Host work behind it: expose the role manager (`RelayRoleManager.applyCapacity` +
@@ -1274,7 +1274,7 @@ an explicit override), the `InterestSet`, and the `DhtNode` counters
 the HAL. Wire the road items 1–4 below so the numbers are about *pointers*, not
 about stored notes.
 
-## Planned: the Archiver wapp
+## Planned: the Archive wapp
 
 **Purpose: let a person donate storage on purpose, with a number they choose,
 and know exactly what is on their disk and why.**
@@ -1307,9 +1307,9 @@ Screens:
   deposit opcode already exists): accept / reject policy, and a log.
 The physical profile is **not** repeated here — it is the device's, stated once in
 Settings → Hardware. The wapp shows the one-line summary and links into it. It
-matters more to an Archiver than to anyone, though: an Archiver that dies with the
+matters more to an Archive than to anyone, though: an Archive that dies with the
 grid is holding the only copy of somebody's photos on a disk that just went dark,
-and a solar Archiver with a LoRa antenna is where a neighbourhood's data should
+and a solar Archive with a LoRa antenna is where a neighbourhood's data should
 live — so the summary line is what the quota screen should be read against.
 
 Host work behind it: a `RelayRole.archiver` (or a capability flag on the
@@ -1317,7 +1317,7 @@ announce, which is cheaper on the wire — `RelayCap.archive` already exists and
 is currently derived, not chosen), the quota + policy plumbed to `HostQuota` and
 the deposit verdict hook, per-transport admission (the interface a peer arrived
 on is already known), and the mirror loop generalised from the existing
-archiver-host folder mirroring (`_autoSyncTick`).
+archive-host folder mirroring (`_autoSyncTick`).
 
 ## The road
 
@@ -1327,7 +1327,7 @@ Dependency order. Each step is small and independently useful.
    like/reply/repost/bookmark and `store.put(tier:)`, so interacting with an
    internet note pins **the note**, its author's profile, its thread parents and
    its media — locally, at tier 0. Plus the publish path notifying the Reticulum
-   Archivers, and an outbox so a publish survives either network being down. This
+   Archives, and an outbox so a publish survives either network being down. This
    is first because it is what makes everything below have something to point at.
 1. ~~**Publish author-provider records.**~~ — **DONE**. When a device keeps an author (follow ⇒
    tier 1 ⇒ it already stores their notes) or keeps a note by the touch rule,
@@ -1335,15 +1335,15 @@ Dependency order. Each step is small and independently useful.
    event id), exactly as folders already do. "Who has notes from `npub…`" becomes
    a DHT resolve, and the answer is a list of devices — not a server.
 2. **Resolve-then-probe-then-ask in the client.** Local store → DHT resolve
-   (anchored at Archivers) → connectionless probe of the providers → link only to
+   (anchored at Archives) → connectionless probe of the providers → link only to
    one that says `HAVE`. Silence costs nothing; this is what keeps a
    thousand-relay network from melting phones.
-3. **Make the Archiver pointer-only.** It answers *where* and stores the provider
+3. **Make the Archive pointer-only.** It answers *where* and stores the provider
    map, not the notes. It may keep a small hot cache of recent events for its
    advertised interests (that is what `RelayCap.firehose` means), but its promise
-   to the network is the directory. Told to the user in those words: *an Archiver
+   to the network is the directory. Told to the user in those words: *an Archive
    is not your backup.*
-4. ~~**Archiver↔Archiver sync**~~ — **BUILT** (log, cursor, protocol, verified
+4. ~~**Archive↔Archive sync**~~ — **BUILT** (log, cursor, protocol, verified
    merge; 15 tests). Remaining: the scheduler that picks partners from the
    directory and runs it on a timer.
 5. ~~**The physical profile**~~ — **DONE** (announce + Settings → Hardware, device-validated): power, uplink and autonomy on the announce,
@@ -1356,9 +1356,9 @@ Dependency order. Each step is small and independently useful.
    HF entry is worthless to a caller who only owns LoRa. Do this *before* the
    wapps, so both read a profile that already exists instead of each growing its
    own copy of it.
-6. **The Archiver wapp** (above) — the role becomes something a person grants,
+6. **The Archive wapp** (above) — the role becomes something a person grants,
    inspects and revokes.
-7. **The Archiver role**, then the **Archiver page** (top-left menu; it was a wapp until 2026-11-18) (above): quota, policy,
+7. **The Archive role**, then the **Archive page** (top-left menu; it was a wapp until 2026-11-18) (above): quota, policy,
    direct-link store-and-forward, mirror-the-small-devices, and a visible,
    deletable list of what is being held for others.
 8. **Retention rules on both.** What is worth a pointer: a record signed by a
@@ -1371,7 +1371,7 @@ Dependency order. Each step is small and independently useful.
     expensive, and it is a few lines in `pruneHosted()` plus a separate byte
     budget. Then the WoT admission ladder, the no-orphan-blobs rule on deposits
     and uploads, the postage gate for the tail, and demotion feeding back into
-    Archiver ranking.
+    Archive ranking.
 8b. ~~**Identity-aware serving**~~ — **DONE**: the peer key is already on the link, so
     `ServeQuota` learns *who* — unmetered for me/my devices/my follows, a
     stranger budget the owner sets in MB/day, per-stranger caps under it, nothing
@@ -1387,10 +1387,10 @@ Dependency order. Each step is small and independently useful.
 9. **Media follows the author.** Following keeps their blobs too — Blossom is
    part of the package. Your phone carries the photos and videos of the people
    you care about, fetchable over the internet by sha256 *or* over Reticulum from
-   another device that also kept them. Archivers hold the redundant copies.
+   another device that also kept them. Archives hold the redundant copies.
 10. **Merge the two worlds properly.** Wire `rnsClientFactory` so `rns://` relays
    are first-class in the same relay list as `wss://` ones, and a single post
-   fans out to internet relays, mesh Archivers, Archivers and the copy on your own
+   fans out to internet relays, mesh Archives, Archives and the copy on your own
    disk, in one operation, with one signature. That is the end state: NOSTR works
    exactly as it does today, and it keeps working after the relays we use today
    are gone.
@@ -1404,11 +1404,11 @@ flooded by the hubs and arrive reliably; point-to-point *links* between two
 hub-connected clients are what actually carry event content, and they are the
 fragile part. The pictures below are how it is meant to hang together.
 
-### 0. Two devices, both charger+WiFi → both Archivers
+### 0. Two devices, both charger+WiFi → both Archives
 
 ```
         C61 (X1A67X)                              TANK2 (X1RD89)
-     charger + WiFi = ARCHIVER                 charger + WiFi = ARCHIVER
+     charger + WiFi = ARCHIVE                  charger + WiFi = ARCHIVE
      serve=true (answers whole store)         serve=true (answers whole store)
         │                                        │
         └──────────── public RNS hubs ───────────┘
@@ -1419,7 +1419,7 @@ fragile part. The pictures below are how it is meant to hang together.
 
 A phone plugged in but sitting at 100% reports `NOT_CHARGING`
 (`connectedNotCharging`) — that still counts as **on power**, so it is an
-Archiver, not a Publisher-only leaf.
+Archive, not a Publisher-only leaf.
 
 ### 1. Discovery — role rides the announce that survives
 
@@ -1438,13 +1438,13 @@ that always gets through:
         └─ <RelayAnnouncement> → _relayDir.observe → "heard archiver 3b02bb89"
 ```
 
-Result: each phone lists the other as a searchable Archiver → the precondition
+Result: each phone lists the other as a searchable Archive → the precondition
 for both fan-out and pointer sync.
 
 ### 2. Content fan-out — the fast path when a link exists
 
 On publish, the note (and any kind-6/7 reaction) is stored locally and PUSHED as
-a signed EVENT to every announced Archiver. The receiver's `onEvent` refreshes the
+a signed EVENT to every announced Archive. The receiver's `onEvent` refreshes the
 open feed instantly — no poll:
 
 ```
@@ -1462,7 +1462,7 @@ open feed instantly — no poll:
 Requires a working C61→TANK2 link. When that link forms, this is the sub-second
 path.
 
-### 3. Pointer sync + content-pull — the catch-up / no-shared-archiver path
+### 3. Pointer sync + content-pull — the catch-up / no-shared-archive path
 
 Pointer sync trades **who-has**, never bytes. So after sync learns a location,
 the content must be pulled in a second step over the same (already-warm) link:
@@ -1490,11 +1490,11 @@ Same link requirement — the content-pull REQ has to be answered.
 
 While the Nomadnet tab is open, each Archiver/peer is asked **only for what is new
 since our last contact with IT** (a persisted per-target cursor), so bandwidth is
-spent on new content and a newly-met Archiver still gets its backlog:
+spent on new content and a newly-met Archive still gets its backlog:
 
 ```
   every 90s while viewing Nomadnet:
-    for each target T in {best archiver, heard relays, callsign peers}:
+    for each target T in {best archive, heard relays, callsign peers}:
         since = cursor[T] ?? now-6h
         REQ kind[1,6,7] z=rns since  ─▶ T
         answer ─▶ verify → archive; cursor[T] = newest_created_at + 1
@@ -1506,7 +1506,7 @@ spent on new content and a newly-met Archiver still gets its backlog:
    role=archiver (capacity)         announce piggyback
           └────────────┬───────────────────┘
                        ▼
-             each sees the other Archiver
+             each sees the other Archive
                        │
         ┌──────────────┴───────────────┐
         ▼                              ▼
@@ -1545,23 +1545,23 @@ destination with a 1-byte frame tag (`DHT=0x01`, `relay=0x02`). After this, REQ
 and EVENT frames are answered and content moves. **This is the single change that
 turned "nothing crosses" into "everything crosses."**
 
-### Finding 2 — delivery does NOT require a direct A↔B link; a shared Archiver is enough
+### Finding 2 — delivery does NOT require a direct A↔B link; a shared Archive is enough
 
 The two phones rarely form a *direct* answered link (asymmetric NAT — see
 Finding 3). They don't need one. Delivery converges through a **mutually-reachable
-Archiver**:
+Archive**:
 
 ```
-  C61 posts/likes ──fan-out push──▶  Archiver 95432b8d  ◀──incremental pull── TANK2
+  C61 posts/likes ──fan-out push──▶  Archive  95432b8d  ◀──incremental pull── TANK2
       (author fans to its                (both phones                (weak leg pulls
-       announced archivers)                heard this hash)             from the shared one)
+       announced archives)                 heard this hash)             from the shared one)
 ```
 
 The operational signature to look for: the SAME `relay: heard archiver <hash>`
 line on BOTH devices. Once a common hash appears, the weakly-connected phone pulls
 the content from it even though it can't reach the author directly. In the live
 run the shared hash was `95432b8d`; C61 had fanned the reply+like there, TANK2
-pulled it from there. **A shared Archiver is the reliable path; a direct link is
+pulled it from there. **A shared Archive is the reliable path; a direct link is
 the fast bonus when it happens.**
 
 ### Finding 3 — reachability is asymmetric, and that is normal
@@ -1570,17 +1570,17 @@ The two legs are not symmetric. C61 reported `1 xprs device · 4 hubs · 8 other
 peers`; TANK2 reported `On the network … 1 hub`, no direct XPRS stations. The
 better-connected node reaches the other directly and its own posts push straight
 across; the weak node cannot pull from the author and must go through the shared
-Archiver. Consequence for testing: **check the "On the network" card on BOTH
+Archive. Consequence for testing: **check the "On the network" card on BOTH
 phones.** If one shows only hubs and no XPRS stations, expect its inbound to arrive by
-pull-through-archiver (minutes), not by direct push (sub-second) — and do not read
+pull-through-archive (minutes), not by direct push (sub-second) — and do not read
 the delay as breakage.
 
-### Finding 4 — timing: sub-second on a warm direct link, ~minutes via an Archiver
+### Finding 4 — timing: sub-second on a warm direct link, ~minutes via an Archive
 
 - **Direct push** (author→peer link exists): the peer's `onNomadnetInbound` fires
   and the feed refreshes in **under a second** (`fan-out EVENT <id> -> <peer>` on
   the sender, `nomadnet-inbound: kind=N <id> PUSHED in` on the receiver).
-- **Via shared Archiver** (weak leg): bounded by the 90s pull cadence plus NAT link
+- **Via shared Archive** (weak leg): bounded by the 90s pull cadence plus NAT link
   warmup — several `0 answered` cycles are normal before one `1 answered
   [<hash>:<n>]` lands. Observed convergence for a reply-to-reply and a like:
   **~20 min** on the weak leg. **Restarting the app re-runs discovery**
@@ -1627,7 +1627,7 @@ name is rendered — the push notification AND the in-app Notifications panel.
         ▼                                                        ▼
    direct link EXISTS (often only one direction)        NO direct link (weak NAT leg)
         │ fan-out EVENT push, sub-second                        │ converge via a
-        ▼                                                        ▼ SHARED archiver both reach
+        ▼                                                        ▼ SHARED archive both reach
    note bytes cross ◀───────────── z=rns signed event ─────────▶ pull-through, ~minutes
         └───────────────────────────┬───────────────────────────┘
                                      ▼
@@ -1635,10 +1635,10 @@ name is rendered — the push notification AND the in-app Notifications panel.
 ```
 
 The transport is no longer the wall it once was: chat-dest routing gives the links
-a path, and a shared Archiver removes the need for a direct A↔B link entirely.
+a path, and a shared Archive removes the need for a direct A↔B link entirely.
 
 ## The one-sentence version
 
-Users keep what they value, Archivers hold the redundant copies, Archivers
+Users keep what they value, Archives hold the redundant copies, Archives
 remember where everything is, and the two networks — internet and Reticulum —
 carry the same signed events, so no relay is ever load-bearing again.

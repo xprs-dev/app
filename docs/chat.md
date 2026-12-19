@@ -463,7 +463,7 @@ wire), so each wapp does only what is its own:
   bytes of the 250). Versions are kept in a table (`g_ver`) and the row shows
   the newest valid one; Edit history lists them. A restart replays them from the
   wapp's own ring.
-- **Archivers** (`XprsArchive`): a verified withdrawal of an editable type
+- **Archives** (`XprsArchive`): a verified withdrawal of an editable type
   deletes the original and every edit of it from the author's rows, keeps the
   withdrawal, and records the identifiers in a `withdrawn` table so a replay
   cannot bring the text back. A moderator's removal in a closed group does the

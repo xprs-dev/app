@@ -84,7 +84,7 @@ A signed event with a badge hash and a position leaves little room: `since:`
 is left out when the event starts at its `ts:`, `kind:` is not sent, and the
 description takes what is left.
 
-It is a publication, so the core deposits it with the archivers (12.1) and
+It is a publication, so the core deposits it with the archives (12.1) and
 chasers far away can see it before they set out. Between `since:` and
 `until:` the bot puts `title:` and the event badge's hash on every
 certificate.
@@ -123,7 +123,7 @@ The badge is an ordinary file in the media store, referenced by hash:
   DHT), and the station serves the bytes on `cmd:file` like any holder.
 - **Chaser side:** for each badge hash in the logbook the wapp calls
   `hal_media_fetch(token)` once. The core looks in the local store first, then
-  asks the holders and archivers over Reticulum or whichever lane its own
+  asks the holders and archives over Reticulum or whichever lane its own
   decision picks, and caches the result. The wapp follows `core.media` events
   and `hal_media_state`, and draws the badge once it is `ready`. It never
   receives bytes and never names a lane (architecture.md, "How a file is
@@ -156,7 +156,7 @@ core's to deliver"):
 - Nearby stations are read with `hal_xprs_stations` when the screen is drawn,
   following `core.monitor`, never by subscribing to beacons.
 
-**What the wapp must not do:** ask archivers itself, re-send the ask on a timer,
+**What the wapp must not do:** ask archives itself, re-send the ask on a timer,
 choose a bearer, keep its own copy of other stations' beacons, or receive badge
 bytes.
 
@@ -257,8 +257,8 @@ station's page says it too. Computed only while the page is open (push_log, gate
    are never archived, so the wapp keeps each certificate itself.
 4. Was missing, now in the core: `publishWire` advertises a referenced file,
    and `depositArchivers` places the bytes behind a publication's `file:` with
-   the archivers (`XprsPublisher.depositFileTo`, `_placeFile`). A badge thus
-   reaches archivers through its `t:file` description, and a chaser's
+   the archives (`XprsPublisher.depositFileTo`, `_placeFile`). A badge thus
+   reaches archives through its `t:file` description, and a chaser's
    `hal_media_fetch` finds it there over Reticulum.
 
 The original list, kept for the record:

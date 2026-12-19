@@ -100,7 +100,7 @@ is the same ask with a callsign in `only:`, and 12.12 says a directed ask
 reaches a station across the internet. The answer re-airs originals that
 verify on their author's key; nothing enters on the peer's authority.
 
-**Neighbours and trust (12.9.3, 13.3).** Two archivers MAY keep each other's
+**Neighbours and trust (12.9.3, 13.3).** Two archives MAY keep each other's
 community publications alive with a standing `cmd:history kind:info,warning,
 event,status,blog,message` ask; it is opt-in and the asker names the peer.
 13.3: an advertisement "is never evidence of good faith". So the mesh of
@@ -147,7 +147,7 @@ minutes when quiet), to
 
 1. the author's own station when it is reachable (12.12: a directed ask
    crosses the internet), and
-2. the archivers the author declared (`t:mailbox hold:` and the directory
+2. the archives the author declared (`t:mailbox hold:` and the directory
    lines the station has heard, 12.9), and, failing both,
 3. the station's own trusted peers (3.3), which may hold them.
 
@@ -268,5 +268,5 @@ three-instance run on one machine, as the forum plan's did.
   possible on the TCP lane and not on LoRa.
 - **(T5) Neighbour sync in open mode.** As proposed, none: an open station
   takes what reaches it and asks nobody. The alternative, asking every
-  archiver in reach as the phone does, is what makes a rogue archiver's
+  archive in reach as the phone does, is what makes a rogue archive's
   store contagious.

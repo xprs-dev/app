@@ -37,7 +37,7 @@ reproducible builds that F-Droid ships as they are (`docs/f-droid.md`).
                        │
         ┌──────────────┴───────────────────────────────┐
         │                                              │
-   a super-archiver reads it,               every other phone reads it,
+   an always-on archive reads it,           every other phone reads it,
    downloads each artifact ONCE             then fetches the bytes BY SHA256
    over HTTPS, verifies the sha,            over Reticulum from that station
    and seeds it by content address          and never makes an HTTPS request
@@ -207,7 +207,7 @@ section 7), adds the F-Droid changelog copies, commits, tags and pushes. Pushing
    them, and commits the two JSON documents, with URLs on xprs.dev/downloads.
    It skips when the feed is already current, so the cron does not produce an
    empty commit every three hours.
-4. **A super-archiver with the mirror enabled** picks the release up within six
+4. **A super-archive with the mirror enabled** picks the release up within six
    hours and seeds it.
 5. **Every other phone** sees it at its next check and fetches over Reticulum.
    A phone with "Updates only from F-Droid" on waits for F-Droid instead.

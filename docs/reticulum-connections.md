@@ -122,7 +122,7 @@ those two. In practice that means:
 - Discovery rides announcements. A station's callsign is on its announcement,
   and section 3 makes the prefix meaningful: `X1` person, `X3` station or
   unattended equipment, `X4` automated device, `X5` group. **A node looking for
-  an archiver needs no configuration, no directory and no lookup — it asks the
+  an archive needs no configuration, no directory and no lookup — it asks the
   `X3` callsigns it has heard announced.**
 - Exchange rides directed packets. `d:` on the wire, LXMF or an addressed
   single packet underneath; `performance.md` 6.2 proved plain addressed packets

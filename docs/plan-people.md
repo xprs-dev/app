@@ -19,7 +19,7 @@ callsign, each fed from one source:
 | npub of a callsign | archive identity rows, `XprsGroupKeys.npubFor` | callsign |
 | own profile | `IwiProfile`: one `callsign`, one `licenceCallsign` | profile id |
 
-The failure that prompted this: a fresh station had an archiver's LXMF
+The failure that prompted this: a fresh station had an archive's LXMF
 announce and verified messages from it, but the Reticulum identity of a
 callsign was only read from its chat announce, which a hub forwards hourly
 and not every time. A 4 kB groups index waited 35 minutes for one announce.
@@ -104,10 +104,10 @@ once an hour.
        6.4.2). Another key meanwhile is an impostor. Every time is when
        this station HEARD, never a packet's `ts:`, so a forger gains
        nothing by backdating. Kept in `people.zx`.
-     - DONE 2026-11-22: agreement BETWEEN stations. An archiver's
+     - DONE 2026-11-22: agreement BETWEEN stations. An archive's
        directory says who it heard holding each issued callsign (`XKEY1`
        lines, `XprsDirectory.holdersIn`, only its own observations); a
-       reader takes a holder most of its archivers name
+       reader takes a holder most of its archives name
        (`XprsPeople.witness`, `agreedHolder`: majority, median seniority),
        and its own observation comes first unless they agree on one heard
        earlier. Testimony is stored in `people.zx` (the user asked why it

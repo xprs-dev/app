@@ -317,7 +317,7 @@ flowchart TD
     L3 -- found --> PICK
     L3 -- none --> L2{"L2 · visit history<br/>100-ring, never expires,<br/>RADIO sightings only"}
     L2 -- found --> PICK
-    L2 -- none --> MISS["ask a super-archiver §12.9.4<br/>and meanwhile DEPOSIT with one<br/><i>rather than sitting on it</i>"]
+    L2 -- none --> MISS["ask an always-on archive §12.9.4<br/>and meanwhile DEPOSIT with one<br/><i>rather than sitting on it</i>"]
 
     PICK["append our callsign to via:"] --> LANE{"can the network<br/>name this gateway?"}
     LANE -- yes --> LX["LXMF, addressed<br/><b>a deliberate crossing</b>"]
@@ -400,7 +400,7 @@ flowchart TD
     D -- yes --> KEEP["archive it — our own mail"]
     D -- no --> CARRY["onCarry → custody + forwarder<br/><i>this already happened</i>"]
     CARRY --> E{"admitted to the archive?"}
-    E -- "super-archiver keeping observation/identity/service" --> KEEP
+    E -- "always-on archive keeping observation/identity/service" --> KEEP
     E -- "a publication: t:status, t:reaction,<br/>or a t:message with NO d:" --> KEEP
     E -- "an active t:mailbox hold: names us" --> KEEP
     E -- otherwise --> REF["refusedRns++<br/>rate-logged once a minute"]

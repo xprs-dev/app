@@ -309,7 +309,7 @@ message into the LXMF inbox through `RnsService.injectLxmf`. This is the same
 inbox used by directly delivered messages, so the receiving wapp renders the
 existing conversation without distinguishing the delivery path.
 
-## 5.1 The always-on archiver in the middle (2026-09-08)
+## 5.1 The always-on archive in the middle (2026-09-08)
 
 Everything above carries mail between stations that eventually meet. The case
 it does not cover is the one people actually hit: **two telephones that are
@@ -321,9 +321,9 @@ broken part. XPRS.md 12.8.3 is the whole loop; here is where each join lives:
 
 | Join | Where |
 |---|---|
-| adopt an archiver when the operator named none | `XprsArchiverChoice`, applied each minute from the station table |
+| adopt an archive when the operator named none | `XprsArchiverChoice`, applied each minute from the station table |
 | leave a copy with it when nothing acknowledges | `XprsMailbox.armDeposit`, armed for every directed packet at `XprsPublisher.publishWire` |
-| say where your mailbox is (`t:mailbox hold:`) | `XprsMailbox.declare`, aired when the archiver list changes |
+| say where your mailbox is (`t:mailbox hold:`) | `XprsMailbox.declare`, aired when the archive list changes |
 | hold anything that is mail, not only chat | `xprsIsMail` at the carry gate (`XprsIngest.reticulum`) |
 | deliver when the recipient becomes REACHABLE | `XprsMailbox.sweepHeld`, once a minute |
 | tell the holders they can stop | `XprsMailbox.receiptFanout`, from `MeshCourier._acknowledge` |
@@ -348,7 +348,7 @@ Four things this got wrong on the way, each of which looked like it worked:
 - **One copy per message, however often it is re-aired.** The retry ladder
   re-airs an unacknowledged 1:1 every few seconds, and each re-airing armed a
   fresh deposit: ten copies of one message inside ten seconds on the bench, and
-  two archivers handing the same mail back and forth because each re-air
+  two archives handing the same mail back and forth because each re-air
   re-armed the other. `XprsMailbox` remembers the identifiers it has deposited.
 - **A failed deposit must be a counter.** The directed lane failing is
   ordinary; without `mailbox.depositFailed` it is indistinguishable from
@@ -363,25 +363,25 @@ curl -s localhost:3456/api/status | jq '.mesh | {archiver, archiverAdopted, arch
 
 `archiverOffers` empty while a volunteer is on the air means the claim never
 reached the station table — a different fault from "nobody offered". That was
-real: `serve:` was recorded only at the radio door, so an archiver heard over
-Reticulum (which is every always-on archiver) offered nothing as far as any
+real: `serve:` was recorded only at the radio door, so an archive heard over
+Reticulum (which is every always-on archive) offered nothing as far as any
 station could tell.
 
 **Validated on three stations (2026-09-09).** Desktop X16JK8 wrote to the
 hotwav X1WATT while it was force-stopped with its radios off; the C61 X1ARKL
 held the copy (`/api/xprs/held` showed `am 4bd6b9` for target X1WATT); the
 desktop was then killed, so neither party existed. The hotwav woke, and within
-twenty seconds it held the message with a verified signature, the archiver's
+twenty seconds it held the message with a verified signature, the archive's
 copy was released, and the hotwav's `receiptsToHolders` recorded that the
 holder had been told as well as the sender. The desktop returned and learned
 `4bd6b9 is delivered (X1WATT)`. The hotwav had also adopted X1ARKL as its
-archiver on first boot and declared it, with nothing configured.
+archive on first boot and declared it, with nothing configured.
 
 That run exposed one more gap, since closed: the outbox was in memory, so a
 sender that RESTARTED had no row for the receipt to advance — `status only, no
 outbox row`. The tick was the smaller cost. `stateOf` answering null for a
 message that IS delivered makes the mailbox leave ANOTHER copy with an
-archiver and leaves the retry ladder with nothing to stop it, which is airtime
+archive and leaves the retry ladder with nothing to stop it, which is airtime
 rather than a nicety. `XprsOutbox` now keeps its rows in the profile database
 (`xprs_outbox.zx`): the pocket holds the hot 500, the file holds 4000, and
 a receipt for something older loads its row rather than reporting a status with
@@ -397,7 +397,7 @@ an air that drops what is addressed to somebody offline.
 ## 5.2 A carrier carries mail, not answers (2026-09-15)
 
 X1UDP4 replied to X1WATT while the phone was away. The reply reached X1WATT's
-archiver, the C61, and stayed there: the phone polled the C61 every 25 s over
+archive, the C61, and stayed there: the phone polled the C61 every 25 s over
 the LAN for an evening and never saw it. Four defects, each invisible alone:
 
 - **The courier minted messages.** `sendLxmf` arms the courier for every
@@ -409,13 +409,13 @@ the LAN for an evening and never saw it. Four defects, each invisible alone:
   person's mail, and otherwise not at all (`MeshCourier.notMail`, counted as
   `courier.notMail`). A command is dropped by a carrier, never parked (XPRS.md
   11.7); a result or a receipt is nobody's correspondence.
-- **The archiver offered other people's mail.** A public archiver's page was
+- **The archive offered other people's mail.** A public archive's page was
   the twelve newest messages of anybody to anybody. XPRS.md 12.1: mail is held
   for its addressee and never offered to a third party. `XprsArchive.query`
   takes `mailFor`, and the history server always passes the asker:
   publications, the asker's mail both ways, and group traffic.
 - **The continuation cursor skipped the reply.** `until:` came from rows the
-  archiver itself had written, and an old one of those heard mid-ask moved it
+  archive itself had written, and an old one of those heard mid-ask moved it
   hours back, over the gap that held the reply. XPRS.md 11.2.1: the requester
   "moves `until:` to the `ts:` of the oldest packet it received". The page is
   now counted at the receive door (`XprsIngest.onHeardAny`): a via-less
@@ -428,15 +428,15 @@ the LAN for an evening and never saw it. Four defects, each invisible alone:
   start of the oldest window still open.
 - **A refusal did not slow a continuation.** A `206` chain skipped the earned
   interval, so a `429` was followed by another ask 25 s later, for hours. A
-  `429` now holds the archiver back for its interval, continuation or not
+  `429` now holds the archive back for its interval, continuation or not
   (12.10.2).
 
 A replay is aired and nothing else (2026-09-16): `verbatim` now reaches the
 bearer, so a history page is neither handed to the courier nor deposited. An
-archiver used to park, re-air and file as its own the correspondence it merely
+archive used to park, re-air and file as its own the correspondence it merely
 replayed.
 
-Readable without a debugger: `mesh.catchup.windows` (the cursor per archiver),
+Readable without a debugger: `mesh.catchup.windows` (the cursor per archive),
 `mesh.catchup.marks`, `mesh.catchup.refusedForMs`, `mesh.history` (pages 200
 and 206, misses, busy and budget refusals, the caller being served) and
 `mesh.courier.notMail`.
@@ -500,29 +500,29 @@ and the whole is a bench check.
 
 ## 5.4 Reaching a callsign from anywhere, with no server in it (2026-10-25)
 
-XPRS.md 12.12 in one sentence: a message handed to any archiver reaches the
+XPRS.md 12.12 in one sentence: a message handed to any archive reaches the
 callsign it names, wherever that callsign last touched a radio. The APRS-IS
 shape — a station is heard on a radio, somebody reports it, mail finds it —
-with gossip among archivers in place of the central servers. Validated on the
+with gossip among archives in place of the central servers. Validated on the
 three-station bench (`test/xprs_reach_anywhere_sim_test.dart`); the device
 wiring is `mesh_service.dart`. Where each step lives:
 
 | Step | Where |
 |---|---|
 | A beacons on Bluetooth; B hears it | the beacon; `XprsIngest.onDirectHeard` → `XprsGossip.noteDirect` |
-| B tells its archivers "A is at my ear, on ble" (12.1) | `XprsHearsReporter` + `MeshService._reportHeard`: one signed observation per radio, deposited as an addressed copy per archiver, at once for a station the last report did not name, else every 5 min; `depositIdentity` every 30 min so it verifies |
-| the archiver believes it | `XprsIngest.reticulum` → `XprsGossip.noteHears` (verified only, per-signer quota, L2 radio-truth only) |
-| C writes to A; the copy lands with an archiver | `XprsMailbox.armDeposit` (5.1) |
-| the archiver forwards to EVERY gateway that reported A (12.8.1) | `XprsForwarder.maybeForward`: declared mailboxes, then every live sighting, else the freshest visit; once per (packet, gateway); nothing when it can reach A itself |
+| B tells its archives "A is at my ear, on ble" (12.1) | `XprsHearsReporter` + `MeshService._reportHeard`: one signed observation per radio, deposited as an addressed copy per archive, at once for a station the last report did not name, else every 5 min; `depositIdentity` every 30 min so it verifies |
+| the archive believes it | `XprsIngest.reticulum` → `XprsGossip.noteHears` (verified only, per-signer quota, L2 radio-truth only) |
+| C writes to A; the copy lands with an archive | `XprsMailbox.armDeposit` (5.1) |
+| the archive forwards to EVERY gateway that reported A (12.8.1) | `XprsForwarder.maybeForward`: declared mailboxes, then every live sighting, else the freshest visit; once per (packet, gateway); nothing when it can reach A itself |
 | a report that arrives after the mail did | `XprsGossip.onSighting` (new pair only) → `XprsForwarder.retry` (30 s throttle) over `MeshStore.heldWiresFor` |
 | B holds it and hands it over when it hears A | release-on-hearing (5.1) |
-| A's receipt releases B and the archiver | `XprsReceipt.release` on every holder that hears it; the radio lane now parks ANY mail, the receipt included, so B carries it toward C (`xprsIsMail` + `XprsMailbox.worthKeeping` at both radio carry gates) |
-| C asks for what A said while C was away (12.6) | `XprsFetch`: triggered by a wapp reading a station's messages (`hal_xprs_history`), asks the archiver that answered last, then the chosen ones, follows `404 m:try` one hop and `206` a few pages; rows it asked for are kept (`XprsIngest.askedFor`) |
+| A's receipt releases B and the archive | `XprsReceipt.release` on every holder that hears it; the radio lane now parks ANY mail, the receipt included, so B carries it toward C (`xprsIsMail` + `XprsMailbox.worthKeeping` at both radio carry gates) |
+| C asks for what A said while C was away (12.6) | `XprsFetch`: triggered by a wapp reading a station's messages (`hal_xprs_history`), asks the archive that answered last, then the chosen ones, follows `404 m:try` one hop and `206` a few pages; rows it asked for are kept (`XprsIngest.askedFor`) |
 
 Three things learned on the bench, each of which looked fine from inside:
 
 - **A gateway must not forward what it can deliver.** B, handed a copy over
-  the internet, used to ask an always-on archiver where A was while A was
+  the internet, used to ask an always-on archive where A was while A was
   beaconing at it. `XprsForwarder.canDeliver` (the mailbox's `reachable`) is
   the gate.
 - **The forwarder's memory is per gateway, not per packet.** Per packet, a
@@ -533,14 +533,14 @@ Three things learned on the bench, each of which looked fine from inside:
 
 What is still a limitation: `m:try` names who HEARD a station (12.9's
 directory is not built), so a fetch following it reaches a hearer that may
-keep nothing; and the ESP32 archiver still picks one gateway rather than all.
+keep nothing; and the ESP32 archive still picks one gateway rather than all.
 
 ## 5.5 Left with a station: the prime use case, and the rules that keep it working (2026-11-27)
 
 **This is the case XPRS is valued for, and it must always work.** Somebody
 writes a chat message to a person who is not there. Any station within
 Bluetooth reach (a board left in the room, another person's phone, an
-archiver or not) keeps a copy. The writer leaves. When the person arrives
+archive or not) keeps a copy. The writer leaves. When the person arrives
 within Bluetooth reach of that station, the message reaches them without
 anybody doing anything, and they see it once. Their "delivered" and "read"
 receipts travel back the same way, through whatever station hears them, so
@@ -563,7 +563,7 @@ ESP32s, 2026-11-27). Do not change one without running the bench test below.
 2. **Any station keeps other people's mail.** Phones park it
    (`MeshCustodyDelegate.onAirFrame` → `MeshStore.offer`); ESP32s keep every
    packet in their index and hand a recipient its mail when heard (XPRS.md
-   36.8.1). Being an archiver is not required.
+   36.8.1). Being an archive is not required.
 3. **A recipient heard is handed its mail at once.** On boards, the release
    is paced per callsign (10 min), but new mail for a callsign clears that
    wait (`rel_mail_arrived`): somebody heard leaving and back within ten

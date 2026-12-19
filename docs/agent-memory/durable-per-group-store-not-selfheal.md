@@ -27,5 +27,5 @@ reinstall — losing membership is normal, and the group stays discoverable via
 its owner/archivers, a separate later concern).
 
 Also: a wipe reinstall still leaves the group **list/roster recoverable** because
-the owner and archivers hold the group's info (§26.8/§26.9). But that is the
+the owner and archives hold the group's info (§26.8/§26.9). But that is the
 reinstall path, not the restart bug. See [[closed-group-chat-rendering]].

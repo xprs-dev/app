@@ -13,7 +13,7 @@ doesn't work" is a round trip that should have been caught here.
 ## Before any test: turn the remote API on
 
 > **The remote API is OFF by default. Every check in this document that reads
-> `/api/...` (logs, status, versions, bearers, archiver state) fails until you
+> `/api/...` (logs, status, versions, bearers, archive state) fails until you
 > turn it on, on every device you test with.**
 
 It was on by default through v1.2.25. A security report against the F-Droid
@@ -193,8 +193,8 @@ flutter test integration_test/xprs_federation_it.dart -d <device-id>
 ```
 
 The federation scenarios it runs (group posts copied to favourites, the three
-large archivers finding each other and syncing via the real
-ProviderRecord/PointerSync, cross-archiver holder resolution) are pure Dart plus
+large archives finding each other and syncing via the real
+ProviderRecord/PointerSync, cross-archive holder resolution) are pure Dart plus
 real crypto — no native database, no desktop-only override — so what passes on the
 device is byte-for-byte the code path that ships. The 50-machine scale sweep
 stays on the desktop (`flutter test test/xprs_scale_50_test.dart`); a device run
@@ -207,7 +207,7 @@ the per-bearer byte MIDDLE and the LXMF push. Validate those on hardware:
   a group; confirm the file arrives over the GATT/MSP bulk lane.
 - **Two networks, one hub.** Two phones on different networks through a shared
   Reticulum hub; confirm a `cmd:file` completes over the internet lane.
-- **A large archiver in the middle.** A plugged-in always-on archiver (Archiver
+- **A large archive in the middle.** A plugged-in always-on archive (Archive
   role) mirroring a leaf's media; a third station that never met the holder pings
   its own favourite with `q:have` and is answered `m:try` naming the holder, then
   fetches the bytes.

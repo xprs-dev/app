@@ -110,7 +110,7 @@ leaves `t:message d:<X5>` free to be the category's live chat.
 
 The rules already exist, and they are strict for a reason:
 
-- **Archivers never sync stores** (12.9). What crosses is *signed originals*,
+- **Archives never sync stores** (12.9). What crosses is *signed originals*,
   re-aired on a `cmd:history` answer, entering the asker's store through its
   own admission (12.9.3). Nothing is imported on the peer's authority.
 - **Hosting is a directory line** (10.9.1): a station that keeps a group says

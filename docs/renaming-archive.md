@@ -7,7 +7,10 @@ as a machine that serves pages is a server. Each phone has an archive.
 The wire never used the old word: stations say `serve:archive`. Everything a
 person reads says "archive" since this date: the app's labels in every
 language, the web page, xprs.dev, the Devices, Mesh and Chat wapps, the
-boards and the server's own texts.
+boards and the server's own texts. The documentation followed the same day:
+the specification (`spec/XPRS.md`, section 12 is now "Archive") and the docs of
+the app, core, server, firmware, portal, apps and reticulum-dart. Code
+blocks, `quoted` names and changelogs were left as they are.
 
 ## Kept for older installations, to be removed
 
@@ -27,6 +30,7 @@ named there, and from the tests that check it still answers.
 ## Not renamed yet
 
 Field names inside API answers (`archivers`, `archiver`, `archiverAuto`, ...),
-translation keys (`archiver.*`), file, class and log names. People never see
+translation keys (`archiver.*`), file, class and log names, and document
+file names such as `docs/archiver.md` (many links and notes point at them). People never see
 them; renaming them would break old stations talking to new pages. A later
 step can rename them with the same duplicate-then-remove pattern.

@@ -66,7 +66,7 @@ believed was sealed went out readable, and nothing said so.
 
 That is not a weaker message. §12.8:
 
-> **Sealed mail travels on the strength of the seal.** … An archiver releases
+> **Sealed mail travels on the strength of the seal.** … An archive releases
 > sealed mail to a station whose own published observation currently lists the
 > recipient in `hears:`… **Clear mail is released only to a declared holder**
 > (`hold:`) or fetched by the recipient itself. **Plaintext is disclosure.**

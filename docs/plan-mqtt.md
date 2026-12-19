@@ -1,17 +1,17 @@
 # Plan: XPRS through Meshtastic's MQTT gateways
 
-Status: 2026-12-14. The archiver is on the broker both ways (core
+Status: 2026-12-14. The archive is on the broker both ways (core
 0a719f5, server 1d853e4); boards put nothing on MQTT (firmware 41146e2).
 
 ## The goal
 
-**The archiver is the gateway (the owner, 2026-12-14).** Boards are not on
-Wi-Fi and never talk to MQTT. What they say reaches their archiver over any
+**The archive is the gateway (the owner, 2026-12-14).** Boards are not on
+Wi-Fi and never talk to MQTT. What they say reaches their archive over any
 XPRS bearer: Bluetooth to a phone and the phone onto the LAN, a board on the
-LAN, LoRa through a board (XPRS.md 12.8.3, 12.12). The archiver, a Linux
+LAN, LoRa through a board (XPRS.md 12.8.3, 12.12). The archive, a Linux
 server with internet and mains, is the one always connected to Meshtastic's
 broker: it uploads what the stations around it said, and it takes XPRS
-packets off the broker that other archivers uploaded or stock gateways
+packets off the broker that other archives uploaded or stock gateways
 carried, and hands them to the receive door.
 
 There are thousands of such gateways (3,666 seen on the EU broker in one
@@ -97,16 +97,16 @@ any packet whose id it has seen (XPRS.md 5).
 
 ## The design
 
-### 1. The uplink (core: the archiver)
+### 1. The uplink (core: the archive)
 
 **Superseded: the board-side copy.** A first version (firmware b7a7506)
 had each board decide from its own Reticulum link and air a copy toward
-stock gateways. It ignored that a board reaches its archiver through other
+stock gateways. It ignored that a board reaches its archive through other
 XPRS stations, and was removed (41146e2). The bench also showed no stock
 gateway near it uploading at all (2026-12-14: three gateways within 60 km,
 one of them uploading three packets in ten minutes).
 
-The archiver republishes, onto `msh/<region>/2/e/LongFast/!<its node>`, a
+The archive republishes, onto `msh/<region>/2/e/LongFast/!<its node>`, a
 packet it heard on a bearer of its own (`PacketGateway.onHeardForGateway`,
 never what came off the internet), shaped as a stock gateway uploads a DM
 (`XprsMqttUplink`, core `services/mqtt/xprs_mqtt_uplink.dart`):
@@ -128,7 +128,7 @@ never anything from Meshtastic (an `MT` callsign or `zmid:`); one frame
 (232 bytes) or not at all.
 
 **How much.** Each packet once, by its section 5 identity, so the copies
-relays bring are one. At most 60 an hour per archiver. The listener drops
+relays bring are one. At most 60 an hour per archive. The listener drops
 its own uploads when they come back (`own_echo` on its status).
 
 ### 2. The listener (core: the server edition first, then phones)
@@ -156,7 +156,7 @@ A new bearer in `../core`, because it moves bytes between devices
 - **Linux servers, by default, when they have an uplink.** Few people run
   one, and few are needed: one listener per region is enough, and every
   additional one adds only duplicates, which dedupe.
-- **Phones, only on the archiver gate**: `CapacityProfile.unlimited`, mains
+- **Phones, only on the archive gate**: `CapacityProfile.unlimited`, mains
   plus Wi-Fi, the same gate that promotes a phone to a Reticulum transport
   node (architecture.md §4). Never on mobile data: 60-70 MB an hour is not a
   background task for a phone.
@@ -179,9 +179,9 @@ none of it:
 
 ### 3. The way back
 
-The archiver publishes, so the way back is the same way: another archiver's
+The archive publishes, so the way back is the same way: another archive's
 upload comes in through the listener, and replies and receipts also come
-back the ordinary way, through the archivers that hold the station's mail
+back the ordinary way, through the archives that hold the station's mail
 (store-and-forward.md 5). A gateway with downlink on may air an upload on
 its own channel, zero-hop; the hourly cap bounds that.
 
@@ -222,7 +222,7 @@ differs.
 2. **The listener on n5**, read-only on the public broker. It runs and
    counts with no firmware change, and is tested by feeding it recorded
    envelopes.
-3. **The archiver uploads** (core 0a719f5, server 1d853e4), with tests for
+3. **The archive uploads** (core 0a719f5, server 1d853e4), with tests for
    the frame, the scope gate, the dedupe, the budget and the echo. (A
    board-side copy was built first and removed: 41146e2.)
 4. **The bench without the public broker.** A stock Meshtastic node with
@@ -231,7 +231,7 @@ differs.
    listener → Reticulum → a phone elsewhere, with the receipt coming back
    the ordinary way.
 5. **One packet over the public broker**, once the owner agrees.
-6. **Phones as listeners**, on the archiver gate.
+6. **Phones as listeners**, on the archive gate.
 7. **Meshtastic neighbours**: keep, for one day, packets from the feed
    addressed to Meshtastic nodes our stations hear nearby, and air them
    there (see "What a listener keeps").

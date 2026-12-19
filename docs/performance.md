@@ -336,7 +336,7 @@ happen on every frame this device hears.
   the zx stores count logical bytes now, the lesson stands.) `PRAGMA
   page_count` returns an **INTEGER on desktop sqlite and a STRING on Android**.
   Three callers here read it as `.values.first as num`, caught the cast failure
-  and returned **0**: the Archiver screen said "0 B" over 156,000 packets — the
+  and returned **0**: the Archive screen said "0 B" over 156,000 packets — the
   visible half — and the gossip table's byte budget compared 0 against its cap,
   so it never evicted anything on phones, the devices with least room. Read
   both shapes through `lib/services/db_bytes.dart`, and keep the distinction it
@@ -1489,28 +1489,28 @@ overrides the charger either way; a desktop is a station.
 | DHT republish, auto-sync, profile retries | armed (`_armStationTimers`) | not armed |
 | Bluetooth, LAN bearers, the node, the identity | up | up, unchanged |
 | BLE presence, scan, digipeater, XPRS beacon | on | on (8.19's empty-room cadence applies) |
-| hub role, archiver volunteering | by `CapacityGovernor` (plugged + Wi-Fi) | off |
+| hub role, archive volunteering | by `CapacityGovernor` (plugged + Wi-Fi) | off |
 
 What a normal-profile phone does NOT yet have is the way back to the
-internet: the line-protocol client to its archiver (XPRS.md 13.0.2, `dial:`),
+internet: the line-protocol client to its archive (XPRS.md 13.0.2, `dial:`),
 and the on-request session that brings a hub up to serve a file and drops it
 again. Until those land, a phone on battery reaches the internet only when
 plugged in. That is deliberate — the alternative was the day described above —
 and it is the next piece of work.
 
-### 8.21 The line lane: a phone reaches its archiver on one socket (2026-11-06)
+### 8.21 The line lane: a phone reaches its archive on one socket (2026-11-06)
 
 8.20 left a normal-profile phone with no way to the internet. This is the
-way: XPRS.md 13.4's one port, used from the client side. An archiver that
-is a public archiver announces `dial:` (its host, port 4242 unless said) and
+way: XPRS.md 13.4's one port, used from the client side. An archive that
+is a public archive announces `dial:` (its host, port 4242 unless said) and
 `room:` on its observation beacons (`xprsComposeObservation`); a station
-that hears one — on the LAN, or replayed by any archiver — keeps it
-(`XprsStation.dial`, persisted as `xprs.archiverDials`) and, if that archiver
+that hears one — on the LAN, or replayed by any archive — keeps it
+(`XprsStation.dial`, persisted as `xprs.archiverDials`) and, if that archive
 is among the ones it chose (`xprsArchivers`), dials it: `MeshService
 ._dialArchivers`, every minute, at most two sockets (`XprsLineLane`).
 
 On the socket everything is an ordinary packet, one per line. Up: the phone
-sends `q:mail only:ME` (9.12.3) and lets the catch-up run. The archiver side
+sends `q:mail only:ME` (9.12.3) and lets the catch-up run. The archive side
 (`XprsTcp`) registers the peer once a signed line of its VERIFIES against
 the key held for it (`XprsLinePeers`), answers `q:mail` with `s:mail mail:N`
 on the socket, serves `cmd:history` inline (and marks it answered, so the
@@ -1524,12 +1524,12 @@ other lanes (the history server; the internet lane now hands `t:request`
 to it).
 
 What it costs the phone: one idle TCP socket with a four-minute kernel
-keepalive. 12.9.5 is in too: a public archiver's catch-up asks its peers
+keepalive. 12.9.5 is in too: a public archive's catch-up asks its peers
 `kind:message,mailbox`, its load is `XprsArchive.caredFor()` (distinct
 declarers naming it), and past `roomStations` (500 by default) it
-announces `room:no`. The on-request hub session is 8.22. Set up by hand today: on the archiver,
+announces `room:no`. The on-request hub session is 8.22. Set up by hand today: on the archive,
 `POST /api/xprs/archiver {"dial":"host[:port]"}` (it must be a public
-archiver); on a phone that cannot yet hear the announcement,
+archive); on a phone that cannot yet hear the announcement,
 `{"dials":{"X3ARC1":"host"}}` plus `X3ARC1` in `archivers`.
 
 ### 8.22 A hub on request: RnsSession (2026-11-06)
@@ -1567,7 +1567,7 @@ had not looked at. Each item below says what was found and what changed;
 the before/after soak of 8.11 is still the only number that counts.
 
 **Sessions.** `_ReticulumBearer.send` asked `RnsSession` for a hub on EVERY
-directed wire. The catch-up asks every known archiver — the named ones plus
+directed wire. The catch-up asks every known archive — the named ones plus
 up to 32 X2 and 32 X3 stations learned from announces — at least every ten
 minutes, and the hears report runs every five, so the "hub on request" was
 a hub always up with a reconnect every ten minutes on top. Now only a
@@ -1601,15 +1601,15 @@ stale key, and no session could bring a hub up again until a restart. A
 dead uplink is dropped in any mode; the watchdog is armed per uplink and
 cancels itself while none is held.
 
-**The line lane never completed a first contact.** The archiver puts a
+**The line lane never completed a first contact.** The archive puts a
 station on its socket only once a signed line verifies against a key it
 already holds (`XprsTcp`), and the line bearer refused every undirected
-wire, so a phone that met its archiver only through the socket never
+wire, so a phone that met its archive only through the socket never
 handed over its `t:identity` or its `t:mailbox`: `q:mail` was answered and
 nothing was ever delivered to it. `MeshService._onLineUp` now sends the
 signed identity, then the declaration, then `q:mail`; the line bearer
-carries those two undirected types to every dialled archiver (as `queued`,
-so the radios still air them); the archiver asks `q:identity` once per
+carries those two undirected types to every dialled archive (as `queued`,
+so the radios still air them); the archive asks `q:identity` once per
 connection on a signed line it cannot verify; `q:mail` is marked answered
 before the funnel so the asker does not get it twice. Deposits try the
 socket first — they went straight to LXMF, which on a battery phone was a
@@ -1750,7 +1750,7 @@ against this section:
 
 | Where | The shape | Now |
 |---|---|---|
-| `XprsGroupDeposit.tick` | every minute for ever: a select per known group and a key read per group and archiver, to learn that nothing was due | after a look that finds nothing, an hour; a new act resets it |
+| `XprsGroupDeposit.tick` | every minute for ever: a select per known group and a key read per group and archive, to learn that nothing was due | after a look that finds nothing, an hour; a new act resets it |
 | `XprsBridge.hearsOn` | a map of everything the monitor knows of a station, built for every packet heard on the LAN | kept thirty seconds |
 | `XprsArchive` kept answers | up to 24 answers of up to 1000 rows each, wires included | 12 answers, none over 250 rows |
 | `XprsNames.find` with an npub | bech32, callsign arithmetic and `recordCallsignPubkey` (which clears the name memo) on every keystroke | once per key |
@@ -2358,7 +2358,7 @@ frame (`stacks*.tsv`, a page of Python over the profiler's stack dump):
 | 11% | `RnsService.lxmfDestForCallsign` scanning up to 4,096 observed nodes and normalising two names of each (`bareCallsign`, `trim`, `toUpperCase`) on every call; `xprsSiblingsInEarshot` calls it once per station in earshot, per packet | each node keeps `bareCall` / `bareLxmf`, made when the name is set; the scan compares strings. The next profile showed the miss path doing the same over the on-disk directory (7%): `_lxmfByName`, rebuilt only when the directory changes |
 | 2.8% | `LogService.add` trimming the 2,000-row ring by one row per line once full: every line moved the whole ring | the ring grows to twice its size and drops half at once; readers still see the newest 2,000 |
 | 12.4% | `MeshStore.commitNow`: with steady traffic every 200 ms window held a write, so the store committed five times a second | the window is 2 s (`MeshStore.commitWindow`); custody taken still commits before returning |
-| 5–6% | `XprsGossip.notePointers` upserting every row of a directory read again and re-sorting the 50,000-row table for its cap | only pointers that moved are written (`_ptrLast`, per archiver); the cap is enforced only when rows were added and the count passes it |
+| 5–6% | `XprsGossip.notePointers` upserting every row of a directory read again and re-sorting the 50,000-row table for its cap | only pointers that moved are written (`_ptrLast`, per archive); the cap is enforced only when rows were added and the count passes it |
 
 And one fault CI found: `MeshStore.pendingCount` (8.34) answered a count up
 to a second old after any write, so a receipt that released a split
@@ -2444,15 +2444,15 @@ to 27 s. Custody, not drawing. The log and TANK2's held store (`GET
 | the batch read | `pendingFor` on main, a wire parsed per row | `pendingForOffThread`: SQL on the store's own isolate (`startStoreWorker`, `_MeshStoreTarget`), the ledger lookups on main; `_mayMule` parses nothing (what a row is was decided when it was stored) |
 | the scheduler | `pendingFor(peer, max: 1)` per dialable peer per tick and per sighting | `peersWithPending(peers)`, one call to the store's isolate, its answer kept in `_hasFor`; a new name in it runs the tick again |
 | `MeshSessionDelegate.custodyBatchFor` | synchronous | a `Future` |
-| `XprsForwarder.maybeForward` (mail for a third party off Reticulum or the LAN) | forwarded anything addressed to a station: strangers' history asks went on toward every gateway that reported their archivers, 86 a minute, each held again for relay | the same `worthCarrying` rule; `notMail` counts what it refused |
+| `XprsForwarder.maybeForward` (mail for a third party off Reticulum or the LAN) | forwarded anything addressed to a station: strangers' history asks went on toward every gateway that reported their archives, 86 a minute, each held again for relay | the same `worthCarrying` rule; `notMail` counts what it refused |
 | a copy re-offered in a session | a duplicate only by its id, so an id-less copy from a peer on the old version went through the receive door 123 times a minute | refused by the key it wears (its content hash when it has no id) |
 
 > **A store that carries for others decides what it carries when it takes
 > it.** Re-deciding at every hand-over means parsing every row at every
 > session; deciding once is a column.
 >
-> **"Worth keeping" for an archiver is not "worth carrying" over a shared
-> radio.** An archiver answers later on request; a carrier spends airtime
+> **"Worth keeping" for an archive is not "worth carrying" over a shared
+> radio.** An archive answers later on request; a carrier spends airtime
 > and a battery handing over things nobody is waiting for.
 
 ### 8.38 Bridging LAN and Bluetooth like an iGate: what crossed, and what was worth it (2026-12-10)
@@ -2492,7 +2492,7 @@ The Hotwav carried 269 packets LAN -> Bluetooth and 83 back:
   (`beaconTooSoon`).
 - **Old replays of those do not cross**: `ts:` over 10 min old is a history
   answer, not live (`stale`).
-- Nothing machine-only is offered to archivers.
+- Nothing machine-only is offered to archives.
 
 The firmware has the same rule in `common/xprs_bearer/xb_worth.c`
 (`xw_worth`, asked by `bridge_out` for Bluetooth, the LAN and ESP-NOW; LoRa
@@ -2742,7 +2742,7 @@ same shape, smaller. What held the main isolate, and where it went:
 | 17–19% of the first minute | the stall watch taking `StackTrace.current` for every callback registered in the first two minutes (`recordAtStart`), and for every one-shot timer always (some are made per packet in `RnsService._onInbound`) | no recording at start; a one-shot timer's place only while recording; while recording one registration in 16 (`recordEvery`). A slow unnamed callback still turns recording on |
 | 17% of the first 30 s | every closed group's `t:moderate` acts checked again on main at start (`XprsGroups.hydrateSliced`), pure-Dart secp256k1, sliced but still on main | each batch of 64 checked on the crypto worker first (`xprsWarmVerdict`), the replay's check a lookup |
 | 45–55% of four seconds, as the launcher appears | the same for every stored identity (`XprsIngest.rebindFromArchiveSliced`) | the same batching |
-| 17% of the first 30 s, at 60% in its seconds | each own torrent's announcement signed five times on main at start (`_announceNow`), again 3 s later when the archivers were learned (`force`), and once per 100-thumbnail batch while previews were made | the signatures on a worker in one go (`offThread`), the device's two records signed once for ten minutes, a forced repeat within two minutes dropped, thumbnails written without a version and the job's end telling once |
+| 17% of the first 30 s, at 60% in its seconds | each own torrent's announcement signed five times on main at start (`_announceNow`), again 3 s later when the archives were learned (`force`), and once per 100-thumbnail batch while previews were made | the signatures on a worker in one go (`offThread`), the device's two records signed once for ten minutes, a forced repeat within two minutes dropped, thumbnails written without a version and the job's end telling once |
 | ~1.7 s at start | `ObservedStore` reads on main before its worker was up: the first-seen map of every node ever heard (16,555), the named peers, the warm-start peers, the counts | all four on the store's worker, once it is up (`_soon`) |
 | 9.5% steady | `RnsService._ensureRequests` hashing our own destination for every inbound packet; `_classifyAnnounce` hashing nine service destinations per announce | kept per identity |
 | 5–6 s behind a spinner | the launcher waiting for its wapp scan, each of its ~40 awaits queued behind the rest of start | the last scan's list (manifests and icons, per profile) drawn at once, the scan replacing it |
@@ -2909,7 +2909,7 @@ Telegram itself, from the same reading:
 The first profile after these changes (TANK2, 180 s, Chat and ten
 conversations opened) had none of the four left, and named one more: a
 1157 ms and a 342 ms stretch, `XprsLineClient._onData` handing a whole
-catch-up page from the archiver socket to the receive door in one turn,
+catch-up page from the archive socket to the receive door in one turn,
 and `MeshCourier._reacknowledge` signing a new receipt for every repeated
 copy it had not signed before (pure-Dart secp256k1, about 100 ms each).
 The socket now hands one line per turn and pauses while lines wait; a
@@ -2921,4 +2921,4 @@ receipt never signed before is signed on the crypto worker
 |---|---|---|---|
 | 1.17.21 (before) | 12 | 207 ms | about 12% |
 | core 6b684c4 | 6 | 1157 ms (the receipts above) | about 12% |
-| core 0396955 | 1 | 239 ms (signing our identity and mailbox once when the archiver socket comes up) | about 10% |
+| core 0396955 | 1 | 239 ms (signing our identity and mailbox once when the archive socket comes up) | about 10% |

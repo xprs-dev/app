@@ -24,7 +24,7 @@ Two parts:
   the profile each network shows.
 - **Carrying what a bridge cannot read** (sections 4 to 8): a direct message
   to my own identity is sealed to my key. A bridge does not open it. It hands
-  it on as mail for me, the archivers hold and route it as they hold and route
+  it on as mail for me, the archives hold and route it as they hold and route
   every message for somebody away, and my device opens it. Exactly how XPRS
   mail already works (archiver.md: "A sealed body protects the content. The
   envelope stays readable").
@@ -68,7 +68,7 @@ key of this device.
 ## 2. The Bridges page
 
 The drawer (the three-line icon, top left) gets "Bridges", next to the
-Archiver; it opens a full-size page with one card per network. Each network
+Archive; it opens a full-size page with one card per network. Each network
 page has the same parts:
 
 1. **My identity**: node number or address, public key, the name shown
@@ -119,10 +119,10 @@ the existing crypto worker (performance.md §8.1), never per frame on main.
 
 ## 4. Who is MTA1B2C3D4: telling the network
 
-A bridge, an archiver and my correspondents need to know that a node is mine
+A bridge, an archive and my correspondents need to know that a node is mine
 and what its public key is. That is a signed statement of mine, which
-archivers already pass between themselves (`kind:identity`, archiver.md
-"Between archivers"), so any archiver can answer it:
+archives already pass between themselves (`kind:identity`, archiver.md
+"Between archives"), so any archive can answer it:
 
 ```
 t:identity f:X1QZ3N ts:... idtype:meshtastic data:MTA1B2C3D4 sig:...
@@ -153,9 +153,9 @@ that node is my own radio speaking for itself.
 ```
 Meshtastic user --DM sealed to MTA1B2C3D4--> P1 (a bridge)
 P1: the node is stated by an XPRS person; it cannot open it, and does not try
-P1 --mail d:MTA1B2C3D4, the frame by reference--> its archivers
-archivers: MTA1B2C3D4 is X1QZ3N's; hold it for X1QZ3N, forward it toward
-           where X1QZ3N was seen (the mailbox and the forwarder, unchanged)
+P1 --mail d:MTA1B2C3D4, the frame by reference--> its archives
+archives: MTA1B2C3D4 is X1QZ3N's; hold it for X1QZ3N, forward it toward
+          where X1QZ3N was seen (the mailbox and the forwarder, unchanged)
 X1QZ3N's device: catch-up brings it; opens it with my key; the chat shows a
            message from the Meshtastic user
 ```
@@ -179,10 +179,10 @@ X1QZ3N's device: catch-up brings it; opens it with my key; the chat shows a
   unsigned (9.11.5), `zmid:` so that two bridges hearing one transmission
   compose one packet. `name:` says the file is a sealed frame of that
   network (one fixed name per network; the spec work of section 8 settles
-  the exact form, with no new key). The bytes reach the archivers by the
+  the exact form, with no new key). The bytes reach the archives by the
   existing file lane, so the message does not depend on the bridge staying
   up.
-- **The archivers** resolve `d:MT…` to the callsign that stated it (the
+- **The archives** resolve `d:MT…` to the callsign that stated it (the
   people table, `XprsPeople`) and treat it as that callsign's mail: held,
   forwarded, released on a verified receipt, evicted by class (archiver.md).
   They never open it: they hold no key.
@@ -236,7 +236,7 @@ app shows meanwhile.
 | where | change |
 |---|---|
 | spec (`XPRS.md`) | 9.11.5: a bridge carries what it cannot read, as mail for the node's stated owner; keys of nodes cross as unsigned `t:identity` (`mtkey`, `mckey`); the frame's `name:`; 6.3.3: `mtkey`, `mckey`; 3.2: a node may be owned, not derived |
-| core (app and server) | sections 1 to 7: keys, crypto, `XprsBridges`, statements and the signed advert, archivers resolving `d:MT…`/`d:MC…`, my device opening and sealing frames and making acks, the receive door |
+| core (app and server) | sections 1 to 7: keys, crypto, `XprsBridges`, statements and the signed advert, archives resolving `d:MT…`/`d:MC…`, my device opening and sealing frames and making acks, the receive door |
 | core, the Meshtastic MQTT listener | it hears what Meshtastic gateways upload; if they upload sealed DMs (to measure on the broker), it carries them as a bridge does, so a server is a bridge too |
 | firmware (`mt_mesh.c`, `mc_mesh.c`) | the bridge half only: the set of stated nodes, wrapping a DM to one of them as mail with the sender's key, airing a sealed frame handed to it, NodeInfo from statements, the fetched MeshCore advert, staying quiet for a node heard on its own air |
 | app | the Bridges pages; the profile editor's link |
@@ -270,7 +270,7 @@ the server gets it in the same commit as the app.
 
 **Part two, later: carrying what a bridge cannot read** (sections 4 to 8).
 The spec text first; then the statements (`mtkey`, `mckey`, the signed
-MeshCore advert), archivers resolving `d:MT…`/`d:MC…`, my device opening and
+MeshCore advert), archives resolving `d:MT…`/`d:MC…`, my device opening and
 sealing frames and making acks, tested on the core's three-station bench;
 then the firmware bridges; then a bench with real Meshtastic and MeshCore
 apps and `bench_left_with_a_station.py`.

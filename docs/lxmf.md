@@ -3,7 +3,7 @@
 Status 2026-12-14: **plan, step 1 started.** Owner decision (2026-12-14):
 XPRS talks to people on LXMF the way it talks to Meshtastic and MeshCore
 people, through the identities a person holds on several networks; the
-archivers become LXMF propagation nodes; pictures and files cross as LXMF
+archives become LXMF propagation nodes; pictures and files cross as LXMF
 attachments; the ESP32 boards get basic LXMF; the portal follows.
 
 This replaces, for messages that come from LXMF people, the 2026-09-04 rule
@@ -38,7 +38,7 @@ wapp sees a `t:message` from `LX3F9A01C2` exactly as it sees one from
 | piece | layer | learns of change by |
 |---|---|---|
 | LXMF envelope, propagation node protocol, stamps | reticulum-dart (`lxmf/`) | packets and link requests (no timers but one-shot deadlines) |
-| propagation node on archivers: storage, limits, peering | core (`services/reticulum/`, gated like the archiver role) | `uplinkUps`, announces heard, the archiver switch |
+| propagation node on archives: storage, limits, peering | core (`services/reticulum/`, gated like the archive role) | `uplinkUps`, announces heard, the archive switch |
 | `LX…` people: full address and key kept, name from announces | core (`XprsPeople`) | announces (`RnsService` announce handler) |
 | translation both ways: LXMF text <-> `t:message`, receipts, replies, reactions | core (receive door `PacketGateway`; `XprsSend.post` for out) | the LXMF inbox; `hal_xprs_post` |
 | attachments: image, files, voice <-> media archive | core (`MediaFetch`, media archive) | `MediaFetch.events` |
@@ -53,9 +53,9 @@ cannot reach the recipient uploads the message, still encrypted to the
 recipient, to the node it chose; the recipient connects to its node and
 downloads what is held for it; nodes copy what the other lacks between
 themselves. The node sees only whom a message is for. That is XPRS.md 12's
-archiver holding mail for somebody away, and our rule that archivers are dumb
-storage, so **every archiver is also a propagation node** (same gate:
-mains power and Wi-Fi or Ethernet, `CapacityProfile.unlimited`, the archiver
+archive holding mail for somebody away, and our rule that archives are dumb
+storage, so **every archive is also a propagation node** (same gate:
+mains power and Wi-Fi or Ethernet, `CapacityProfile.unlimited`, the archive
 switch on).
 
 Wire, as the reference implementation (LXMF 1.3.2, RNS 1.x) speaks it:
@@ -88,7 +88,7 @@ Wire, as the reference implementation (LXMF 1.3.2, RNS 1.x) speaks it:
 Our storage: one zx store, `lxmf_prop.zx` (architecture.md "Storage"),
 apart from the XPRS archive and never served in a history answer. Kept 30
 days, at most 256 KB per message, a byte cap (default 256 MB on a server,
-64 MB on a phone that is an archiver), oldest first out, `maybeCompact`.
+64 MB on a phone that is an archive), oldest first out, `maybeCompact`.
 Counters on `/api/rns/status` `lxmfProp`: stored, served, refused by stamp,
 by size, by cap, uploads, downloads, peers.
 
@@ -132,7 +132,7 @@ Basic LXMF only (owner, 2026-12-14), on `common/xprs_rns`:
 - B1, every board with an uplink: `d:LX…` from a radio user goes out as one
   encrypted LXMF packet when it fits (about 300 bytes of text); the answer
   comes back the same way and is aired as `t:message f:LX…`. The key comes
-  from a path request to the hub. A longer message is left with an archiver,
+  from a path request to the hub. A longer message is left with an archive,
   which sends it.
 - B2, boards with PSRAM where the slot allows: their own `lxmf.delivery`
   address, announced with the callsign as name, single packets and small
@@ -152,14 +152,14 @@ The page is a client of the station API and keeps its XPRS key: it sends
 appear in people and search with an LXMF tag and the announced name.
 Attachments arrive as station files. A sealed message to an `LX…` person
 cannot cross a station that translates; the page says so before sending it
-plain. A station that is a propagation node shows it on its archiver card
+plain. A station that is a propagation node shows it on its archive card
 (name, held, peers), as data.
 
 
 ## Status (2026-12-14)
 
 - Step 1, the propagation node: done in code. reticulum-dart a1ff861/ef686a9,
-  core 6d4ee2f. An archiver runs it (on and off with the capacity change),
+  core 6d4ee2f. An archive runs it (on and off with the capacity change),
   keeps mail in `lxmf_prop.zx`, announces stamped app data named for its X3,
   and reports `lxmfProp` on `/api/rns/status`.
 - Checked against upstream: an RNS stamp passes `lxmfStampValid`, ours passes
@@ -214,7 +214,7 @@ plain. A station that is a propagation node shows it on its archiver card
 
 ## 8. Order and checks
 
-1. Propagation node on archivers (hub1 first): announce, upload, `/get`,
+1. Propagation node on archives (hub1 first): announce, upload, `/get`,
    stamp check, store. Check: Sideband lists hub1, leaves mail there for an
    offline Sideband user, who fetches it.
 2. `LX…` people and translation both ways; making stamps; phones fetch their

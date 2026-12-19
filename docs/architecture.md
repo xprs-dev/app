@@ -347,7 +347,7 @@ nowhere: three hundred of them per meme are not history.
 Reticulum forwards by announce-taught paths keyed on the destination hash, not
 by address: a station that only ever dialled out is a full transport node for
 everything attached to it (XPRS.md §12.12.3). The core takes that role on the
-same capacity gate that makes a node an archiver — mains power plus Wi-Fi or
+same capacity gate that makes a node an archive — mains power plus Wi-Fi or
 Ethernet, `CapacityProfile.unlimited` — in `RnsService._applyHubRole`:
 
 | | leaf (default) | promoted |
@@ -438,7 +438,7 @@ Two lessons worth keeping:
   with `MAX(old, new)`, so no node could ever stop being counted. The count
   could not have fallen even after the rule was fixed.
 
-### The archiver in the middle (2026-09-08)
+### The archive in the middle (2026-09-08)
 
 A message is not delivered by the sender trying harder. Two people who are
 never awake at the same moment need a third station that is, and the core owns
@@ -449,7 +449,7 @@ people's copies, delivering them, and ending the obligation.
 back when one arrives; the deposit, the hold, the retry and the receipt fan-out
 happen underneath it, for `t:message` and for everything else the core carries
 on a person's behalf (docs/store-and-forward.md 5.1, XPRS.md 12.8.3). A wapp
-that had to know which archiver held its mail would be a wapp making a
+that had to know which archive held its mail would be a wapp making a
 transport decision, which is the rule this file exists to state.
 
 The logic sits in `XprsMailbox` and `XprsArchiverChoice` with their sends
@@ -459,9 +459,9 @@ store, no radio. That is how the dance was made to work before any of it
 reached a device, and it is the pattern for anything whose failure only shows
 up between machines.
 
-### A server and a phone are the same archiver (2026-11-29)
+### A server and a phone are the same archive (2026-11-29)
 
-The Linux server is not a second kind of station: it is the core's archiver
+The Linux server is not a second kind of station: it is the core's archive
 with no screen. Everything a station does lives in `../core/lib/src/services/station/`
 and every host runs the same pieces:
 
@@ -474,16 +474,16 @@ and every host runs the same pieces:
 
 A host passes only what is its own: where settings are kept, its ports and
 config (the server), its installers at `/app` and the switches on its screens
-(the app). A phone that is a public archiver serves its page and runs
+(the app). A phone that is a public archive serves its page and runs
 `StationReach` as a server does, on ports 8642/8443 the router maps from
 80/443; on mobile data no port opens, and it stays reachable through the hubs.
 A new station feature goes in `services/station/`, never in one host.
 
 ### Reaching a callsign from anywhere is routing, and routing is the core's (2026-10-25)
 
-XPRS.md 12.12: a message handed to any archiver reaches the callsign it names,
+XPRS.md 12.12: a message handed to any archive reaches the callsign it names,
 wherever that callsign last touched a radio; and 12.6: the words a station said
-while you were away are in some archiver, and which one is not your business.
+while you were away are in some archive, and which one is not your business.
 Both are routing decisions, and both live under the wapp with nothing to show
 for it: Chat sends a message and is called back when one arrives; Chat reads a
 station's messages from the store and, if they are not there yet, they appear.
@@ -492,24 +492,24 @@ The pieces, each with its sends injected so it runs on the three-station bench
 (`test/xprs_reach_anywhere_sim_test.dart`) before any radio:
 
 - **Reporting who you hear** is a core duty of every station with a radio and
-  an archiver (`XprsHearsReporter`, `MeshService._reportHeard`): the signed
+  an archive (`XprsHearsReporter`, `MeshService._reportHeard`): the signed
   observation deposited as an addressed copy, on change or on a period.
 - **Forwarding held mail** goes to every gateway that reported the recipient
   (`XprsForwarder`), re-runs when gossip learns a new one, and never happens
   for a recipient this station can reach itself.
 - **Fetching a station's words** (`XprsFetch`) is triggered by the one HAL the
   wapp already uses, `hal_xprs_history`: a query naming a station out of
-  earshot is the cue. The wapp never learns an archiver existed. The rows that
+  earshot is the cue. The wapp never learns an archive existed. The rows that
   answer are kept because they were asked for (`XprsIngest.askedFor`), the one
   exception to "silence is not consent", and it is the operator's own act that
   grants it.
 - **Two askers, one gate.** `XprsCatchup` and `XprsFetch` wait for each other
   (`busyWith`, `externalBusy`): a second ask from the same requester supersedes
   the replay running for the first at the responder, which would cancel a page
-  mid-air. Anything else that asks an archiver joins the same gate.
+  mid-air. Anything else that asks an archive joins the same gate.
 
 The failure this guards against is the tempting one: a wapp that asks
-archivers itself when a conversation looks empty. It would have to choose
+archives itself when a conversation looks empty. It would have to choose
 lanes, follow `m:try`, respect `429`, and keep a shelf — store-and-forward in
 a wapp again.
 
@@ -605,11 +605,11 @@ absence looks. Neither knows the other's reasons.
 
 An `X4` device (XPRS.md 11.7.1) has no radio and no person behind its key: a
 controller airs its `t:identity` and `t:observation` and deposits copies with
-its chosen archivers. The Things wapp lists devices and shows their state, and
+its chosen archives. The Things wapp lists devices and shows their state, and
 the tempting shape was a wapp that subscribed to `xprs.observation`, kept its
-own copy, and asked archivers itself when the device was out of range. That is
+own copy, and asked archives itself when the device was out of range. That is
 store-and-forward in a wapp again, and it would have had to choose lanes: on
-the internet there is no broadcast to hear, only an archiver that holds what
+the internet there is no broadcast to hear, only an archive that holds what
 was deposited (12.12.2).
 
 What ships instead is three core facts and one verb:
@@ -624,9 +624,9 @@ What ships instead is three core facts and one verb:
   `followedPresenceMax` per station. A person followed by key keeps the old
   rule; their beacons are still chatter.
 - **The catch-up fetches it.** While the device is not `heardDirectly`,
-  `XprsCatchup` asks the operator's chosen archivers `cmd:history
+  `XprsCatchup` asks the operator's chosen archives `cmd:history
   kind:identity,observation only:<device> since:<newest held>`, sharing the
-  per-archiver in-flight gate and floor with the conversation's ask. The
+  per-archive in-flight gate and floor with the conversation's ask. The
   replay enters through `PacketGateway` like any other and lands on the
   followed shelf.
 
@@ -634,7 +634,7 @@ The wapp reads `hal_xprs_station` (the monitor, now keeping `state`, `level`,
 `target` and `volt`, newest composed value per key so a replay cannot put an
 old reading over a new one) and `hal_xprs_history` with `from` and `kind`
 (both on the `(fromc, pts)` index). It never learns which lane or which
-archiver carried anything. The device kind itself is `xprsKindOf`, the one
+archive carried anything. The device kind itself is `xprsKindOf`, the one
 callsign rule, and the monitor hands it to the wapp as `kind` rather than
 letting it test a prefix.
 
@@ -643,7 +643,7 @@ letting it test a prefix.
 Check-in needs check-in events from stations nobody follows yet: the ones
 announced in earshot and the ones announced while the phone was elsewhere.
 The tempting shapes were the wapp keeping its own table of what it heard
-(store in a wapp) and the wapp asking archivers itself (a transport
+(store in a wapp) and the wapp asking archives itself (a transport
 decision). What ships is the device rule above, for a TYPE:
 
 - **`hal_xprs_follow_kind(kind, on)`**, per wapp, on
@@ -651,12 +651,12 @@ decision). What ships is the device rule above, for a TYPE:
   the policy, whose `followedKinds` is the union.
 - **Kept from anyone, on every lane.** `xprsAdmitTier(followedKind: true)`
   admits an undirected packet of a followed type to the strangers' shelf, under
-  its quota; presence never. Heard here and replayed by an archiver are the same
+  its quota; presence never. Heard here and replayed by an archive are the same
   row (the section 5 identifier), so the two sources MERGE: whatever either
   one has, the archive has.
 - **The catch-up fetches it.** `XprsCatchup` treats `kind:<type>` as one more
   followed target: `cmd:history kind:<type> since:<newest held of it>` to the
-  chosen archivers, on the followed-device cadence, gate and paging.
+  chosen archives, on the followed-device cadence, gate and paging.
 
 The wapp reads `hal_xprs_history` and subscribes to `xprs.<type>` only to
 redraw. Another wapp following polls, offers or warnings uses the same verb.
@@ -713,13 +713,13 @@ Every install holds two kinds of name, as an ESP32 station and its owner do
 
 On the LAN both observations go out each interval; on Bluetooth they share
 the one advert frame, the device's every fourth airing. Both are deposited
-with the archivers. A packet addressed to the `X3` is ours (mesh aliases), and
+with the archives. A packet addressed to the `X3` is ours (mesh aliases), and
 the profile records the device as its own station (`XprsOwnedStations`).
 
-The `X3` is the archiver (2026-11-18). A `cmd:history`, `cmd:file`,
+The `X3` is the archive (2026-11-18). A `cmd:history`, `cmd:file`,
 `cmd:put` or `q:mail` addressed to it is served by the history server as
 the `X3` and signed with the device key; the publisher signs any other wire
-`f:<X3>` with that key too. Its observation carries the archiver's fields
+`f:<X3>` with that key too. Its observation carries the archive's fields
 (`serve:`, `dial:`, `room:`, the `mail:` it holds for others) and the
 install's `lx:`, and the person's beacon no longer claims them. The
 directory (`t:service`, XDIR1), the `q:policy` answer, the mailbox a web
@@ -763,7 +763,7 @@ server did not: the device's `X3` answered `q:policy` and returned
   the machine holds it). An owner's `cmd:set owner:` names the others, and
   they fill what is left of the four. That is how a phone left at home as a
   station is given to the account that will run it.
-- `serve:` is the archiver's switch (`archive` present or not). `use:` and
+- `serve:` is the archive's switch (`archive` present or not). `use:` and
   `first:` are about bridging packets onto a radio, which this kind of
   station does not do: they change nothing and the result says what is.
 - The gate is the firmware's, in the firmware's order: the signature
@@ -796,22 +796,22 @@ itself, so `XprsCommandCourier.toSelf` hands the command to
 `WappDelivery` like a heard one. The wapp learns which station is the
 device it runs on from `hal_identity_device`, a fact every wapp may read.
 
-**Who may use a station's archiver is its owner's list too (2026-12-10).**
+**Who may use a station's archive is its owner's list too (2026-12-10).**
 `use:` and `first:` meant nothing on a phone, a desktop or a server, which
-bridge nobody's packets. They now say who may use the archiver: `use:listed`
+bridge nobody's packets. They now say who may use the archive: `use:listed`
 closes it to the owners and the callsigns in `first:` (a family's or a club's
-archiver its members name as theirs), `use:all` opens it. The owner also puts
+archive its members name as theirs), `use:all` opens it. The owner also puts
 people out, open or closed; that list is never aired. One core rule,
 `XprsArchiverAccess.admits`, is asked at every door that keeps or serves for
 somebody else (the receive funnel, declarations and the load count, history
-answers, `cmd:put`, the page's mailbox offer); the Archiver page's People tab
+answers, `cmd:put`, the page's mailbox offer); the Archive page's People tab
 and an owner's `cmd:set` only say who. Custody is not a door: a message left
 with the station is carried whoever wrote it (store-and-forward.md 5.5).
-A closed archiver keeps its members' words on the protected shelf (never
+A closed archive keeps its members' words on the protected shelf (never
 evicted as a stranger's, `XprsArchiverAccess.protects`) and hands nothing
-to other archivers (XprsArchiverPush is off while closed). The member's own
-side is one switch, "Only with the archivers I chose"
-(`xprsOnlyChosenArchivers`): no spare mail copy with an archiver in reach.
+to other archives (XprsArchiverPush is off while closed). The member's own
+side is one switch, "Only with the archives I chose"
+(`xprsOnlyChosenArchivers`): no spare mail copy with an archive in reach.
 
 **What a station gives, the station gives (2026-11-28).** The Check-in
 wapp used to BE the check-in point: its copy on a phone answered
@@ -837,7 +837,7 @@ accumulate under that key, in one place, `XprsPeople` (core
 
 - **Any "who is this" or "how do I reach this callsign" question is asked
   there.** A new map keyed by callsign is the thing this replaces: each of
-  the old ones learned from one source, so a station that had an archiver's
+  the old ones learned from one source, so a station that had an archive's
   messages in hand could not open a file link to it until one particular
   announce arrived (35 minutes, measured). `RnsService.identityForCallsign`
   is the first reader; `docs/plan-people.md` lists the tables still to move.
@@ -997,7 +997,7 @@ other people's messages, the split by whose they are; `zd:limit=<MB>` and
 - **The gate is `zdiag`'s, and time-boxed.** An owner, signed, never
   carried, within 300 s of the station's clock: a restart or a clear that
   sat in a mailbox overnight is refused, and commands are never left with
-  an archiver anyway (`XprsMailbox.worthKeeping`).
+  an archive anyway (`XprsMailbox.worthKeeping`).
 - **Never deleted** by a clear or a lower limit: the owners' own messages,
   what they follow, identities and mail held for somebody away.
 - **Asked only while the page that shows it is open**, one ask at a time,
@@ -1008,10 +1008,10 @@ other people's messages, the split by whose they are; `zd:limit=<MB>` and
 ### Where a copy of your words goes is the core's business (2026-09-10)
 
 XPRS.md 12: *"a station keeps its own publications and hands a COPY to the
-archivers its operator chose"*. That deposit is a CUSTODY decision — which
+archives its operator chose"*. That deposit is a CUSTODY decision — which
 stations get a copy, over which lane — so it belongs in the core, happens for
 every wapp, and no wapp is told: a wapp hands the core words and is done. The
-Social wapp does not know its station has archivers, and must not.
+Social wapp does not know its station has archives, and must not.
 
 It was implemented in the status fan-out alone. Statuses have their own
 `airStatus`; everything else airs through `publishWire`, which deposited
@@ -1022,20 +1022,20 @@ from both, skipping anything with a `d:` (mail has its own custody path, 12.7)
 and anything whose scope keeps it off the internet: the deposit rides
 Reticulum, and a Local- or Regional-room message never does (XPRS.md 9.11).
 
-**And an archiver is replaced, never merely lost.** The offers a station
+**And an archive is replaced, never merely lost.** The offers a station
 chooses from are built from what it HEARS on the air, so a station with no
 local neighbours has an empty list by construction — and an empty list used to
 drop the adoption. Measured on the bench (X1WATT on 5G, 2026-09-10): it
-adopted the archiver it could reach over the internet, dropped it minutes
+adopted the archive it could reach over the internet, dropped it minutes
 later when that station aged out of its table, and its next post was deposited
-nowhere. `XprsArchiverChoice.pick` now keeps the current archiver when there
+nowhere. `XprsArchiverChoice.pick` now keeps the current archive when there
 is nothing fresh to move to; silence past the forget window still loses it to
 a live volunteer, which is the case the window was written for.
 
 Two things make it checkable, which it was not:
 
 - **Counters, reported.** `deposited` and `depositNoDest` on
-  `/api/xprs/archiver`. A named archiver whose destination this station has
+  `/api/xprs/archiver`. A named archive whose destination this station has
   never learned is the failure that looks exactly like success from the inside
   — the send is fire-and-forget — so it is counted and said once a minute.
 - **The send is injectable** (`depositTo`), like the mail loop's. Reaching into
@@ -1047,8 +1047,8 @@ Two things make it checkable, which it was not:
 This app keeps two unrelated things and had called both "the archive": the
 **packet spool** (`XprsArchive`, XPRS packets, capped in MB and days) and the
 **file store** (`MediaArchive`/`ArchiverService`, other people's media, capped
-in GB). They share no state, and the Archiver wapp's "Enable" switch (now the Files tab of the Archiver page) governed
-the second while the station's archiver role lived in three other preferences —
+in GB). They share no state, and the Archive wapp's "Enable" switch (now the Files tab of the Archive page) governed
+the second while the station's archive role lived in three other preferences —
 so a device announcing `serve:archive` showed the role as off.
 
 The rule for the spool is now ONE pure function, `xprsAdmitTier` in
@@ -1094,13 +1094,13 @@ decides. Three consequences worth keeping:
   id and its folder on disk and therefore cannot move. Seventeen readers were
   asking the first question through the second one.
 
-Always-on is a SETTING gated on being a public archiver, not a rank: nothing
+Always-on is a SETTING gated on being a public archive, not a rank: nothing
 about it goes on the wire, and a peer infers it from `serve:archive` plus
 `count:`, `uptime:` and addressability (`xprsLooksAlwaysOn`). The app used to
 air `serve:archive,super`, a word XPRS.md 13's vocabulary does not contain.
 
 **Renaming a setting is a migration, and the old value is the operator's
-decision.** The C61 had been made the mesh's archiver by hand; it came back
+decision.** The C61 had been made the mesh's archive by hand; it came back
 from the update private, because the migration read the two legacy *keep*
 switches and not the always-on flag. Two rules came out of that:
 

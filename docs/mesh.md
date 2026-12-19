@@ -188,7 +188,7 @@ mesh_store(am TEXT PK, target TEXT, sender TEXT, wire BLOB, ts INT,
   1. **In-session GATT ack** — custody transfer is confirmed inside the
      session; sender's copy demotes to archive immediately.
   2. **Live `?ACK <am> d`** end-to-end receipt (already built and validated on
-     hardware) rides the gossip plane — every archiver in earshot purges that
+     hardware) rides the gossip plane — every archive in earshot purges that
      `am` at once.
   3. **Have-digest** in the target's beacon — any custodian that missed the
      ack (was away, archived off-path) purges matches and *skips sending*

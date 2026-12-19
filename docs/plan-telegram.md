@@ -38,8 +38,8 @@ Telegram into XPRS.
 - **The bot posts only for members with no Telegram account**, as
   "Nick (X1ABCD): text".
 - **Who is who comes from the profile's stated identities, served by the
-  archivers.** A profile states its Telegram account like any other network
-  (6.3.3, `idtype:` + `data:` + `scope:`); archivers keep and hand on
+  archives.** A profile states its Telegram account like any other network
+  (6.3.3, `idtype:` + `data:` + `scope:`); archives keep and hand on
   `kind:identity` (12.9). The bridge asks them, as every "who is this"
   question is asked (archiver.md, "The rule that comes before every
   feature"). No mapping table of its own.

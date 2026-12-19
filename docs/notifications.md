@@ -322,7 +322,7 @@ in-app card and the Android shade together:
 - **A host page reports itself like a wapp page.** A wapp page calls
   `viewing('wapp:<name>', …)`; a host page with notifications of its own
   wraps its build in `NotificationTargetView(source: 'host:updates', …)`
-  (Updates, the archiver, position sharing). Reached through Settings rather
+  (Updates, the archive, position sharing). Reached through Settings rather
   than the notification, it reads them all the same. What is on screen is a
   stack: a host page closed over a wapp page leaves the wapp page in front.
 - **A wapp withdraws what is no longer true** with

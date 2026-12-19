@@ -16,7 +16,7 @@ t:message … file:<small preview>.jpg size:18kB m:look at this https://example.
 - the words with the link, as written;
 - the page's title and summary as a plain line after them;
 - the page's picture, downscaled, as the message's one attachment. It
-  travels, is kept by archivers and is fetched by hash like any shared
+  travels, is kept by archives and is fetched by hash like any shared
   picture (XPRS.md 7.7.7). No companion, no full-size original.
 
 ## The crawler: a system wapp

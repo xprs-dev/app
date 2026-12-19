@@ -57,7 +57,7 @@ them in either direction without reinstalling (which would lose its identity).
 The in-app updater stays in every build, F-Droid's included, with its
 `REQUEST_INSTALL_PACKAGES` permission. XPRS is multiplatform: the updater is
 how Windows, Linux and non-F-Droid Android installs get new versions, and how a
-phone updates from a nearby station or an always-on archiver over Reticulum
+phone updates from a nearby station or an always-on archive over Reticulum
 with no internet at all. What F-Droid installs is told apart at run time:
 **"Updates only from F-Droid"** (Settings, Updates) is on by default when an
 F-Droid client installed the app. With it on, XPRS never downloads itself; it

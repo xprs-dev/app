@@ -16,17 +16,17 @@ Two names, never confused (XPRS.md 3, 12; archiver.md):
 - **`X1` is the person: an identity, nothing else.** It signs what the
   person writes (posts, statuses, messages, the home text). It hosts
   nothing, keeps nothing and serves nothing.
-- **`X3` is the archiver: a device's station**, owned by the person's `X1`
+- **`X3` is the archive: a device's station**, owned by the person's `X1`
   (`owner:`, 11.9). It keeps the person's words (the "mine" tier), hosts their
   rooms, holds their files, and answers visitors. A phone or a desktop has
   one `X3`; the person's `X1` uses the `X3` on the same device by default,
-  plus the archivers they chose (12.3).
+  plus the archives they chose (12.3).
 
-So a Homepage is **what an archiver keeps of one `X1`, shown by that
-archiver**. The person's own `X3`s keep the most (everything they wrote,
-their rooms, their files); any other archiver they chose keeps their
+So a Homepage is **what an archive keeps of one `X1`, shown by that
+archive**. The person's own `X3`s keep the most (everything they wrote,
+their rooms, their files); any other archive they chose keeps their
 publications. Whichever answers shows the page. Boards (ESP32) are
-archivers like any other and keep publications; they get no change.
+archives like any other and keep publications; they get no change.
 
 ## 2. What is reused, unchanged
 
@@ -35,7 +35,7 @@ archivers like any other and keep publications; they get no change.
 | A browser reaching an `X3` over Reticulum | `xprs.dev/in/<call>`, short links `xprs.dev/<name>` (`xprsWebLink`), `rns.js`, the gateways |
 | An `X3` on a phone answering the visitor API over Reticulum | `StationHost.serve` (the `hostStation` switch) |
 | One web page for every station | the portal's `chat_page.html` |
-| One person's words from an archiver | `/api/xprs/history` (`cmd:history only:<X1>`, 12.6) |
+| One person's words from an archive | `/api/xprs/history` (`cmd:history only:<X1>`, 12.6) |
 | Which `X3`s belong to a person | the `owner:` of each `X3` (11.9), `XprsOwnedStations` |
 | Where else a person's words are kept | their `hold:` / `mail:` declarations, the directory (12.9), gossip |
 | Status | `t:status`, the Social wapp |
@@ -54,8 +54,8 @@ archivers like any other and keep publications; they get no change.
 the `X3`s that keep their things, in this order:
 
 1. the `X3`s the person owns (their devices), freshest first;
-2. the archivers the person declared (`hold:`, `mail:`);
-3. any archiver the directory names for them (12.9).
+2. the archives the person declared (`hold:`, `mail:`);
+3. any archive the directory names for them (12.9).
 
 The shell opens the first that answers and passes the person's `X1` to the
 page. Nothing new on the wire: the visit is the visit to an `X3` that
@@ -63,14 +63,14 @@ exists today.
 
 **Person mode (the one page, its JS).** Opened for an `X1`, the page leads
 with the profile and shows the sections the person turned on, each read from
-that archiver with the existing API: statuses and posts by `only:<X1>`, the
+that archive with the existing API: statuses and posts by `only:<X1>`, the
 rooms the `X3` hosts or mirrors, the files the index lists for the person's
-`X3`s. An archiver that is not the person's own shows what it keeps (their
-publications) and says which archiver it is and how fresh. Data, not prose.
+`X3`s. An archive that is not the person's own shows what it keeps (their
+publications) and says which archive it is and how fresh. Data, not prose.
 
 **The home text is a signed post** by the `X1`: `t:blog title:home`,
 Markdown, replaced by the next post of the same title (18.1), kept by every
-archiver the person uses like any post. Its first lines say the layout (the
+archive the person uses like any post. Its first lines say the layout (the
 page reads them, the wire does not care):
 
 ```
@@ -93,25 +93,25 @@ than the packet lane takes (`MediaFetch.decide`'s rule).
 
 ## 4. One person, several devices
 
-Each device's `X3` is an archiver of the same `X1`. What the person writes on
+Each device's `X3` is an archive of the same `X1`. What the person writes on
 one device must be kept by the `X3`s of all their devices, so whichever one
 answers shows the same Homepage. Files stay where they are.
 
 | What | Kept by every own `X3` | How |
 |---|---|---|
-| statuses, posts, forum topics and replies, reactions, edits, withdrawals | yes | the `X1` deposits each publication with its archivers (`depositArchivers`); every own `X3` is one of them |
+| statuses, posts, forum topics and replies, reactions, edits, withdrawals | yes | the `X1` deposits each publication with its archives (`depositArchivers`); every own `X3` is one of them |
 | messages, mail, chats | yes | mail for the bare `X1` reaches any device (3.1.4); "getting it onto their other devices is their own software's business": each own `X3` asks the others `cmd:history only:<X1>` (our own devices are already unmetered, `XprsCatchup._operatorTrusted`) |
 | the home text | yes | it is a post |
 | rooms (forum categories, chats) | yes | the `X3` that made a room shares it with the person's other `X3`s, which mirror it (existing sharing) |
 | files and collections | no | held by the `X3` that has them; the holder index finds them from anywhere. A per-collection "keep a copy here too" makes another own `X3` a holder. Default off |
 
-**The same archivers on every device.** XPRS.md 12.3 makes the archiver list
+**The same archives on every device.** XPRS.md 12.3 makes the archive list
 a station's configuration, per station. The person wants their words always
 in the same places, so the app keeps one list for the person and applies it
-on each of their devices: their own `X3`s, plus the archivers they chose. It
+on each of their devices: their own `X3`s, plus the archives they chose. It
 is configuration copied between their own devices, not a protocol change:
 it travels in the person's own signed `t:mailbox hold:` declaration,
-which names the archivers anyway, with `since:` saying when the list was
+which names the archives anyway, with `since:` saying when the list was
 chosen; the newest choice wins (phase 3).
 
 ## 5. Where each piece goes (architecture.md §3)
@@ -121,7 +121,7 @@ chosen; the newest choice wins (phase 3).
 | Resolving a person to the `X3`s that keep them | `/in/` shell, `rns.js` |
 | Person mode, sections, home post, following, recommends | portal page JS, the one page, copies regenerated together |
 | The editor | a **Homepage** wapp |
-| Own `X3`s as archivers of the `X1`, the cross-device ask, auto-sharing rooms with own `X3`s, the one archiver list, the per-collection keep switch | core (bytes between devices) |
+| Own `X3`s as archives of the `X1`, the cross-device ask, auto-sharing rooms with own `X3`s, the one archive list, the per-collection keep switch | core (bytes between devices) |
 | `hostStation` on by default, rate limit per visitor link | core (`StationHost`, preferences) |
 
 No new wire words. No firmware change.
@@ -162,25 +162,25 @@ n5) and the owner's phone before the next.
    - a fresh install served before its profile existed, so the owner's claim
      had no key and `/api/admin` named nobody: `StationHost` claims again
      when the profile's wire callsign appears.
-2. **Any archiver shows it.** With the person's devices off, the page opens
-   on an archiver they chose, from what it keeps.
+2. **Any archive shows it.** With the person's devices off, the page opens
+   on an archive they chose, from what it keeps.
    *Built 2026-12-11.* The shell gives the person's own device 8 s
    (`MINE_FIRST_MS`), or less when it fails, then asks the gateway's own
-   archiver for the person (`keptBy`): that archiver when it holds their
-   statuses or posts, else the first archiver it names in `try` to prove
+   archive for the person (`keptBy`): that archive when it holds their
+   statuses or posts, else the first archive it names in `try` to prove
    itself (`race`). `try` is new in `GET /api/xprs/history?call=X`
    (API-HTTP.md): the 12.9 redirect a `cmd:history` miss names in `m:try`,
    from `XprsHistoryServer.tryFor` (declared holders, directories, gossip).
-   The page shows which archiver and how fresh (`XPRS_REMOTE.kept`, the
+   The page shows which archive and how fresh (`XPRS_REMOTE.kept`, the
    `.kept` line). Tested on the mock (`shell_smoke.py`, "devices are off").
    **Live:** the C61 (X1HPNX) chose X3N5K5 and posted a status; with its app
    stopped, `xprs.dev/x1hpnx` opened in 12 s on X3N5K5 with that status; with
-   the app running, its own X3EFGV in 3 s. Not yet live: an archiver other
+   the app running, its own X3EFGV in 3 s. Not yet live: an archive other
    than the gateway's own, named in `try`, needs the gateways' servers on
    core 6431cc3 (n5 updates with the next server release).
 3. **Several devices.** Each own `X3` keeps the person's words: a status and
    a post written on the desktop are shown by the phone's `X3`, and the
-   reverse; the one archiver list.
+   reverse; the one archive list.
    *Built 2026-12-11 (core `XprsOwnDevices`).* The receive doors dropped
    every packet signed with our own callsign as an echo, so a status the
    desktop deposited with the phone's `X3` was thrown away. Now a packet
@@ -195,8 +195,8 @@ n5) and the owner's phone before the next.
    test person (X19M02) on two desktops, each its own `X3` (X367D2, X3SMDY),
    on a LAN of their own. A status written on either was kept by the other
    (`ownDevices.kept` on `/api/xprs/archiver`) and a visitor to either
-   station read both. Archivers chosen on A were taken by B (`listsTaken`),
-   and an archiver removed on B was dropped by A. Not yet: phone and desktop
+   station read both. Archives chosen on A were taken by B (`listsTaken`),
+   and an archive removed on B was dropped by A. Not yet: phone and desktop
    together (the C61 runs another person).
    **Catch-up and mail (core 7f64553).** Each device learns the person's
    other `X3`s from their own signed declarations (each names its own `X3`
@@ -231,8 +231,8 @@ n5) and the owner's phone before the next.
    `recommend:`). A tap opens the torrent in Torrents (`wapp.open`, view =
    its X6), which manages it. The page lists each space's torrents and
    browses one as its real tree (`torDraw`, back to the person's page).
-   Served by another archiver (the person's device slow or away), the
-   page still lists and browses them: that archiver answers the torrent's
+   Served by another archive (the person's device slow or away), the
+   page still lists and browses them: that archive answers the torrent's
    history 404, and the xprs.dev shell reads it from the devices the
    torrent's key declared as holding it (`groups?g=<X6>`), then its files
    and thumbnails from the same holders, files checked by hash
@@ -244,7 +244,7 @@ n5) and the owner's phone before the next.
 
 - **A phone answering strangers.** Rate limits per link, the battery rule,
   the counters (`answered`, `refused`) on `/api/rns/status`.
-- **The archiver list per station (12.3).** Copying one list onto every own
+- **The archive list per station (12.3).** Copying one list onto every own
   device is the app's choice; a person can still set a device apart.
 - **Two devices writing at once.** Packets are signed and identified (5):
   both are kept. A room: the mirror's record rules. Settings: newest wins.
@@ -256,11 +256,11 @@ n5) and the owner's phone before the next.
 ## 8. Decisions (2026-12-11, the owner)
 
 - The name is **Homepage**. On by default.
-- `X1` is the identity; `X3` is the archiver that keeps and serves. By
+- `X1` is the identity; `X3` is the archive that keeps and serves. By
   default the `X1` uses the `X3` on the same device.
 - A person on several devices: everything small (posts, forums, statuses,
   messages, mail, chats) on every device's `X3`; files stay on the `X3` that
   holds them and are found through the index, with an opt-in copy.
-- The same archivers for every device of a person.
+- The same archives for every device of a person.
 - Following lists everyone the person follows; **Recommends** is a separate,
   hand-picked list.

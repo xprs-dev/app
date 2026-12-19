@@ -187,7 +187,7 @@ install `desktop/wapps/`, and seeding prefers it.
 
 ## The remote API is off by default
 
-Every `/api/...` check (status, log, bearers, archiver) needs Settings > Remote
+Every `/api/...` check (status, log, bearers, archive) needs Settings > Remote
 control API turned on first, on each device, and again after `adb uninstall` or
 a data wipe. It listens on 127.0.0.1 only unless its owner also switches on "Allow from the
 local network" on the same page: then it answers private addresses that carry
