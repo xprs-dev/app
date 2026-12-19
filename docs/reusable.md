@@ -2788,3 +2788,20 @@ no key, so the callsign is the holder).
 - Tapping a room's name in the bar opens its page wherever the wapp offers
   one (`roomsBarOffers(...).contains('members')`, both layouts): a host
   rule for every wapp, not Chat's.
+
+## A bot in closed groups, and a bot as a gateway (2026-12-19)
+
+- `sdk/bot.h`: `group_found`, `group_state`, `group_add`, `group_stating`
+  (one request each through `hal_bot_group`, kinds as values of `op`,
+  answered by core `xprsBotGroup`). `group_stating` before `group_found`
+  keeps one X5 per outside identity everywhere (the oldest founding).
+- `carry_post` / `carry_name`: another network's words and names into a
+  group as a gateway (9.11.5), through `hal_bot_say` with `f:` a foreign
+  callsign; the core adds `via:`, keeps it unsigned and asks the group door
+  (`XprsBots.say(gateway:)`, `WappDelivery.groupAuthorMayPost(gateway:)`).
+- `bridge_groups`: `watch_groups` with the owner's posts too, for a bridge;
+  `watch_groups` never hands a bot words it carried in itself.
+- `XprsGroupOps.create/stateIdentity/grant(as: XprsGroupOps.signer(d, call))`:
+  any group act signed by somebody this station runs, not only the profile.
+- Karma's `bots/karma/bridge.h` is the worked example (a Telegram group to
+  an X5 and back), tested in server `test/karma_test.dart`.
