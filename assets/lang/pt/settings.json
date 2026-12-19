@@ -95,7 +95,7 @@
   "settings.device.title": "Este dispositivo",
   "settings.device.owner": "Indicativo do dispositivo · dono {owner}",
   "settings.device.no_owner": "Indicativo do dispositivo",
-  "settings.device.archiver": "Arquivador público com este indicativo",
+  "settings.device.archiver": "Arquivo público com este indicativo",
   "settings.device.copy": "Copiar",
   "settings.device.copied": "Copiado",
   "settings.device.change": "Mudar indicativo",

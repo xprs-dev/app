@@ -6029,6 +6029,10 @@ class WappEngine {
       WasmImport('hal', 'xprs_post', halXprsPost),
       WasmImport('hal', 'xprs_set_pref', halXprsSetPref),
       WasmImport('hal', 'xprs_archive', halXprsArchive),
+      // `xprs_archives` is the name since 2026-12-19; wapps move to it once
+      // every installed app knows it, then `xprs_archivers` goes (about
+      // 2027-01-19, docs/renaming-archive.md).
+      WasmImport('hal', 'xprs_archives', halXprsArchivers),
       WasmImport('hal', 'xprs_archivers', halXprsArchivers),
       WasmImport('hal', 'mesh_scf_status', halMeshScfStatus),
       WasmImport('hal', 'mesh_transfers', halMeshTransfers),

@@ -1288,12 +1288,12 @@ class _SlippyMapState extends State<SlippyMap>
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                            color: t == 'Keeps your messages' || t == 'Archiver'
+                            color: t == 'Keeps your messages' || t == 'Archive' || t == 'Archiver'
                                 ? const Color(0x33FFC107)
                                 : const Color(0x1FFFFFFF),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                                color: t == 'Keeps your messages' || t == 'Archiver'
+                                color: t == 'Keeps your messages' || t == 'Archive' || t == 'Archiver'
                                     ? const Color(0xAAFFC107)
                                     : const Color(0xFF30363d)),
                           ),
@@ -1301,7 +1301,7 @@ class _SlippyMapState extends State<SlippyMap>
                               style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w600,
-                                  color: t == 'Keeps your messages' || t == 'Archiver'
+                                  color: t == 'Keeps your messages' || t == 'Archive' || t == 'Archiver'
                                       ? const Color(0xFFFFC107)
                                       : const Color(0xFFc9d1d9))),
                         ),

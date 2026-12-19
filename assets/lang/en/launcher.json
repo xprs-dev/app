@@ -9,7 +9,7 @@
   "launcher.drawer.update_available": "Update available",
   "launcher.drawer.groups": "Groups",
   "launcher.drawer.about": "About XPRS",
-  "launcher.drawer.archiver": "Archiver",
+  "launcher.drawer.archiver": "Archive",
   "launcher.drawer.exit": "Exit",
   "launcher.exit.title": "Exit XPRS?",
   "launcher.exit.body": "XPRS stops completely: messages are not received or relayed for others until you open it again.",

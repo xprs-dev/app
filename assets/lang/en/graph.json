@@ -16,7 +16,7 @@
   "graph.empty.hubs": "No bootstrap hubs configured.",
   "graph.empty.people": "No people heard yet.\n\nAn X1 callsign appears here as soon as this device hears it — over a radio, over the LAN, or through a hub. A licensed callsign is listed under Stations.",
   "graph.service.relay": "Relay",
-  "graph.service.archive": "Archiver",
+  "graph.service.archive": "Archive",
   "graph.service.internet": "Internet gateway",
   "graph.service.aprs": "APRS gateway",
   "graph.service.nostr": "NOSTR relay",

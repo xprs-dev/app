@@ -14,7 +14,7 @@
   "functionalities.hal.socket": "Sockets TCP bruts (asynchrones, réseau de l'hôte)",
   "functionalities.hal.sqlite": "Bases de données SQLite (par module)",
   "functionalities.hal.node": "Le rôle d'annuaire : ce dont cet appareil répond, et sur l'invitation de qui",
-  "functionalities.hal.archive": "Le rôle d'Archiviste : du stockage offert aux autres, et ce qu'il contient",
+  "functionalities.hal.archive": "L'archive : du stockage offert aux autres, et ce qu'elle contient",
   "functionalities.hal.xprs": "Ce que cet appareil a entendu sur les ondes : stations et paquets XPRS",
   "functionalities.hal.flash": "Flasher une carte branchée en USB avec un micrologiciel publié",
   "functionalities.hal.relay": "Sauvegarde des messages directs par relais NOSTR (kind-4 sur Reticulum)",

@@ -30,7 +30,7 @@
   "updates.checked": "Verificado {ago}",
   "updates.installed.line": "Instalado: XPRS {version} · compilação {build}",
   "updates.download.now": "Transferir agora",
-  "updates.phase.search": "A procurar uma cópia em arquivadores próximos",
+  "updates.phase.search": "A procurar uma cópia em arquivos próximos",
   "updates.phase.web": "De xprs.dev",
   "updates.phase.mesh": "De {station} pela malha",
   "updates.phase.mirror": "Do espelho desta estação",

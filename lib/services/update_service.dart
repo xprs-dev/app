@@ -977,7 +977,7 @@ class UpdateService with WidgetsBindingObserver {
           ReticulumPhase.mirror => tr('updates.phase.mirror'),
           ReticulumPhase.search => tr('updates.phase.search'),
           ReticulumPhase.fetch =>
-            'Fetching from $n always-on archiver${n == 1 ? '' : 's'}',
+            'Fetching from $n always-on archive${n == 1 ? '' : 's'}',
         },
         onProgress: (v) => progress.value = v,
       );

@@ -306,7 +306,7 @@ class FunctionalityRegistry {
       ], ReturnDef('int', 'pointers removed, -1 on error')),
     ]),
     'hal.archive': FunctionalityDef('hal.archive',
-        'The Archiver role: storage volunteered for other people, and what is on it', [
+        'The archive: storage volunteered for other people, and what is on it', [
       EndpointDef('hal_archive_status',
           'Archiver status JSON (quotaGb,usedBytes,items,followed,topics,from*\u2026)', [],
           ReturnDef('int', 'Bytes written, negated required size if too small')),

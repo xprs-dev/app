@@ -14,7 +14,7 @@
   "functionalities.hal.socket": "Raw TCP sockets (async, host network)",
   "functionalities.hal.sqlite": "SQLite databases (scoped per module)",
   "functionalities.hal.node": "The directory role: what this device answers for, and at whose invitation",
-  "functionalities.hal.archive": "The Archiver role: storage volunteered for other people, and what is on it",
+  "functionalities.hal.archive": "The archive: storage volunteered for other people, and what is on it",
   "functionalities.hal.xprs": "What this device has heard on the air: XPRS stations and packets",
   "functionalities.hal.flash": "Flash a board plugged in over USB with a published firmware",
   "functionalities.hal.relay": "NOSTR-relay store-and-forward DM backup (kind-4 over Reticulum)",

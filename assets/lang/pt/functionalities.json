@@ -14,7 +14,7 @@
   "functionalities.hal.socket": "Sockets TCP (assíncronos, rede do anfitrião)",
   "functionalities.hal.sqlite": "Bases de dados SQLite (por módulo)",
   "functionalities.hal.node": "O papel de diretório: aquilo por que este dispositivo responde, e a convite de quem",
-  "functionalities.hal.archive": "O papel de Arquivador: armazenamento oferecido a outras pessoas, e o que lá está",
+  "functionalities.hal.archive": "O arquivo: armazenamento oferecido a outras pessoas, e o que lá está",
   "functionalities.hal.xprs": "O que este dispositivo ouviu no ar: estações e pacotes XPRS",
   "functionalities.hal.flash": "Gravar uma placa ligada por USB com um firmware publicado",
   "functionalities.hal.relay": "Cópia de segurança de mensagens diretas por relé NOSTR (kind-4 sobre Reticulum)",

@@ -16,7 +16,7 @@
   "graph.empty.hubs": "Keine Bootstrap-Hubs eingerichtet.",
   "graph.empty.people": "Noch niemanden gehört.\n\nEin X1-Rufzeichen erscheint hier, sobald dieses Gerät es hört — über Funk, im LAN oder über einen Hub. Ein lizenziertes Rufzeichen steht unter Stationen.",
   "graph.service.relay": "Relais",
-  "graph.service.archive": "Archivar",
+  "graph.service.archive": "Archiv",
   "graph.service.internet": "Internet-Gateway",
   "graph.service.aprs": "APRS-Gateway",
   "graph.service.nostr": "NOSTR-Relay",

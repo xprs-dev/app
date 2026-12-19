@@ -16,7 +16,7 @@
   "graph.empty.hubs": "Aucun hub d'amorçage configuré.",
   "graph.empty.people": "Personne entendu pour l'instant.\n\nUn indicatif X1 apparaît ici dès que cet appareil l'entend — par radio, sur le réseau local ou via un hub. Un indicatif licencié figure sous Stations.",
   "graph.service.relay": "Relais",
-  "graph.service.archive": "Archiviste",
+  "graph.service.archive": "Archive",
   "graph.service.internet": "Passerelle internet",
   "graph.service.aprs": "Passerelle APRS",
   "graph.service.nostr": "Relais NOSTR",

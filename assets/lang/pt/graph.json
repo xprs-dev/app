@@ -16,7 +16,7 @@
   "graph.empty.hubs": "Nenhum hub de arranque configurado.",
   "graph.empty.people": "Ainda não se ouviu ninguém.\n\nUm indicativo X1 aparece aqui assim que este dispositivo o ouve — por rádio, pela rede local ou através de um hub. Um indicativo licenciado aparece em Estações.",
   "graph.service.relay": "Relé",
-  "graph.service.archive": "Arquivador",
+  "graph.service.archive": "Arquivo",
   "graph.service.internet": "Porta para a internet",
   "graph.service.aprs": "Porta APRS",
   "graph.service.nostr": "Relé NOSTR",

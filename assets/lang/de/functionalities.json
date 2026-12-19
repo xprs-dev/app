@@ -14,7 +14,7 @@
   "functionalities.hal.socket": "Rohe TCP-Sockets (asynchron, Host-Netzwerk)",
   "functionalities.hal.sqlite": "SQLite-Datenbanken (pro Modul)",
   "functionalities.hal.node": "Die Verzeichnisrolle: wofür dieses Gerät antwortet, und auf wessen Einladung",
-  "functionalities.hal.archive": "Die Archivar-Rolle: für andere bereitgestellter Speicher, und was darauf liegt",
+  "functionalities.hal.archive": "Das Archiv: für andere bereitgestellter Speicher, und was darauf liegt",
   "functionalities.hal.xprs": "Was dieses Gerät über Funk gehört hat: XPRS-Stationen und -Pakete",
   "functionalities.hal.flash": "Ein per USB angeschlossenes Board mit einer veröffentlichten Firmware flashen",
   "functionalities.hal.relay": "Store-and-Forward-Sicherung von Direktnachrichten über NOSTR-Relay (kind-4 über Reticulum)",

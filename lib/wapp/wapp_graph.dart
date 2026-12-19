@@ -835,12 +835,12 @@ class _GraphViewState extends State<_GraphView> with TickerProviderStateMixin {
   static const Map<String, String> _roleLabels = {
     '': 'role',
     'alwayson': 'always on',
-    'archive': 'archivers',
+    'archive': 'archives',
     'normal': 'normal',
   };
 
   /// Which nodes are worth looking at, by what they do for everyone else.
-  /// `always on` and `archivers` are disjoint, so each bucket answers a
+  /// `always on` and `archives` are disjoint, so each bucket answers a
   /// question the other does not.
   ///
   /// Honest limit, and the reason the menu says "named or heard": always-on is
@@ -851,8 +851,8 @@ class _GraphViewState extends State<_GraphView> with TickerProviderStateMixin {
     const opts = ['', 'alwayson', 'archive', 'normal'];
     const help = {
       '': 'any role',
-      'alwayson': 'always-on archivers',
-      'archive': 'archivers',
+      'alwayson': 'always-on archives',
+      'archive': 'archives',
       'normal': 'normal nodes',
     };
     final sel = await showMenu<String>(

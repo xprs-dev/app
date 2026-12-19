@@ -1846,7 +1846,12 @@ class RemoteApiService {
       // Configure the always-on archivers this station leans on (12.9.4).
       // What this station keeps, and for whom (XPRS.md 12). Reads and writes
       // the three tiers; every field optional, so a caller may flip one.
-      if (path == '/api/xprs/archiver' || path == '/api/xprs/super') {
+      // `/api/xprs/archive` since 2026-12-19; `/api/xprs/archiver` answers
+      // the same until installations calling it have updated (about
+      // 2027-01-19, docs/renaming-archive.md).
+      if (path == kXprsArchiveStatusPath ||
+          path == kXprsArchiverStatusPath ||
+          path == '/api/xprs/super') {
         final prefs = PreferencesService.instanceSync;
         // `/api/xprs/super` is the old name, kept one release. `be` meant
         // "become the always-on archiver", which now requires being a public
@@ -1869,7 +1874,7 @@ class RemoteApiService {
           if (legacy) ...{
             'supers': prefs?.xprsNamedArchivers ?? const <String>[],
             'be': prefs?.xprsAlwaysOn ?? false,
-            'deprecated': '/api/xprs/archiver',
+            'deprecated': kXprsArchiveStatusPath,
           },
         });
       }

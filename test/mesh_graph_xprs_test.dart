@@ -124,7 +124,7 @@ void main() {
         .cast<Map<String, dynamic>>()
         .firstWhere((n) => n['id'] == 'xprs:X3WWAJ');
     expect((node['services'] as List), containsAll(['relay', 'archive']));
-    expect((node['meta'] as Map)['role'], 'archiver',
+    expect((node['meta'] as Map)['role'], 'archive',
         reason: 'serve:archive is the whole difference from a passing phone');
     expect((node['meta'] as Map)['count'], 212);
 
@@ -163,7 +163,7 @@ void main() {
         .cast<Map<String, dynamic>>()
         .firstWhere((n) => n['id'] == 'xprs:X3SUPR');
     expect((node['services'] as List), ['archive']);
-    expect((node['meta'] as Map)['role'], 'archiver',
+    expect((node['meta'] as Map)['role'], 'archive',
         reason: 'it announced no depth and no uptime, so it is an archiver '
             'like any other -- the claim alone never made it always-on');
     XprsMonitor.instance.clear();
@@ -195,10 +195,10 @@ void main() {
             .firstWhere((n) => n['id'] == 'xprs:$call')['meta']
         as Map)['role'] as String;
 
-    expect(roleOf('X3DEEP'), 'always-on archiver');
-    expect(roleOf('X3AWKE'), 'always-on archiver');
-    expect(roleOf('X3ARCH'), 'archiver');
-    expect(roleOf('X3LORA'), 'archiver',
+    expect(roleOf('X3DEEP'), 'always-on archive');
+    expect(roleOf('X3AWKE'), 'always-on archive');
+    expect(roleOf('X3ARCH'), 'archive');
+    expect(roleOf('X3LORA'), 'archive',
         reason: 'not addressable: depth on a radio-only station is not a '
             'promise you can collect on from somewhere else');
     XprsMonitor.instance.clear();
