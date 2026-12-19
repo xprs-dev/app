@@ -81,9 +81,10 @@ List<String> xprsMdRefs(String text) {
 /// so a caller can keep its plain-text path for the common message.
 bool xprsMdHasMarkup(String text) => _markup.hasMatch(text);
 final _markup = RegExp(
-    r'[*_~`\[@  \n]|#[A-Z0-9]|https?://|^\s*(#{1,3}\s|>|[-+]\s|\d{1,3}[.)]\s|-{3,}$)',
+    r'[*_~`\[@  \n]|#[\p{L}\p{N}]|https?://|^\s*(#{1,3}\s|>|[-+]\s|\d{1,3}[.)]\s|-{3,}$)',
     caseSensitive: false,
-    multiLine: true);
+    multiLine: true,
+    unicode: true);
 
 /// How references, mentions and group names become HTML; each callback
 /// returns HTML and escapes what it puts in. Unset: a reference shows its
@@ -94,20 +95,30 @@ class XprsMdHtml {
   final String Function(String ref, String label)? file;
   final String Function(String call)? mention;
 
-  /// An open group's name (7.5.3), without the `#`.
+  /// An open group's name (7.5.3), without the `#`, as written: the group
+  /// is the name in uppercase.
   final String Function(String name)? group;
 }
 
-/// Whether [name] (no `#`) is what 7.5.3 reads as an open group: 1 to 16 of
-/// A-Z 0-9 - _, starting and ending with a letter or digit, holding a letter,
-/// and a group's name by the core's rule (7.3: never a callsign's shape).
-bool xprsMdIsGroupName(String name) =>
-    _groupName.hasMatch(name) &&
-    name.contains(RegExp(r'[A-Z]')) &&
-    xprsIsOpenGroupName(name);
-final _groupName = RegExp(r'^[A-Z0-9](?:[A-Z0-9_-]{0,14}[A-Z0-9])?$');
+/// Whether [name] (no `#`) is what 7.5.3 reads as an open group, in any
+/// case: 1 to 16 letters and digits of any script, `-` and `_`, starting and
+/// ending with a letter or digit, holding a letter, and a group's name by the
+/// core's rule (7.3: never a callsign's shape). The group is
+/// `name.toUpperCase()`.
+bool xprsMdIsGroupName(String name) {
+  final u = name.toUpperCase();
+  return _groupName.hasMatch(u) &&
+      _letter.hasMatch(u) &&
+      xprsIsOpenGroupName(u);
+}
 
-/// What a composer sends: an `@x1abc` or `#lisboa` typed in any case is
+// Letters and digits of any script, with their combining marks (7.3).
+const _w = r'\p{L}\p{M}\p{N}';
+final _groupName =
+    RegExp('^[\\p{L}\\p{N}](?:[${_w}_-]*[$_w])?\$', unicode: true);
+final _letter = RegExp(r'\p{L}', unicode: true);
+
+/// What a composer sends: an `@x1abc`, `#lisboa` or `#русский` typed in any case is
 /// written uppercase when it reads as a callsign (7.5.2) or an open group's
 /// name (7.5.3), which is the only form either has on the wire. Anything
 /// else stays as typed: an address (`me@example.com`), a URL's fragment,
@@ -129,7 +140,8 @@ String xprsMdUpcaseRefs(String t) {
 }
 
 final _typedRef = RegExp(
-    r'(^|[^A-Za-z0-9_@#&/:.])([@#])([A-Za-z0-9][A-Za-z0-9/_-]*[A-Za-z0-9]|[A-Za-z0-9])(?![A-Za-z0-9])');
+    '(^|[^${_w}_@#&/:.])([@#])([\\p{L}\\p{N}](?:[$_w/_-]*[$_w])?)(?![$_w])',
+    unicode: true);
 
 /// The `@` or `#` word being typed just before the cursor in [before] (the
 /// text up to the cursor), uppercase, or null: what a composer offers to
@@ -139,8 +151,9 @@ String? xprsMdTypingRef(String before) {
   return m == null ? null : m[1]!.toUpperCase();
 }
 
-final _typingRef =
-    RegExp(r'(?:^|[^A-Za-z0-9_@#&/:.])([@#][A-Za-z0-9/_-]{0,16})$');
+final _typingRef = RegExp(
+    '(?:^|[^${_w}_@#&/:.])([@#][$_w/_-]{0,16})\$',
+    unicode: true);
 
 // ---- inline ---------------------------------------------------------------
 
@@ -179,8 +192,11 @@ final _meshToken = RegExp(r'^!?([0-9a-fA-F]{8}|[0-9a-fA-F]{4})$');
 bool xprsMdIsMeshShortName(String token) => _meshShort.hasMatch(token);
 final _meshShort = RegExp(r'^(?=[a-fA-F]{0,3}[0-9])[0-9a-fA-F]{4}$');
 
+// 7.5.3: any case, any script; not after a letter, a digit, `_`, `#`, `&` or
+// `/` (a URL's fragment), and a heading's `# ` never matches.
 final _groupRef = RegExp(
-    r'(^|[^A-Za-z0-9_#&])#([A-Z0-9](?:[A-Z0-9_-]{0,14}[A-Z0-9])?)(?![A-Za-z0-9])');
+    '(^|[^${_w}_#&/])#([\\p{L}\\p{N}](?:[${_w}_-]*[$_w])?)(?![$_w])',
+    unicode: true);
 final _slot = RegExp(r'\u0000(\d+)\u0000');
 
 String _anchor(String url, String inner) =>
@@ -508,7 +524,7 @@ List<XprsMdSpan> parseXprsMdInline(String line) {
   }
   text(html.substring(pos));
   // A mention's callsign is its text without the @, a group's name its text
-  // without the #.
+  // without the #, in uppercase (7.5.3: `#русский` is `РУССКИЙ`).
   return [
     for (final s in out)
       if (s.mention != null)
@@ -522,7 +538,7 @@ List<XprsMdSpan> parseXprsMdInline(String line) {
             bold: s.bold,
             italic: s.italic,
             strike: s.strike,
-            group: s.text.substring(1))
+            group: s.text.substring(1).toUpperCase())
       else
         s
   ];

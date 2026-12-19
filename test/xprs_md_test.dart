@@ -44,9 +44,16 @@ void main() {
 
   test('spans: mentions and references', () {
     expect(line('hi @X1QZ3N'), ['hi ', '@X1QZ3N|@=X1QZ3N']);
-    expect(line('see #LISBOA, not #lisboa'),
-        ['see ', '#LISBOA|#=LISBOA', ', not #lisboa']);
+    expect(line('see #LISBOA and #lisboa'),
+        ['see ', '#LISBOA|#=LISBOA', ' and ', '#lisboa|#=LISBOA']);
+    expect(line('Есть #русский чат'),
+        ['Есть ', '#русский|#=РУССКИЙ', ' чат'],
+        reason: 'any script; the group is the name in uppercase');
+    expect(xprsMdIsGroupName('русский'), isTrue);
+    expect(xprsMdIsGroupName('東京'), isTrue);
+    expect(xprsMdIsGroupName('ct1abc'), isFalse);
     expect(xprsMdHasMarkup('meet in #LISBOA'), isTrue);
+    expect(xprsMdHasMarkup('чат #русский'), isTrue);
     expect(xprsMdIsGroupName('CT1ABC'), isFalse, reason: 'shaped like a callsign');
     expect(xprsMdIsGroupName('NET2'), isTrue, reason: 'no licence reads so');
     expect(xprsMdIsGroupName('REPEATERS'), isTrue);
@@ -73,6 +80,10 @@ void main() {
         'me@example.com @home #1 #ct1abc https://a.org/#top',
         reason: 'no callsign, no group: as typed');
     expect(xprsMdUpcaseRefs('`#lisboa` #lisboa'), '`#lisboa` #LISBOA');
+    expect(xprsMdUpcaseRefs('чат на языке: #русский.'), 'чат на языке: #РУССКИЙ.');
+    expect(xprsMdUpcaseRefs('@иван #東京'), '@иван #東京',
+        reason: 'no callsign; a script with no case stays as it is');
+    expect(xprsMdTypingRef('чат #рус'), '#РУС');
     expect(xprsMdTypingRef('ask @x1'), '@X1');
     expect(xprsMdTypingRef('in #'), '#');
     expect(xprsMdTypingRef('me@ex'), isNull);

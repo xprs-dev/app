@@ -87,9 +87,15 @@
   },
   {
    "name": "group names (7.5.3)",
-   "input": "the net moved to #REPEATERS, not #lisboa or a#B; see https://x.org/#TOP",
-   "html": "<p>the net moved to <span class=\"hash\">#REPEATERS</span>, not #lisboa or a#B; see <a href=\"https://x.org/#TOP\" target=\"_blank\" rel=\"noopener nofollow\">https://x.org/#TOP</a></p>",
-   "plain": "<p>the net moved to #REPEATERS, not #lisboa or a#B; see <a href=\"https://x.org/#TOP\" target=\"_blank\" rel=\"noopener nofollow\">https://x.org/#TOP</a></p>"
+   "input": "the net moved to #REPEATERS, and #lisboa too, not a#B; see https://x.org/#TOP or x.org/#top",
+   "html": "<p>the net moved to <span class=\"hash\">#REPEATERS</span>, and <span class=\"hash\">#lisboa</span> too, not a#B; see <a href=\"https://x.org/#TOP\" target=\"_blank\" rel=\"noopener nofollow\">https://x.org/#TOP</a> or x.org/#top</p>",
+   "plain": "<p>the net moved to #REPEATERS, and #lisboa too, not a#B; see <a href=\"https://x.org/#TOP\" target=\"_blank\" rel=\"noopener nofollow\">https://x.org/#TOP</a> or x.org/#top</p>"
+  },
+  {
+   "name": "group names in any script (7.5.3)",
+   "input": "Есть #русский чат, #東京 и #Ελλάδα, #हिन्दी; #ДДДДДДДДДДДДДДДДД is too long",
+   "html": "<p>Есть <span class=\"hash\">#русский</span> чат, <span class=\"hash\">#東京</span> и <span class=\"hash\">#Ελλάδα</span>, <span class=\"hash\">#हिन्दी</span>; #ДДДДДДДДДДДДДДДДД is too long</p>",
+   "plain": "<p>Есть #русский чат, #東京 и #Ελλάδα, #हिन्दी; #ДДДДДДДДДДДДДДДДД is too long</p>"
   },
   {
    "name": "group name rules: a letter, no callsign, punctuation after",
