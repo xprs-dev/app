@@ -2833,3 +2833,24 @@ no key, so the callsign is the holder).
   must answer on the other network. Karma keeps its own posts in `posted`.
 - Karma's `bridge_topic` / `bridge_post` are the worked example (Telegram
   topics as folders, `message_thread_id`, `reply_to_message_id`).
+
+### A folder belongs to its group, kept with its group's archives
+
+Nobody is let into a folder one by one. Reuse these instead of a grant:
+
+- **Core `XprsGroups`.** `keptWith(group)`: the group's `hold:`, else the
+  nearest ancestor's (a folder listed before its founding is held).
+  `foldersUnder(roots)`: every folder below, any depth. `keeps(group)`: an
+  archive keeping the group serves its folders. `inFolderOf(group, call,
+  {invited})`: somebody of a group above. `_underOurs` / `_folderMember`:
+  the same question for this station's reads and for who may post.
+  `parents()` is memoised on a revision (`_rev`), so call it freely.
+- **Founding.** A packet carrying `idtype:` is never the founding
+  (`xprsIsFounding`): a statement signed in the founding second derives the
+  same callsign and used to replace it (lost nick and hold).
+- **Rows read back.** `WappDelivery.carriedFields(p)` gives `person` and
+  `carried` for a live packet and for a `hal_xprs_history` row alike.
+- **Chat.** `xgroup_holder_above` / `xgroup_may_post` (a folder inherits the
+  role above it), `xgroup_folder_of_invited` (read like the group), and
+  `group_refill(id)`: a group room made or opened takes in what the core
+  holds through `on_core_packet`, the heard-packet path.
