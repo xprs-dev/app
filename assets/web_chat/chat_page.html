@@ -2700,7 +2700,7 @@ function ensureSession(tries){
         else if(x.status>=500)again();
         else{end();snack('Not signed in: '+((j&&j.error)||'the station said '+x.status));}
       };
-      x.send(JSON.stringify({wire:w}));
+      netSend(x,JSON.stringify({wire:w}),true,again);
     });
   },25000);
 }
@@ -2730,9 +2730,10 @@ function postWire(wire,cb){
       y.timeout=30000;
       y.onload=function(){fin(sentOk(y),sentOk(y)?'':replyWhy(y));};
       y.onerror=y.ontimeout=function(){fin(false,'the station did not answer; try again');};
-      y.send(JSON.stringify({wire:wire}));
+      netSend(y,JSON.stringify({wire:wire}),true,function(){
+        fin(false,'the station did not answer; try again');});
     };
-    x.send(JSON.stringify({wire:wire}));
+    netSend(x,JSON.stringify({wire:wire}),true,function(){getFallback(wire,fin);});
   }catch(e){getFallback(wire,fin);}
 }
 /* The station's own words for a refusal: {"ok":false,"error":"..."}. */
@@ -2748,7 +2749,7 @@ function getFallback(wire,fin){
     /* No answer is no proof: the sender is told and may send again (one
        packet by its identifier, however often it arrives). */
     x.onerror=x.ontimeout=function(){fin(false,'the station did not answer; try again');};
-    x.send();
+    netSend(x,undefined,true,function(){fin(false,'the station did not answer; try again');});
   }catch(e){fin(false,'the station did not answer; try again');}
 }
 
@@ -4626,7 +4627,7 @@ function load(){
           (d.held!==undefined?d.held+' packets held':'ok');
       }catch(e){}
     };
-    x.send();
+    netSend(x,undefined,false,function(){loadBusy=false;});
   }catch(e){loadBusy=false;}
 }
 
@@ -4675,15 +4676,84 @@ function kb(n){
   if(n==null)return '-';
   return n>=1048576?(n/1048576).toFixed(1)+' MB':Math.round(n/1024)+' KB';
 }
+// ---- one door to the station: its turn for every request ------------------
+//
+// A board answers with one web worker, one request after another, and keeps
+// working on a request whose asker has given up. The page asked for
+// everything at once on opening (about seven listings and the conversation),
+// each timeout counted from the moment it was asked, so the last ones ran
+// out while they queued on the board: "station did not answer" from a
+// station answering as fast as it can, and a socket held there for each
+// (C3 2026-12-19). Measured against a stand-in with the C3's spread of
+// answer times (1.5 to 5 s a history ask): 8 of 15 requests failed with
+// everything at once, and still 8 with two in flight, because the second
+// waits on the board while its clock runs.
+//
+// So every request to the station takes its turn here: on the board page
+// (NOMAP, build.py lite_of) over the board's own network one at a time,
+// elsewhere six, as a browser does by itself. A timeout starts when the
+// request is really sent. What a person did (a send, a setting) goes before
+// what the page asks by itself. A listing already asked for and not
+// answered yet is not asked again: the second caller gets the same answer.
+var netBusy=0,netWait=[],netAsked={};
+function netMax(){return (typeof NOMAP!=='undefined'&&NOMAP&&!window.XPRS_REMOTE)?1:6;}
+/* go(release) runs at its turn and calls release() exactly when done. */
+function netTurn(go,first){
+  if(first)netWait.unshift(go);else netWait.push(go);
+  netPump();
+}
+function netPump(){
+  while(netBusy<netMax()&&netWait.length){
+    var go=netWait.shift(),gone=false;
+    netBusy++;
+    var release=function(){if(gone)return;gone=true;netBusy--;netPump();};
+    try{go(release);}catch(e){release();}
+  }
+}
+/* Send a prepared XMLHttpRequest at its turn. The turn ends at loadend,
+   chained after the caller's own onloadend (the Reticulum stand-in of
+   xprs.dev/in fires only the property and nothing on abort), or when the
+   caller aborts it. Aborted while it waits, it is never sent. failed() is
+   called if send() itself throws. */
+function netSend(x,body,first,failed){
+  var state=0,rel=null;          /* 0 waiting, 1 sent, 2 called off */
+  var abort=x.abort;
+  x.abort=function(){
+    if(state===0){state=2;return;}
+    try{abort.call(x);}finally{if(rel)rel();}
+  };
+  netTurn(function(release){
+    if(state===2){release();return;}
+    state=1;rel=release;
+    var own=x.onloadend;
+    x.onloadend=function(e){try{if(own)own.call(x,e);}finally{release();}};
+    try{x.send(body===undefined?null:body);}
+    catch(e){release();if(failed)failed();}
+  },first);
+}
 function getJSON(url,cb,ms){
+  var same=netAsked[url];
+  if(same){same.push(cb);return;}
+  netAsked[url]=[cb];
+  function fin(text){
+    var cbs=netAsked[url]||[];
+    delete netAsked[url];
+    /* Parsed for each caller: one of them may change what it was given. */
+    cbs.forEach(function(f){
+      if(text===null){f(null);return;}
+      var v;
+      try{v=JSON.parse(text);}catch(e){f(null);return;}
+      try{f(v);}catch(e){f(null);}
+    });
+  }
   try{
     var x=new XMLHttpRequest();
     x.open('GET',url,true);
     x.timeout=ms||6000;
-    x.onload=function(){try{cb(JSON.parse(x.responseText));}catch(e){cb(null);}};
-    x.onerror=x.ontimeout=function(){cb(null);};
-    x.send();
-  }catch(e){cb(null);}
+    x.onload=function(){fin(x.responseText);};
+    x.onerror=x.ontimeout=function(){fin(null);};
+    netSend(x,undefined,false,function(){fin(null);});
+  }catch(e){fin(null);}
 }
 // ---- thrift: what was read is kept, only what is new is asked for ---------
 //
@@ -5289,7 +5359,7 @@ function wifiScan(){
   x.onload=function(){scanTries=0;setTimeout(scanPoll,2500);};
   x.onerror=function(){el('wf-scan').disabled=false;
     el('wf-nets').innerHTML=row('','No answer. Try again.');};
-  x.send('');
+  netSend(x,'',true);
 }
 function scanPoll(){
   getJSON('/api/wifi/scan',function(r){
@@ -5332,8 +5402,8 @@ function wifiJoin(){
   };
   // A join can take the hotspot off its channel for a moment.
   x.onerror=function(){m.textContent='No answer. Reload in a minute.';};
-  x.send('ssid='+encodeURIComponent(s)+'&pass='+encodeURIComponent(p)+
-    (sess?'&session='+encodeURIComponent(sess):''));
+  netSend(x,'ssid='+encodeURIComponent(s)+'&pass='+encodeURIComponent(p)+
+    (sess?'&session='+encodeURIComponent(sess):''),true);
 }
 
 // ---- collections: Gallery, Music, Library (API-HTTP.md) -----------------
@@ -5809,7 +5879,7 @@ function galPost(w,cb){
   x.onload=function(){var j=null;try{j=JSON.parse(x.responseText);}catch(e){}
     if(x.status===200&&j&&j.ok)cb(j.id||wireId(w));else{snack(replyWhy(x));cb(null);}};
   x.onerror=function(){snack('No answer');cb(null);};
-  x.send(JSON.stringify({wire:w}));
+  netSend(x,JSON.stringify({wire:w}),true);
 }
 function galRefresh(){galClose();galAt=0;loadGallery(true);}
 function galLike(id){
@@ -5885,7 +5955,7 @@ function galPut(ref,blob,preview,progress,cb){
   x.setRequestHeader('Content-Type',blob.type||'application/octet-stream');
   x.onload=function(){cb(x.status===200,replyWhy(x));};
   x.onerror=function(){cb(false,'no answer');};
-  x.send(blob);
+  netSend(x,blob,true);
 }
 function galSize(n){return n>=1073741824?(n/1073741824).toFixed(1)+'GB':n>=1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'kB';}
 /* One upload, for every kind: the preview first where the kind shows one,
@@ -6293,7 +6363,7 @@ function askToWrite(r){
       snack('Asked. The administrator will see it.');roomGate();}
     else snack(j&&j.error||('HTTP '+x.status));};
   x.onerror=x.ontimeout=function(){snack('The station did not answer');};
-  x.send(JSON.stringify({action:'ask',session:sess,room:r}));
+  netSend(x,JSON.stringify({action:'ask',session:sess,room:r}),true);
 }
 function drawModeration(d,isAdmin){
   if(d.role===undefined)return '';
@@ -6464,7 +6534,7 @@ function roomPost(b,done){
     else snack(j&&j.error||('HTTP '+x.status));
   };
   x.onerror=x.ontimeout=function(){snack('The station did not answer');};
-  x.send(JSON.stringify(b));
+  netSend(x,JSON.stringify(b),true);
 }
 function roomCreate(){
   roomCreateFrom('rn-',el('rn-kind').value,function(){snack('Room created');});
@@ -7089,7 +7159,7 @@ function mdUpload(ref,bytes,type){
     x.setRequestHeader('Content-Type',type||'application/octet-stream');
     x.onload=function(){done(x.status===200,replyWhy(x));};
     x.onerror=x.ontimeout=function(){done(false,'no answer');};
-    x.send(bytes);
+    netSend(x,bytes,true,function(){done(false,'no answer');});
   }catch(e){done(false,String(e));}
 }
 /* Formatted text as this page draws it: images from the browser's own copy or
@@ -7777,7 +7847,7 @@ function adminDo(action,extra){
     }else{snack(j&&j.error||('HTTP '+x.status));loadAdmin();}
   };
   x.onerror=x.ontimeout=function(){snack('The station did not answer');};
-  x.send(JSON.stringify(b));
+  netSend(x,JSON.stringify(b),true);
 }
 function adminSet(settings){adminDo('set',{settings:settings});
   /* The page's own settings take effect here at once; others see them on their next load. */
@@ -8652,7 +8722,7 @@ function mapRanges(ref){
         else if(x.status===200)ok(x.response.slice(off,off+len));
         else no(new Error('HTTP '+x.status));};
       x.onerror=function(){no(new Error('range'));};
-      x.send();});
+      netSend(x,undefined,false,function(){no(new Error('range'));});});
   }
   return {getKey:function(){return url;},getBytes:function(off,len,signal){
     var out=new Uint8Array(len),got=0,key=ref+'|'+off+'|'+len;
