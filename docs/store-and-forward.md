@@ -321,8 +321,8 @@ broken part. XPRS.md 12.8.3 is the whole loop; here is where each join lives:
 
 | Join | Where |
 |---|---|
-| adopt an archive when the operator named none | `XprsArchiverChoice`, applied each minute from the station table |
-| leave a copy with it when nothing acknowledges | `XprsMailbox.armDeposit`, armed for every directed packet at `XprsPublisher.publishWire` |
+| keep two archives besides the device own X3, the operator named ones counting (2026-12-19) | `XprsArchiverChoice.fill`, applied each minute from the station table and the announcements |
+| leave a copy with every one of them, and with every archive the recipient declared, delivered or not, for what a person says (`worthCarrying`); an ask only when nothing answered it in 30 s | `XprsMailbox.armDeposit` (`depositCopies`, `depositIfUnanswered`), armed for every directed packet at `XprsPublisher.publishWire`; on mobile data a delivered message waits for Wi-Fi |
 | say where your mailbox is (`t:mailbox hold:`) | `XprsMailbox.declare`, aired when the archive list changes |
 | hold anything that is mail, not only chat | `xprsIsMail` at the carry gate (`XprsIngest.reticulum`) |
 | deliver when the recipient becomes REACHABLE | `XprsMailbox.sweepHeld`, once a minute |

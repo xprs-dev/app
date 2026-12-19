@@ -238,7 +238,7 @@ void main() {
   test('a station with no archiver of its own adopts the one volunteer it '
       'can hear', () {
     final now = DateTime.now().millisecondsSinceEpoch;
-    String? adopted;
+    List<String>? adopted;
     final choice = XprsArchiverChoice.instance.reconsider(
       offers: [
         ArchiverOffer(
@@ -248,11 +248,11 @@ void main() {
       selfBase: 'X1AAAA',
       autoEnabled: true,
       configured: const [],
-      adoptedNow: null,
+      adoptedNow: const [],
       adopt: (c) => adopted = c,
     );
-    expect(choice, 'X3ARCH');
-    expect(adopted, 'X3ARCH');
+    expect(choice, ['X3ARCH']);
+    expect(adopted, ['X3ARCH']);
 
     // And it STAYS adopted through a quiet spell — an archiver that changes
     // every hour spreads one conversation over five stations.
@@ -330,23 +330,34 @@ void main() {
         reason: 'leaning on a station you must stand next to is not leaning');
   });
 
-  test('the operator naming an archiver overrides an adopted one', () {
-    String? adopted = 'X3ARCH';
-    final choice = XprsArchiverChoice.instance.reconsider(
-      offers: [
-        ArchiverOffer(
-            callsign: 'X3ARCH',
-            lastHeardMs: DateTime.now().millisecondsSinceEpoch,
-            bearer: 'rns'),
-      ],
+  test('archivers the operator names take the places of adopted ones', () {
+    List<String> adopted = const ['X3ARCH'];
+    final offers = [
+      ArchiverOffer(
+          callsign: 'X3ARCH',
+          lastHeardMs: DateTime.now().millisecondsSinceEpoch,
+          bearer: 'rns'),
+    ];
+    var choice = XprsArchiverChoice.instance.reconsider(
+      offers: offers,
       selfBase: 'X1AAAA',
       autoEnabled: true,
       configured: const ['X3MINE'],
       adoptedNow: adopted,
       adopt: (c) => adopted = c,
     );
-    expect(choice, 'X3MINE');
-    expect(adopted, isNull, reason: 'the adopted one stands down');
+    expect(choice, ['X3MINE', 'X3ARCH'],
+        reason: 'one named, so one adopted still fills the second place');
+    choice = XprsArchiverChoice.instance.reconsider(
+      offers: offers,
+      selfBase: 'X1AAAA',
+      autoEnabled: true,
+      configured: const ['X3MINE', 'X3WORK'],
+      adoptedNow: adopted,
+      adopt: (c) => adopted = c,
+    );
+    expect(choice, ['X3MINE', 'X3WORK']);
+    expect(adopted, isEmpty, reason: 'two named: the adopted one stands down');
   });
 
   // The C61, 2026-09-15: a phone polled its archiver all evening and never

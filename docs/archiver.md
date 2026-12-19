@@ -45,17 +45,40 @@ mistake this file exists to prevent (spec 12, 12.9.6).
   follow** (kept while followed), and **public archive** (strangers' packets,
   under a byte cap and a maximum age). Only the third announces `serve:archive`.
   **Always on** is a further promise that can only be made on top of the third.
-- **Copies of mail go to more than the chosen archives (12.8.3 step 1).**
-  `XprsMailbox.depositIfUnanswered`, 30 s after a directed packet got no
-  receipt: every chosen archive reachable now; one out of reach waits for
-  the socket or uplink that brings it back (`flushWaiting`, at most 3 days),
-  and is never dropped. Plus ONE more copy with a station in reach, the
-  recipient's `t:mailbox hold:` first, then the best archive heard on
-  Reticulum or the LAN (`XprsArchiverChoice.ranked`). Over Bluetooth every
-  station met carries our own mail, once each (`MeshStore.mayMule`,
+- **Three places hold a person's words (2026-12-19).** The device's own
+  `X3` keeps everything its `X1`s say, and the person leans on at least two
+  archives besides it (`XprsArchiverChoice.kAutoTarget`). Archives the
+  operator named count; automatic picks fill the rest
+  (`XprsArchiverChoice.fill`, each minute in `MeshService._reconsiderArchiver`),
+  from the archives heard and the ones known from their announcements that
+  this device can address: internet before radio, room, what keeps it going
+  (13.0.4), then `bw:`, Reticulum hops and distance from where the device
+  last was. A pick is kept; one out of reach for a week while another of the
+  list is in reach is replaced (`kReplaceAfter`, last reach kept in
+  `xprs.archiverReachMs`). One the operator named is never replaced. The
+  `t:mailbox hold:` names them all, the device's `X3` first.
+- **Every archive gets every copy (12.8.3 step 1).** What a person says to
+  a person (`XprsMailbox.worthCarrying`: the message, its receipt, a like,
+  a picture's description, a group act) goes at once, delivered or not
+  (`depositCopies`), to every archive the writer chose AND every archive the
+  recipient declared (`holdersOf`), so all of them hold the same
+  conversation and the recipient's mailbox is all of theirs. A chosen
+  archive out of reach waits for the socket or uplink that brings it back
+  (`flushWaiting`, at most 3 days), never dropped; one of the recipient's
+  out of reach is left to our archives, which forward to it (12.8.1). On
+  mobile data the copies of a message already delivered wait for Wi-Fi
+  (`metered`; the device's `X3` holds it, `CapacityGovernor.netKind` sends
+  them). An ask (`cmd:history`, `cmd:file`) is copied only when nothing
+  answered it in 30 s (`depositIfUnanswered`). With nothing answered and
+  none of the recipient's archives known, ONE more copy goes to the best
+  archive in reach (`XprsArchiverChoice.ranked`). "Only with the archives I
+  chose" leaves the recipient's archives and that spare out. Over Bluetooth
+  every station met carries our own mail, once each (`MeshStore.mayMule`,
   store-and-forward.md 5.5 rule 8). `XprsCopyLedger` is the one record of
-  who has a copy, so no lane hands the same packet to a station twice. The
-  adopted archive is never replaced automatically (only by the operator).
+  who has a copy, so no lane hands the same packet to a station twice.
+  Counters: `depositTheirs`, `depositExtra`, `depositWaiting` in the
+  mailbox status, `archiverChoice` (adopted, dropped, replaced, kept) in
+  the mesh status.
 - **Chosen on both ends (12.3).** The publisher picks where it pushes, the reader
   picks whom it asks, and the two lists need not overlap. Zero archives is a
   valid and private setup. A station with none SHOULD adopt one it can reach and
@@ -149,8 +172,9 @@ the phone sends it once.
 **Who is who.** `X1` is a person's identity; it only signs. `X3` is a device's
 archive (architecture.md, "The device and its people"): a phone is an `X3`
 too, carrying one or more `X1`s. A file is held by an `X3`, never by an `X1`.
-Every `X1` has chosen archives: with none named the phone adopts one it can
-reach (12.8.3, step zero), so "a person without archives" exists only while
+Every `X1` has chosen archives: the phone fills two places besides its own
+`X3` with archives it can reach (12.8.3, step zero), so "a person without
+archives" exists only while
 all of them are down. The chosen list, in order, is what the person's
 `t:mailbox hold:` declares, best first.
 
@@ -282,7 +306,7 @@ minutes: 628 uploads in six days, on mobile data.)
 | `xprs_gossip.dart` | L2/L3 tables, caps, per-signer quotas, the miss-path ask |
 | `xprs_mailbox.dart`, `xprs_forwarder.dart` | holding mail, release on hearing or on a verified receipt, forwarding toward fresh sightings. A held ask (`cmd:history`, `cmd:file`) never gets a receipt, so `sweepHeld` hands it over once and drops it, and drops older copies of the same question from the same asker unsent (12.8.2) |
 | `xprs_publisher.dart` (`depositArchivers`) | pushes every own publication to each chosen archive as a directed copy: socket first, else LXMF, else a bounded queue |
-| `xprs_archiver_choice.dart` | which archives this station uses (named, adopted, always-on) |
+| `xprs_archiver_choice.dart` | which archives this station uses: the named ones, then automatic picks filling two places besides the device `X3` (`fill`, `ranked`, `compare`) |
 | `xprs_line_io.dart` | the `dial:` socket lane (13.0.2): at most two sockets; the archive delivers on it unasked |
 | `xprs_observation.dart` | deposits this station's `hears:` observations and identity with its archives (12.1, 12.8.1) |
 
