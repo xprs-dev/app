@@ -1665,17 +1665,21 @@ same switch by stating the flag and answering the command.
   `XprsCatchup._ts` and `XprsFetch` predate it and could use it.
 - **`RnsService.addFileSource`** -- serve a `DiskFolderSource` (or any
   `FileSource`) over the `xprs/files` link lane without restarting the node.
-- **`FirmwareMirrorService`** (`lib/services/firmware_mirror_service.dart`)
+- **`FirmwareMirrorService`** (core `services/firmware/firmware_mirror.dart`,
+  shim at `lib/services/firmware_mirror_service.dart`; started on every host,
+  app and server, by `startFirmwareMirror()`)
   -- the shape for "keep a published set of files and offer them":
   `FirmwareFeed.parse` believes a document only through signatures, the
   service's fetch, download, hash, hold, air and deposit are seams, and the
   images are served through `RnsService.addFileSource(DiskFolderSource)`.
+  It re-airs a signed original through `XprsPublisher.relayedBy`, so its own
+  name rides in `via:` and a listener can name it as a holder.
   The next mirrored set (wapps, maps tiles) should reuse it rather than copy
   `UpdateMirrorService`.
 
 - **`XprsHistoryServer.freelyServed`** -- a host-supplied predicate over a
   digest that lifts the 31.2 stranger budget for `cmd:file` on files held for
-  everyone (the firmware mirror sets it in `main.dart`). Reuse it for any
+  everyone (the firmware mirror sets it in `startFirmwareMirror()`). Reuse it for any
   other public, content-addressed set a device offers on purpose, instead of
   a second budget or a special-cased command.
 
