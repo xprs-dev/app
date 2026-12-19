@@ -322,7 +322,8 @@ broken part. XPRS.md 12.8.3 is the whole loop; here is where each join lives:
 | Join | Where |
 |---|---|
 | keep two archives besides the device own X3, the operator named ones counting (2026-12-19) | `XprsArchiverChoice.fill`, applied each minute from the station table and the announcements |
-| leave a copy with every one of them, and with every archive the recipient declared, delivered or not, for what a person says (`worthCarrying`); an ask only when nothing answered it in 30 s | `XprsMailbox.armDeposit` (`depositCopies`, `depositIfUnanswered`), armed for every directed packet at `XprsPublisher.publishWire`; on mobile data a delivered message waits for Wi-Fi |
+| leave a copy with ONE of them (the first in reach that takes it), and with one archive the recipient declared, delivered or not, for what a person says (`worthCarrying`); an ask only when nothing answered it in 30 s | `XprsMailbox.armDeposit` (`depositCopies`, `depositIfUnanswered`), armed for every directed packet at `XprsPublisher.publishWire`; on mobile data a delivered message waits for Wi-Fi |
+| a person's archives hand each other what one of them was given (12.9.9) | `XprsArchive.coHeld`/`partners` (from the declarations naming us), `XprsCatchup` asks the partners, `XprsHistoryServer._page` adds what it holds of the people both hold for |
 | say where your mailbox is (`t:mailbox hold:`) | `XprsMailbox.declare`, aired when the archive list changes |
 | hold anything that is mail, not only chat | `xprsIsMail` at the carry gate (`XprsIngest.reticulum`) |
 | deliver when the recipient becomes REACHABLE | `XprsMailbox.sweepHeld`, once a minute |

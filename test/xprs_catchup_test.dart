@@ -498,6 +498,21 @@ void main() {
 
   // Rule 4 bounds the POLL to seven days and says in the same breath that
   // anything older is fetched deliberately. This is that deliberate fetch.
+  test('another archive of the people this one holds for is asked (12.9.9)',
+      () async {
+    // Nothing on the air and nothing configured: only the partner, read
+    // from the declarations that name this station.
+    XprsCatchup.instance.partnersOverride = () => const ['X3PART'];
+    await XprsCatchup.instance.tick(_self);
+    expect(
+        aired.any((w) =>
+            w.contains('cmd:history') &&
+            w.contains('d:X3PART') &&
+            w.contains('message')),
+        isTrue,
+        reason: 'a message left with X3PART must reach this archive');
+  });
+
   test('the first-run backfill reaches a month back, not a week', () async {
     freshInstall();
     XprsCatchup.instance.messagesHeldOverride = () => 0;

@@ -51,21 +51,36 @@ mistake this file exists to prevent (spec 12, 12.9.6).
   operator named count; automatic picks fill the rest
   (`XprsArchiverChoice.fill`, each minute in `MeshService._reconsiderArchiver`),
   from the archives heard and the ones known from their announcements that
-  this device can address: internet before radio, room, what keeps it going
+  this device can address: internet before radio, room, how reliably it was
+  there (heard in how many of the week's 28 six-hour slots,
+  `XprsArchiverChoice.seenSlots`, kept in `xprs.archiverSeen`; before any
+  measurement an always-on look, `xprsLooksAlwaysOn`), what keeps it going
   (13.0.4), then `bw:`, Reticulum hops and distance from where the device
-  last was. A pick is kept; one out of reach for a week while another of the
+  last was. A pick younger than an hour gives way to a clearly better one
+  (`kSettle`, times in `xprs.archiverAdoptedAtMs`): a fresh device learns
+  the conditions minutes after its first picks. A pick is kept; one out of
+  reach for a week while another of the
   list is in reach is replaced (`kReplaceAfter`, last reach kept in
   `xprs.archiverReachMs`). One the operator named is never replaced. The
   `t:mailbox hold:` names them all, the device's `X3` first.
-- **Every archive gets every copy (12.8.3 step 1).** What a person says to
-  a person (`XprsMailbox.worthCarrying`: the message, its receipt, a like,
-  a picture's description, a group act) goes at once, delivered or not
-  (`depositCopies`), to every archive the writer chose AND every archive the
-  recipient declared (`holdersOf`), so all of them hold the same
-  conversation and the recipient's mailbox is all of theirs. A chosen
-  archive out of reach waits for the socket or uplink that brings it back
-  (`flushWaiting`, at most 3 days), never dropped; one of the recipient's
-  out of reach is left to our archives, which forward to it (12.8.1). On
+- **One archive of each person takes the copy (12.8.3 step 1).** What a
+  person says to a person (`XprsMailbox.worthCarrying`: the message, its
+  receipt, a like, a picture's description, a group act) goes at once,
+  delivered or not (`depositCopies`), to the first archive the writer chose
+  that is in reach and takes it, AND the first the recipient declared
+  (`holdersOf`). None of the writer's in reach: the copy waits at all of
+  them (`flushWaiting`, at most 3 days), the first back takes it and the
+  rest drop it. None of the recipient's in reach: left to our archive,
+  which forwards to them (12.8.1).
+- **A person's archives keep each other in step (12.9.9).** Each archive
+  reads from the declarations naming it who else holds the same people
+  (`XprsArchive.coHeld`, `partners`), and `XprsCatchup` asks those partners
+  like any archive (`cmd:history kind:message`, its window, pages and
+  cadence: 10 to 60 minutes). The history server ADDS to its answer the
+  words and mail of every person who named both the asker and itself
+  (`sharedWith`, `query(about:)`, counted `coHeldServed`); the asker keeps
+  them because those people declared it (13.12). Nothing goes to an archive
+  the person did not name or dropped. `test/xprs_holder_sync_test.dart`. On
   mobile data the copies of a message already delivered wait for Wi-Fi
   (`metered`; the device's `X3` holds it, `CapacityGovernor.netKind` sends
   them). An ask (`cmd:history`, `cmd:file`) is copied only when nothing
