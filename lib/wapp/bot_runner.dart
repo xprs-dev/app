@@ -643,6 +643,7 @@ class BotRunner {
         ..refuseSql = XprsBotArchive.touchesHost
         ..setStorage(store.files)
         ..setAppId('bots')
+        ..botCallsign = call
         ..grantedPermissions = const {HalPermission.bots}
         ..fuelPerCall = fuelPerCall
         // What reaches a script is its own packets (xprs.bot); the groups'

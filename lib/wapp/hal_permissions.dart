@@ -143,6 +143,7 @@ const Map<String, String> kGatedImports = {
   // Bots: a second callsign to speak as.
   'bots': HalPermission.bots,
   'bot_say': HalPermission.bots,
+  'bot_group': HalPermission.bots,
 
   // Collections: signed with the person's key, served and kept here.
   'collections': HalPermission.collections,

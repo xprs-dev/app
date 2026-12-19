@@ -49,6 +49,7 @@ import 'package:xprs_core/src/services/xprs/xprs_fw_update.dart';
 import 'hal_collections_stub.dart'
     if (dart.library.io) 'hal_collections_io.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bot_archive.dart';
+import 'package:xprs_core/src/services/xprs/xprs_bot_groups.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
 import 'bot_runner.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_rank_rows.dart';
@@ -364,6 +365,11 @@ class WappEngine {
   /// null for any topic. A host that asked its owner first (a bot reading
   /// the groups' posts: BotRunner) says no to what was not approved.
   bool Function(String topic)? maySubscribe;
+
+  /// The bot this engine runs a script for (set by the bot runner): what
+  /// it says as a gateway goes out under this bot (9.11.5), and its group
+  /// requests are signed with this bot's key.
+  String? botCallsign;
 
   /// The one store this module lives in, owned and closed by its host (a
   /// bot is its archive: XprsBotArchive). Every hal_db_open gives this
@@ -4303,6 +4309,11 @@ class WappEngine {
       (int ptr, int len) {
         final p = _packetIn(_readStr(ptr, len));
         if (p == null) return -1;
+        // Another network's words this bot carries in as a gateway.
+        final gw = botCallsign ?? '';
+        if (gw.isNotEmpty && xprsNetworkOf(p['f'] ?? '') != null) {
+          return XprsBots.instance.say(p.encode(), gateway: gw);
+        }
         if (XprsBots.instance.bot(p['f'] ?? '')?.runner != (_appId ?? '')) {
           return -2;
         }
@@ -4313,6 +4324,22 @@ class WappEngine {
         return said;
       },
       params: [ValueTy.i32, ValueTy.i32],
+      results: [ValueTy.i32],
+    );
+    // hal_bot_group(request, out, cap): what the bot this engine runs does
+    // about closed groups, with its own key (core xprsBotGroup: the request
+    // kinds are values of "op"). The JSON answer's length, -1 for an engine
+    // that runs no bot, minus the needed size when [cap] is short.
+    final halBotGroup = WasmFunction(
+      (int reqPtr, int reqLen, int outPtr, int outCap) {
+        final bot = botCallsign;
+        if (bot == null || bot.isEmpty) return -1;
+        final bytes =
+            utf8.encode(xprsBotGroup(bot, _readStr(reqPtr, reqLen)));
+        if (bytes.length > outCap) return -bytes.length;
+        return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
+      },
+      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],
     );
     final halXprsFollowed = WasmFunction(
@@ -5961,6 +5988,7 @@ class WappEngine {
       WasmImport('hal', 'xprs_followed', halXprsFollowed),
       WasmImport('hal', 'bots', halBots),
       WasmImport('hal', 'bot_say', halBotSay),
+      WasmImport('hal', 'bot_group', halBotGroup),
       WasmImport('hal', 'collections', halCollections),
       WasmImport('hal', 'xprs_discover', halXprsDiscover),
       WasmImport('hal', 'flash_scan', halFlashScan),
