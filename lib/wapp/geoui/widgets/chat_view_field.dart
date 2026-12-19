@@ -804,6 +804,8 @@ class _ChatViewFieldState extends State<ChatViewField> {
 
   /// Signature verdict badge (xprs). verified=green, forged=red,
   /// unverified=grey (signed but sender key unknown). Nothing for unsigned.
+  /// `carried:<network>`: a gateway carried it from another network, which
+  /// vouched for the author (XPRS.md 9.11.5): trusted, named by that network.
   /// On the blue outgoing bubble those hues are unreadable, so verified and
   /// unverified go white and forged goes pale pink — still a warning, but legible.
   Widget _authBadge(Map<String, dynamic> m) {
@@ -813,7 +815,15 @@ class _ChatViewFieldState extends State<ChatViewField> {
     final IconData icon;
     final Color color;
     final String label;
-    switch (a) {
+    switch (a.startsWith('carried:') ? 'carried' : a) {
+      case 'carried':
+        final net = a.substring(8);
+        icon = Icons.verified_outlined;
+        color = out ? Colors.white : const Color(0xFF4CAF82);
+        label = net.isEmpty
+            ? 'carried'
+            : 'from ${net[0].toUpperCase()}${net.substring(1)}';
+        break;
       case 'verified':
         icon = Icons.verified_user;
         color = out ? Colors.white : const Color(0xFF4CAF82);
