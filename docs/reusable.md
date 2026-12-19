@@ -2814,3 +2814,22 @@ no key, so the callsign is the holder).
   any group act signed by somebody this station runs, not only the profile.
 - Karma's `bots/karma/bridge.h` is the worked example (a Telegram group to
   an X5 and back), tested in server `test/karma_test.dart`.
+
+## Topics as folders, and replies across a gateway (2026-12-19)
+
+- **A folder lives where its group lives.** `XprsGroupOps.createFolder`
+  founds the folder with `holdOf(parent)` and lists it `role:sub`. Nobody is
+  invited folder by folder: `XprsGroups.witnessPairs` and `concernsUs` treat
+  a folder under a group the person is in (`_underOurs`, up the `parents()`
+  tree) as theirs, so the catch-up asks the group archivers for it and the
+  door keeps its messages. Bot op `folder` (`group_folder` in `sdk/bot.h`).
+- **Which copy a carried reply answers.** `xprsCarriedIdOf(group, zmid)`
+  (core `xprs_carried.dart`): the section 5 id of the copy held of another
+  network's message, scanning `XprsArchive.unwritten` first (write-behind
+  rows are not in `query()` yet). `XprsBots._carry` turns an `r:<chat>-<msg>`
+  into that id or drops it, so a gateway packet only ever names XPRS ids.
+- **The other way.** Bot op `held` (`group_held`): the fields of one packet
+  of a group the bot administers, by id, so a gateway reads the `zmid:` it
+  must answer on the other network. Karma keeps its own posts in `posted`.
+- Karma's `bridge_topic` / `bridge_post` are the worked example (Telegram
+  topics as folders, `message_thread_id`, `reply_to_message_id`).
