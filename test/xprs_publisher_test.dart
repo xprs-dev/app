@@ -510,6 +510,27 @@ void _archiverDeposit() {
     PreferencesService.resetForTest();
   });
 
+  test('a mailbox declaration is handed to every archive it names (12.9.9)',
+      () async {
+    // publishMailboxDecl hands it on with depositArchivers: an archive
+    // learns it was chosen, and who else holds the same person, from the
+    // person, not hours later from gossip.
+    SharedPreferences.setMockInitialValues({
+      'flutter.xprs.namedArchivers': ['X3ARC1', 'X3ARC2'],
+    });
+    PreferencesService.resetForTest();
+    await PreferencesService.instance();
+    final pub = XprsPublisher.instance;
+    final sent = <String>[];
+    pub.depositTo = (call, wire) => sent.add(call);
+    addTearDown(() => pub.depositTo = null);
+    const decl =
+        't:mailbox f:X1TEST ts:2026-12-19_10:00:00 hold:X3ARC1,X3ARC2 sig:x';
+    expect(pub.depositArchivers([decl], what: 'mailbox'), 2);
+    expect(sent, ['X3ARC1', 'X3ARC2']);
+    PreferencesService.resetForTest();
+  });
+
   test('the bytes behind our publication go to ONE archiver, once (archiver.md)', () async {
     SharedPreferences.setMockInitialValues({
       'flutter.xprs.namedArchivers': ['X3ARC1', 'X3ARC2'],
