@@ -104,11 +104,14 @@ void main() {
 
     testWidgets('a mention and a group name in a bubble open what they name',
         (tester) async {
-      await pumpRefs(tester, [msg('ask @X1QZ3N in #LISBOA, not #lisboa', mid: 'a1')]);
+      await pumpRefs(tester,
+          [msg('ask @X1QZ3N in #LISBOA, #lisboa or #русский', mid: 'a1')]);
       expect(tapSpan(tester, '@X1QZ3N'), isTrue);
       expect(tapSpan(tester, '#LISBOA'), isTrue);
-      expect(tapSpan(tester, '#lisboa'), isFalse);
-      expect(did, ['@X1QZ3N', '#LISBOA']);
+      // Any case, any script: the group is the name in uppercase (7.5.3).
+      expect(tapSpan(tester, '#lisboa'), isTrue);
+      expect(tapSpan(tester, '#русский'), isTrue);
+      expect(did, ['@X1QZ3N', '#LISBOA', '#LISBOA', '#РУССКИЙ']);
     });
 
     testWidgets('your own mention is drawn but opens nothing', (tester) async {
