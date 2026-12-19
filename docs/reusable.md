@@ -2791,6 +2791,15 @@ no key, so the callsign is the holder).
 
 ## A bot in closed groups, and a bot as a gateway (2026-12-19)
 
+- **Who wrote carried words, and who vouched.** A delivered row of an unsigned
+  packet from another network (`f:TG…`, `MT…`) with a `via:` carries
+  `carried` (the network: `telegram`) and `person` (the XPRS callsign whose
+  key states that address, 6.3.3, else empty). One rule,
+  `WappDelivery.personOf(foreign)`, also behind `XprsTelegram.statedCallOf`.
+  One way only: an X1 is never shown as its Telegram account. Chat draws the
+  row as that person with `auth:"carried:<network>"`, and the bubble says
+  "from Telegram" (trusted), never "unverified".
+
 - `sdk/bot.h`: `group_found`, `group_state`, `group_add`, `group_stating`
   (one request each through `hal_bot_group`, kinds as values of `op`,
   answered by core `xprsBotGroup`). `group_stating` before `group_found`
