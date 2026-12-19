@@ -5356,7 +5356,21 @@ class _WappPageState extends State<WappPage>
     if (xprsNetworkOf(id) != null) {
       final n = ChatViewField.nameOf?.call(id);
       if (n != null && n.isNotEmpty) title = n;
-      return Text(title, maxLines: 1, overflow: TextOverflow.ellipsis);
+      final t = Text(title, maxLines: 1, overflow: TextOverflow.ellipsis);
+      // A group there has a page (its IDs, its topics): the name opens it,
+      // where the wapp offers one.
+      if (!roomsBarOffers(_roomsRows, id, open: true).contains('members')) {
+        return t;
+      }
+      return InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () {
+          _fieldValues['${_roomsFieldName}_convo'] = id;
+          _sendCommand('${_roomsFieldName}_members');
+        },
+        child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10), child: t),
+      );
     }
     final reachable = _peerReachable(id);
     return Row(
@@ -5465,6 +5479,16 @@ class _WappPageState extends State<WappPage>
       if (general) (tr('geoui.rooms.general'), null),
     ];
     const sep = Icon(Icons.chevron_right, size: 20, color: ChatPalette.secondary);
+    // The name of where we are opens its page (members, IDs, details), as a
+    // messenger opens a group's info from its title: where the wapp offers
+    // one for this room (the menu's first item).
+    final hasPage = at.isNotEmpty &&
+        roomsBarOffers(rows, at, open: open != null).contains('members');
+    void openPage() {
+      _fieldValues['${_roomsFieldName}_convo'] = at;
+      _sendCommand('${_roomsFieldName}_members');
+    }
+
     Widget step(String label, String? to) {
       final last = to == null;
       final text = Text(
@@ -5480,7 +5504,16 @@ class _WappPageState extends State<WappPage>
       );
       return Flexible(
         child: last
-            ? text
+            ? (hasPage
+                ? InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: openPage,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: text,
+                    ),
+                  )
+                : text)
             : InkWell(
                 borderRadius: BorderRadius.circular(6),
                 onTap: () => goTo(to),

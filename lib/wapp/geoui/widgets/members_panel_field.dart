@@ -126,6 +126,10 @@ class _MembersPanelFieldState extends State<MembersPanelField> {
         'edit' => Icons.edit_outlined,
         'share' => Icons.share_outlined,
         'link' => Icons.link,
+        'link_off' => Icons.link_off,
+        'tag' => Icons.tag,
+        'folder' => Icons.folder_outlined,
+        'alternate_email' => Icons.alternate_email,
         _ => Icons.label_outline,
       };
 

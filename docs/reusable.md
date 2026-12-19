@@ -2753,3 +2753,38 @@ archivers. Tests never mint a group key or sign `f:<X5> d:<X5>` any more.
 
 The same file lives in `../core/test/support/` (imports through
 `package:xprs_core/src/...`). Keep the two in step.
+
+## What a group says it also is (`XprsGroupOps.stateIdentity`, `XprsGroups.statingGroup`, 2026-12-19)
+
+A group states another identity of itself the way a person does (XPRS.md
+6.3.3 applied to 10.1): the admin signs `t:identity f:<X5> k:<admin npub>
+idtype:<kind> data:<values>`, checked against the chain like any group
+identity, and filed in `XprsPeople` under the group's callsign (a group has
+no key, so the callsign is the holder).
+
+- `XprsGroupOps.stateIdentity(group, idtype, values)`: say it, as the admin.
+  Empty `values` withdraws the kind.
+- `XprsPublisher.composeIdentityStatement(..., key:)`: the same composer as
+  a person's statement; `key` adds the `k:` a group's packet needs.
+- `XprsPeople.instance.valuesOf(<X5>, kind)`: what a group stated (not
+  `saidByCall`, which looks a callsign up as a person or keyless record).
+- `XprsGroups.instance.statingGroup(kind, value)`: which group states a
+  value; with several, the one founded first, so every station names the
+  same group. The first user is the Telegram group of an X5 (`telegram`,
+  `TG<id>H`; `XprsIdType.normalise` takes group and topic addresses).
+- The host's group rows (`hal_xprs_groups`) carry it as `telegram`.
+
+## Chat: a room page with details and links (`apps/chat/main.c`)
+
+- `copy_prompt(title, value)`: a value with a Copy button (a `ui.prompt`
+  with `copy`); a members-screen row whose id is `copy:<value>` opens it.
+- A row id `open:<conversation>` opens that conversation and closes the
+  screen (a topic, the mapped group). `go:` stays a member (talk to them, or
+  the admin's member menu).
+- `tg_kind(id, num, ncap, topic, tcap)`: which kind of Telegram address an
+  id is (person, basic group, supergroup, topic) and its numbers, the C twin
+  of core `telegram_ids.dart`.
+- `room_kids_list(parent)` (`room.c`): the folders filed under a room.
+- Tapping a room's name in the bar opens its page wherever the wapp offers
+  one (`roomsBarOffers(...).contains('members')`, both layouts): a host
+  rule for every wapp, not Chat's.

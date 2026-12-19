@@ -1058,14 +1058,20 @@ class _RoomsFieldState extends State<RoomsField> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: ChatPalette.text,
-                        fontSize: ChatPalette.rowTitleSize,
-                        fontWeight: FontWeight.w600,
+                    // The name opens the room's page, like the people
+                    // button beside it.
+                    InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: widget.onMembers,
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: ChatPalette.text,
+                          fontSize: ChatPalette.rowTitleSize,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],

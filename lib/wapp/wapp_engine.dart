@@ -40,6 +40,7 @@ import '../services/xprs/xprs_group_read.dart';
 import '../services/xprs/xprs_group_ops.dart';
 import 'package:xprs_core/src/profile/device_identity.dart';
 import 'package:xprs_core/src/services/people/people_book.dart';
+import 'package:xprs_core/src/services/people/xprs_people.dart';
 import 'package:xprs_core/src/services/xprs/xprs_owned_stations.dart';
 import 'package:xprs_core/src/services/xprs/xprs_activity.dart';
 import 'wapp_cost.dart';
@@ -4876,6 +4877,10 @@ class WappEngine {
               'handover': r.handover!.to,
             if (r.handover?.to == NostrCrypto.bareCallsign(me)) 'offer': 'admin',
             if (tree[c] != null) 'parent': tree[c],
+            // The Telegram group it is, as its admin stated (6.3.3, 10.1).
+            'telegram': ?XprsPeople.instance
+                .valuesOf(c, XprsIdType.telegram)
+                .firstOrNull,
           });
         }
         // What does not fit is left off the end (strangers' groups), not the
