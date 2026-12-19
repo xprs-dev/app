@@ -459,6 +459,17 @@ store, no radio. That is how the dance was made to work before any of it
 reached a device, and it is the pattern for anything whose failure only shows
 up between machines.
 
+**A person has several archives, and they keep each other in step
+(2026-12-19).** The device X3 plus two picked by reliability first (measured
+hours seen in the week, then conditions). A sender leaves ONE copy with the
+first of each side that takes it (XPRS.md 12.8.3), as a file goes to one
+archive; the archives a person named then ask each other for that person's
+mail on their ordinary catch-up (12.9.9: `XprsArchive.coHeld`/`partners`,
+served by the history server's `about:` query). The declaration
+(`t:mailbox hold:`) is handed to every named archive directly, because it is
+both the admission ticket and the list of partners. All of it is core;
+nothing above it knows.
+
 ### A server and a phone are the same archive (2026-11-29)
 
 The Linux server is not a second kind of station: it is the core's archive
