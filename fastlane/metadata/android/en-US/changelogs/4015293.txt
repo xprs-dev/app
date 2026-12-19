@@ -1,0 +1,5 @@
+pubspec.lock: zx is 0.8.0 (the pinned sibling)
+Firmware mirror: an always-on archive reads the feed hourly, phones every six hours
+Open groups in any script: #русский is a link to РУССКИЙ, any case (7.5.3); Chat 0.10.82; page from portal a8f9830
+Chat 0.10.82: open groups in any script (#русский opens #РУССКИЙ); sdk/wapp_utf8.h for UTF-8 uppercase and group names
+...and 146 more changes.
