@@ -184,9 +184,39 @@ bot's reach).
 
 - Members without Telegram in private groups, and how the bot shows them
   (to be discussed).
-- A Telegram mini-app on hub1: the station's web chat page opened inside
-  Telegram, for Telegram people to manage an XPRS account and use XPRS
-  services, Reticulum through n5 included.
+
+## H. The Mini App (done for the map, 2026-12-17)
+
+Karma (`X2KARMA`, @XPRSkarmabot) opens the station web chat page at
+`hub1.xprs.dev/map/` inside Telegram. More Mini Apps follow, each at
+`hub1.xprs.dev/<app>/`, sharing the same page code and the one
+`telegramInitDataCheck()` in core.
+
+- **Proof of the Telegram person:** the page holds Telegram initData. Its
+  Ed25519 third-party signature (Telegram production key, bot id in the
+  data) proves the Telegram account; no bot token is needed to check it.
+- **A generated identity first:** the page opens at once with a new
+  identity of its own, so the map works with no phone.
+- **My own identity from my phone:** the page asks the person (the `X1`
+  their Telegram account states, kind `identity`, 12.9) for their key. The
+  ask is a plain split message (6.6, 7.6) `d:<person> idtype:telegram`,
+  signed once on the last part (9.1.1); its words are one 6.2 seal, from
+  the generated key to the person, of initData without `hash=`. No new
+  wire words.
+- **The station holds the parts** of a plain message to one person until
+  the set is whole and judges it as one packet (web chat API).
+- **The phone always answers** with a sealed private message: the nsec, or a
+  short reason (not sealed to this key, Telegram check failed, another
+  account, too old, already used). Core `XprsKeyHandover.answerFor` decides;
+  the general receive door skips the ask (`XprsKeyHandover.isAsk`).
+- **The page** shows a status bar with Retry while it waits, and Accounts
+  has "Get my identity from my phone". On the nsec it switches to the
+  person and drops the generated identity. With the phone away it keeps
+  the generated identity and says nothing more.
+
+Code: core `xprs_key_handover.dart`, `web_chat_api.dart`; portal
+`page/chat_page.html` (`tgKeyAsk`, `tgKeySend`, `tgKeyTake`, `tgBar`).
+Tested live on a phone with 1.17.21.
 
 ## Order of work
 
@@ -196,7 +226,7 @@ bot's reach).
 4. The bridge script: pairing, messages, membership.
 5. Folders and topics.
 6. Private groups and members without Telegram.
-7. The mini-app.
+7. The Mini App (H): the map is done; more Mini Apps later.
 
 ## Open questions
 
