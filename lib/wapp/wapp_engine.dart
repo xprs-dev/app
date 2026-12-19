@@ -51,6 +51,7 @@ import 'hal_collections_stub.dart'
 import 'package:xprs_core/src/services/xprs/xprs_bot_archive.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bot_groups.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
+import 'package:xprs_core/src/services/receive/wapp_delivery.dart';
 import 'bot_runner.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_rank_rows.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_index.dart'
@@ -705,15 +706,19 @@ class WappEngine {
 
   /// Archive rows as a wapp reads them: the stored wire replaced by the
   /// packet the core parsed from it, in its JSON form (4.10).
+  // A row read back carries what the live event says of a packet carried
+  // in from another network (WappDelivery.carriedFields), so a wapp that
+  // refills a room from the archive draws it the same.
   static List<Map<String, dynamic>> _packetRows(
       Iterable<Map<String, dynamic>> rows) => [
         for (final r in rows)
-          {
-            for (final e in r.entries)
-              if (e.key != 'wire') e.key: e.value,
-            'packet': XprsPacket.parse('${r['wire'] ?? ''}')?.toJson() ??
-                const <String, String>{},
-          }
+          if (XprsPacket.parse('${r['wire'] ?? ''}') case final p)
+            {
+              for (final e in r.entries)
+                if (e.key != 'wire') e.key: e.value,
+              if (p != null) ...WappDelivery.carriedFields(p),
+              'packet': p?.toJson() ?? const <String, String>{},
+            }
       ];
 
   String _readStr(int ptr, int len) {
