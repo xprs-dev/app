@@ -43,14 +43,18 @@ Telegram into XPRS.
   `kind:identity` (12.9). The bridge asks them, as every "who is this"
   question is asked (archiver.md, "The rule that comes before every
   feature"). No mapping table of its own.
-- **Every Telegram person has an XPRS account.** The bot generates an `X1`
-  key for each Telegram member of a bridged group (as the People book gives
-  everybody an X1), stating their Telegram identity (`TG…`). Until the
-  person claims it, the bot holds the key and, with their permission, posts
-  and accepts group membership under it; the packets are signed by that key,
-  `via:` the bridge. The person claims or changes the account later (the
-  mini-app, or a message to the bot); from then on the key is theirs and the
-  bot no longer speaks for them.
+- **Telegram people are carried, not signed.** Nobody holds their keys or
+  their accounts, so the bridge carries their words unsigned from their
+  `TG…` (9.11.5), `via:` the bridge `X2`, `zmid:` the Telegram message id.
+  The signer is the Telegram server and the bridge vouches for it: XPRS shows
+  these lines as "from Telegram" (auth `carried:telegram`), trusted as such.
+  Words written on XPRS stay signed by their `X1` as always. When a profile
+  states its Telegram account (`idtype:`, see above), the `TG…` lines show
+  under that `X1`; the mapping only goes that way, a `TG…` never speaks for
+  an `X1`. No keys are generated for Telegram people.
+- **The bot must sit in the Telegram group.** As a member or an admin it can
+  post; outside the group there is no bridge, and the only thing left is a
+  person relaying their own words with their own Telegram account (A).
 - **The bot reaches Telegram over MTProto** (`mtproto-dart`), not the Bot
   API: one outgoing TCP connection to fixed data-centre addresses (no DNS,
   no inbound port, works behind NAT and on a hotspot), pushes on that
@@ -122,7 +126,7 @@ The bridge is the first real bot, so `bot.h` grows here, each piece generic:
 | Extension | Why the bridge needs it | Any bot |
 |---|---|---|
 | `bridge_send(net, chat, text, ...)` and `on_bridge(event)`: one capability for another network, the network a value (`"telegram"`), the connection in core over `mtproto-dart` | messages, deletions, topics and membership on Telegram, pushed to the script | Matrix, mail, any later bridge |
-| acting as one of the accounts the bot holds (sign, accept a grant) | Telegram people's generated `X1`s | any bot holding accounts in trust |
+| acting as one of the accounts the bot holds (sign, accept a grant) | not needed: Telegram people are carried (D) | any bot holding accounts in trust |
 | `grant` / `revoke` as a moderator (`hide_post` exists) | membership kept the same | group helpers |
 | a file in and out by hash | photos and documents | media bots |
 
@@ -144,8 +148,8 @@ the group's words will also be on Telegram's servers.
 |---|---|
 | XPRS member **with** linked Telegram writes | their device posts it as them on Telegram |
 | XPRS member **without** Telegram writes | the bot posts "Nick (X1ABCD): text" |
-| Somebody **without a claimed account** writes on Telegram | the bridge posts it from their generated `X1`, signed with the key it holds for them, `via:` the bridge, `zmid:` the Telegram message id |
-| Somebody **with a claimed account** writes on Telegram | their own device, logged into Telegram, posts it signed as them; with no such device the bridge carries it unsigned from their `TG…` (9.11.5), shown under their `X1` by the stated identity |
+| Somebody writes on Telegram | the bridge carries it unsigned from their `TG…` (9.11.5), `via:` the bridge, `zmid:` the Telegram message id, shown "from Telegram"; under their `X1` when that profile states the `TG…` |
+| Somebody **with their own device logged into Telegram** writes there | that device may post it signed as them instead, with the `zmid:`, and the bridge does not carry it again |
 | (either, in a private group) | sealed to the reading key |
 | A Telegram message is deleted | the bridge `hide:`s it |
 | An XPRS message is hidden or removed | the bot deletes it on Telegram |
@@ -173,12 +177,19 @@ XPRS folders are subgroups (10.2); the Telegram counterpart a bot can manage
 is a forum group's **topics** (a person's own chat folders are out of any
 bot's reach).
 
-- An XPRS folder is made, renamed or closed: the bot does the same to the
-  topic at once.
-- A Telegram topic changes: only the admin lists folders (10.3), so the
-  bridge sends the admin's device a request (the group's `lx:`, 10.3) and that
-  device makes or renames the folder, by itself with "follow Telegram topics"
-  on, otherwise by asking. The change waits while that device is away.
+- **A topic is a folder of the group's `X5`.** The first message in a new
+  topic makes the bridge found a folder (`role:sub`, 10.2) named after the
+  topic; the topic and folder pair is kept by the bridge. A message in the
+  topic goes `d:` that folder; General stays the group itself.
+- **A folder lives where its group lives.** It is kept with the archives
+  the group chose (`hold:`), and members read it there. Nobody is invited
+  folder by folder: whoever belongs to the group belongs to its folders
+  (the core admits folder rows for any member or invited person of the
+  parent, and Chat gives a folder room the role held above it).
+- **Replies keep their place both ways.** A Telegram reply in a topic is an
+  XPRS reply (`r:`) inside the folder; an XPRS reply in a folder is posted
+  by the bot as a Telegram reply in that topic.
+- Planned: an XPRS folder renamed or closed renames or closes the topic.
 
 ## G. Later
 
