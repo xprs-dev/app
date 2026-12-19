@@ -177,7 +177,7 @@ XPRS folders are subgroups (10.2); the Telegram counterpart a bot can manage
 is a forum group's **topics** (a person's own chat folders are out of any
 bot's reach).
 
-- **A topic is a folder of the group's `X5`.** The first message in a new
+- **A topic is a folder of the group `X5`.** The first message in a new
   topic makes the bridge found a folder (`role:sub`, 10.2) named after the
   topic; the topic and folder pair is kept by the bridge. A message in the
   topic goes `d:` that folder; General stays the group itself.
