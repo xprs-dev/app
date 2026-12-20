@@ -35,6 +35,7 @@ import 'log_service.dart';
 import 'i18n/core_i18n.dart';
 import 'artifact_fetch.dart';
 import 'update_mirror_service.dart' show AppReleaseFinder;
+import 'preferences_service.dart';
 import 'notification_service.dart';
 import '../platform/fs.dart';
 import 'package:xprs_core/src/platform/core_host.dart' show CoreHost;
@@ -244,6 +245,24 @@ class UpdateService with WidgetsBindingObserver {
   bool get fdroidOnly => _fdroidOnly && fdroidAvailable;
   bool get fdroidAvailable => currentUpdatePlatform() == UpdatePlatform.android;
 
+  /// Updates over Reticulum only: versions from the servers' records in the
+  /// archives, bytes from the servers, never xprs.dev (core
+  /// PreferencesService.updateReticulumOnly, which the mirrors read too).
+  /// Android only: Android checks an APK's signing key before installing
+  /// it, which is what makes a version no web feed named safe to offer. A
+  /// desktop build has no such signature.
+  bool get reticulumOnly => reticulumOnlyAvailable &&
+      (PreferencesService.instanceSync?.updateReticulumOnly ?? false);
+  bool get reticulumOnlyAvailable =>
+      currentUpdatePlatform() == UpdatePlatform.android;
+
+  Future<void> setReticulumOnly(bool v) async {
+    PreferencesService.instanceSync?.updateReticulumOnly = v;
+    // One updater at a time: F-Droid's client reads f-droid.org.
+    if (v && _fdroidOnly) await setFdroidOnly(false);
+    _refreshNotice();
+  }
+
   /// Package names of the F-Droid clients (keep in step with the manifest's
   /// `queries` and UpdateBridge.FDROID_CLIENTS).
   static const fdroidClients = fdroidClientPackages;
@@ -334,6 +353,7 @@ class UpdateService with WidgetsBindingObserver {
 
   Future<void> setFdroidOnly(bool v) async {
     _fdroidOnly = v;
+    if (v) PreferencesService.instanceSync?.updateReticulumOnly = false;
     await _prefs((p) => p.setBool(_kFdroidOnly, v));
     _arm();
     _refreshNotice();
@@ -413,9 +433,14 @@ class UpdateService with WidgetsBindingObserver {
         fdroid.value = await _newestFromFdroid();
         answered = fdroid.value != null;
       } else {
-        final webStable =
-            await _newestFromFeed('stable.json', prereleaseOk: false);
-        final webBeta = await _newestFromFeed('beta.json', prereleaseOk: true);
+        // Reticulum only: xprs.dev is not asked at all.
+        final web = !reticulumOnly;
+        final webStable = web
+            ? await _newestFromFeed('stable.json', prereleaseOk: false)
+            : null;
+        final webBeta = web
+            ? await _newestFromFeed('beta.json', prereleaseOk: true)
+            : null;
         // The archives: the servers that mirror releases say which files they
         // hold, so a device that cannot reach xprs.dev still learns of a new
         // version, and whichever names the newer one wins. Android only: the
@@ -848,12 +873,12 @@ class UpdateService with WidgetsBindingObserver {
       // Nobody gave it, or the fetch timed out. Not an error — fall through to
       // the web and say afterwards which path actually carried it.
     }
-    if (asset.url.isEmpty) {
-      // Learned from an archive only: there is no web copy to fall back on.
+    if (asset.url.isEmpty || reticulumOnly) {
+      // Learned from an archive only, or updates over Reticulum only: no
+      // web copy to fall back on.
       lastSource = null;
-      error = metered
-          ? 'Waiting for Wi-Fi to fetch ${release.version} from a server'
-          : 'No server gave ${release.version} yet';
+      error = tr(metered ? 'updates.error.wait_wifi' : 'updates.error.no_server',
+          {'version': release.version});
       status.value = UpdateStatus.error;
       return false;
     }

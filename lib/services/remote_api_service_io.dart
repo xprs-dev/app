@@ -1080,6 +1080,9 @@ class RemoteApiService {
         if (data['fdroidOnly'] != null) {
           await u.setFdroidOnly(data['fdroidOnly'] == true);
         }
+        if (data['reticulumOnly'] != null) {
+          await u.setReticulumOnly(data['reticulumOnly'] == true);
+        }
         if (data['autoUpdate'] != null) {
           await u.setAutoUpdate(data['autoUpdate'] == true);
         }
@@ -1089,6 +1092,7 @@ class RemoteApiService {
         return _json(res, {
           'ok': true,
           'fdroidOnly': u.fdroidOnly,
+          'reticulumOnly': u.reticulumOnly,
           'autoUpdate': u.autoUpdate,
           'overMetered': u.overMetered,
           'betaFolder': u.betaFolder,
@@ -1160,6 +1164,7 @@ class RemoteApiService {
           'readyVersion': u.readyVersion,
           'notice': u.notice.value.name,
           'fdroidOnly': u.fdroidOnly,
+          'reticulumOnly': u.reticulumOnly,
           'feedBase': u.feedBase,
           'stableFolder': u.stableFolder,
           'betaFolder': u.betaFolder,

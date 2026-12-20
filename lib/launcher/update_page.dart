@@ -331,6 +331,15 @@ class _UpdatePageState extends State<UpdatePage> {
           onChanged: (v) =>
               _set(() => _svc.setBetaEnabled(v), recheck: true),
         ),
+      if (self && _svc.reticulumOnlyAvailable)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(tr('updates.reticulum_only.title')),
+          subtitle: Text(tr('updates.reticulum_only.desc')),
+          value: _svc.reticulumOnly,
+          onChanged: (v) =>
+              _set(() => _svc.setReticulumOnly(v), recheck: true),
+        ),
       // F-Droid ships this same APK, so either updater can install over the
       // other; this decides which one the phone listens to.
       if (_svc.fdroidAvailable)

@@ -35,5 +35,9 @@
   "updates.phase.mesh": "Von {station} über das Mesh",
   "updates.phase.mirror": "Vom Spiegel dieser Station",
   "updates.phase.downloading": "Wird heruntergeladen",
-  "updates.error.signer": "Die als {version} angebotene Datei ist nicht wie diese App signiert"
+  "updates.error.signer": "Die als {version} angebotene Datei ist nicht wie diese App signiert",
+  "updates.reticulum_only.title": "Updates nur über Reticulum",
+  "updates.reticulum_only.desc": "Versionen und Downloads kommen von den Servern. xprs.dev wird nie kontaktiert.",
+  "updates.error.wait_wifi": "Warte auf WLAN, um {version} von einem Server zu laden",
+  "updates.error.no_server": "Noch kein Server hat {version} bereitgestellt"
 }

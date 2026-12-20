@@ -216,6 +216,16 @@ with the key the running app carries; Android checks the same again. A
 desktop build has no such signature, so a desktop learns versions from the
 feed alone and takes a server's copy of the digest the feed named.
 
+**Updates only over Reticulum** (Settings in the Updates page, Android;
+`update.reticulumOnly`, core `PreferencesService.updateReticulumOnly`). The
+check never reads the feed, only the servers' records; the download never
+falls back to the web; the device's own release and firmware mirrors keep
+serving what they hold but stop reading xprs.dev. Every version then comes
+from an archive, so every APK passes `apkSameSigner` before it is offered.
+Off on desktops: their builds carry no signature to check. A server keeps
+reading the feed whatever this says. Turning on "only from F-Droid" turns
+it off, and the other way round.
+
 ### 5.3 Over HTTPS
 
 The URL in the feed, via DownloadManager. In normal operation only the servers

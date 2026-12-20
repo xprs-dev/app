@@ -35,5 +35,9 @@
   "updates.phase.mesh": "Depuis {station} par le maillage",
   "updates.phase.mirror": "Depuis le miroir de cette station",
   "updates.phase.downloading": "Téléchargement",
-  "updates.error.signer": "Le fichier proposé comme {version} n’est pas signé comme cette app"
+  "updates.error.signer": "Le fichier proposé comme {version} n’est pas signé comme cette app",
+  "updates.reticulum_only.title": "Mises à jour uniquement par Reticulum",
+  "updates.reticulum_only.desc": "Les versions et téléchargements viennent des serveurs. xprs.dev n’est jamais contacté.",
+  "updates.error.wait_wifi": "En attente du Wi-Fi pour récupérer {version} depuis un serveur",
+  "updates.error.no_server": "Aucun serveur n’a encore fourni {version}"
 }
