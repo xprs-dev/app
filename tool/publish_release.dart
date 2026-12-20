@@ -31,13 +31,45 @@
 //
 // `--site` defaults to ../website relative to the repo root (the local
 // checkout of the GitHub Pages repo serving xprs.dev).
+//
+// Signed (2026-12-20): with XPRS_PUBLISHER_NSEC in the environment (an nsec
+// or 64 hex characters; the site's sync passes its secret) each channel
+// document also carries `publisher` and `wires`: one `t:file tag:update`
+// description per file, signed by the project's publisher key, the key the
+// firmware folder is signed with (core app_release_mirror.dart). A server
+// believes a file only when its description verifies, keeps the
+// descriptions and leaves them with the archives, so the servers pass a
+// release among themselves with no web, and every device can check what
+// any of them hands over. The key must be the one the core pins: any other
+// fails the publish here. Without the variable the feed is written as
+// before (unsigned), and servers believe it on the web's word.
 // =============================================================================
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
-import 'package:xprs/services/update_models.dart' show isBetaVersion;
+import 'package:reticulum/src/util/nostr_crypto.dart';
+import 'package:xprs/services/update_models.dart'
+    show ReleaseInfo, isBetaVersion, versionFromAssetName;
+// The site's sync runs this file from the app's main branch against the
+// core the newest release pinned (.core-commit): long-standing core
+// functions only.
+import 'package:xprs_core/src/services/xprs/xprs_folder.dart'
+    show XprsFolderEntry, xprsDescribeMember;
+import 'package:xprs_core/src/services/xprs/xprs_fw_folder.dart'
+    show kXprsFirmwarePublisher, kXprsFirmwarePublisherKey;
+import 'package:xprs_core/src/services/xprs/xprs_packet.dart' show XprsPacket;
+import 'package:xprs_core/src/services/xprs/xprs_sig.dart'
+    show XprsSigState, xprsVerify;
+import 'package:xprs_core/src/services/xprs/xprs_vocab.dart' show xprsNowTs;
+
+/// The releases' publisher is the firmware's (core app_release_mirror.dart,
+/// kAppReleasePublisher), and the tag of an update record is `update`.
+const String kAppReleasePublisher = kXprsFirmwarePublisher;
+const String kAppReleasePublisherKey = kXprsFirmwarePublisherKey;
+const String _kUpdateTag = 'update';
 
 void main(List<String> argv) {
   String? site;
@@ -129,6 +161,18 @@ void main(List<String> argv) {
     'prerelease': isPre,
     'assets': assets,
   };
+  final signer = Platform.environment['XPRS_PUBLISHER_NSEC']?.trim() ?? '';
+  if (signer.isNotEmpty) {
+    final wires = _sign(feed, signer);
+    feed['publisher'] = {
+      'callsign': kAppReleasePublisher,
+      'key': kAppReleasePublisherKey,
+    };
+    feed['wires'] = wires;
+    stdout.writeln('signed ${wires.length} file(s) as $kAppReleasePublisher');
+  } else {
+    stdout.writeln('XPRS_PUBLISHER_NSEC not set: the feed is not signed');
+  }
   final json = const JsonEncoder.withIndent('  ').convert(feed);
 
   // Beta always tracks the newest build; stable only when not a pre-release.
@@ -144,6 +188,60 @@ void main(List<String> argv) {
 }
 
 
+
+/// The publisher's description of every release file in [feed], signed
+/// with [secret] (nsec or hex). Exits when the key is not the pinned one or
+/// a description does not verify back.
+List<String> _sign(Map<String, dynamic> feed, String secret) {
+  String hex;
+  try {
+    hex = secret.startsWith('nsec1') ? NostrCrypto.decodeNsec(secret) : secret;
+  } catch (_) {
+    stderr.writeln('error: XPRS_PUBLISHER_NSEC is not an nsec or a hex key');
+    exit(1);
+  }
+  if (!RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(hex) ||
+      NostrCrypto.derivePublicKey(hex).toLowerCase() != kAppReleasePublisherKey) {
+    stderr.writeln('error: XPRS_PUBLISHER_NSEC is not the key the core pins '
+        '($kAppReleasePublisher, $kAppReleasePublisherKey)');
+    exit(1);
+  }
+  return publisherWires(ReleaseInfo.fromFeed(feed), BigInt.parse(hex, radix: 16),
+      Uint8List.fromList(_hexBytes(kAppReleasePublisherKey)));
+}
+
+/// One signed `t:file tag:update` description per release file of [r],
+/// signed with [key] and checked back against [pub]; exits when one does
+/// not verify or lost its name.
+List<String> publisherWires(ReleaseInfo r, BigInt key, Uint8List pub) {
+  final ts = xprsNowTs();
+  final wires = <String>[];
+  for (final a in r.assets) {
+    if (versionFromAssetName(a.name) == null || a.sha256.length != 64) continue;
+    final p = xprsDescribeMember(
+        self: kAppReleasePublisher,
+        entry: XprsFolderEntry(shaHex: a.sha256, size: a.size, name: a.name),
+        ts: ts,
+        key: key,
+        tag: _kUpdateTag);
+    // Checked back the way a server reads it: it verifies, and the name
+    // (which carries the version) made it into the one packet.
+    final back = p == null ? null : XprsPacket.parse(p.encode());
+    if (back == null ||
+        back['name'] != a.name ||
+        xprsVerify(back, pub) != XprsSigState.verified) {
+      stderr.writeln('error: the description of ${a.name} does not verify '
+          'or lost its name: not publishing');
+      exit(1);
+    }
+    wires.add(p!.encode());
+  }
+  return wires;
+}
+
+List<int> _hexBytes(String h) => [
+      for (var i = 0; i < h.length; i += 2) int.parse(h.substring(i, i + 2), radix: 16)
+    ];
 
 /// sha256 of [f], read in 64 KiB chunks — an artifact is 47-61 MB and is never
 /// held whole.

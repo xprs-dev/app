@@ -245,16 +245,21 @@ class UpdateService with WidgetsBindingObserver {
   bool get fdroidOnly => _fdroidOnly && fdroidAvailable;
   bool get fdroidAvailable => currentUpdatePlatform() == UpdatePlatform.android;
 
-  /// Updates over Reticulum only: versions from the servers' records in the
-  /// archives, bytes from the servers, never xprs.dev (core
-  /// PreferencesService.updateReticulumOnly, which the mirrors read too).
-  /// Android only: Android checks an APK's signing key before installing
-  /// it, which is what makes a version no web feed named safe to offer. A
-  /// desktop build has no such signature.
+  /// Updates over Reticulum only: versions from the archives, bytes from
+  /// the servers, never xprs.dev (core PreferencesService.updateReticulumOnly,
+  /// which the mirrors read too). A version is believed when the project's
+  /// publisher signed its files (core AppReleaseFinder); on Android also
+  /// one only a server named, because Android checks the APK's signing key
+  /// before installing it.
   bool get reticulumOnly => reticulumOnlyAvailable &&
       (PreferencesService.instanceSync?.updateReticulumOnly ?? false);
-  bool get reticulumOnlyAvailable =>
-      currentUpdatePlatform() == UpdatePlatform.android;
+  bool get reticulumOnlyAvailable => switch (currentUpdatePlatform()) {
+        UpdatePlatform.android ||
+        UpdatePlatform.linux ||
+        UpdatePlatform.windows =>
+          true,
+        _ => false,
+      };
 
   Future<void> setReticulumOnly(bool v) async {
     PreferencesService.instanceSync?.updateReticulumOnly = v;
@@ -442,15 +447,14 @@ class UpdateService with WidgetsBindingObserver {
             ? await _newestFromFeed('beta.json', prereleaseOk: true)
             : null;
         // The archives: the servers that mirror releases say which files they
-        // hold, so a device that cannot reach xprs.dev still learns of a new
-        // version, and whichever names the newer one wins. Android only: the
-        // system checks an APK's signing key before it installs it, which is
-        // what makes a version learned from an archive safe to offer. A
-        // desktop build carries no such signature, so a desktop learns
-        // versions from the feed alone (and still fetches the bytes from a
-        // server, by the digest the feed named).
-        final found = currentUpdatePlatform() == UpdatePlatform.android
-            ? await AppReleaseFinder.instance.releases()
+        // hold and pass on the publisher's signed descriptions, so a device
+        // that cannot reach xprs.dev still learns of a new version, and
+        // whichever names the newer one wins. A desktop takes only files the
+        // publisher signed; Android also a server's word alone, because the
+        // system checks an APK's signing key before it installs it.
+        final found = reticulumOnlyAvailable
+            ? await AppReleaseFinder.instance.releases(
+                signedOnly: currentUpdatePlatform() != UpdatePlatform.android)
             : const <ReleaseInfo>[];
         stable.value = newerOf(
             webStable, AppReleaseFinder.newest(found, prereleaseOk: false));

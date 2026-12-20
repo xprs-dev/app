@@ -1684,6 +1684,13 @@ same switch by stating the flag and answering the command.
   and announced as signed `t:file ... tag:<word>` records left with the
   archives; the finder asks archives `kind:file only:<them>` and fetches from
   the holders. Every effect is a seam (`test/app_release_mirror_test.dart`).
+- **Publisher-signed files** (core `appReleaseSignedAssets`,
+  `appReleaseDescription`; writer `tool/publish_release.dart`
+  `publisherWires`) -- one signed `t:file tag:update` per published file,
+  verified against the pinned key, relayed unchanged; any holder's bytes are
+  then checked against the digest it names. The firmware folder is the same
+  shape (`FirmwareFeed.parse`). Reuse it for anything the project publishes
+  that stations pass among themselves.
 - **`RnsService.fetchContentAddressedToFile(sha, path, size:)`** (core) --
   a large file by digest straight to disk, pieces from several holders,
   resumable (`<path>.part` + `.part.have`), hashed off-thread. Built on

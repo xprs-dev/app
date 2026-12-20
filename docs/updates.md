@@ -149,6 +149,53 @@ found nobody.
 The files it holds are served past the history budget
 (`XprsHistoryServer.freelyServed`), like the firmware images.
 
+### 4.1 Signed releases: the servers pass them among themselves
+
+The firmware's model, for the apps. Where the feed is written (the site's
+`sync.yml` running `tool/publish_release.dart`, with the secret
+`XPRS_PUBLISHER_NSEC` of the site repository), each channel document also
+carries `publisher` and `wires`: one
+`t:file f:X1WATT file:<ref> size: name:<asset> tag:update` per file, signed
+by the project's publisher key, the same key that signs the firmware folder
+(`kXprsFirmwarePublisherKey`, pinned in the core; any other key fails the
+publish). No new wire word, one packet each (the asset name carries the
+version).
+
+- **A server believes a file of the feed only when a description verifies
+  and names its digest, size and name** (`appReleaseSignedAssets`). A feed
+  with `wires` and a file none of them signs: the file is refused (`not
+  signed:`). A feed without `wires` (written before the secret existed) is
+  believed on the web's word, as before.
+- **It passes the signatures on unchanged** (12.9.1: a signed original may be
+  relayed by anyone): kept in its own archive, so it answers
+  `cmd:history kind:file only:X1WATT`, and left with its archives beside its
+  own holder record, every 20 hours. `.digests.json` keeps each file's
+  description, so a restart serves and relays it without the web.
+- **It learns from the other servers.** Each pass, after the feed (or with
+  no web at all), it asks up to four archives for the holders' records, then
+  for X1WATT's descriptions (`AppReleaseFinder.releases(signedOnly: true)`;
+  one after the other: two asks at one archive at once and the second
+  supersedes the first's replay). A signed file of a kept version it does
+  not hold is fetched from a server that holds it, by pieces, and kept only
+  if it hashes to the digest the signature names (`learned` in
+  `/api/update/mirror`). Two versions per channel still: what the servers
+  learned counts for the two kept.
+
+So a release reaches every server when only one of them could read
+xprs.dev, or when one was given the files by hand with the signed
+descriptions: the signature is what counts, never where the bytes came from.
+The servers still read xprs.dev every hour; that is how a release enters.
+
+A phone or a desktop reads the same descriptions (`ReleaseAsset.signed`).
+A desktop takes a version from the archives only when X1WATT signed its
+file; Android also takes one only a server named, because the system checks
+the APK's signing key before installing (`apkSameSigner`, which still runs
+on every archive-only APK).
+
+Signing starts with the first release after the secret is added: the sync
+runs the writer from the app's main branch against the core that release
+pins.
+
 ## 5. How the bytes reach an ordinary phone
 
 `UpdateService.download()` tries the lanes in order. The first that answers
@@ -222,7 +269,7 @@ check never reads the feed, only the servers' records; the download never
 falls back to the web; the device's own release and firmware mirrors keep
 serving what they hold but stop reading xprs.dev. Every version then comes
 from an archive, so every APK passes `apkSameSigner` before it is offered.
-Off on desktops: their builds carry no signature to check. A server keeps
+On a desktop the switch takes only versions X1WATT signed (4.1). A server keeps
 reading the feed whatever this says. Turning on "only from F-Droid" turns
 it off, and the other way round.
 
