@@ -40,6 +40,7 @@ import '../services/xprs/xprs_group_read.dart';
 import '../services/xprs/xprs_group_ops.dart';
 import 'package:xprs_core/src/profile/device_identity.dart';
 import 'package:xprs_core/src/services/people/people_book.dart';
+import 'package:xprs_core/src/services/xprs/xprs_copies.dart';
 import 'package:xprs_core/src/services/people/xprs_people.dart';
 import 'package:xprs_core/src/services/xprs/xprs_owned_stations.dart';
 import 'package:xprs_core/src/services/xprs/xprs_activity.dart';
@@ -709,9 +710,12 @@ class WappEngine {
   // A row read back carries what the live event says of a packet carried
   // in from another network (WappDelivery.carriedFields), so a wapp that
   // refills a room from the archive draws it the same.
+  // One copy of each message first (xprsOneCopyEach): a copy damaged on the
+  // way, stored under the identifier its damage gave it, is never a second
+  // message in a room.
   static List<Map<String, dynamic>> _packetRows(
       Iterable<Map<String, dynamic>> rows) => [
-        for (final r in rows)
+        for (final r in xprsOneCopyEach(rows.toList()))
           if (XprsPacket.parse('${r['wire'] ?? ''}') case final p)
             {
               for (final e in r.entries)
