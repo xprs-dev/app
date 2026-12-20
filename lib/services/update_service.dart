@@ -704,7 +704,7 @@ class UpdateService with WidgetsBindingObserver {
     if (_checkSigner && !await UpdateNative.apkSameSigner(path)) {
       _signerRefused = true;
       await _deleteQuietly(path);
-      error = 'The file offered as $version is not signed like this app';
+      error = tr('updates.error.signer', {'version': version});
       status.value = UpdateStatus.error;
       LogService.instance.add('update: $version refused, not signed with '
           'the key of this app');

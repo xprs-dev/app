@@ -34,5 +34,6 @@
   "updates.phase.web": "De xprs.dev",
   "updates.phase.mesh": "De {station} pela malha",
   "updates.phase.mirror": "Do espelho desta estação",
-  "updates.phase.downloading": "A transferir"
+  "updates.phase.downloading": "A transferir",
+  "updates.error.signer": "O ficheiro oferecido como {version} não está assinado como esta app"
 }

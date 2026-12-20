@@ -34,5 +34,6 @@
   "updates.phase.web": "Depuis xprs.dev",
   "updates.phase.mesh": "Depuis {station} par le maillage",
   "updates.phase.mirror": "Depuis le miroir de cette station",
-  "updates.phase.downloading": "Téléchargement"
+  "updates.phase.downloading": "Téléchargement",
+  "updates.error.signer": "Le fichier proposé comme {version} n’est pas signé comme cette app"
 }

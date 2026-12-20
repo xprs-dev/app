@@ -34,5 +34,6 @@
   "updates.phase.web": "Von xprs.dev",
   "updates.phase.mesh": "Von {station} über das Mesh",
   "updates.phase.mirror": "Vom Spiegel dieser Station",
-  "updates.phase.downloading": "Wird heruntergeladen"
+  "updates.phase.downloading": "Wird heruntergeladen",
+  "updates.error.signer": "Die als {version} angebotene Datei ist nicht wie diese App signiert"
 }

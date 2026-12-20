@@ -34,5 +34,6 @@
   "updates.phase.web": "From xprs.dev",
   "updates.phase.mesh": "From {station} over the mesh",
   "updates.phase.mirror": "From this station's mirror",
-  "updates.phase.downloading": "Downloading"
+  "updates.phase.downloading": "Downloading",
+  "updates.error.signer": "The file offered as {version} is not signed like this app"
 }

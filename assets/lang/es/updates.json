@@ -34,5 +34,6 @@
   "updates.phase.web": "Desde xprs.dev",
   "updates.phase.mesh": "Desde {station} por la malla",
   "updates.phase.mirror": "Desde el espejo de esta estación",
-  "updates.phase.downloading": "Descargando"
+  "updates.phase.downloading": "Descargando",
+  "updates.error.signer": "El archivo ofrecido como {version} no está firmado como esta app"
 }
