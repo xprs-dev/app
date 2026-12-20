@@ -2967,8 +2967,13 @@ change a file that exists, and a compaction keeps it. Two fixes: the replay
 and the preview read on the archive's worker (`said`, `kept`), and a new
 archive is made with `kdf=10` (its password is a random 256-bit key; first
 read 270 -> 9 ms, worker open 630 -> 110 ms, AOT on n5). An archive made
-before keeps the cost on its first keyed read per run (a picture, a reply);
-moving old files to the cheap setting needs zx to rewrite with it.
+before is moved to the cheap key by zx itself: a store opened with a lower
+`scryptLog2N` than its file has is compacted at the handle's first look,
+every block sealed again under the new key (zx `zxRekeyBlock`, nothing
+decompressed), and the Telegram archive's worker takes that first look as it
+opens. Measured on such an archive (AOT, n5): the first run migrates on the
+worker (400 ms), and from then on the first read on the isolate that draws
+is 25 ms instead of 270, and the worker opens in 28 ms instead of 630.
 
 **Why the tests had not seen it.** Every guard rule matches a spelling,
 and none of these was a spelling: an `await` on the network before Chat
