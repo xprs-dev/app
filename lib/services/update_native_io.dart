@@ -209,6 +209,19 @@ class UpdateNative {
     }
   }
 
+  /// Whether the APK at [path] is this app signed with the running app's
+  /// key (Android); true elsewhere, where nothing is installed this way.
+  static Future<bool> apkSameSigner(String path) async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return (await _channel
+              .invokeMethod<bool>('apkSameSigner', {'path': path})) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> canInstall() async {
     if (!Platform.isAndroid) return true;
     try {

@@ -68,6 +68,13 @@ object UpdateBridge {
                 result.success(android.os.Build.SUPPORTED_ABIS.toList())
             "getCurrentApkPath" -> result.success(app.applicationInfo.sourceDir)
             "installerPackage" -> result.success(installerPackage(app))
+            // An APK learned from an archive alone (no web feed named its
+            // digest): installed only when it is this app, signed with the
+            // key the running app carries.
+            "apkSameSigner" -> {
+                val path = call.argument<String>("path")
+                result.success(path != null && apkSameSigner(app, path))
+            }
             "openFdroid" -> result.success(openFdroid(app))
             // System DownloadManager: a process-independent download that survives
             // the app being closed, auto-resumes an interrupted transfer, and only
@@ -225,6 +232,39 @@ object UpdateBridge {
         "com.looker.droidify",
         "com.machiav3lli.fdroid",
     )
+
+    /** SHA-256 of each current signing certificate of [info]. */
+    @Suppress("DEPRECATION")
+    private fun signerDigests(info: android.content.pm.PackageInfo?): Set<String> {
+        if (info == null) return emptySet()
+        val sigs = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners ?: info.signatures
+        } else {
+            info.signatures
+        } ?: return emptySet()
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        return sigs.map { s -> md.digest(s.toByteArray()).joinToString("") { "%02x".format(it) } }.toSet()
+    }
+
+    /** Whether the APK at [path] is this app, signed by the same key. */
+    @Suppress("DEPRECATION")
+    private fun apkSameSigner(ctx: Context, path: String): Boolean = try {
+        val pm = ctx.packageManager
+        val flags = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES or
+                android.content.pm.PackageManager.GET_SIGNATURES
+        } else {
+            android.content.pm.PackageManager.GET_SIGNATURES
+        }
+        val apk = pm.getPackageArchiveInfo(path, flags)
+        val own = pm.getPackageInfo(ctx.packageName, flags)
+        val theirs = signerDigests(apk)
+        apk != null && apk.packageName == ctx.packageName &&
+            theirs.isNotEmpty() && theirs == signerDigests(own)
+    } catch (e: Exception) {
+        Log.w("UpdateBridge", "apkSameSigner: $e")
+        false
+    }
 
     /** The package that installed (or last updated) this app, or null. */
     private fun installerPackage(ctx: Context): String? = try {

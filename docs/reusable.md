@@ -1674,8 +1674,23 @@ same switch by stating the flag and answering the command.
   images are served through `RnsService.addFileSource(DiskFolderSource)`.
   It re-airs a signed original through `XprsPublisher.relayedBy`, so its own
   name rides in `via:` and a listener can name it as a holder.
-  The next mirrored set (wapps, maps tiles) should reuse it rather than copy
-  `UpdateMirrorService`.
+  The next mirrored set (wapps, maps tiles) should reuse it or
+  `AppReleaseMirror` below.
+- **`AppReleaseMirror` / `AppReleaseFinder`** (core
+  `services/updates/app_release_mirror.dart`, shim
+  `lib/services/update_mirror_service.dart`; every server, always-on archive
+  and opted-in device, `startAppReleaseMirror()`) -- a web feed mirrored to
+  disk (streamed, sha-checked, newest N per channel kept), served by digest,
+  and announced as signed `t:file ... tag:<word>` records left with the
+  archives; the finder asks archives `kind:file only:<them>` and fetches from
+  the holders. Every effect is a seam (`test/app_release_mirror_test.dart`).
+- **`RnsService.fetchContentAddressedToFile(sha, path, size:)`** (core) --
+  a large file by digest straight to disk, pieces from several holders,
+  resumable (`<path>.part` + `.part.have`), hashed off-thread. Built on
+  `fetchByPiecesToFile` (core `folders/piece_hashes.dart`) and
+  `FileTransferNode.fetchFilePiecesTo` (reticulum-dart). Use it for anything
+  over a few MB instead of `folderFetchBytes`/`fetchContentAddressed`, which
+  return the whole file on the heap.
 
 - **`XprsHistoryServer.freelyServed`** -- a host-supplied predicate over a
   digest that lifts the 31.2 stranger budget for `cmd:file` on files held for

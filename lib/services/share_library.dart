@@ -162,9 +162,7 @@ class ShareLibrary {
       } catch (_) {}
       if (got == null && asset.sha256.isNotEmpty) {
         try {
-          final u = UpdateService.instance;
           got = await ArtifactFetch.overReticulum(asset,
-              folder: r.isPrerelease ? u.betaFolder : u.stableFolder,
               destDir: incoming,
               onProgress: (v) => _progress(platform, v));
         } catch (_) {}

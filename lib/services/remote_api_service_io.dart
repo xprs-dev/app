@@ -1475,7 +1475,7 @@ class RemoteApiService {
         return _json(res, {
           'ok': true,
           'sha': sha,
-          'mirror': UpdateMirrorService.instance.pathForSha(sha),
+          'mirror': AppReleaseMirror.instance.pathForSha(sha),
           'providers': n,
         });
       }
@@ -1487,13 +1487,13 @@ class RemoteApiService {
         return _json(res, FirmwareMirrorService.instance.statusJson());
       }
       if (req.method == 'GET' && path == '/api/update/mirror') {
-        return _json(res, UpdateMirrorService.instance.statusJson());
+        return _json(res, AppReleaseMirror.instance.statusJson());
       }
       if (req.method == 'POST' && path == '/api/update/mirror/config') {
         // {"enabled":true} — be a mirror, or stop being one.
         final data = await _body(req);
         final prefs = PreferencesService.instanceSync;
-        final m = UpdateMirrorService.instance;
+        final m = AppReleaseMirror.instance;
         if (data.containsKey('enabled')) {
           final on = data['enabled'] == true;
           prefs?.updateMirrorEnabled = on;

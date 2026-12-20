@@ -21,7 +21,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
@@ -29,13 +28,13 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../version.dart';
-import 'reticulum/rns_service.dart';
 import 'update_models.dart';
 import 'update_platform.dart';
 import 'update_native.dart';
 import 'log_service.dart';
 import 'i18n/core_i18n.dart';
 import 'artifact_fetch.dart';
+import 'update_mirror_service.dart' show AppReleaseFinder;
 import 'notification_service.dart';
 import '../platform/fs.dart';
 import 'package:xprs_core/src/platform/core_host.dart' show CoreHost;
@@ -414,14 +413,27 @@ class UpdateService with WidgetsBindingObserver {
         fdroid.value = await _newestFromFdroid();
         answered = fdroid.value != null;
       } else {
-        stable.value =
-            await _newestFromFeed('stable.json', prereleaseOk: false) ??
-                await _newestFromFolder(_stableFolder, prereleaseOk: false);
+        final webStable =
+            await _newestFromFeed('stable.json', prereleaseOk: false);
+        final webBeta = await _newestFromFeed('beta.json', prereleaseOk: true);
+        // The archives: the servers that mirror releases say which files they
+        // hold, so a device that cannot reach xprs.dev still learns of a new
+        // version, and whichever names the newer one wins. Android only: the
+        // system checks an APK's signing key before it installs it, which is
+        // what makes a version learned from an archive safe to offer. A
+        // desktop build carries no such signature, so a desktop learns
+        // versions from the feed alone (and still fetches the bytes from a
+        // server, by the digest the feed named).
+        final found = currentUpdatePlatform() == UpdatePlatform.android
+            ? await AppReleaseFinder.instance.releases()
+            : const <ReleaseInfo>[];
+        stable.value = newerOf(
+            webStable, AppReleaseFinder.newest(found, prereleaseOk: false));
         // The beta channel falls back to the newest stable when there's no
         // beta build on either source.
-        final b = await _newestFromFeed('beta.json', prereleaseOk: true) ??
-            await _newestFromFolder(_betaFolder, prereleaseOk: true);
-        beta.value = b ?? stable.value;
+        final b = newerOf(
+            webBeta, AppReleaseFinder.newest(found, prereleaseOk: true));
+        beta.value = newerOf(b, stable.value);
         answered = stable.value != null || b != null;
       }
       if (answered) {
@@ -547,23 +559,6 @@ class UpdateService with WidgetsBindingObserver {
     } catch (_) {
       return null;
     }
-  }
-
-  /// Browse one channel folder and return its newest release (or null). With
-  /// [prereleaseOk] false, prerelease versions are ignored so the stable
-  /// channel never offers a beta even if the folder happens to hold one.
-  Future<ReleaseInfo?> _newestFromFolder(String folder,
-      {required bool prereleaseOk}) async {
-    if (folder.isEmpty) return null;
-    final state = await RnsService.instance.folderBrowseAsync(folder);
-    ReleaseInfo? best;
-    for (final r in releasesFromFolder(state)) {
-      if (!prereleaseOk && r.isPrerelease) continue;
-      if (best == null || compareSemver(r.version, best.version) > 0) {
-        best = r;
-      }
-    }
-    return best;
   }
 
   // ── Automatic updates ─────────────────────────────────────────────────
@@ -695,7 +690,26 @@ class UpdateService with WidgetsBindingObserver {
 
   /// A verified artifact is on disk: remember it, so a restart neither
   /// downloads nor hashes it again, and tell the user.
-  Future<void> _markReady(String path, String version) async {
+  /// Set by [download] for an APK learned from an archive alone: no web
+  /// feed named its digest, so Android must confirm it is this app signed
+  /// with this app's key before it is offered for installing.
+  bool _checkSigner = false;
+
+  /// The last download was refused by that check: no other lane is tried.
+  bool _signerRefused = false;
+
+  /// The verified file at [path] is the update to install. False (and the
+  /// file deleted) when an archive-only APK is not signed like this app.
+  Future<bool> _markReady(String path, String version) async {
+    if (_checkSigner && !await UpdateNative.apkSameSigner(path)) {
+      _signerRefused = true;
+      await _deleteQuietly(path);
+      error = 'The file offered as $version is not signed like this app';
+      status.value = UpdateStatus.error;
+      LogService.instance.add('update: $version refused, not signed with '
+          'the key of this app');
+      return false;
+    }
     final old = _downloadedPath;
     _downloadedPath = path;
     _readyVersion = version;
@@ -712,6 +726,7 @@ class UpdateService with WidgetsBindingObserver {
     if (old != null && old != path) unawaited(_deleteQuietly(old));
     _refreshNotice();
     unawaited(_notifyReady(version));
+    return true;
   }
 
   /// Bring back the download that was waiting to be installed. Deletes it
@@ -799,11 +814,14 @@ class UpdateService with WidgetsBindingObserver {
     final abis =
         platform == UpdatePlatform.android ? await _abis() : const <String>[];
     final asset = release.assetFor(platform, androidAbis: abis);
-    if (asset == null || asset.url.isEmpty) {
+    if (asset == null || (asset.url.isEmpty && asset.sha256.isEmpty)) {
       error = 'No download for this platform in ${release.version}';
       status.value = UpdateStatus.error;
       return false;
     }
+
+    _checkSigner = platform == UpdatePlatform.android && asset.url.isEmpty;
+    _signerRefused = false;
 
     // The mesh first, when a station is in earshot.
     //
@@ -814,19 +832,30 @@ class UpdateService with WidgetsBindingObserver {
     if (asset.sha256.isNotEmpty) {
       final path = await _downloadOverMesh(release, asset);
       if (path != null) return true;
+      if (_signerRefused) return false;
     }
 
-    // Reticulum second, whenever the feed told us the artifact's sha256.
+    // Reticulum second, whenever the artifact's sha256 is known.
     //
-    // The sha IS the address: an always-on archiver that mirrored this release
-    // published a DHT provider record keyed on exactly this value, so the bytes
-    // come peer-to-peer and this device never makes an HTTPS request for a
+    // The sha IS the address: the servers that mirror releases hold it and
+    // said so to the archives, so the bytes come from them, by pieces from
+    // several at once, and this device never makes an HTTPS request for a
     // 60 MB binary. The URL below is the fallback for a device that cannot
-    // reach any mirror.
+    // reach any holder.
     if (asset.sha256.isNotEmpty && !metered) {
       if (await _downloadOverReticulum(release, asset)) return true;
-      // No provider yet, or the fetch timed out. Not an error — fall through to
+      if (_signerRefused) return false;
+      // Nobody gave it, or the fetch timed out. Not an error — fall through to
       // the web and say afterwards which path actually carried it.
+    }
+    if (asset.url.isEmpty) {
+      // Learned from an archive only: there is no web copy to fall back on.
+      lastSource = null;
+      error = metered
+          ? 'Waiting for Wi-Fi to fetch ${release.version} from a server'
+          : 'No server gave ${release.version} yet';
+      status.value = UpdateStatus.error;
+      return false;
     }
 
     final lower0 = asset.url.toLowerCase();
@@ -880,37 +909,11 @@ class UpdateService with WidgetsBindingObserver {
           return false;
         }
       } else {
-        // Reticulum source: asset.url holds the sha256 hex (content-addressed
-        // fetch handle). The matching channel folder is where we look it up.
-        final folder = release.isPrerelease ? _betaFolder : _stableFolder;
-        final shaHex = lower;
-        // Pass the artifact's extension (e.g. "apk") so the content-addressed
-        // fetch can archive + re-seed it.
-        final dot = asset.name.lastIndexOf('.');
-        final ext = dot >= 0 ? asset.name.substring(dot + 1) : '';
-        final bytes = await RnsService.instance.folderFetchBytes(folder, shaHex,
-            ext: ext, timeout: const Duration(minutes: 5));
-        if (bytes == null) {
-          error = 'Could not fetch the update over Reticulum (no provider yet)';
-          status.value = UpdateStatus.error;
-          return false;
-        }
-        // Integrity: the entry hash is content-addressed; assert it anyway.
-        final got = crypto.sha256.convert(bytes).toString();
-        if (got != shaHex) {
-          error = 'Update failed integrity check (sha mismatch)';
-          status.value = UpdateStatus.error;
-          return false;
-        }
-        path = await UpdateNative.writeBytes(asset.name, bytes, onProgress);
-        if (path == null) {
-          error = 'Could not write the update to disk';
-          status.value = UpdateStatus.error;
-          return false;
-        }
+        error = 'No download for this platform in ${release.version}';
+        status.value = UpdateStatus.error;
+        return false;
       }
-      await _markReady(path, release.version);
-      return true;
+      return await _markReady(path, release.version);
     } finally {
       UpdateNative.serviceStop();
     }
@@ -936,7 +939,7 @@ class UpdateService with WidgetsBindingObserver {
         status.value = UpdateStatus.checking;
         return null;
       }
-      await _markReady(got.path, release.version);
+      if (!await _markReady(got.path, release.version)) return null;
       return got.path;
     } catch (e) {
       lastSource = null;
@@ -954,15 +957,11 @@ class UpdateService with WidgetsBindingObserver {
   /// answers in time, so the caller can fall back to HTTPS. The bounded wait
   /// matters: a phone with no mirror in reach must not sit here.
   ///
-  /// KNOWN COST, stated rather than hidden: the content-addressed fetch returns
-  /// the artifact as one Uint8List, so this puts ~60 MB on the heap for the
-  /// duration of one user-initiated download. Fixing it properly means a
-  /// stream-to-disk fetch down in the transfer layer (the ranged piece path
-  /// already exists); until then the DownloadManager path above is the one that
-  /// carries the mirror's own traffic, and it never holds a byte.
+  /// The bytes go piece by piece into a file (RnsService
+  /// .fetchContentAddressedToFile): never on the heap whole, resumed after a
+  /// break.
   Future<bool> _downloadOverReticulum(
       ReleaseInfo release, ReleaseAsset asset) async {
-    final folder = release.isPrerelease ? _betaFolder : _stableFolder;
     status.value = UpdateStatus.downloading;
     progress.value = 0;
     error = null;
@@ -971,13 +970,10 @@ class UpdateService with WidgetsBindingObserver {
     try {
       final got = await ArtifactFetch.overReticulum(
         asset,
-        folder: folder,
         destDir: (await UpdateNative.supportDir())!,
         onPhase: (p, n) => phase.value = switch (p) {
           ReticulumPhase.mirror => tr('updates.phase.mirror'),
-          ReticulumPhase.search => tr('updates.phase.search'),
-          ReticulumPhase.fetch =>
-            'Fetching from $n always-on archive${n == 1 ? '' : 's'}',
+          ReticulumPhase.fetch => tr('updates.phase.search'),
         },
         onProgress: (v) => progress.value = v,
       );
@@ -990,8 +986,7 @@ class UpdateService with WidgetsBindingObserver {
       LogService.instance.add(got.source == ArtifactSource.mirror
           ? 'update: ${release.version} taken from our own mirror'
           : 'update: ${release.version} fetched over Reticulum');
-      await _markReady(got.path, release.version);
-      return true;
+      return await _markReady(got.path, release.version);
     } on ArtifactFetchException {
       error = 'Update failed integrity check (sha mismatch)';
       status.value = UpdateStatus.error;
@@ -1121,8 +1116,7 @@ class UpdateService with WidgetsBindingObserver {
           // Verified and remembered: the job record is no longer needed, and
           // keeping it would hash the file again at every start.
           await _clearActiveDownload();
-          await _markReady(path, release.version);
-          return true;
+          return await _markReady(path, release.version);
         }
         // 'failed' / 'unknown'
         return _failManaged(id, 'Download failed');

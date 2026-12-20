@@ -34,6 +34,7 @@ class UpdateNative {
   static Future<String?> installerPackage() async => null;
   static Future<String?> openFdroid() async => null;
 
+  static Future<bool> apkSameSigner(String path) async => false;
   static Future<bool> canInstall() async => false;
   static Future<void> openInstallSettings() async {}
 

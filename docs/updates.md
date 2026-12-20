@@ -22,20 +22,25 @@ Related: [architecture.md](architecture.md) §4 (which lane carries what),
         ▼
    https://xprs.dev/updates/{stable,beta}.json     ~1 KB, JSON only
         │
-        ├──────────────► every phone: "is there a newer version?"  (one GET, every hour)
+        ├──────────────► a phone or desktop with internet: "is there a newer version?"
         │
-        └──────────────► an always-on ARCHIVE downloads the artifacts ONCE
+        └──────────────► every LINUX SERVER (and always-on archive) reads it
+                         at start, every hour and when an uplink comes up,
+                         downloads the artifacts ONCE, keeps the 2 newest
+                         versions per channel, and says it holds each one
+                         (`t:file f:<server> ... name:<asset> tag:update`)
                               │
-                              │  seeds them
                               ▼
               ┌───────────────┴───────────────┐
               │                               │
      Reticulum (internet/LAN)        XPRS + MSP (Bluetooth)
-     content-addressed by sha256      cmd:file, then the bulk lane
+     the archives name the holders;   cmd:file, then the bulk lane
+     pieces from several, to disk
               │                               │
               └───────────────┬───────────────┘
                               ▼
-                     an ordinary phone installs
+         a phone asks its archives which versions they hold,
+         fetches from the servers, and installs
 ```
 
 **The feed announces; it never hosts.** It is a JSON document of a version, its
@@ -44,10 +49,16 @@ committed to the website repo, so that repo stays a few kilobytes for ever and
 GitHub Pages is never asked to serve a 56 MB APK.
 
 **The sha256 is the address on every lane.** The same digest identifies the file
-over Reticulum (a DHT provider record is keyed on it) and over XPRS
-(`cmd:file file:<ref>`). A phone that has read the feed can therefore take
-whichever lane it can reach, without anything else being distributed to it —
-no folder id, no npub, no station name.
+over Reticulum (the holder's record and its piece list are keyed on it) and over
+XPRS (`cmd:file file:<ref>`). A phone that has read the feed, or the servers'
+records, can therefore take whichever lane it can reach, without anything else
+being distributed to it — no folder id, no npub, no station name.
+
+**The web is how a release enters, not how devices get it.** The servers keep
+reading xprs.dev on their own, so a new release reaches them within the hour
+and nobody copies files onto a server by hand. Every other device asks the
+archives first and goes to the web only when no server holds the version, or
+it has no Reticulum at all.
 
 ---
 
@@ -104,41 +115,39 @@ Android will *install* what was offered. See §7.
 
 ---
 
-## 4. The always-on archive as the mirror
+## 4. The servers as the mirror (2026-12-20)
 
-A station that says yes to `update.mirror` becomes the local source of
-binaries. `UpdateMirrorService`:
+`AppReleaseMirror` (core `services/updates/app_release_mirror.dart`) runs on
+every Linux server (`startAppReleaseMirror(always: true)` in
+`server/lib/station.dart`), on every always-on archive, and on a device whose
+owner turned on "update mirror" (`update.mirror`). It used to live in the app
+and run on phones only, so no server held a release and the Reticulum lane
+found nobody.
 
-1. reads the feed (every 6 h — a poll interval is a battery setting, and
-   releases ship at most weekly);
-2. for each artifact it does not hold, downloads it **over HTTPS** with the
-   system DownloadManager;
-3. verifies size + sha256 against the feed;
-4. moves it into a signed Reticulum folder it owns, and answers `cmd:file` for
-   it on the radio;
-5. keeps the newest **5 stable** and **5 beta**, pruning older ones.
+1. Reads `stable.json` and `beta.json` at start, every hour (an always-on
+   machine; one small document an hour), and when an uplink comes up after a
+   read found no web.
+2. For each artifact of a version it keeps that it does not hold, streams the
+   file to disk over HTTPS, hashes it on a worker and refuses it unless it
+   matches the feed's sha256. Names without a version (`notes.txt`) are not
+   artifacts.
+3. Keeps the **two newest versions of each channel**, stable and beta judged
+   apart (`appReleaseVersionsToKeep`), and deletes the rest: about 0.5 GB with
+   the desktop builds. A third version deletes the oldest.
+4. Serves every file by digest: `XprsFileServer` (Bluetooth `cmd:file`, HTTP
+   ranges), the directory on Reticulum, and a provider record with the file's
+   piece list (`RnsService._pieceListFor` hashes a file held on disk on a
+   worker, a piece at a time).
+5. Says what it holds, signed as itself (its `X3`): one
+   `t:file f:<server> file:<ref> size: name:<asset> tag:update` per file
+   (XPRS.md 7.7.1, 12.9.2), kept in its own archive and left with its
+   archives, the key binding first. Again every 20 hours, before archives
+   forget the record. No new wire word: the asset name carries the version.
+6. Writes `.digests.json` beside the files, so a restart serves them at once,
+   without the web.
 
-Opt-in and off by default: an ordinary phone must never spend a byte on this.
-
-**Memory is the whole design.** An artifact is 47–61 MB and the station serving
-it usually has the least RAM:
-
-- DownloadManager streams to disk in its own process — nothing in the Dart heap;
-- verification hashes in 64 KiB chunks on a worker isolate;
-- the finished file is **renamed** into place, never copied through memory;
-- serving reads a window with seek+read;
-- retention reads **filenames**, never bytes, and never browses the folder to
-  count (that would reduce and re-verify the whole signed op-log to learn a
-  number).
-
-Each of those replaced a whole-file read that was correct for a chat photo and
-wrong for an app update — `performance.md` §8.9.
-
-The digests it holds are written to `.digests.json` beside the artifacts, so a
-restart does not leave it answering `404` for files in its own directory until
-the next six-hourly tick.
-
----
+The files it holds are served past the history budget
+(`XprsHistoryServer.freelyServed`), like the firmware images.
 
 ## 5. How the bytes reach an ordinary phone
 
@@ -182,14 +191,36 @@ and about an hour and a half for a per-ABI APK.
 
 ### 5.2 Over Reticulum
 
-`fetchContentAddressed(sha)` — the DHT resolves providers by the same digest.
-Any device that mirrored the artifact answers. Used when the phone has a
-Reticulum path (internet, LAN, or a hub).
+`AppReleaseFinder` (core). A check asks up to four archives, the ones this
+station chose and then the always-on ones it knows, best equipped first, each
+about its own files: `cmd:history kind:file only:<archive>`, sent to that
+archive (XprsFetch lets a file ask go to the holder itself). The update
+records that verify against each archive's key become releases, grouped by
+the version in the asset name, with no web URL; the feed's release wins a tie
+(it carries the notes).
+
+The bytes come from the stations that said they hold the digest, then the
+holders the archives name (`m:try`), through `XprsFileCatalog.fetch` and
+`XprsFileFetch`: the `cmd:file` bracket, and on Reticulum the pieces from
+several holders at once. A file over 8 MiB fetched into a folder is written
+piece by piece into `<name>.part` (`RnsService.fetchContentAddressedToFile`,
+`fetchByPiecesToFile`), the pieces done noted in `.part.have` so a break
+resumes, the whole hashed on a worker and renamed. It is never on the heap
+and never copied into the media store (performance.md 8.9). Progress comes
+from the pieces as they land (`MediaFetch.events`).
+
+**Trust.** A record says where bytes are, never what they are. On Android a
+version learned only from an archive (no feed named its digest) is offered
+for installing only when `apkSameSigner` confirms the APK is this app, signed
+with the key the running app carries; Android checks the same again. A
+desktop build has no such signature, so a desktop learns versions from the
+feed alone and takes a server's copy of the digest the feed named.
 
 ### 5.3 Over HTTPS
 
-The URL in the feed, via DownloadManager. In normal operation only the mirror
-uses this; it is the fallback for a device that has internet but no mesh.
+The URL in the feed, via DownloadManager. In normal operation only the servers
+use this; it is the fallback for a device whose version no server holds, or
+that has internet but no mesh.
 
 ---
 
@@ -315,8 +346,6 @@ moved out of it; they stay in Settings.
 
 - The check runs only while the process is alive (the foreground service keeps
   it alive on most phones). A WorkManager job would also wake a killed app.
-- The update mirror and the updater share the DownloadManager directory; a
-  mirror station enqueueing the same artifact name replaces the updater's file.
 
 ---
 

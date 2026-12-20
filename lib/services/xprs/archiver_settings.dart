@@ -157,7 +157,7 @@ Future<bool> applyArchiverSettings(Map<String, dynamic> data,
   // it). Its effective value depends on `public` too, so this follows any
   // change of either, at runtime rather than at the next boot.
   if (data.containsKey('alwaysOn') || data.containsKey('public')) {
-    final m = UpdateMirrorService.instance;
+    final m = AppReleaseMirror.instance;
     if (m.enabled && !m.isRunning) {
       await m.start();
     } else if (!m.enabled && m.isRunning) {

@@ -4,8 +4,8 @@
 //
 //   1. the mesh: a station in earshot that holds it (XPRS.md 25.2.2), bytes
 //      on the BLE bulk lane, written straight to disk;
-//   2. Reticulum: an always-on archiver that mirrors releases (a DHT provider
-//      record keyed on the sha256), or this device's own mirror;
+//   2. Reticulum: the servers that mirror releases (the archives name them,
+//      AppReleaseFinder), or this device's own mirror, by pieces to disk;
 //   3. the web: the feed's URL, streamed to disk.
 //
 // Every lane verifies the sha256 the feed announced before it answers. The
@@ -13,15 +13,14 @@
 // this file only moves and checks bytes. Used by UpdateService (its own
 // binary) and ShareLibrary (the other systems' installers).
 //
-// Memory: the mesh and web lanes never hold the file. The Reticulum lane
-// returns the artifact as one Uint8List (a known cost, update_service.dart
-// _downloadOverReticulum), for the length of one user-started fetch.
+// Memory: no lane holds the file. The Reticulum lane writes each verified
+// piece into the destination as it lands (performance.md 8.9).
 // =============================================================================
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart' as crypto;
 import '../platform/fs.dart';
 
 import '../util/nostr_crypto.dart';
@@ -29,6 +28,7 @@ import 'log_service.dart';
 import 'mesh/mesh_service.dart';
 import 'reticulum/rns_service.dart';
 import 'update_mirror_service.dart';
+import 'media/media_fetch.dart';
 import 'update_models.dart';
 import 'update_native.dart';
 import 'xprs/xprs_catchup.dart';
@@ -146,72 +146,58 @@ class ArtifactFetch {
     return null;
   }
 
-  /// By content address over Reticulum: this device's own mirror first, then
-  /// any always-on archiver the DHT names. Null, quietly, when nobody holds
-  /// it, so the caller can go to the web. [folder] is the signed channel
-  /// folder the artifact belongs to; [phaseOf] gets readable progress words
-  /// (the updater's translated phases), [onProgress] 0..1.
+  /// Over Reticulum, from the stations that hold it: this device's own
+  /// mirror first, then the holders the archives named (AppReleaseFinder:
+  /// the servers that mirror releases), by pieces from several at once,
+  /// written straight to disk and resumed after a break. Null, quietly, when
+  /// nobody gave it, so the caller can go to the web. [onPhase] gets
+  /// readable progress words, [onProgress] 0..1, told by the pieces as they
+  /// land (MediaFetch.events), never read on a clock.
   static Future<FetchedArtifact?> overReticulum(
     ReleaseAsset asset, {
-    required String folder,
     required String destDir,
-    void Function(ReticulumPhase phase, int providers)? onPhase,
+    void Function(ReticulumPhase phase, int holders)? onPhase,
     void Function(double progress)? onProgress,
   }) async {
     final shaHex = asset.sha256.toLowerCase();
     if (shaHex.length != 64) return null;
     final dest = '$destDir$pathSeparator${asset.name}';
-    // An always-on archiver already holds every release it mirrors, verified
-    // at ingest. The DHT probe below asks for OTHER providers by design, so
-    // without this a mirror that was the only holder concluded nobody had it
-    // and went to the web for bytes sitting on its own disk.
-    final mine = UpdateMirrorService.instance.pathForSha(shaHex);
+    // A device that mirrors releases already holds this one, verified at
+    // download: no network at all.
+    final mine = AppReleaseMirror.instance.pathForSha(shaHex);
     if (mine != null) {
       onPhase?.call(ReticulumPhase.mirror, 0);
       await fs.file(mine).copy(dest);
       return FetchedArtifact(dest, ArtifactSource.mirror);
     }
-    // Is there anybody to fetch FROM? With no always-on archiver holding it,
-    // the fetch's timeout was spent learning that nobody did. Ask the DHT the
-    // cheap question first.
-    onPhase?.call(ReticulumPhase.search, 0);
-    final providers = await RnsService.instance
-        .contentProviderCount(shaHex, timeout: providerProbeTimeout);
-    if (providers == 0) {
-      LogService.instance
-          .add('artifact: no always-on archiver holds ${asset.name} — web');
-      return null;
-    }
-    onPhase?.call(ReticulumPhase.fetch, providers);
+    final finder = AppReleaseFinder.instance;
+    onPhase?.call(ReticulumPhase.fetch, finder.holdersOf[shaHex]?.length ?? 0);
     final shaB = _hexBytes(shaHex);
-    // Lives only while a fetch somebody started is in flight, cancelled in
-    // the finally below: it never exists with nobody waiting.
-    final ticker = Timer.periodic(const Duration(milliseconds: 500), (_) { // arch-ignore: no-sub-minute-poll bounded to one user-initiated download, cancelled in finally
-      if (shaB == null || onProgress == null) return;
+    final b64 = shaB == null ? '' : base64Url.encode(shaB).replaceAll('=', '');
+    final sub = MediaFetch.instance.events.listen((e) {
+      if (shaB == null || onProgress == null || e.sha != b64) return;
       final pr = RnsService.instance.fileFetchProgress(shaB);
       if (pr != null && pr.total > 0) onProgress(pr.received / pr.total);
     });
-    Uint8List? bytes;
+    String? got;
     try {
-      bytes = await RnsService.instance.folderFetchBytes(folder, shaHex,
-          ext: _ext(asset.name),
-          timeout: reticulumTimeoutFor(asset.size),
-          size: asset.size);
+      got = await finder.fetch(asset, destDir: destDir);
     } finally {
-      ticker.cancel();
+      await sub.cancel();
     }
-    if (bytes == null || bytes.isEmpty) return null;
-    // Content-addressed already, but a mismatch would mean handing on bytes
-    // nobody vouched for. Assert it.
-    if (crypto.sha256.convert(bytes).toString() != shaHex) {
-      throw const ArtifactFetchException('sha mismatch');
+    if (got == null) {
+      LogService.instance.add('artifact: no holder gave ${asset.name} — web');
+      return null;
     }
-    final path = await UpdateNative.writeBytes(asset.name, bytes, (r, t) {
-      if (t > 0) onProgress?.call(r / t);
-    }, dir: destDir);
-    if (path == null) throw const ArtifactFetchException('write failed');
-    LogService.instance.add(
-        'artifact: ${asset.name} fetched over Reticulum (${bytes.length} B)');
+    // XprsFileFetch verified the digest; it lands under the digest's name.
+    var path = got;
+    if (path != dest) {
+      try {
+        await fs.file(path).rename(dest);
+        path = dest;
+      } catch (_) {}
+    }
+    LogService.instance.add('artifact: ${asset.name} fetched over Reticulum');
     return FetchedArtifact(path, ArtifactSource.reticulum);
   }
 
@@ -252,7 +238,7 @@ class ArtifactFetch {
 }
 
 /// What the Reticulum lane is doing, for the caller to put into words.
-enum ReticulumPhase { mirror, search, fetch }
+enum ReticulumPhase { mirror, fetch }
 
 class ArtifactFetchException implements Exception {
   final String message;

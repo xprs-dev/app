@@ -530,21 +530,18 @@ Future<void> _boot() async {
     unawaited(I2pBackgroundService().start());
   }
 
-  // Update mirror (opt-in, always-on stations): pull each release artifact off
-  // the feed once and seed it over Reticulum, so the phones around this station
-  // update without fetching 60 MB over the internet themselves.
-  // The service decides whether it is on -- the preference is one of two
-  // reasons (an always-on archiver is the other), and reading the preference here
-  // meant the second reason never started it.
-  if (UpdateMirrorService.instance.enabled) {
-    unawaited(UpdateMirrorService.instance.start());
-  }
-
   // Firmware mirror (every device, on by default): the released station
   // images, kept and offered on the mesh, so a station nearby updates itself
   // without the internet (firmware/docs/plan-firmware-folders.md).
   // What the mirror holds is served to any station past the history budget.
   startFirmwareMirror();
+
+  // Update mirror (core app_release_mirror.dart): an always-on archive, or a
+  // device whose owner asked, keeps the newest releases from the feed and
+  // offers them over Reticulum, so the devices around it update from here
+  // instead of the web. After the firmware mirror: it adds its files to the
+  // ones served past the history budget.
+  startAppReleaseMirror(feedBase: UpdateService.instance.feedBase);
 
   // Background wapp services the user enabled (autostart) — keep e.g. Chat
   // receiving over BLE without its page open. Gated: these wapps scan/advertise
