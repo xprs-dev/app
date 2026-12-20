@@ -1441,6 +1441,8 @@ function xpTrailer(rest){
     while((x=XP_VIA_AT.exec(rest))){
       if(xpOnlyTrailer(rest.slice(x.index))){cut=x.index;tail=rest.slice(x.index);break;}
     }
+    /* A via: cut short by the size limit just before it (` vi`). */
+    if(cut>=0){var cs=/ (?:v|vi|via|via:)$/.exec(rest.slice(0,cut));if(cs)cut=cs.index;}
   }
   if(cut<0)return [rest,null,null];
   var calls=[],toks=tail.split(' ');
@@ -1458,6 +1460,10 @@ function xpTrailer(rest){
  * ahead of m:) reads the same. */
 function xpParse(w){
   w=String(w==null?'':w);
+  /* A wire never holds a NUL: one that does was written over an earlier,
+   * longer copy and sent with the old length, and what follows is that
+   * copy's tail (2026-12-20). The packet ends at the first NUL. */
+  var nul=w.indexOf('\u0000');if(nul>=0)w=w.slice(0,nul);
   if(w.slice(0,2)!=='t:')return null;
   var o={},i=0,put=function(k,v){if(!(k in o))o[k]=v;};
   while(i<w.length){
