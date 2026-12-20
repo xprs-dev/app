@@ -1,0 +1,5 @@
+Telegram archive: its worker takes zx's first look at open
+Telegram: a switch on Bridges and the Telegram panel, an offline state, the guard
+Telegram: cache-first rooms, the client on a worker, a switch to turn it off
+Karma games: buttons under her message on Telegram (a tap comes back as /play guess; the reply keyboard did not show on a phone), on XPRS 1 plays again after a round, "Send /stop to quit."
+...and 13 more changes.
