@@ -2858,3 +2858,37 @@ Nobody is let into a folder one by one. Reuse these instead of a grant:
   role above it), `xgroup_folder_of_invited` (read like the group), and
   `group_refill(id)`: a group room made or opened takes in what the core
   holds through `on_core_packet`, the heard-packet path.
+
+## A protocol client on a worker of its own (`TelegramLink`, 2026-12-20)
+
+`core/lib/src/services/bridges/telegram/`: the pattern for any client of
+another network whose library is pure Dart and would otherwise run where
+its caller is (performance.md 8.45).
+
+- **An interface of the calls really made** (`telegram_link.dart`): every
+  call asynchronous, events on one stream (`TgLinkMessage`, `TgLinkPeers`,
+  `TgLinkState`, `TgLinkLoginToken`, `TgLinkGone`). The bridge holds only
+  this, never the library's client.
+- **One engine file makes the client** (`telegram_engine.dart`) and runs on
+  the worker; it drops what nobody shows before anything crosses, sends
+  peers only when they changed, and the session at most every 30 s, as JSON
+  strings (a string crosses as one copy; a map is walked on the sender).
+- **The worker entry** (`telegram_worker_io.dart`, 8.1 shape): numbered
+  calls, `['ev', e]` events, a download as `TransferableTypedData` pieces
+  with an ack each (one piece in flight), an exit listener that fails what
+  was in flight and says `TgLinkGone`. `telegram_worker_web.dart` answers
+  null where there are no sockets.
+- **A fake for tests** that records calls and answers only when told
+  (`FakeLink` in `core/test/telegram_cache_first_test.dart`): the shape for
+  "the device first, the network after" tests.
+- **The guard**: `telegram-client-off-main` refuses the client's types
+  outside the engine and the engine's import outside the worker entry.
+
+## How long a test held its isolate (`MainBudget`, core `test/support/main_budget.dart`)
+
+A 1 ms timer; the longest gap between its turns is the longest time nothing
+else could run. `MainBudget.start()`, the work, `await stop()`, then
+`expect(r.longestMs, lessThan(n), reason: '$r')`. Warm the code once
+before measuring (the JIT's first compile is not what a phone pays). On a
+phone the same question is `tool/bench_main_isolate.py` over the stall
+watch's lines.

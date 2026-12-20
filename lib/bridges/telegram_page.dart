@@ -217,7 +217,31 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
       tr('common.cancel'), () => _act({'action': 'telegram.cancel'}),
       primary: false);
 
+  /// Telegram on or off without logging out (`telegram.enable`).
+  Widget _enabledRow(Map m) => SwitchListTile(
+        secondary: const Icon(Icons.power_settings_new),
+        title: Text(tr('bridges.tg.enabled')),
+        subtitle: Text(tr('bridges.tg.enabled.help')),
+        value: m['enabled'] != false,
+        onChanged: _busy
+            ? null
+            : (on) => _act({'action': 'telegram.enable', 'on': on}),
+      );
+
   List<Widget> _body(Map m) {
+    if (m['linked'] == true && m['enabled'] == false) {
+      return [
+        _enabledRow(m),
+        _button(tr('bridges.tg.logout'), _logout, primary: false),
+      ];
+    }
+    final linked = m['linked'] == true
+        ? <Widget>[_enabledRow(m)]
+        : const <Widget>[];
+    return [...linked, ..._bodyOf(m)];
+  }
+
+  List<Widget> _bodyOf(Map m) {
     switch (m['status']) {
       case 'connecting':
         return [
@@ -260,13 +284,17 @@ class _TelegramBridgePageState extends State<TelegramBridgePage> {
           _cancel(),
         ];
       case 'online':
+      case 'offline':
         final user = m['username'] == null ? '' : '@${m['username']}';
         return [
           ListTile(
-            leading: const Icon(Icons.check_circle_outline),
+            leading: Icon(m['status'] == 'offline'
+                ? Icons.cloud_off_outlined
+                : Icons.check_circle_outline),
             title: Text('${m['name'] ?? ''}'),
             subtitle: Text(user),
           ),
+          if (m['status'] == 'offline') _note(tr('bridges.tg.offline.help')),
           _row(tr('bridges.tg.contacts'), '${m['contacts'] ?? 0}'),
           _groupsRow(m),
           _filesRow(m),

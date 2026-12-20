@@ -43,6 +43,32 @@ void main() {
     expect(find.text('Not linked'), findsOneWidget);
   });
 
+  testWidgets('linked, Telegram switches off without logging out',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 2000);
+    addTearDown(tester.view.resetPhysicalSize);
+    final tg = XprsTelegram.instance;
+    tg.debugSession('{"dc":2}');
+    await tester.runAsync(
+        () => bridges.act({'action': 'telegram.enable', 'on': false}));
+    // Logged out after, so the next test starts not linked.
+    addTearDown(() => tester.runAsync(
+        () => bridges.act({'action': 'telegram.logout'})));
+    await tester.runAsync(bridges.ensureIdentities);
+    await tester.pumpWidget(MaterialApp(home: BridgesPage(service: bridges)));
+    await tester.pump();
+    expect(find.text('Off'), findsOneWidget);
+    expect(find.byType(Switch), findsOneWidget);
+    await tester.pumpWidget(
+        MaterialApp(home: TelegramBridgePage(service: bridges)));
+    await tester.pump();
+    expect(find.text('Use Telegram'), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isFalse);
+    expect(find.text('Log out'), findsOneWidget);
+    expect(find.text('Link with a QR code'), findsNothing);
+  });
+
   testWidgets('not linked, it offers a QR code or a phone number',
       (tester) async {
     tester.view.physicalSize = const Size(900, 2000);

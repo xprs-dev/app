@@ -103,7 +103,8 @@ class _BridgesPageState extends State<BridgesPage>
                     title: Text(_netTitle('telegram')),
                     subtitle: Text(_telegramSummary(
                         (st['telegram'] as Map?) ?? const {})),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: _telegramSwitch(
+                        (st['telegram'] as Map?) ?? const {}),
                     onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                             builder: (_) => TelegramBridgePage(
@@ -115,7 +116,21 @@ class _BridgesPageState extends State<BridgesPage>
     );
   }
 
-  String _telegramSummary(Map m) => m['status'] == 'online'
+  /// Telegram on or off without logging out, once an account is linked.
+  Widget _telegramSwitch(Map m) => m['linked'] == true
+      ? Switch(
+          value: m['enabled'] != false,
+          onChanged: (on) =>
+              bridges.act({'action': 'telegram.enable', 'on': on}),
+        )
+      : const Icon(Icons.chevron_right);
+
+  String _telegramSummary(Map m) => m['linked'] == true &&
+          m['enabled'] == false
+      ? tr('bridges.tg.off')
+      : m['status'] == 'offline'
+      ? tr('bridges.tg.offline')
+      : m['status'] == 'online'
       ? [
           '${m['name'] ?? ''}',
           if (m['username'] != null) '@${m['username']}',

@@ -1387,6 +1387,7 @@ Rules enforced:
 | `no-content-in-log` | a person's words (`contentString`, `.content`) written to the log ring `/api/log` serves |
 | `no-native-import-outside-io-file` | an unconditional `dart:io`, `dart:ffi` or `dart:isolate` import outside a `*_io.dart` file, in `lib/` and in the reticulum-dart sibling: the web build compiles `lib/` to WebAssembly (and a JavaScript fallback), where FFI is a compile error and the rest throw at runtime ([web.md](web.md)) |
 | `no-sqlite` | an import of `package:sqlite3`, `sqlcipher_flutter_libs`, `sqlite3_flutter_libs` or `encrypted_archive`, here (`lib/`, `test/`, `tool/`, `integration_test/`), in the core and in reticulum-dart: every database is a zx store, opened through the core's `storage/store_db.dart` (`openStoreDb`; reticulum-dart's `openDb`) |
+| `telegram-client-off-main` | the Telegram client's types (`TgClient`, `TgAccount`, `TgAuth`, `PeerCache`) outside `telegram_engine.dart`, and that file imported anywhere but its worker entry: the client runs on the `tg-link` worker, the bridge talks to it through `TelegramLink` ([performance.md](performance.md) 8.45) |
 | `no-zx-internals` | an import of `package:zx/src/...`: zx is used through `package:zx/zxdb.dart`, and the stores through the opener, which applies the profile's secret |
 
 To add a rule, extend the table in `tool/arch_guard.dart`. It is a single Dart

@@ -469,6 +469,28 @@ const rules = <Rule>[
     appliesTo: ['lib/**'],
     pattern: r'\bBackgroundIsolateBinaryMessenger\b',
   ),
+  Rule(
+    id: 'telegram-client-off-main',
+    why: 'The MTProto client (socket, AES-IGE, inflating and parsing every '
+        'answer, catching up on missed updates) ran on the isolate that '
+        'draws, and a busy account held the screen for minutes '
+        '(performance.md 8.45). It is made in one file only, '
+        'telegram_engine.dart, which runs on the tg-link worker; everything '
+        'else talks to Telegram through a TelegramLink.',
+    appliesTo: ['lib/**'],
+    exempt: ['lib/services/bridges/telegram/telegram_engine.dart'],
+    pattern: r'\b(TgClient|TgAccount|TgAuth|PeerCache)\b',
+    message: 'Ask the TelegramLink (telegram_link.dart) instead.',
+  ),
+  Rule(
+    id: 'telegram-client-off-main',
+    why: 'telegram_engine.dart is the Telegram client, and it runs only on '
+        'its worker: imported anywhere but the worker entry it would run on '
+        'whatever isolate imported it (performance.md 8.45).',
+    appliesTo: ['lib/**'],
+    exempt: ['lib/services/bridges/telegram/telegram_worker_io.dart'],
+    pattern: r'''import\s+['"][^'"]*telegram_engine\.dart['"]''',
+  ),
 
   // ── layering: transports belong to the core ───────────────────────────────
   Rule(

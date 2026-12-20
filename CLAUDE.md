@@ -37,6 +37,10 @@ These are standing rules for every session in the xprs tree, every time:
    does not exist, add it in the layer that knows (architecture.md §3,
    "Change arrives as an event"). The host never compares a wapp's name;
    the wapp declares what it needs.
+   Nothing a screen shows waits for a network: it gets what the device
+   keeps first, and the network adds to it after. A client of another
+   network runs on a worker of its own, and a test with a fake network that
+   never answers proves the screen is not waiting (performance.md 8.45).
 3. **After** writing, before committing: run the guard
    (`xbuild $HOME/flutter/bin/dart tool/arch_guard.dart`) and
    `test/arch_guard_test.dart` in the app; both must pass with no new

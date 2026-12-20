@@ -47,6 +47,10 @@ void main() {
         'lib/services/x.dart',
         'BackgroundIsolateBinaryMessenger.ensureInitialized(t);',
       ),
+      'telegram-client-off-main': (
+        'lib/services/bridges/telegram/xprs_telegram.dart',
+        'final a = TgAccount(c, state: saved);',
+      ),
       'no-transport-in-wapp-layer': (
         'lib/wapp/x.dart',
         "import '../services/mesh/mesh_courier.dart';",
@@ -119,6 +123,23 @@ void main() {
         expect(_hits(e.value.$1, e.value.$2), contains(e.key));
       });
     }
+  });
+
+  group('the Telegram client lives only on its worker', () {
+    const engine = 'lib/services/bridges/telegram/telegram_engine.dart';
+    const bridge = 'lib/services/bridges/telegram/xprs_telegram.dart';
+    test('made in the engine, nowhere else', () {
+      expect(_hits(engine, 'final a = TgAccount(c, state: saved);'), isEmpty);
+      expect(_hits(bridge, 'TgClient? _c;'), contains('telegram-client-off-main'));
+      expect(_hits(bridge, 'await TgAuth(a.c).logOut();'),
+          contains('telegram-client-off-main'));
+    });
+    test('the engine is imported by the worker entry only', () {
+      const imp = "import 'telegram_engine.dart';";
+      expect(_hits('lib/services/bridges/telegram/telegram_worker_io.dart', imp),
+          isEmpty);
+      expect(_hits(bridge, imp), contains('telegram-client-off-main'));
+    });
   });
 
   group('a packet is built and read only by the codec', () {

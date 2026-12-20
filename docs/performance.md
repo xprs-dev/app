@@ -2922,3 +2922,75 @@ receipt never signed before is signed on the crypto worker
 | 1.17.21 (before) | 12 | 207 ms | about 12% |
 | core 6b684c4 | 6 | 1157 ms (the receipts above) | about 12% |
 | core 0396955 | 1 | 239 ms (signing our identity and mailbox once when the archive socket comes up) | about 10% |
+
+### 8.45 Telegram rooms that took two minutes to open, and tests that did not see it (2026-12-20)
+
+The owner reported that opening a Telegram group (Hotshots) showed nothing
+for one to two minutes, and that the tests promised after 8.42 to 8.44 had
+caught none of it. Read in the code, not guessed:
+
+| what made Chat wait | where | now |
+|---|---|---|
+| opening a room handed over nothing until the account was online: `_wantHistory` answered false with no `TgAccount` | `XprsTelegram` | cache first: the archive's packets go to Chat at once with no account, no network, Telegram switched off included; Telegram is asked for what is newer after, when on and connected, and a room opened before that is asked for once it is |
+| getting online fetched contacts, the 100 recent chats, every picture and every shown group's topics, at every start | `_online` | once a day; peers, pictures and topic titles are kept and read at start, off the isolate that draws (`offThread` for the peers' JSON, one bounded query each for pictures and topics) |
+| a message in a group split into topics waited for the topic titles from Telegram | `_onMessage` | goes now: a topic's address needs no title; the folder is named when the titles come |
+| a message with a picture waited for its download, behind every file queued before it | `_onMessage`, `_fileQueue` | goes now with words for its file; the copy carrying the file replaces it (`asReplacing`) |
+| the MTProto client (socket, AES-IGE, inflating, parsing, catching up hours of updates of every group) on the main isolate | mtproto-dart, called from `XprsTelegram` | on the `tg-link` worker (`TelegramLink`, reusable.md); only messages of chats Chat shows cross, peers when changed, the session at most every 30 s as strings. The `tg-crypto` worker of 8.43 is gone with it |
+| the session (every peer the account knows) JSON-encoded and committed 2 s after each update | `_saveLater` | encoded on the worker; the small part (keys, update position) every 30 s, the peers only when one changed, under a key of their own |
+| switching on, or a start, awaited the connection | `_resume` | the connection runs in the background; a switch returns at once |
+
+A switch turns Telegram off without logging out (Bridges and Bridges >
+Telegram, `telegram.enable`): nothing talks to Telegram, the session stays,
+and the rooms the device holds still open.
+
+Found on the desktop with no network, after the tests passed: a refused
+connection was an error, so the page showed the sign-in buttons and a raw
+socket message, as if the person had logged out; and the group preview
+(`peek`) asked Telegram only and showed nothing. Now a saved session that
+cannot connect is `offline` (the account page, "Not connected", the kept
+name), it connects again when an internet uplink comes up or a Telegram room
+is opened (`RnsService.uplinkUps`, 8.31 shape 3, no timer), and the preview
+reads the archive while Telegram is off or not connected. Seeding that
+desktop found a third: a message that arrived before the archive had opened
+(the catch-up right after connecting can) went to Chat but was never kept,
+so the room was empty the next time with no network. Every message now waits
+for the opening, a local file, as messages with a file already did; the test
+"messages arriving while the archive opens are kept for offline" loses all
+four without it.
+
+The desktop's stall watch then named a 270 ms hold when a room was opened
+cold: `saidOf`, the archive read for the replay, ran on the isolate that
+draws, and the first open of the archive there paid zx's default key
+stretching (scrypt N=2^15, 32 MiB), which `ZxArchive.create` wrote into the
+file when the collection was made; the opener's `scryptLog2N: 1` does not
+change a file that exists, and a compaction keeps it. Two fixes: the replay
+and the preview read on the archive's worker (`said`, `kept`), and a new
+archive is made with `kdf=10` (its password is a random 256-bit key; first
+read 270 -> 9 ms, worker open 630 -> 110 ms, AOT on n5). An archive made
+before keeps the cost on its first keyed read per run (a picture, a reply);
+moving old files to the cheap setting needs zx to rewrite with it.
+
+**Why the tests had not seen it.** Every guard rule matches a spelling,
+and none of these was a spelling: an `await` on the network before Chat
+was handed anything is ordinary code. What catches them now:
+
+- `core/test/telegram_cache_first_test.dart` drives the bridge with a link
+  that connects and never answers (a phone with no network): the first kept
+  message must reach Chat within 100 ms of opening, with no call to
+  Telegram before it; switched off, the room still opens and no link is
+  made, and stays off after a restart; a message with a picture is in Chat
+  while its download never finishes; 200 live messages and 2,000 peers
+  arriving never hold the isolate 60 ms (`MainBudget`; 14 ms measured under
+  the JIT on the Pi). The test found two faults before any phone did: a
+  message with a file looped forever when the archive failed to open, and
+  switching on waited for the connection.
+- The guard's `telegram-client-off-main`: the client's types only in
+  `telegram_engine.dart`, which only the worker entry imports.
+- `tool/bench_main_isolate.py <serial> [minutes]` on a phone: fails on a
+  hold of 100 ms or more or a minute over 25% busy, from the stall watch's
+  own lines. Run it before releasing Telegram, receive-door or Chat changes.
+
+> **Ask what the screen waits for, not only what runs on the isolate.** A
+> room that shows nothing for two minutes has nothing heavy on the main
+> isolate at all: it is waiting for the network in a place that should
+> never have waited. The test for it is a fake network that never answers.
