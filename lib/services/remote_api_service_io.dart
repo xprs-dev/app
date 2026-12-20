@@ -1577,6 +1577,31 @@ class RemoteApiService {
         final viaRoom = relay.fold<int>(0, (a, c) => a + c.length + 1) +
             (relay.isEmpty ? 0 : 4);
 
+        // A sealed message with no relays asked for is what the Chat sends:
+        // it goes through the same door (XprsSend), so a recipient whose key
+        // is not known yet gets what the Chat gives it. The words wait in
+        // the outbox while the core asks the person and the archives for the
+        // key (XprsKeyWait, XprsFetch.requestKey), and leave sealed when it
+        // lands. `form:"h"` and `held:true` say it is waiting.
+        if (wantPrivate && type == 'message' && relay.isEmpty) {
+          final out = XprsSend.instance
+              .message(dest, text, private: true, holdForKey: true);
+          if (out.refusal != null || out.form.isEmpty) {
+            return _json(res, {
+              'ok': false,
+              'private': true,
+              'error': 'cannot seal: ${out.refusal?.name ?? 'malformed'}',
+            }, status: HttpStatus.conflict);
+          }
+          return _json(res, {
+            'ok': true,
+            'private': true,
+            'form': out.form,
+            'held': out.form == 'h',
+            'id': out.id,
+            'parts': out.parts,
+          });
+        }
         if (wantPrivate) {
           var head = _packetOrNull({
             't': type, 'f': self, 'd': dest, 'ts': ts, 'relay': relayField,
@@ -1605,8 +1630,10 @@ class RemoteApiService {
           );
           if (!built.ok) {
             if (built.refusal == XprsSealRefusal.noRecipientKey) {
-              // Section 18.1: ask, rather than wait for the next announcement.
+              // Section 18.1: ask, rather than wait for the next announcement,
+              // and ask the archives too (the person may be nowhere in reach).
               unawaited(XprsPublisher.instance.askIdentity(dest));
+              XprsFetch.instance.requestKey(dest, reason: 'cannot seal to them');
             }
             // Never silently downgraded: the caller asked for a sealed body and
             // gets told why it could not have one (section 12.8 -- plaintext is

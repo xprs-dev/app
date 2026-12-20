@@ -470,6 +470,16 @@ served by the history server's `about:` query). The declaration
 both the admission ticket and the list of partners. All of it is core;
 nothing above it knows.
 
+**A key nobody has heard is asked of the archives (2026-12-20).** A sealed
+message to somebody whose `t:identity` never reached this device waits in
+`XprsKeyWait` while `XprsFetch.requestKey` asks `kind:identity` of the
+archives that person declared, then ours, then the always-on archives the
+names pull asks (`XprsCatchup.namesArchives`, XPRS.md 6.2 and 12.9.6). It
+asked only our own two before, and those were other people's phones that
+had never heard of the recipient. For X1 to X5 any archive will do: the
+callsign derives from the key. The remote API's sealed send goes through
+the same door (`XprsSend.message`, `holdForKey`) instead of refusing.
+
 ### A server and a phone are the same archive (2026-11-29)
 
 The Linux server is not a second kind of station: it is the core's archive
