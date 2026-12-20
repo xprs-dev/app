@@ -975,7 +975,14 @@ class UpdateService with WidgetsBindingObserver {
           ReticulumPhase.mirror => tr('updates.phase.mirror'),
           ReticulumPhase.fetch => tr('updates.phase.search'),
         },
-        onProgress: (v) => progress.value = v,
+        onProgress: (v) {
+          // The first pieces landed: a holder answered, this is a download
+          // now, no longer a search.
+          if (progress.value == 0 && v > 0) {
+            phase.value = tr('updates.phase.downloading');
+          }
+          progress.value = v;
+        },
       );
       if (got == null) {
         lastSource = null;

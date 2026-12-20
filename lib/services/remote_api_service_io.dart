@@ -1099,9 +1099,9 @@ class RemoteApiService {
         });
       }
       if (req.method == 'POST' && path == '/api/update/check') {
-        // Browse the channel folders over Reticulum and report the newest
-        // release + whether it is newer than what's running (the auto-discovery
-        // step the Updates panel runs on open / at startup).
+        // Read the feed and (Android) ask the archives which releases the
+        // servers hold, and report the newest + whether it is newer than
+        // what's running (the step the Updates panel runs on open / at start).
         final u = UpdateService.instance;
         await u.load();
         await u.checkForUpdates();
@@ -1121,8 +1121,9 @@ class RemoteApiService {
         });
       }
       if (req.method == 'POST' && path == '/api/update/download') {
-        // Fetch the selected release's artifact over Reticulum, verify sha,
-        // write to disk. Returns once downloaded (or on error).
+        // Fetch the selected release's artifact (Bluetooth station, the
+        // servers over Reticulum, then the web), verify sha, write to disk.
+        // Returns once downloaded (or on error).
         final u = UpdateService.instance;
         final sel = u.selectedRelease;
         if (sel == null || !u.isNewer(sel)) {
