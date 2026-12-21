@@ -1,0 +1,8 @@
+Profile copy: a callsign is held by the first key heard, not always yours (6.4.2)
+XprsCallsignFree: say what hub1 answered in the log
+Callsign directory in the app: hub1 check at onboarding, contested line
+Callsign directory: one callsign, one key, hub1 primary (6.4.2)
+Leaving a wapp page reads everything it showed
+Chat 0.10.83: leaving the page reads everything; late-word marks last one visit
+updates: say where the app releases are signed
+...and 11 more changes.
