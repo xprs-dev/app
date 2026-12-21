@@ -151,14 +151,18 @@ The files it holds are served past the history budget
 
 ### 4.1 Signed releases: the servers pass them among themselves
 
-The firmware's model, for the apps. Where the feed is written (the site's
-`sync.yml` running `tool/publish_release.dart`, with the secret
-`XPRS_PUBLISHER_NSEC` of the site repository), each channel document also
-carries `publisher` and `wires`: one
-`t:file f:X1WATT file:<ref> size: name:<asset> tag:update` per file, signed
-by the project's publisher key, the same key that signs the firmware folder
-(`kXprsFirmwarePublisherKey`, pinned in the core; any other key fails the
-publish). No new wire word, one packet each (the asset name carries the
+The firmware's model, for the apps, signed by the firmware's own machinery.
+The firmware repository's `app-releases.yml` (hourly, and on demand) reads
+the feed, signs one `t:file f:X1WATT file:<ref> size: tag:update
+name:<asset>` per release file with `tools/scripts/sign_app_releases.py`,
+the same C signer (`tools/xsign.c`) and the same secret
+(`XPRS_PUBLISHER_NSEC` of the firmware repository) that sign the firmware
+folder, and serves them at `xprs.dev/firmware/docs/app-releases.json`. The
+site's `sync.yml` copies the ones naming each channel's files into that
+channel document as `publisher` and `wires`, at every run. The key is the
+one the core pins (`kXprsFirmwarePublisherKey`); any other fails the
+signing there, and the sync attaches nothing whose publisher is not that
+key. No new wire word, one packet each (the asset name carries the
 version).
 
 - **A server believes a file of the feed only when a description verifies
@@ -192,9 +196,9 @@ file; Android also takes one only a server named, because the system checks
 the APK's signing key before installing (`apkSameSigner`, which still runs
 on every archive-only APK).
 
-Signing starts with the first release after the secret is added: the sync
-runs the writer from the app's main branch against the core that release
-pins.
+A new release is signed within the hour after the feed names it, and the
+signatures reach the feed at the site's next run (every three hours, or a
+manual run of `sync.yml`).
 
 ## 5. How the bytes reach an ordinary phone
 
