@@ -227,6 +227,9 @@ void main() {
 
   test('own and mine survive the byte cap; age cap takes everything', () {
     a.maxBytes = 40 * 1024; // a few pages
+    // The byte-cap pass runs at most every 10 minutes of wall time on a
+    // server; here at every flush that is due, as before.
+    a.capEvery = Duration.zero;
     final now = DateTime.utc(2026, 8, 13).millisecondsSinceEpoch;
     // Fill with stranger chatter (unique ts => unique ids), plus one own and
     // one addressed to us, both OLD so eviction order would take them first
