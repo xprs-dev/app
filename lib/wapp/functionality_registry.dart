@@ -645,6 +645,26 @@ class FunctionalityRegistry {
           ReturnDef('int',
               'bytes written, 0 queued, -1 malformed, -3 not ready, or the negated size needed')),
     ]),
+    'hal.email': FunctionalityDef(
+        'hal.email', 'The person\'s e-mail (docs/plan-email.md)', [
+      EndpointDef(
+          'hal_email',
+          'Mail arrives as messages on xprs.message with network "email" '
+          'and, when it did not fit one packet, a file: naming the mail. '
+          'JSON request: {"op":"state"} writes the e-mail bridge state '
+          '(address, enabled, receive, send, may_send, domain, gateway); '
+          'open (file, gateway, size) and attachment (file, sha256, name, '
+          'gateway, size) return 0 and are done by the core, which says '
+          'core.email when they move; mail (file) and attachment_state '
+          '(file) write {state, mail|path}. Sending is hal_xprs_post to the '
+          'address. Needs the email.read permission.',
+          [
+            ParamDef('req', 'string', 'the JSON request'),
+            ParamDef('out', 'buffer', 'the answer'),
+          ],
+          ReturnDef('int',
+              'bytes written, 0 queued, -1 malformed, or the negated size needed')),
+    ]),
     'hal.bots': FunctionalityDef(
         'hal.bots', 'Create and run X2 bots (XPRS \u00a73.3)', [
       EndpointDef(

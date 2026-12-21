@@ -51,6 +51,8 @@ import 'hal_collections_stub.dart'
     if (dart.library.io) 'hal_collections_io.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bot_archive.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bot_groups.dart';
+import 'package:xprs_core/src/services/bridges/email/xprs_email_bridge.dart';
+import 'package:xprs_core/src/services/bridges/email/xprs_email_reader.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
 import 'package:xprs_core/src/services/receive/wapp_delivery.dart';
 import 'bot_runner.dart';
@@ -4178,6 +4180,58 @@ class WappEngine {
     // "call"} writes the runner's figures, {"op":"unscript","call"} drops
     // the script. The key never leaves the core, and a
     // wapp cannot name a bot another wapp made (-2).
+    // hal_email: the person's e-mail, for a mail client (docs/plan-email.md).
+    // Mail arrives as ordinary messages (xprs.message, network "email");
+    // this opens what they name. {"op":"state"} writes the bridge state
+    // (address, enabled, receive, send, may_send, domain, gateway).
+    // {"op":"open","file","gateway","size"} and {"op":"attachment","file",
+    // "sha256","name","gateway","size"} return 0 and work in the core;
+    // core.email says something moved, and {"op":"mail","file"} /
+    // {"op":"attachment_state","file"} write where it stands (a ready mail
+    // carries subject, from, to, cc, date, text, html, attachments).
+    // Sending is hal_xprs_post to the address.
+    final halEmail = WasmFunction(
+      (int reqPtr, int reqLen, int outPtr, int outCap) {
+        Map<String, dynamic> req;
+        try {
+          req = Map<String, dynamic>.from(
+              jsonDecode(_readStr(reqPtr, reqLen)) as Map);
+        } catch (_) {
+          return -1;
+        }
+        final reader = XprsEmailReader.instance;
+        String s(String k) => (req[k] ?? '').toString();
+        int? n(String k) => req[k] is int ? req[k] as int : int.tryParse(s(k));
+        Object? answer;
+        switch (s('op')) {
+          case 'state':
+            answer = XprsEmailBridge.instance.state();
+          case 'open':
+            reader.open(s('file'), gateway: s('gateway'), size: n('size'));
+            return 0;
+          case 'mail':
+            answer = reader.mail(s('file'));
+          case 'attachment':
+            reader.openAttachment(
+                file: s('file'),
+                sha256: s('sha256'),
+                name: s('name'),
+                gateway: s('gateway'),
+                size: n('size'));
+            return 0;
+          case 'attachment_state':
+            answer = reader.attachment(s('file'));
+          default:
+            return -1;
+        }
+        final bytes = utf8.encode(jsonEncode(answer));
+        if (bytes.length > outCap) return -bytes.length;
+        return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
+      },
+      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
+      results: [ValueTy.i32],
+    );
+
     final halBots = WasmFunction(
       (int reqPtr, int reqLen, int outPtr, int outCap) {
         final me = _appId ?? '';
@@ -5996,6 +6050,7 @@ class WappEngine {
       WasmImport('hal', 'xprs_follow_kind', halXprsFollowKind),
       WasmImport('hal', 'xprs_followed', halXprsFollowed),
       WasmImport('hal', 'bots', halBots),
+      WasmImport('hal', 'email', halEmail),
       WasmImport('hal', 'bot_say', halBotSay),
       WasmImport('hal', 'bot_group', halBotGroup),
       WasmImport('hal', 'collections', halCollections),

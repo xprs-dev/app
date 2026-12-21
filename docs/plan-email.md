@@ -38,14 +38,16 @@ the recipient, the devices of the person fetch it, receipts end custody.
 
 ## 3. The packets
 
-Words (a plain text mail that fits nine sealed parts, about 650
-characters; one packet holds about 75):
+Always ONE packet, never parts (owner, 2026-12-21). Words, when a plain
+text mail fits one sealed packet (about 75 characters):
 
 ```
 t:message f:alice@example.org d:X1ABCD ts:2026-12-21_16:04:00 zmid:em1a2b3c4d5e6f7a8b x:<sealed subject + words> via:X3N5K5
 ```
 
-Anything else:
+Anything else: the packet says a new e-mail arrived, with the subject and
+the attachment list as far as they fit, and names the mail file, which the
+client downloads on request, like each attachment:
 
 ```
 t:message f:alice@example.org d:X1ABCD ts:... zmid:... file:<sha>.eml size:<bytes> x:<sealed subject + attachment list> via:X3N5K5

@@ -2937,6 +2937,23 @@ watch's lines.
   more than 64 KiB held), `_Cbc` (AES-256-CBC fed in pieces of any length),
   `_HashedFile` (a file written with its SHA-256 and size, flushed every
   MB). Lift them to `util/` the day a second user appears.
-- `emailSealedParts` (`email_gateway.dart`): words sealed into one packet or
-  up to nine numbered parts, unsigned, for any gateway that seals for a
-  recipient.
+- `emailSealedParts` (`email_gateway.dart`): words sealed into ONE packet,
+  unsigned, or null when they do not fit (mail is never split, owner
+  2026-12-21); `emailNotice` shortens what it says until it fits.
+- `emailRead` / `emailTextOfHtml` (`email_read.dart`): a mail read into
+  headers, text, HTML and the attachment references; readable text from
+  HTML. Pure.
+- `XprsEmailReader` (core `bridges/email/`): a sealed file fetched through
+  `MediaFetch`, copied out of the media store in pieces, opened on a worker
+  (`_decryptFile`: AES-256-CBC read in pieces, padding checked on the last
+  block). The shape for any "fetch a sealed file and open it" feature; lift
+  `_decryptFile` to `util/` when a second user appears.
+- `hal_email` (app `wapp_engine.dart`, permission `email.read`): the
+  bridge state, open a mail, open an attachment; told on `core.email`.
+- People list row keys `time`, `detail` and `unread`
+  (`people_view_field.dart`): an inbox row (date at the end of the title
+  line, a second line of words, bold with a dot when unread). Any wapp
+  listing things read or not uses them.
+- Emails wapp (`apps/emails/main.c`): `db_query` with a growing buffer and
+  `next_obj` to walk result rows, `when` (a date as a list shows it, with
+  `hal_time_utc_offset`), `size_text`. Copy them before writing new ones.

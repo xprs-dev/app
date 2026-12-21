@@ -34,7 +34,7 @@ class PeopleViewField extends StatefulWidget {
   final String fieldName;
 
   /// Sections as pushed by the wapp: [{title, items:[{id, title, subtitle,
-  /// tags:[..], action, actionLabel, actionStyle}]}].
+  /// detail, time, unread, tags:[..], action, actionLabel, actionStyle}]}].
   final List<Map<String, dynamic>> sections;
 
   /// Row tapped → host forwards `<field>_tap` with `<field>_id`.
@@ -502,6 +502,15 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
     // its text; the subtitle says what the work is. Below 0: work whose size
     // is not known yet (a folder still being looked at), a moving bar.
     final progress = (it['progress'] as num?)?.toDouble();
+    // A list of things that are read or not, as a mail inbox draws them:
+    // `time` sits at the end of the title line, `detail` is a second line
+    // under the subtitle (a mail's first words under its subject), and
+    // `unread` (present only on such lists) makes an unread row bold with a
+    // dot, a read one plain.
+    final time = (it['time'] ?? '').toString();
+    final detail = (it['detail'] ?? '').toString();
+    final unread = it['unread'] is bool ? it['unread'] as bool : null;
+    final titleWeight = unread == false ? FontWeight.w500 : FontWeight.w700;
 
     return Opacity(
       opacity: dim ? 0.45 : 1,
@@ -594,20 +603,75 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                      ),
+                    Row(
+                      children: [
+                        if (unread == true)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: cs.primary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: titleWeight,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                        if (time.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: Text(
+                              time,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: unread == true
+                                    ? FontWeight.w700
+                                    : FontWeight.normal,
+                                color: unread == true
+                                    ? cs.primary
+                                    : cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     if (subtitle.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 1),
                         child: Text(
                           subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: unread == null
+                              ? TextStyle(
+                                  color: cs.onSurfaceVariant,
+                                  fontSize: 12.5,
+                                )
+                              : TextStyle(
+                                  color: cs.onSurface,
+                                  fontSize: 13.5,
+                                  fontWeight: unread
+                                      ? FontWeight.w700
+                                      : FontWeight.normal,
+                                ),
+                        ),
+                      ),
+                    if (detail.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Text(
+                          detail,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

@@ -11,10 +11,12 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:xprs_core/src/services/bridges/bridge_identities.dart'
     show BridgeNetwork;
+import 'package:xprs_core/src/services/bridges/email/xprs_email_bridge.dart';
 import 'package:xprs_core/src/services/bridges/telegram/xprs_telegram.dart';
 import 'package:xprs_core/src/services/bridges/xprs_bridges.dart';
 
 import '../services/i18n/core_i18n.dart';
+import 'email_page.dart';
 import 'telegram_page.dart';
 
 String _netTitle(String n) => tr('bridges.net.$n');
@@ -34,6 +36,7 @@ mixin _FollowsBridges<T extends StatefulWidget> on State<T> {
     super.initState();
     bridges.revision.addListener(_redraw);
     XprsTelegram.instance.revision.addListener(_redraw);
+    XprsEmailBridge.instance.revision.addListener(_redraw);
     bridges.ensureIdentities();
   }
 
@@ -41,6 +44,7 @@ mixin _FollowsBridges<T extends StatefulWidget> on State<T> {
   void dispose() {
     bridges.revision.removeListener(_redraw);
     XprsTelegram.instance.revision.removeListener(_redraw);
+    XprsEmailBridge.instance.revision.removeListener(_redraw);
     super.dispose();
   }
 
@@ -111,6 +115,24 @@ class _BridgesPageState extends State<BridgesPage>
                                 service: widget.service))),
                   ),
                 ),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.alternate_email),
+                    title: Text(_netTitle('email')),
+                    subtitle: Text(_emailSummary(
+                        (st['email'] as Map?) ?? const {})),
+                    trailing: Switch(
+                      value: ((st['email'] as Map?) ?? const {})['enabled'] ==
+                          true,
+                      onChanged: (on) =>
+                          bridges.act({'action': 'email.enable', 'on': on}),
+                    ),
+                    onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) =>
+                                EmailBridgePage(service: widget.service))),
+                  ),
+                ),
               ],
             ),
     );
@@ -136,6 +158,16 @@ class _BridgesPageState extends State<BridgesPage>
           if (m['username'] != null) '@${m['username']}',
         ].join(' · ')
       : tr('bridges.tg.not_linked');
+
+  String _emailSummary(Map m) {
+    if (m['enabled'] != true) return tr('bridges.email.off');
+    final st = (m['status'] as Map?) ?? const {};
+    final addr = '${m['address'] ?? ''}';
+    if (st['checked'] is int && st['reachable'] != true) {
+      return '$addr · ${tr('bridges.email.unreachable')}';
+    }
+    return addr;
+  }
 
   String _summary(String n, Map m) {
     final id = switch (n) {

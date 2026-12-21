@@ -70,7 +70,13 @@ class HalPermission {
   /// device, and what it keeps takes this device's disk.
   static const collections = 'collections.share';
 
-  static const all = [rnsRaw, socket, nostr, spool, flash, people, bots, collections];
+  /// The person's e-mail: opening a mail or an attachment a gateway kept
+  /// for them, with their key.
+  static const email = 'email.read';
+
+  static const all = [
+    rnsRaw, socket, nostr, spool, flash, people, bots, collections, email
+  ];
 }
 
 /// Every gated import, by the name the wasm imports it under, mapped to the
@@ -151,6 +157,9 @@ const Map<String, String> kGatedImports = {
   // The owner's notes on people.
   'people_get': HalPermission.people,
   'people_find': HalPermission.people,
+
+  // The person's e-mail, opened with their key.
+  'email': HalPermission.email,
 };
 
 /// Whether [importName] may be bound for a wapp holding [granted].

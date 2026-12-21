@@ -2288,6 +2288,27 @@ IconData geoUiResolveIcon(String name) {
       return Icons.folder_open;
     case 'folder':
       return Icons.folder;
+    // Mail (the Emails wapp, and any wapp that files messages).
+    case 'reply':
+      return Icons.reply;
+    case 'forward':
+      return Icons.forward;
+    case 'inbox':
+      return Icons.inbox_outlined;
+    case 'outbox':
+      return Icons.outbox_outlined;
+    case 'sent':
+      return Icons.send_outlined;
+    case 'spam':
+      return Icons.report_outlined;
+    case 'move':
+      return Icons.drive_file_move_outline;
+    case 'attachment':
+      return Icons.attach_file;
+    case 'mark_unread':
+      return Icons.mark_email_unread_outlined;
+    case 'alternate_email':
+      return Icons.alternate_email;
     case 'folder_shared':
       return Icons.folder_shared;
     case 'create_new_folder':
