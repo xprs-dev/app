@@ -110,6 +110,8 @@
   "profile.callsigns.help": "O indicativo da sua chave é a base e nunca muda. Adicione o indicativo que cada autoridade lhe atribuiu, um por cada país onde opera, e escolha qual vai para o ar. Uma conversa mantém o indicativo com que começou.",
   "profile.callsigns.base": "Derivado da sua chave",
   "profile.callsigns.contested": "Pertence a outra chave. Os arquivos recusam o que assinar com ele; crie um novo perfil ou adicione outro indicativo.",
+  "profile.callsigns.move": "Usar {callsign} em vez disso",
+  "profile.callsigns.no_way_out": "Todas as formas mais longas da sua chave também estão ocupadas. Crie um perfil novo para ter um indicativo próprio.",
   "profile.callsigns.already": "{callsign} já está na sua lista.",
   "profile.callsigns.full": "No máximo {max} indicativos.",
   "profile.callsigns.remove": "Remover {callsign}",

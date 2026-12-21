@@ -279,6 +279,48 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         style: TextStyle(color: Theme.of(context).colorScheme.error),
       );
 
+  /// The X1 this profile wears is held by another key: say so, and offer
+  /// the longer label of the same key the core names (XPRS.md 6.4.2). Only
+  /// for the active profile, whose identity the move re-airs.
+  Widget _contestedBase(BuildContext context) {
+    final active = ProfileService.instance.activeProfile?.id == _p.id;
+    final out = active ? XprsSelf.instance.longerLabel() : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _contestedLine(context),
+        if (out != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: FilledButton.tonal(
+              onPressed: _moving ? null : _moveToLongerLabel,
+              child: Text(tr('profile.callsigns.move', {'callsign': out})),
+            ),
+          )
+        else if (active)
+          Text(tr('profile.callsigns.no_way_out'),
+              style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+
+  bool _moving = false;
+
+  Future<void> _moveToLongerLabel() async {
+    setState(() => _moving = true);
+    // Anything typed is written first, so the move saves on top of it.
+    await _persist();
+    final moved = await XprsSelf.instance.moveToLongerLabel();
+    if (!_live) return;
+    setState(() {
+      _moving = false;
+      if (moved != null) {
+        _p = moved;
+        _written = jsonEncode(_edited().toJson());
+      }
+    });
+  }
+
   /// The grammar's refusal, plus the two this list adds.
   String? _refusal(String typed) {
     final c = xprsNormaliseCallsign(typed);
@@ -717,10 +759,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             groupValue: _active,
             onChanged: _setActive,
             contentPadding: EdgeInsets.zero,
-            title: Text(_p.callsign,
+            title: Text(_p.ownCallsign,
                 style: const TextStyle(fontFamily: 'monospace')),
-            subtitle: _heldByAnother(_p.callsign)
-                ? _contestedLine(context)
+            subtitle: _heldByAnother(_p.ownCallsign)
+                ? _contestedBase(context)
                 : Text(tr('profile.callsigns.base')),
           ),
           for (final c in _licences)

@@ -146,7 +146,8 @@ class _WelcomePageState extends State<WelcomePage> {
           .buildFromNsec(id.nsec, nickname: id.nickname)
           .copyWith(
               licenceCallsign: id.licenceCallsign,
-              licenceCallsigns: id.licenceCallsigns);
+              licenceCallsigns: id.licenceCallsigns,
+              label: id.label);
       await ProfileService.instance.saveAndActivate(profile);
       await _ensureBackupAccess();
       if (!mounted) return;

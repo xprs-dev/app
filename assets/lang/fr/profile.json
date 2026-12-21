@@ -110,6 +110,8 @@
   "profile.callsigns.help": "L'indicatif de votre clé est la base et ne change jamais. Ajoutez l'indicatif que chaque autorité vous a attribué, un par pays où vous émettez, et choisissez celui qui part à l'antenne. Une conversation garde l'indicatif sous lequel elle a commencé.",
   "profile.callsigns.base": "Dérivé de votre clé",
   "profile.callsigns.contested": "Appartient à une autre clé. Les archives refusent ce que vous signez sous cet indicatif ; créez un nouveau profil ou ajoutez un autre indicatif.",
+  "profile.callsigns.move": "Utiliser {callsign} à la place",
+  "profile.callsigns.no_way_out": "Toutes les formes plus longues de votre clé sont aussi prises. Créez un nouveau profil pour obtenir un indicatif à vous.",
   "profile.callsigns.already": "{callsign} est déjà dans votre liste.",
   "profile.callsigns.full": "{max} indicatifs au maximum.",
   "profile.callsigns.remove": "Retirer {callsign}",

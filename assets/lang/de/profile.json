@@ -110,6 +110,8 @@
   "profile.callsigns.help": "Das Rufzeichen deines Schlüssels ist die Basis und ändert sich nie. Füge das Rufzeichen hinzu, das dir jede Behörde zugeteilt hat, eines pro Land, in dem du funkst, und wähle, welches gesendet wird. Ein Gespräch behält das Rufzeichen, mit dem es begann.",
   "profile.callsigns.base": "Aus deinem Schlüssel abgeleitet",
   "profile.callsigns.contested": "Gehört einem anderen Schlüssel. Die Archive lehnen ab, was Sie darunter signieren; legen Sie ein neues Profil an oder fügen Sie ein anderes Rufzeichen hinzu.",
+  "profile.callsigns.move": "Stattdessen {callsign} verwenden",
+  "profile.callsigns.no_way_out": "Auch jede längere Form deines Schlüssels ist vergeben. Lege ein neues Profil an, um ein eigenes Rufzeichen zu erhalten.",
   "profile.callsigns.already": "{callsign} steht schon in deiner Liste.",
   "profile.callsigns.full": "Höchstens {max} Rufzeichen.",
   "profile.callsigns.remove": "{callsign} entfernen",
