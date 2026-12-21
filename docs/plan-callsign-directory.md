@@ -1,9 +1,11 @@
 # Plan: the callsign directory (one callsign, one key)
 
-Status: built in the Dart core and the app, 2026-12-21 (core, app, spec
-6.1/6.3.3/6.4.2/12.9/12.9.6). Not yet done: the ESP32 stations; step 8 is
-the Profile screen line only ("Held by another key"), without a one-tap
-move to a longer label; hub1 is a constant (Still open 1).
+Status: built 2026-12-21 in the Dart core, the app (step 8 included: the
+Profile screen offers the longer label of the same key, validated on the
+desktop) and the ESP32 firmware (`xprs_auth/xlease.c`, validated on the
+C3 under QEMU: an impostor identity and signed packet refused, unsigned
+kept, the lease kept across a restart). A station does not read hub1's
+keys file; hub1 is a constant (Still open 1).
 
 ## The rules (owner's decisions, 2026-12-21)
 
