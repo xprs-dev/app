@@ -170,6 +170,8 @@ class _EmailBridgePageState extends State<EmailBridgePage> {
                 textCapitalization: TextCapitalization.characters,
                 decoration: InputDecoration(
                   labelText: tr('bridges.email.gateway'),
+                  // Empty: the one the domain names, shown in place.
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
                   hintText: '${st['gateway'] ?? m['gateway'] ?? ''}',
                   helperText: tr('bridges.email.gateway.help'),
                   helperMaxLines: 3,

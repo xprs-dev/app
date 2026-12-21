@@ -289,7 +289,10 @@ class MarkdownArticle extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 736),
-        child: Padding(
+        child: Container(
+          // The whole width up to that line: a short text starts at the
+          // left edge instead of being centred as a block.
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
