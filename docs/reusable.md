@@ -2922,3 +2922,21 @@ watch's lines.
   it for any per-visit state (marks, highlights) instead of waiting for
   each item to be reported seen (docs/notifications.md "When a notification
   is read").
+
+## E-mail pieces (core `station/email/`, 2026-12-21)
+
+- `xprsEmailAddress` / `xprsEmailFromHeader` (`email_address.dart`): an
+  address as a packet carries it, from any header form. The `@` is the test
+  that a `f:`/`d:` is e-mail (`xprsNetworkOf` says `email`).
+- `MimeHeaders`, `MimeValue`, `mimeDecodeWords`, `mimeDecodeBody`,
+  `mimeCharsetDecode`, `emailParseDate` (`email_mime.dart`): reading a mail
+  or any MIME entity, pure.
+- `SmtpSession` (`smtp_session.dart`): an SMTP server conversation with no
+  socket, testable line by line; a future sending gateway reuses its limits.
+- `email_split_io.dart`: `_lines` (a file as lines with their breaks, never
+  more than 64 KiB held), `_Cbc` (AES-256-CBC fed in pieces of any length),
+  `_HashedFile` (a file written with its SHA-256 and size, flushed every
+  MB). Lift them to `util/` the day a second user appears.
+- `emailSealedParts` (`email_gateway.dart`): words sealed into one packet or
+  up to nine numbered parts, unsigned, for any gateway that seals for a
+  recipient.

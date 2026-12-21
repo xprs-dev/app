@@ -1,149 +1,112 @@
 # Plan: e-mail into XPRS through a gateway
 
-> Status: plan, 2026-12-21, decisions by the owner the same day. Nothing
-> built yet. Replaces `plan-mail-bridge.md` (2026-08, NOSTR-keyed, written
-> before archives and the callsign directory).
+> Status: phase 1 (receiving, the Linux server) built 2026-12-21; decisions
+> by the owner the same day. Replaces `plan-mail-bridge.md` (2026-08,
+> NOSTR-keyed, written before archives and the callsign directory).
 > First gateway: the n5 server, `X3N5K5`, receiving for `xprs.chat`.
+> No administration of e-mail yet: it comes later, in stages.
 
 ## 1. The idea in one paragraph
 
 An e-mail server is a gateway from another network (XPRS.md 3.2, 9.11.5),
 exactly as a LoRa gateway is for Meshtastic. Mail to `<callsign>@xprs.chat`
 arrives at the gateway, which writes it as an ordinary XPRS message from the
-e-mail sender, unsigned, `via:` the gateway, sealed so only the recipient can
-read it, and hands it to the archives of the recipient like any other mail. From
-there nothing is new: the archives hold it, the devices of the person fetch it,
-receipts end custody.
+e-mail writer, unsigned, `via:` the gateway, sealed so only the recipient
+can read it, and hands it to the receive door like any mail. From there
+nothing is new: custody holds it, the forwarder takes it to the archives of
+the recipient, the devices of the person fetch it, receipts end custody.
 
 ## 2. Decisions (owner, 2026-12-21)
 
 1. **Who may receive and send:** everyone registered in the callsign
    directory. Who may send through which gateway is defined later, with the
-   gateway protocol; until then every directory callsign may.
-2. **Privacy:** the whole `.eml` is encrypted to the public key of the recipient.
-   Only the holder of the private key can open it, whatever happens to the
-   archives that keep it.
-3. **Identity:** the packet is the words of the e-mail sender; `via:` names the
-   gateway that received it (`X3N5K5` now, any server later), so a reader
-   always sees where it entered XPRS. The gateway never signs it as its own.
+   gateway protocol.
+2. **The writer is their address**, readable: `f:alice@example.org`, not a
+   code. The `@` tells it apart from every callsign.
+3. **The server is a dumb station.** It reads the headers it routes and
+   warns by, cuts the mail at its MIME parts, seals, and hands on. It never
+   turns HTML into text and never cuts quoted replies: the client does what
+   it wants with the mail.
+4. **Sealed like any private message** (XPRS.md 6.2), the gateway key
+   standing in for the writer; the recipient opens it with the key of the
+   station in `via:`.
+5. **Small plain text is words**; anything else is the sealed mail as a
+   file.
+6. **Attachments apart**: each is its own sealed file, named in the mail,
+   so a person reads the text first and fetches a file only when they want
+   it, and a file sent again in a conversation is kept once.
 
-## 3. Today (measured 2026-12-21)
+## 3. The packets
 
-- DNS: `xprs.chat MX 10 mail.xprs.chat`, `mail.xprs.chat A 178.202.105.29`
-  (n5), SPF `v=spf1 mx -all`. Nothing listens on n5 port 25 and the
-  FRITZ!Box does not forward it: mail for xprs.chat currently goes nowhere.
-- Outbound port 25 from n5 is open (Gmail answers), but the address is a
-  Vodafone home pool with reverse DNS `ip-178-202-105-029.um47.pools...`:
-  large providers will file mail from it as spam or refuse it (section 8).
-- No SMTP code exists in any repository.
-- Already in place and reused: the directory and keys file on hub1
-  (callsign to key), `XprsSend`, custody, `XprsMailbox` deposit to the
-  recipient `t:mailbox hold:` archives, `q:mail`, the media store and the
-  file lanes.
-
-## 4. The packet
+Words (a plain text mail that fits nine sealed parts, about 650
+characters; one packet holds about 75):
 
 ```
-t:message f:EM1A2B3C4D d:X1ABCD ts:2026-12-21_16:04 zmid:<from Message-ID>
-  k:<one-time public key> x:<sealed: sender address, subject, first lines>
-  file:<sha256>.<ext> size:<bytes> via:X3N5K5
+t:message f:alice@example.org d:X1ABCD ts:2026-12-21_16:04:00 zmid:em1a2b3c4d5e6f7a8b x:<sealed subject + words> via:X3N5K5
 ```
 
-- **`f:EM` + 8 hex digits**, the first four bytes of SHA-256 of the sender
-  address in lower case. A new pair of letters for a new network, as 3.2
-  allows ("a further one takes two more letters and nothing else changes").
-  Every gateway maps one address to the same callsign with no table, so two
-  gateways that receive the same mail compose the same packet.
-- **Unsigned**, `via:` last (9.11.5, 3.2). A reader shows it as an e-mail
-  relayed by the gateway in `via:`, never as established.
-- **`zmid:`** from the mail `Message-ID`, and `ts:` from its `Date:` to the
-  minute: two gateways (a second MX later) give one identifier (section 5),
-  and the receiver keeps one.
-- **No scope**: e-mail is internet traffic already, and a direct message to
-  a callsign travels.
-- **Sealed with a one-time key.** The gateway makes a fresh key pair per
-  mail, seals `x:` with ECDH(one-time private, recipient public) exactly as
-  6.2, and puts the one-time public key in `k:`. 6.2 already says the
-  recipient takes the sender key "from `k:` where the packet carries one".
-  Nobody but the recipient can open it, the gateway included once it has
-  forgotten the one-time key (it does, at once).
-- **The whole mail as a file**: the raw `.eml` sealed under the same key
-  (AES-256-CBC, IV first, as 6.2), stored in the media store by the hash of
-  the SEALED bytes, referenced in `file:`. Archives and holders keep and
-  serve bytes they cannot read. A mail whose text fits the message is still
-  sent with its file, so attachments and headers are never lost.
-- **No new wire words.** `k:`, `x:`, `file:`, `zmid:` and `via:` exist; `EM`
-  is a value in 3.2 list. Spec changes: the `EM` row in 3.2, one sentence in
-  9.11.5 (a gateway may seal a direct message to its recipient with a
-  one-time key in `k:`), one in 7.7.7 (the file of such a message is sealed
-  under the same key; its extension is settled in that text).
+Anything else:
 
-## 5. Where each piece goes (architecture.md section 3)
+```
+t:message f:alice@example.org d:X1ABCD ts:... zmid:... file:<sha>.eml size:<bytes> x:<sealed subject + attachment list> via:X3N5K5
+```
+
+- `ts:` is the `Date:` of the mail, to the minute, and `zmid:` comes from
+  its `Message-ID`: two gateways that receive one mail write one packet
+  (9.11.5).
+- The `.eml` is the mail sealed with the same key as `x:` (IV first, then
+  AES-256-CBC). Each attachment in it is replaced by an RFC 2046
+  `message/external-body` part, `access-type=x-xprs-file`, with `file=`,
+  `size=`, `sha256=` (of the content) and `name=`, then the original content
+  headers, so the client puts the part back as it came.
+- An attachment is sealed under SHA-256(shared key || SHA-256(content)),
+  IV the first 16 bytes of SHA-256 of that key: the same file to the same
+  person is the same bytes and the same `file:`.
+- The files are kept before the packets are handed on, so no packet names
+  bytes nobody holds.
+
+## 4. Where each piece is
 
 | piece | layer | learns of change by |
 |---|---|---|
-| SMTP listener: EHLO, STARTTLS (StationReach certificate), MAIL, RCPT, DATA, QUIT | core `services/station/email/smtp_listener_io.dart` | socket events; one 5 min idle deadline per connection (RFC 5321) |
-| recipient check at RCPT: a directory callsign with a known key | core, keyed lookup (`RnsService.pubkeyForCallsign`, `XprsPeople`) | called per RCPT |
-| intake: headers, SPF/DKIM/DMARC verdicts, the summary, sealing, the packet | core `services/station/email/email_intake.dart`, pure; MIME and sealing of big mails on a worker | called once per accepted mail |
-| handing it on | the receive door `PacketGateway.receiveInternet(bearer:'email')`, then custody and `XprsMailbox` | existing |
-| deposit of carried gateway mail to the recipient holders | core `XprsMailbox.armDeposit`: today it skips anything with `via:`; it learns to deposit mail whose `via:` is our own archive name | existing deposit path |
-| settings | server: `email:` block in `config.yaml` (domain, port, size cap), passed to core | read at start |
-| reading it | app/wapp: Chat shows sender, subject, text; opens the decrypted `.eml` | `xprs.message` as today |
+| addresses (`xprsEmailAddress`, the `@` rule) | core `station/email/email_address.dart` | pure |
+| MIME reading: headers, encoded words, transfer encodings, dates | core `station/email/email_mime.dart` | pure |
+| packets, keys, stubs | core `station/email/email_gateway.dart` | pure |
+| cutting and sealing, streamed from disk | core `station/email/email_split_io.dart`, on a worker once per mail | called per mail |
+| the SMTP conversation | core `station/email/smtp_session.dart` | pure state machine |
+| the listener: sockets, STARTTLS, limits, spool, store, hand-on | core `station/email/email_listener_io.dart` (`XprsEmailGateway`) | socket events; one 5 min idle deadline per connection |
+| an address is another network | core `xprsNetworkOf` (`email`); `bareCallsign` keeps it whole (reticulum-dart) | pure |
+| the gateway forwards what it translated (its own name in `via:` is the start, not a loop) | core `XprsForwarder` | existing carry path |
+| settings `email_domains`, `email_port` | server `ServerConfig`, started in `bin/xprs_server.dart` | read at start |
 
-Server rule 1 holds: no XPRS logic in the server, it only passes settings,
-as for every station feature (architecture.md "A server and a phone are the
-same archive").
+## 5. Cost
 
-## 6. Memory and cost (n5 has a 1 GB cap and must stay far below it)
+- A mail is written to a spool file as it arrives; the split and the seal
+  read and write files line by line on a worker; the store takes each
+  sealed file in pieces (`MediaArchive.beginHosted`). Memory held is a line
+  and a header block whatever the size of the mail.
+- Limits: 10 MB a mail, 50 recipients, 8 connections, 3 from one address.
+- One `perf: email` line per mail (bytes, ms, words or files).
 
-- DATA is streamed to a spool file, never held whole; at most 64 KiB of a
-  connection on the heap.
-- Caps: 10 MB per mail (config), 4 connections at once, a per-IP rate.
-- Sealing streams the spool file through AES on a worker isolate; the media
-  store takes it in 256 KiB pieces.
-- One `perf: email` line per mail: bytes, milliseconds, verdict.
-- Target: under 20 MB extra at peak, near zero idle. Measured with
-  `~/memlog` before and after.
+## 6. Abuse
 
-## 7. Abuse
+- Unknown recipients refused at RCPT (550): no bounce is generated.
+- Only the domains in `email_domains`; nothing is relayed out.
+- Still to do: SPF/DKIM checks of the writer (the address in `f:` is what a
+  reader trusts), and a quota per recipient.
 
-- Unknown recipients refused at RCPT (550): no bounce is ever generated, so
-  the gateway cannot be used to spam third parties.
-- DMARC `p=reject` failures refused; other SPF/DKIM results go in the sealed
-  summary for the reader.
-- Not an open relay: only `@xprs.chat` accepted, nothing forwarded out.
-- Per recipient quota on the archive side follows the existing mail shelf
-  rules.
+## 7. Setup on n5
 
-## 8. Sending (after receiving works)
+1. FRITZ!Box: TCP 25 forwarded to n5 (done 2026-12-21).
+2. `mail.xprs.chat` in `also_names`, so STARTTLS has a certificate for it.
+3. `email_domains: [xprs.chat]` in `/etc/xprs-server/config.yaml`, install.
 
-Every directory callsign may send. The shape that follows from section 4:
-a reply goes `t:message f:X1ABCD d:EM1A2B3C4D x:...` to the gateway that
-carried the original, which knows the address it hashed (it keeps
-`EM` -> address for mail it received, the one table it needs). A first mail
-to a new address needs the address itself: that is the gateway protocol to
-define later. Deliverability is the real obstacle: n5 is on a home IP.
-Options to decide then: an SMTP relay service, a small VPS as the sending
-gateway, or a business line with its own reverse DNS; plus DKIM and DMARC
-for xprs.chat.
+## 8. Next stages
 
-## 9. Setup on n5
-
-1. FRITZ!Box: forward TCP 25 to n5 (`~/.config/fritzbox`), then check from
-   outside that Vodafone passes inbound 25.
-2. `mail.xprs.chat` added to the names StationReach gets a certificate for.
-3. `email:` block on in `/etc/xprs-server/config.yaml`, install
-   (`xprs-server-update`).
-
-## 10. Phases and tests
-
-1. **Receive.** Spec text (section 4), core listener and intake with unit
-   tests (an SMTP conversation fed to the listener; sealed packet opens with
-   the recipient key only), the deposit change with a simulation in the
-   `xprs_mail_relay_sim_test` pattern, server config, n5 setup. Live check:
-   a mail from an outside account to `X1WATT@xprs.chat`, shown in the
-   desktop app, screenshots.
-2. **Read.** Chat shows the sender address, subject and text, and opens the
-   decrypted `.eml` with its attachments.
-3. **Send.** Section 8, after the gateway protocol and the deliverability
-   choice.
+1. **Read** (app): Chat shows mail from an address, opens `x:` with the key
+   of `via:`, fetches the `.eml` and the attachments on request.
+2. **Send**: a reply `d:alice@example.org` to a gateway; a first mail to a
+   new address needs the gateway protocol. n5 is on a home IP that large
+   providers refuse: a relay service, a small VPS or a business line, plus
+   DKIM and DMARC for xprs.chat.
+3. **Administration**, in stages.
