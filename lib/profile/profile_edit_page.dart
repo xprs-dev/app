@@ -26,6 +26,7 @@ import 'profile_delete.dart';
 import 'profile_encryption.dart';
 import 'profile_service.dart';
 import '../services/android_permissions_service.dart';
+import '../services/people/xprs_people.dart';
 import '../services/preferences_service.dart';
 import '../services/xprs/xprs_self.dart';
 import '../services/xprs/xprs_callsign.dart';
@@ -266,6 +267,17 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     final t = v.trim();
     setState(() => _licenceError = t.isEmpty ? null : _refusal(t));
   }
+
+  /// Does another key hold [callsign]? The archives refuse what this
+  /// profile signs under it (XPRS.md 6.4.2). The core decides; two memoised
+  /// lookups.
+  bool _heldByAnother(String callsign) =>
+      XprsPeople.instance.heldByAnother(callsign, _p.npub);
+
+  Widget _contestedLine(BuildContext context) => Text(
+        tr('profile.callsigns.contested'),
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      );
 
   /// The grammar's refusal, plus the two this list adds.
   String? _refusal(String typed) {
@@ -707,7 +719,9 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             contentPadding: EdgeInsets.zero,
             title: Text(_p.callsign,
                 style: const TextStyle(fontFamily: 'monospace')),
-            subtitle: Text(tr('profile.callsigns.base')),
+            subtitle: _heldByAnother(_p.callsign)
+                ? _contestedLine(context)
+                : Text(tr('profile.callsigns.base')),
           ),
           for (final c in _licences)
             RadioListTile<String>(
@@ -716,9 +730,11 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               onChanged: _setActive,
               contentPadding: EdgeInsets.zero,
               title: Text(c, style: const TextStyle(fontFamily: 'monospace')),
-              subtitle: _active == c
-                  ? Text(tr('profile.callsign.transmitting_as'))
-                  : null,
+              subtitle: _heldByAnother(c)
+                  ? _contestedLine(context)
+                  : _active == c
+                      ? Text(tr('profile.callsign.transmitting_as'))
+                      : null,
               secondary: IconButton(
                 icon: const Icon(Icons.delete_outline),
                 tooltip: tr('profile.callsigns.remove', {'callsign': c}),

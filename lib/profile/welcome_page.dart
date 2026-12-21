@@ -17,6 +17,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:reticulum/reticulum.dart' as reticulum;
+import 'package:xprs_core/src/services/xprs/xprs_callsign_free.dart';
 
 import 'iwi_profile.dart';
 import 'identity_backup.dart';
@@ -67,10 +68,46 @@ class _WelcomePageState extends State<WelcomePage> {
   /// when the file is plaintext and reachable. Drives the restore card.
   List<RestorableIdentity> _restorable = const [];
 
+  /// A callsign hub1 said another key holds (XPRS.md 6.4.2): Continue is
+  /// refused with it.
+  String? _takenCall;
+
+  /// Random previews made again because hub1 said theirs was taken, for
+  /// this one press: a few at most, then the first connection decides.
+  int _rerolls = 0;
+  static const int _maxRerolls = 5;
+
   @override
   void initState() {
     super.initState();
     _loadRestorable();
+    unawaited(_checkFree(_preview, reroll: true));
+  }
+
+  /// Ask hub1 whether [p]'s callsign is held by another key. The preview is
+  /// already on screen; the answer only adds to it. A random preview that is
+  /// taken is made again; a key the person chose (a custom callsign, an
+  /// imported nsec) is left as it is and the screen says why Continue waits.
+  Future<void> _checkFree(IwiProfile p, {required bool reroll}) async {
+    final v = await XprsCallsignFree.check(p.wireCallsign, p.npub);
+    if (!mounted || !identical(_preview, p)) return;
+    if (v != XprsCallsignVerdict.taken) {
+      if (_takenCall == p.wireCallsign) setState(() => _takenCall = null);
+      return;
+    }
+    if (reroll && _rerolls < _maxRerolls) {
+      _rerolls++;
+      final next = ProfileService.instance.generatePreview(
+        nickname: _nicknameController.text.trim(),
+      );
+      setState(() => _preview = next);
+      unawaited(_checkFree(next, reroll: true));
+      return;
+    }
+    setState(() {
+      _takenCall = p.wireCallsign;
+      _error = tr('onboarding.welcome.taken', {'call': p.wireCallsign});
+    });
   }
 
   /// Auto-detect a reachable, plaintext backup so we can offer one-tap restore.
@@ -309,16 +346,20 @@ class _WelcomePageState extends State<WelcomePage> {
       _preview = match;
       _error = null;
     });
+    unawaited(_checkFree(match, reroll: false));
   }
 
   void _regenerate() {
+    final next = ProfileService.instance.generatePreview(
+      nickname: _nicknameController.text.trim(),
+    );
     setState(() {
       _previous = _preview;
-      _preview = ProfileService.instance.generatePreview(
-        nickname: _nicknameController.text.trim(),
-      );
+      _preview = next;
       _error = null;
+      _rerolls = 0;
     });
+    unawaited(_checkFree(next, reroll: true));
   }
 
   void _goBack() {
@@ -440,12 +481,18 @@ class _WelcomePageState extends State<WelcomePage> {
         _preview = profile;
         _error = null;
       });
+      unawaited(_checkFree(profile, reroll: false));
     } catch (e) {
       setState(() => _error = e.toString());
     }
   }
 
   Future<void> _finalize() async {
+    if (_takenCall != null && _takenCall == _preview.wireCallsign) {
+      setState(() => _error =
+          tr('onboarding.welcome.taken', {'call': _preview.wireCallsign}));
+      return;
+    }
     setState(() {
       _isFinalizing = true;
       _error = null;

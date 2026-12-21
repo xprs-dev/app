@@ -108,10 +108,14 @@ for, every packet we send reads `unverified` until it goes out.
 | was this callsign issued to this person | **nothing in XPRS**; the authority's public register, out of band |
 
 The second row is the honest one, and the profile screen says it at length.
-XPRS has no register and issues no credentials, a second station can announce
-the same callsign with a different key and both announcements will verify, and
-`recordCallsignPubkey` is called with `onlyIfUnknown` so the first speaker for
-a name wins locally. **This is a record each node keeps and never a verdict
+XPRS has no register and issues no credentials, and a second station can
+announce the same callsign with a different key and both announcements will
+verify. Which key HOLDS the callsign is the lease of XPRS.md 6.4.2 (since
+2026-12-21 for derived callsigns too): the first key heard, for a year after
+it was last heard, hub1 (`X3N5K5`) outranking everybody's own hearing
+(`XprsPeople.leaseHolder`). `recordCallsignPubkey` refuses a key that is not
+the holder, and the Profile screen marks one of our own callsigns another
+key holds. **This is a record each node keeps and never a verdict
 any node transmits** (XPRS.md 6.4.2), which is why there is no "verified"
 badge anywhere in the UI: the UI is fed by those same records.
 

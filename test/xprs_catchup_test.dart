@@ -96,6 +96,9 @@ void main() {
     XprsPublisher.instance.bearers = [_UpBearer()];
     c.debugReset();
     c.messagesHeldOverride = null;
+    // hub1's directory is asked whatever else is (6.4.2); these tests count
+    // the asks the rest of the sweep makes.
+    c.primaryOverride = () => const [];
     XprsMonitor.instance.debugReset();
   });
 

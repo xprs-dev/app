@@ -880,18 +880,44 @@ accumulate under that key, in one place, `XprsPeople` (core
   the minimum it needs.
 - **Something heard that has no key** (a Meshtastic node a gateway wrote, an
   unsigned issued callsign) is a keyless record named by its own identity,
-  taken over when a key claims it. Two keys may hold one identity (XPRS.md
-  6.4.2); both are kept and nothing is merged.
+  taken over when a key claims it. Two keys may be SEEN with one callsign;
+  only one HOLDS it (next section).
 - **What a person tells others is a statement** (XPRS.md 6.3.3): one signed
-  identity packet per kind, `idtype:` and `data:`, with the `scope:` its
-  owner chose. The kinds are values in a documented list, never keys: a new
+  identity packet per kind, `idtype:` and `data:`. A linked account (e-mail,
+  Telegram, another network) is public: stated global, deposited with hub1
+  and the person's archives, served to anyone; only a board's radio address
+  stays local. The kinds are values in a documented list, never keys: a new
   network is a new word, not a protocol change, and an unknown kind is kept
   as written. `XprsPublisher.publishIdentities` says ours;
   `XprsProfiles._apply` hands a verified one to `XprsPeople.stated`.
-- **What this station only observed is never told on.** Only a statement
-  has a scope, and `XprsPeople.tellable(holder, reach:)` is the one answer
-  to "may this be served to somebody at this reach". A hardware address or
-  an e-mail address is not in any page, directory or API answer otherwise.
+- **What this station only observed is never told on.**
+  `XprsPeople.tellable(holder, reach:)` is the one answer to "may this be
+  served to somebody at this reach": a statement by its scope, an
+  observation never. A hardware address seen on the air is not in any page,
+  directory or API answer.
+
+### One callsign, one key: the directory (2026-12-21)
+
+Every keyed callsign (issued, and `X1` to `X4`, `X6`) is held by one key for
+a year after it was last heard; one `X1` per key; hub1 (`X3N5K5`,
+`xprs_primary.dart`) is the canonical answer (XPRS.md 6.4.2). All of it is
+core, the same on a phone and on the server:
+
+| piece | where | learns of change by |
+|---|---|---|
+| the lease (claim, refuse, one per kind, a year) | `XprsPeople.claimCallsign`, `leaseHolder` | a verified `t:identity` (ingest, our own publish) |
+| verifying under the holder, dropping another key's signed packet, keeping unsigned ones | `RnsService.pubkeyForCallsign` (holder first), the archive flush | each packet |
+| last heard | `MeshService._leasesWeekly` → `XprsPeople.heardAt(XprsArchive.lastHeardByCallsign())` | the minute sweep, once a week |
+| what this archive heard, for others | `MeshService._keysFileRef`, an `XKEY1 file:` keys file named on the directory | recomposed at most every 30 min when asked by the announcer |
+| what hub1 and the chosen archives heard | `XprsDirectoryConsumer` → `witnessPrimary` / `witness` | a directory announcement; the keys file waits for Wi-Fi (`mayFetchKeys`) |
+| a key asked for | `XprsFetch.requestKey`, hub1 first | a message waiting for a key |
+| not handing on an impostor's binding | `XprsHistoryServer._notTheHolder` | each answer |
+| the account record at hub1 | `XprsPublisher.depositArchivers` adds hub1 for our identity and mailbox packets | each publish |
+| a random key whose callsign is taken | `XprsCallsignFree.check` (HTTPS history ask), the welcome page draws another | the preview being shown; the answer only adds to it |
+| "held by another key" on the Profile screen | `XprsPeople.heldByAnother` | the screen being drawn |
+
+Nothing here runs on a timer of its own, and nothing a screen shows waits
+for hub1.
 - **A hardware address is taken as a station's own only after it has kept
   answering** for half an hour (`noteAddress`): a phone's Bluetooth address
   rotates and never gets there, so nothing guesses the kind from its bits.

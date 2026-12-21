@@ -7,6 +7,7 @@
   "onboarding.welcome.revert": "Volver al indicativo anterior",
   "onboarding.welcome.generate": "Generar nuevo",
   "onboarding.welcome.import_nsec": "Importar nsec",
+  "onboarding.welcome.taken": "{call} ya pertenece a otra clave. Elija otro indicativo.",
   "onboarding.welcome.restore": "Restaurar desde copia de seguridad",
   "onboarding.welcome.custom_title": "Indicativo personalizado (opcional)",
   "onboarding.welcome.custom_desc": "¿Quieres tus iniciales en él? Busca un indicativo que contenga las letras que te gusten.",

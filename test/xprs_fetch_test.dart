@@ -32,7 +32,10 @@ void main() {
       ..selfCallsign = (() => 'X1SELF')
       ..inEarshot = ((c) => earshot.contains(c))
       ..newestHeldMs = ((_) => null)
-      ..archiverBusy = ((a) => busy.contains(a));
+      ..archiverBusy = ((a) => busy.contains(a))
+      // hub1 is asked first for any key (6.4.2, xprs_key_fetch_order_test);
+      // these tests are about the archives after it.
+      ..primaryArchives = (() => const []);
   });
 
   XprsPacket lastAsk() => XprsPacket.parse(sent.last)!;

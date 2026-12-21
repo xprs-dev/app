@@ -1,18 +1,15 @@
 /*
  * The other identities a person states of themselves (XPRS.md 6.3.3), on the
- * profile page: one row per kind, with what goes in `data:` and how far its
- * owner lets it be told. The page keeps the list and saves it with the
- * profile; the core airs it (XprsPublisher.publishIdentities).
+ * profile page: one row per kind, with what goes in `data:`. Linked
+ * accounts are public (the directory, 2026-12-21): the core airs them to
+ * everybody and leaves them with hub1 (XprsPublisher.publishIdentities), so
+ * the page offers no choice of how far.
  */
 import 'package:flutter/material.dart';
 
 import 'iwi_profile.dart';
 import '../services/i18n/core_i18n.dart';
 import '../services/people/xprs_people.dart';
-
-/// The scopes offered. Country codes are a scope too and are kept when a
-/// profile has them; the form offers the three everybody understands.
-const List<String> _scopes = ['local', 'regional', 'global'];
 
 class OtherIdentitiesEditor extends StatefulWidget {
   const OtherIdentitiesEditor(
@@ -46,7 +43,6 @@ class OtherIdentitiesEditor extends StatefulWidget {
 class _OtherIdentitiesEditorState extends State<OtherIdentitiesEditor> {
   final _value = TextEditingController();
   String _type = XprsIdType.typed.first;
-  String _scope = XprsIdType.defaultScope(XprsIdType.typed.first);
   String? _error;
 
   @override
@@ -59,13 +55,6 @@ class _OtherIdentitiesEditorState extends State<OtherIdentitiesEditor> {
     final key = 'profile.ids.type.$type';
     final t = tr(key);
     return t == key ? type : t;
-  }
-
-  static String scopeLabel(String scope) {
-    final s = scope.isEmpty ? 'global' : scope;
-    final key = 'profile.ids.scope.$s';
-    final t = tr(key);
-    return t == key ? s : t;
   }
 
   void _add() {
@@ -82,7 +71,7 @@ class _OtherIdentitiesEditorState extends State<OtherIdentitiesEditor> {
       for (final v in parsed.good)
         if (at < 0 || !list[at].values.contains(v)) v,
     ];
-    final entry = StatedIdentities(_type, merged, scope: _scope);
+    final entry = StatedIdentities(_type, merged);
     if (at >= 0) {
       list[at] = entry;
     } else {
@@ -105,16 +94,8 @@ class _OtherIdentitiesEditorState extends State<OtherIdentitiesEditor> {
     if (left.isEmpty) {
       list.removeAt(at);
     } else {
-      list[at] = StatedIdentities(of.type, left, scope: of.scope);
+      list[at] = StatedIdentities(of.type, left);
     }
-    widget.onChanged(list);
-  }
-
-  void _rescope(StatedIdentities of, String scope) {
-    final list = List<StatedIdentities>.of(widget.identities);
-    final at = list.indexWhere((i) => i.type == of.type);
-    if (at < 0) return;
-    list[at] = StatedIdentities(of.type, of.values, scope: scope);
     widget.onChanged(list);
   }
 
@@ -134,30 +115,7 @@ class _OtherIdentitiesEditorState extends State<OtherIdentitiesEditor> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(typeLabel(set.type),
-                          style: theme.textTheme.labelLarge),
-                    ),
-                    DropdownButton<String>(
-                      value: _scopes.contains(set.scope.isEmpty
-                              ? 'global'
-                              : set.scope)
-                          ? (set.scope.isEmpty ? 'global' : set.scope)
-                          : null,
-                      hint: Text(set.scope),
-                      isDense: true,
-                      items: [
-                        for (final s in _scopes)
-                          DropdownMenuItem(
-                              value: s, child: Text(scopeLabel(s))),
-                      ],
-                      onChanged: (s) =>
-                          s == null ? null : _rescope(set, s),
-                    ),
-                  ],
-                ),
+                Text(typeLabel(set.type), style: theme.textTheme.labelLarge),
                 Wrap(
                   spacing: 6,
                   runSpacing: 2,
@@ -191,12 +149,6 @@ class _OtherIdentitiesEditorState extends State<OtherIdentitiesEditor> {
               ],
               onChanged: (t) => setState(() {
                 _type = t ?? _type;
-                final held = widget.identities
-                    .where((i) => i.type == _type)
-                    .firstOrNull;
-                _scope = held == null
-                    ? XprsIdType.defaultScope(_type)
-                    : (held.scope.isEmpty ? 'global' : held.scope);
                 _error = null;
               }),
             ),
@@ -210,31 +162,16 @@ class _OtherIdentitiesEditorState extends State<OtherIdentitiesEditor> {
                 labelText: typeLabel(_type),
                 errorText: _error,
                 errorMaxLines: 3,
-                helperText: tr('profile.ids.scope.help.'
-                    '${_scopes.contains(_scope) ? _scope : 'global'}'),
-                helperMaxLines: 3,
               ),
               onSubmitted: (_) => _add(),
             ),
             const SizedBox(height: 4),
           ],
         ),
-        Row(
-          children: [
-            Text(tr('profile.ids.scope'), style: theme.textTheme.bodySmall),
-            const SizedBox(width: 8),
-            DropdownButton<String>(
-              value: _scopes.contains(_scope) ? _scope : 'global',
-              isDense: true,
-              items: [
-                for (final s in _scopes)
-                  DropdownMenuItem(value: s, child: Text(scopeLabel(s))),
-              ],
-              onChanged: (s) => setState(() => _scope = s ?? _scope),
-            ),
-            const Spacer(),
-            FilledButton.tonal(onPressed: _add, child: Text(tr('common.add'))),
-          ],
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.tonal(
+              onPressed: _add, child: Text(tr('common.add'))),
         ),
       ],
     );

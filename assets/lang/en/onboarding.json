@@ -7,6 +7,7 @@
   "onboarding.welcome.revert": "Revert to previous callsign",
   "onboarding.welcome.generate": "Generate new",
   "onboarding.welcome.import_nsec": "Import nsec",
+  "onboarding.welcome.taken": "{call} is already held by another key. Pick another callsign.",
   "onboarding.welcome.restore": "Restore from backup",
   "onboarding.welcome.custom_title": "Custom callsign (optional)",
   "onboarding.welcome.custom_desc": "Want your initials in it? Search for a callsign that contains letters you like.",

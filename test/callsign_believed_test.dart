@@ -83,7 +83,7 @@ void main() {
       // lease of 6.4.2, XprsIngest._bindIdentity) and then files the
       // binding; the lease is on the bare callsign, so pubkeyForCallsign
       // answers for the person and for each of their devices.
-      XprsPeople.instance.claimLicence(NostrCrypto.encodeNpub(hex), 'CT1GHI-9');
+      XprsPeople.instance.claimCallsign(NostrCrypto.encodeNpub(hex), 'CT1GHI-9');
       rns.recordCallsignPubkey('CT1GHI-9', hex);
       expect(rns.pubkeyForCallsign('CT1GHI-9'), hex);
       expect(rns.pubkeyForCallsign('CT1GHI'), hex,

@@ -7,6 +7,7 @@
   "onboarding.welcome.revert": "Zum vorherigen Rufzeichen zurück",
   "onboarding.welcome.generate": "Neu erzeugen",
   "onboarding.welcome.import_nsec": "nsec importieren",
+  "onboarding.welcome.taken": "{call} gehört bereits einem anderen Schlüssel. Wählen Sie ein anderes Rufzeichen.",
   "onboarding.welcome.restore": "Aus Sicherung wiederherstellen",
   "onboarding.welcome.custom_title": "Eigenes Rufzeichen (optional)",
   "onboarding.welcome.custom_desc": "Deine Initialen darin? Suche ein Rufzeichen, das Buchstaben enthält, die dir gefallen.",
