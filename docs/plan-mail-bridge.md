@@ -1,6 +1,6 @@
 # Plan — Email ↔ XPRS bridge
 
-> Status: design draft (2026-08-02), no code yet. Companion to `plan-mail.md`.
+> Superseded 2026-12-21 by `plan-email.md` (e-mail as a gateway into archives). Status was: design draft (2026-08-02), no code yet. Companion to `plan-mail.md`.
 > Goal: let the `Mail` wapp exchange messages with the traditional email world
 > while keeping xprs's key-native identity intact. A classic address like
 > `alice@acme.com` must keep working the traditional way, but the **domain part
