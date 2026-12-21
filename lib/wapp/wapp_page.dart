@@ -1281,8 +1281,9 @@ class _WappPageState extends State<WappPage>
 
   Future<void> _loadWapp() async {
     // What the manifest asks of the host's layout, before anything is drawn.
-    _isAppCreator =
-        wappUsesEditorLayout(await _pkg.readString('manifest.json'));
+    final manifestText = await _pkg.readString('manifest.json');
+    _isAppCreator = wappUsesEditorLayout(manifestText);
+    _font = wappFont(manifestText);
     // Load the wapp's translation tables first so the screens we're
     // about to parse can resolve their `@key` references right away.
     // On first run this reads `lang/<locale>.json` from the wapp
@@ -5730,8 +5731,28 @@ class _WappPageState extends State<WappPage>
   }
 
   @override
-  Widget build(BuildContext context) =>
-      DrawnPictures(on: _drawnPictures, child: _buildPage(context));
+  Widget build(BuildContext context) => DrawnPictures(
+    on: _drawnPictures,
+    child: _font == null ? _buildPage(context) : _inFont(context, _font!),
+  );
+
+  /// The typeface the wapp declared (`"font"` in its manifest), over the
+  /// whole page: the theme's text styles name a family, so it goes there,
+  /// and in the default style for text that names none.
+  String? _font;
+  Widget _inFont(BuildContext context, String family) {
+    final t = Theme.of(context);
+    return Theme(
+      data: t.copyWith(
+        textTheme: t.textTheme.apply(fontFamily: family),
+        primaryTextTheme: t.primaryTextTheme.apply(fontFamily: family),
+      ),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(fontFamily: family),
+        child: Builder(builder: _buildPage),
+      ),
+    );
+  }
 
   Widget _buildPage(BuildContext context) {
     _reportOnScreen();

@@ -521,7 +521,13 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
     final time = (it['time'] ?? '').toString();
     final detail = (it['detail'] ?? '').toString();
     final unread = it['unread'] is bool ? it['unread'] as bool : null;
-    final titleWeight = unread == false ? FontWeight.w500 : FontWeight.w700;
+    // A mail list (rows that say read or not) reads like a mail app's: the
+    // sender semibold while unread and regular once read, the subject a
+    // step lighter, the first words regular and grey.
+    final mail = unread != null;
+    final titleWeight = mail
+        ? (unread ? FontWeight.w600 : FontWeight.w400)
+        : FontWeight.w700;
 
     final pick = widget.onSelect;
     final picking = pick != null && widget.selected.isNotEmpty;
@@ -533,7 +539,7 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
         onLongPress: pick == null ? null : () => pick(id),
         child: Ink(
           color: picked ? cs.secondaryContainer.withAlpha(150) : null,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: mail ? 12 : 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -660,7 +666,9 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontWeight: titleWeight,
-                              fontSize: 15,
+                              fontSize: mail ? 15.5 : 15,
+                              letterSpacing: mail ? -0.1 : null,
+                              color: mail ? cs.onSurface : null,
                             ),
                           ),
                         ),
@@ -672,7 +680,7 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: unread == true
-                                    ? FontWeight.w700
+                                    ? FontWeight.w600
                                     : FontWeight.normal,
                                 color: unread == true
                                     ? cs.primary
@@ -695,10 +703,13 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                                   fontSize: 12.5,
                                 )
                               : TextStyle(
-                                  color: cs.onSurface,
-                                  fontSize: 13.5,
+                                  color: unread
+                                      ? cs.onSurface
+                                      : cs.onSurface.withAlpha(210),
+                                  fontSize: 14,
+                                  height: 1.35,
                                   fontWeight: unread
-                                      ? FontWeight.w700
+                                      ? FontWeight.w500
                                       : FontWeight.normal,
                                 ),
                         ),
@@ -712,7 +723,8 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: cs.onSurfaceVariant,
-                            fontSize: 12.5,
+                            fontSize: mail ? 13.5 : 12.5,
+                            height: mail ? 1.35 : null,
                           ),
                         ),
                       ),

@@ -177,6 +177,22 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
 
+  # Inter (SIL Open Font License 1.1, assets/fonts/inter/LICENSE.txt), the
+  # typeface mail services use. A wapp asks for it in its manifest
+  # ("font": "inter", wappFont in lib/wapp/hal_permissions.dart).
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter/Inter-Regular.ttf
+        - asset: assets/fonts/inter/Inter-Italic.ttf
+          style: italic
+        - asset: assets/fonts/inter/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/inter/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/inter/Inter-Bold.ttf
+          weight: 700
+
 flutter_native_splash:
   color: "#F4F1EA"
   color_dark: "#232A2E"

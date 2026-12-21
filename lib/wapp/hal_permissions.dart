@@ -219,6 +219,20 @@ bool wappUsesEditorLayout(String? manifestJson) {
   }
 }
 
+/// The typeface a wapp asks for in its manifest (`"font": "inter"`), as a
+/// font family the app ships, or null for the system font. Only fonts in
+/// the app's own assets can be named.
+String? wappFont(String? manifestJson) {
+  if (manifestJson == null || manifestJson.isEmpty) return null;
+  try {
+    final m = jsonDecode(manifestJson);
+    if (m is! Map) return null;
+    return const {'inter': 'Inter'}['${m['font'] ?? ''}'.toLowerCase()];
+  } catch (_) {
+    return null;
+  }
+}
+
 Set<String> declaredPermissions(String? manifestJson) {
   if (manifestJson == null || manifestJson.isEmpty) return const {};
   try {
