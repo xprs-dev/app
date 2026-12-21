@@ -317,6 +317,19 @@ in-app card and the Android shade together:
 | What it is about is on screen | `viewing(source, convo:, view:)` → `markSeen` | everything about that target (`isAbout`) |
 | What it said stopped being true | `markSeenById(tag, source:)`, or a source-wide `markSeen(source, all: true)` | that notification, or all of that source's |
 
+- **Leaving a wapp page reads everything it showed** (2026-12-21, the
+  owner: "all of the notifications there must be automatically marked as
+  read, no exceptions"). `WappPage._leavePage`, first in `dispose`: the
+  host's conversation stores are marked read, every notification of that
+  wapp is seen (`markSeen('wapp:<name>', all: true)`), and the wapp is told
+  `{"type":"host.leave"}` so it reads what it keeps itself; its answering
+  `unread` count is applied. The chat zeroes every room's unread and ends the
+  open room's late-word marks (apps/chat `room_page_left`); its marks also
+  end whenever a room is left, so the up-arrow shows them for one visit
+  only. Before this the chat badge came back after every visit with the
+  rooms not opened, and marks whose bubbles never reached the screen were
+  offered forever. Only what arrives after the leave counts again. Sending
+  the app to the background with the page open is not leaving it.
 - **Every tap goes through `openNotificationTarget`**, so a new door inherits
   the rule by passing the id; none marks anything itself.
 - **A host page reports itself like a wapp page.** A wapp page calls

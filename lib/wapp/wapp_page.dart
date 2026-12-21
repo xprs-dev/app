@@ -4242,6 +4242,43 @@ class _WappPageState extends State<WappPage>
     }
   }
 
+  /// Leaving the page is having seen what it showed (owner, 2026-12-21:
+  /// "when I click on them to see them, all of them must be marked as read,
+  /// no exceptions"). The host's own conversation stores are marked read, the
+  /// wapp is told `{"type":"host.leave"}` so it reads what it keeps itself
+  /// (the chat's rooms and their late-word marks), and this wapp's
+  /// notifications leave the bell and the system shade. Of the wapp's answer
+  /// only its unread count is taken: nothing is drawn any more. Runs first in
+  /// dispose, while the engine and the conversation database are open; only
+  /// what arrives after it counts again.
+  void _leavePage() {
+    for (final s in _convStores.values) {
+      s.markAllRead();
+    }
+    _geoUnread = 0;
+    final folder = BackgroundWappManager.folderName(widget.wappDir);
+    WappUnreadService.instance.clearAll(folder);
+    NotificationService.instance.markSeen('wapp:$_wappName', all: true);
+    if (!_engine.isLoaded) return;
+    _engine.sendMessage(jsonEncode({'type': 'host.leave'}));
+    var pumps = 0;
+    do {
+      _engine.handleEvent();
+    } while (_engine.inboxLength > 0 && ++pumps < 32);
+    for (final raw in _engine.drainOutbox()) {
+      try {
+        final data = jsonDecode(raw);
+        if (data is Map && data['type'] == 'unread') {
+          final n = (data['count'] as num?)?.toInt();
+          if (n != null) {
+            WappUnreadService.instance
+                .setCount(folder, n, intent: data['intent']?.toString());
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
   void _sendCommand(String cmd) {
     // Bundle a scalar projection of the current field values so the
     // wapp's module_handle_event can read (source, wapp_id, ...) from
@@ -5239,6 +5276,7 @@ class _WappPageState extends State<WappPage>
 
   @override
   void dispose() {
+    _leavePage();
     PeopleBook.instance.revision.removeListener(_peopleChanged);
     for (final stop in List.of(_pendingOpens)) {
       stop();

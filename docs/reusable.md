@@ -2914,3 +2914,11 @@ else could run. `MainBudget.start()`, the work, `await stop()`, then
 before measuring (the JIT's first compile is not what a phone pays). On a
 phone the same question is `tool/bench_main_isolate.py` over the stall
 watch's lines.
+
+- **`{"type":"host.leave"}`** (WappPage `_leavePage`) -- the host tells a
+  wapp its page was left, after which what the page showed counts as seen.
+  A wapp that keeps its own unread (the chat's rooms) clears it there and
+  answers with its `unread` count; nothing else of the answer is drawn. Use
+  it for any per-visit state (marks, highlights) instead of waiting for
+  each item to be reported seen (docs/notifications.md "When a notification
+  is read").
