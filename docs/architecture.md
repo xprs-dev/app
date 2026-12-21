@@ -915,6 +915,8 @@ core, the same on a phone and on the server:
 | the account record at hub1 | `XprsPublisher.depositArchivers` adds hub1 for our identity and mailbox packets | each publish |
 | a random key whose callsign is taken | `XprsCallsignFree.check` (HTTPS history ask), the welcome page draws another | the preview being shown; the answer only adds to it |
 | "held by another key" on the Profile screen | `XprsPeople.heldByAnother` | the screen being drawn |
+| the way out: a longer label of the same key (`X1QPZR` to `X1QPZR8`) | `XprsPeople.longerLabel`, `XprsSelf.moveToLongerLabel`, `IwiProfile.label` | the screen being drawn; the move re-airs the binding through `ProfileService.wireCallsignNotifier` |
+| the same leases on an ESP32 station | firmware `xprs_auth/xlease.c`, a text file under `/idx`, behind the station key table | an identity arriving (`identity_apply`) |
 
 Nothing here runs on a timer of its own, and nothing a screen shows waits
 for hub1.
