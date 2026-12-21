@@ -22,6 +22,7 @@ import 'package:super_editor/super_editor.dart';
 import '../../../services/i18n/core_i18n.dart';
 import '../../../util/media_ref.dart';
 import '../../../util/xprs_md.dart';
+import '../../../editor/code_editor_field.dart';
 import 'media_view.dart' show MediaThumbnail, sharedMediaArchive;
 import 'xprs_md_text.dart';
 
@@ -341,6 +342,7 @@ class MarkdownEditorField extends StatefulWidget {
     this.titleHeading = false,
     this.pickImage,
     this.fill = false,
+    this.source = false,
   });
 
   /// The Markdown; a new value from the wapp (another post opened) replaces
@@ -368,6 +370,11 @@ class MarkdownEditorField extends StatefulWidget {
   /// Fill the height the parent gives (a writing screen); otherwise a box.
   final bool fill;
 
+  /// Offer the Markdown itself beside the formatted view (`"source": true`):
+  /// a switch in the toolbar, for those who write the marks by hand. The
+  /// value is the same Markdown either way.
+  final bool source;
+
   @override
   State<MarkdownEditorField> createState() => _MarkdownEditorFieldState();
 }
@@ -383,6 +390,10 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
   late final TextEditingController _title = TextEditingController(text: widget.title ?? '');
   String _emitted = '';
   int _bytes = 0;
+
+  /// Showing the Markdown itself ([MarkdownEditorField.source]), in the
+  /// app's code editor.
+  bool _showSource = false;
 
   @override
   void initState() {
@@ -444,6 +455,56 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
   void _moved() {
     if (mounted) setState(() {});
   }
+
+  /// Between the formatted view and the Markdown: the text goes across as
+  /// Markdown, so nothing is lost either way.
+  void _setSource(bool on) {
+    if (on == _showSource) return;
+    setState(() {
+      if (!on) {
+        _close();
+        _open(_emitted);
+      }
+      _showSource = on;
+    });
+  }
+
+  void _sourceEdited(String md) {
+    _emitted = md;
+    widget.onChanged(md);
+    setState(() => _bytes = _count(md));
+  }
+
+  /// [compact]: icons only (a phone), the words stay as tooltips.
+  Widget _sourceSwitch(ColorScheme cs, {bool compact = false}) => Padding(
+    padding: const EdgeInsets.only(left: 6),
+    child: SegmentedButton<bool>(
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      segments: [
+        ButtonSegment(
+          value: false,
+          icon: const Icon(Icons.text_format, size: 18),
+          label: compact ? null : Text(tr('geoui.editor.formatted')),
+          tooltip: tr('geoui.editor.formatted_tip'),
+        ),
+        ButtonSegment(
+          value: true,
+          icon: const Icon(Icons.code, size: 18),
+          label: compact ? null : Text(tr('geoui.editor.source')),
+          tooltip: tr('geoui.editor.source_tip'),
+        ),
+      ],
+      selected: {_showSource},
+      onSelectionChanged: (v) => _setSource(v.first),
+    ),
+  );
 
   // ── what the selection is ──
 
@@ -793,6 +854,18 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
 
   Widget _toolbar(ThemeData theme) {
     final cs = theme.colorScheme;
+    if (_showSource) {
+      // The marks are typed by hand here; the buttons belong to the
+      // formatted view.
+      return Container(
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerLow,
+          border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: _column(Row(children: [const Spacer(), _sourceSwitch(cs)])),
+      );
+    }
     final on = _sel != null;
     final block = _block;
     Widget btn(IconData icon, String tip, VoidCallback? tap, {bool active = false}) => IconButton(
@@ -927,12 +1000,18 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
             // One row when everything fits; otherwise the text style and
             // undo/redo above, the formatting below, every button in sight.
             if (box.maxWidth >= 600) {
-              return Row(children: [style, gap(), ...marks, gap(), ...blocks, const Spacer(), ...history]);
+              return Row(children: [
+                style, gap(), ...marks, gap(), ...blocks, const Spacer(), ...history,
+                if (widget.source) _sourceSwitch(cs),
+              ]);
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(children: [style, const Spacer(), ...history]),
+                Row(children: [
+                  style, const Spacer(), ...history,
+                  if (widget.source) _sourceSwitch(cs, compact: true),
+                ]),
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   children: [...marks, const SizedBox(width: 4), ...blocks],
@@ -1045,6 +1124,20 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
           child: LayoutBuilder(
             builder: (context, box) {
               final side = box.maxWidth > _columnWidth + 32 ? (box.maxWidth - _columnWidth) / 2 : 16.0;
+              if (_showSource) {
+                // The app's code editor, highlighting Markdown.
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(side - 8, 8, side - 8, 8),
+                  child: CodeEditorField(
+                    fieldName: 'markdown',
+                    label: '',
+                    languageId: 'markdown',
+                    initialValue: _emitted,
+                    onChanged: _sourceEdited,
+                    expand: true,
+                  ),
+                );
+              }
               return _OwnScroll(controller: _scroll, child: editorAt(side));
             },
           ),

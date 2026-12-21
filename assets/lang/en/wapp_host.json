@@ -154,5 +154,9 @@
   "wapp_host.collections.done": "{name} is ready",
   "wapp_host.collections.done_body": "{files} files listed; they stay where they are.",
   "wapp_host.collections.cancelled": "{name}: stopped",
-  "wapp_host.collections.failed": "{name} could not be finished"
+  "wapp_host.collections.failed": "{name} could not be finished",
+  "wapp_host.select.clear": "Clear selection",
+  "wapp_host.select.all": "Select all",
+  "wapp_host.select.count.one": "1 selected",
+  "wapp_host.select.count.other": "{n} selected"
 }

@@ -69,6 +69,15 @@ class PeopleViewField extends StatefulWidget {
   /// inside it hid its last row (Devices' Check-in, 2026-12-10).
   final bool inline;
 
+  /// Rows that can be picked several at a time (a mailbox clearing its
+  /// spam): a long press, or a tap on a row picture, calls [onSelect]; while
+  /// [selected] holds anything, a tap picks too instead of opening. Null: no
+  /// picking.
+  final void Function(String id)? onSelect;
+
+  /// The rows picked now (ids), drawn with a check in place of the picture.
+  final Set<String> selected;
+
   const PeopleViewField({
     super.key,
     required this.fieldName,
@@ -81,6 +90,8 @@ class PeopleViewField extends StatefulWidget {
     this.loadAsset,
     this.headers = false,
     this.inline = false,
+    this.onSelect,
+    this.selected = const {},
   });
 
   @override
@@ -512,16 +523,41 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
     final unread = it['unread'] is bool ? it['unread'] as bool : null;
     final titleWeight = unread == false ? FontWeight.w500 : FontWeight.w700;
 
+    final pick = widget.onSelect;
+    final picking = pick != null && widget.selected.isNotEmpty;
+    final picked = picking && widget.selected.contains(id);
     return Opacity(
       opacity: dim ? 0.45 : 1,
       child: InkWell(
-        onTap: () => widget.onTap(id),
-        child: Padding(
+        onTap: () => picking ? pick(id) : widget.onTap(id),
+        onLongPress: pick == null ? null : () => pick(id),
+        child: Ink(
+          color: picked ? cs.secondaryContainer.withAlpha(150) : null,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (picture.startsWith('/') && localImage(picture) != null)
+              if (pick != null)
+                // The picture is where a row is picked, as in a mail app:
+                // a tap on it picks, and a picked row shows a check there.
+                GestureDetector(
+                  onTap: () => pick(id),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 150),
+                    child: picked
+                        ? CircleAvatar(
+                            key: const ValueKey('picked'),
+                            radius: 22,
+                            backgroundColor: cs.primary,
+                            child: Icon(Icons.check, color: cs.onPrimary),
+                          )
+                        : KeyedSubtree(
+                            key: const ValueKey('picture'),
+                            child: _stationOr(call.isNotEmpty ? call : id, null),
+                          ),
+                  ),
+                )
+              else if (picture.startsWith('/') && localImage(picture) != null)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: Image(

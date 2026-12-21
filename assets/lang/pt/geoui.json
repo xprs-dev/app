@@ -311,5 +311,9 @@
   "geoui.editor.left.other": "Restam {n} caracteres",
   "geoui.media.position": "{n} de {total}",
   "geoui.media.previous": "Anterior",
-  "geoui.media.next": "Seguinte"
+  "geoui.media.next": "Seguinte",
+  "geoui.editor.source": "Markdown",
+  "geoui.editor.formatted": "Formatado",
+  "geoui.editor.source_tip": "Mostrar o Markdown",
+  "geoui.editor.formatted_tip": "Mostrar formatado"
 }

@@ -105,6 +105,9 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     for (final t in _applyTimers.values) {
       t.cancel();
     }
+    for (final f in _focusNodes.values) {
+      f.dispose();
+    }
     for (final c in _controllers.values) {
       c.dispose();
     }
@@ -334,6 +337,7 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       titleHeading: field.getBool('title_heading') == true,
       pickImage: widget.pickImage,
       fill: fill,
+      source: field.getBool('source') == true,
     );
   }
 
@@ -1724,7 +1728,19 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     final submit = field.getString('submit');
     final sends = submit != null && submit.isNotEmpty && !multiline;
     final val = widget.bindings.getValue(name)?.toString() ?? '';
-    return TextField(
+    // `"suggest_field": "<field>"`: the values the wapp put in that field (a
+    // list) are offered while typing, matched against what is typed after
+    // the last comma (an address book under a To line).
+    final suggestField = field.getString('suggest_field');
+    final suggests = suggestField != null &&
+        suggestField.isNotEmpty &&
+        !readOnly &&
+        !multiline;
+    final focus = suggests
+        ? _focusNodes.putIfAbsent(name, () => FocusNode())
+        : null;
+    final box = TextField(
+      focusNode: focus,
       decoration: InputDecoration(
         // An empty label would hide the hint until the field is focused.
         labelText: label.isEmpty ? null : label,
@@ -1788,7 +1804,78 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
         }
       },
     );
+    if (!suggests) return box;
+    final controller = _controllerFor(name, val);
+    return RawAutocomplete<({String text, String shown})>(
+      textEditingController: controller,
+      focusNode: focus,
+      displayStringForOption: (o) => o.text,
+      optionsBuilder: (v) {
+        final known = widget.bindings.getValue(suggestField);
+        if (known is! List) return const [];
+        final text = v.text;
+        final cut = text.lastIndexOf(',');
+        final before = cut < 0 ? '' : '${text.substring(0, cut + 1)} ';
+        final typed = text.substring(cut + 1).trim().toLowerCase();
+        if (typed.isEmpty) return const [];
+        return known
+            .map((k) => k.toString())
+            .where((k) {
+              final l = k.toLowerCase();
+              return l.contains(typed) && l != typed;
+            })
+            .take(6)
+            .map((k) => (text: '$before$k', shown: k));
+      },
+      onSelected: (o) {
+        widget.bindings.setValue(name, o.text);
+        controller.selection =
+            TextSelection.collapsed(offset: o.text.length);
+      },
+      fieldViewBuilder: (_, _, _, _) => box,
+      optionsViewBuilder: (context, onSelected, options) {
+        final cs = Theme.of(context).colorScheme;
+        return Align(
+          alignment: Alignment.topLeft,
+          child: Material(
+            elevation: 6,
+            color: cs.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(12),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280, maxWidth: 520),
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                shrinkWrap: true,
+                children: [
+                  for (final o in options)
+                    ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 14,
+                        backgroundColor: cs.primaryContainer,
+                        child: Text(
+                          o.shown.isEmpty ? '?' : o.shown[0].toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: cs.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                      title: Text(o.shown, overflow: TextOverflow.ellipsis),
+                      onTap: () => onSelected(o),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
+
+  /// Focus of the text fields that offer suggestions, by field name.
+  final Map<String, FocusNode> _focusNodes = {};
 
   Timer? _liveDebounce;
 
@@ -2305,6 +2392,13 @@ IconData geoUiResolveIcon(String name) {
       return Icons.drive_file_move_outline;
     case 'attachment':
       return Icons.attach_file;
+    case 'mark_read':
+    case 'drafts':
+      return Icons.drafts_outlined;
+    case 'folder_delete':
+      return Icons.folder_delete_outlined;
+    case 'delete_forever':
+      return Icons.delete_forever_outlined;
     case 'mark_unread':
       return Icons.mark_email_unread_outlined;
     case 'alternate_email':

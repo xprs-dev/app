@@ -1941,6 +1941,15 @@ class _WappPageState extends State<WappPage>
             };
             changed = true;
           }
+        } else if (type == 'ui.menu.set') {
+          // The wapp's own entries in the options menu: [{label, icon,
+          // command, id, detail, checked, danger}] or {divider: true}. A pick
+          // sends `command` with `menu_id`. Replaces what it said before.
+          _wappMenu = [
+            for (final it in (data['items'] as List? ?? const []))
+              if (it is Map) it.map((k, v) => MapEntry(k.toString(), v)),
+          ];
+          changed = true;
         } else if (type == 'ui.drawer') {
           // Move a map screen's drawer: {state: peek|half|full}.
           final st = '${data['state'] ?? ''}';
@@ -6619,6 +6628,16 @@ class _WappPageState extends State<WappPage>
           _syncAppBadge();
         } else if (value.startsWith('action:')) {
           _sendCommand(value.substring(7));
+        } else if (value.startsWith('wmenu:')) {
+          final i = int.tryParse(value.substring(6)) ?? -1;
+          if (i >= 0 && i < _wappMenu.length) {
+            final it = _wappMenu[i];
+            final cmd = '${it['command'] ?? ''}';
+            if (cmd.isNotEmpty) {
+              _fieldValues['menu_id'] = '${it['id'] ?? ''}';
+              _sendCommand(cmd);
+            }
+          }
         } else if (value.startsWith('panel:')) {
           final i = int.tryParse(value.substring(6)) ?? -1;
           if (i >= 0 && i < _menuScreens.length) {
@@ -6707,6 +6726,17 @@ class _WappPageState extends State<WappPage>
           ),
         if (roomActions.isNotEmpty || roomToggles.isNotEmpty)
           const PopupMenuDivider(),
+        // The wapp's own entries (`ui.menu.set`), first: what it lists there
+        // changes with its state (a mailbox's folders and their counts).
+        for (var i = 0; i < _wappMenu.length; i++)
+          if (_wappMenu[i]['divider'] == true)
+            const PopupMenuDivider()
+          else
+            PopupMenuItem<String>(
+              value: 'wmenu:$i',
+              child: _wappMenuTile(_wappMenu[i]),
+            ),
+        if (_wappMenu.isNotEmpty) const PopupMenuDivider(),
         for (final a in actions)
           PopupMenuItem<String>(
             value: 'action:${a.name ?? ''}',
@@ -7655,6 +7685,26 @@ class _WappPageState extends State<WappPage>
     final playerGroup = screen.children
         .where((c) => c.keyword == 'group' && c.type == 'player')
         .firstOrNull;
+    // `{"$":"group","$type":"selection"}` with actions: rows can be picked
+    // several at a time (a long press, or a tap on the picture), and a bar of
+    // these actions stands over the list while any are picked. An action is
+    // sent with `<field>_ids`, the picked ids joined by commas.
+    final selectionActions = screen.children
+        .where((c) => c.keyword == 'group' && c.type == 'selection')
+        .expand((g) => g.children)
+        .where((c) => c.keyword == 'action' && (c.name ?? '').isNotEmpty)
+        .toList();
+    final picked = _peoplePicked.putIfAbsent(name, () => <String>{});
+    if (picked.isNotEmpty) {
+      // Rows the wapp took away (moved, deleted, another folder) are no
+      // longer picked.
+      final shown = {
+        for (final s in displaySections)
+          for (final it in ((s['items'] as List?) ?? const []).whereType<Map>())
+            '${it['id'] ?? ''}',
+      };
+      picked.removeWhere((id) => !shown.contains(id));
+    }
     final showToolbar = screen.getBool('toolbar') == true;
     final toolbarActions = showToolbar
         ? screen.children
@@ -7790,7 +7840,9 @@ class _WappPageState extends State<WappPage>
           _toolbarRow(toolbarActions,
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
               after: inputFields.isEmpty ? null : () => setState(clearInputs)),
-        if (screen.getBool('search') == true)
+        if (picked.isNotEmpty)
+          _buildSelectionBar(name, picked, selectionActions, displaySections)
+        else if (screen.getBool('search') == true)
           _buildSearchBar(name,
               autofocus: screen.getBool('hidden') == true),
         for (final f in screen.children.where((c) =>
@@ -7807,6 +7859,12 @@ class _WappPageState extends State<WappPage>
             emptyArt: field.getString('empty_art'),
             loadAsset: _readWappArt,
             headers: field.getString('layout') == 'headers',
+            selected: picked,
+            onSelect: selectionActions.isEmpty
+                ? null
+                : (id) => setState(
+                    () => picked.contains(id) ? picked.remove(id) : picked.add(id),
+                  ),
             onTap: (id) {
               if (profiles) {
                 _openNostrProfile(id);
@@ -7932,6 +7990,47 @@ class _WappPageState extends State<WappPage>
 
   /// The chosen filter tab of each people screen, by field ('' is "All").
   final Map<String, String> _peopleTab = {};
+  /// The wapp's own options-menu entries (`ui.menu.set`).
+  List<Map<String, dynamic>> _wappMenu = const [];
+
+  /// One of the wapp's options-menu entries: its icon, its label, a count or
+  /// note at the end (`detail`), bold with a tinted icon when it is the one
+  /// in use (`checked`), red when it destroys something (`danger`).
+  Widget _wappMenuTile(Map<String, dynamic> it) {
+    final cs = Theme.of(context).colorScheme;
+    final checked = it['checked'] == true;
+    final danger = it['danger'] == true;
+    final color = danger ? cs.error : (checked ? cs.primary : null);
+    final detail = '${it['detail'] ?? ''}';
+    return ListTile(
+      leading: Icon(
+        geoUiResolveIcon('${it['icon'] ?? 'chevron_right'}'),
+        color: color,
+      ),
+      title: Text(
+        _i18n.resolve('${it['label'] ?? ''}'),
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: color,
+          fontWeight: checked ? FontWeight.w700 : null,
+        ),
+      ),
+      trailing: detail.isEmpty
+          ? null
+          : Text(
+              detail,
+              style: TextStyle(
+                color: checked ? cs.primary : cs.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+    );
+  }
+
+  /// Rows picked on each list ([_buildSelectionBar]), by field name.
+  final Map<String, Set<String>> _peoplePicked = {};
   // A $type:"members" panel's search text and filter, per field.
   final Map<String, String> _membersQuery = {};
   final Map<String, String> _membersFilter = {};
@@ -7984,6 +8083,65 @@ class _WappPageState extends State<WappPage>
   /// [autofocus] on a screen that exists only to search (a hidden one, opened
   /// by a Search action): the person came to type, and their first keys went
   /// nowhere. Not on a tab, where it would raise a phone's keyboard unasked.
+  /// The bar over a list while rows are picked: how many, all of them, and
+  /// the screen's selection actions (`$type:"selection"` group). An action
+  /// sends `<field>_ids` and leaves nothing picked.
+  Widget _buildSelectionBar(
+    String field,
+    Set<String> picked,
+    List<GeoUiBlock> actions,
+    List<Map<String, dynamic>> sections,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    final all = [
+      for (final s in sections)
+        for (final it in ((s['items'] as List?) ?? const []).whereType<Map>())
+          '${it['id'] ?? ''}',
+    ].where((id) => id.isNotEmpty).toList();
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: cs.secondaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: tr('wapp_host.select.clear'),
+            onPressed: () => setState(picked.clear),
+          ),
+          Expanded(
+            child: Text(
+              trn('wapp_host.select.count', picked.length),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: cs.onSecondaryContainer,
+              ),
+            ),
+          ),
+          if (picked.length < all.length)
+            IconButton(
+              icon: const Icon(Icons.select_all),
+              tooltip: tr('wapp_host.select.all'),
+              onPressed: () => setState(() => picked.addAll(all)),
+            ),
+          for (final a in actions)
+            IconButton(
+              icon: Icon(geoUiResolveIcon(a.getString('icon') ?? 'check')),
+              tooltip: _resolveOrNull(a.getString('label')) ?? a.name,
+              onPressed: () {
+                _fieldValues['${field}_ids'] = picked.join(',');
+                setState(picked.clear);
+                _sendCommand(a.name!);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSearchBar(String field, {bool autofocus = false}) {
     final ctl = _searchCtl.putIfAbsent(field, () => TextEditingController());
     return Padding(

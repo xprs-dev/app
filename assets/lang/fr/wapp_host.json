@@ -154,5 +154,9 @@
   "wapp_host.collections.done": "{name} est prête",
   "wapp_host.collections.done_body": "{files} fichiers listés ; ils restent où ils sont.",
   "wapp_host.collections.cancelled": "{name} : arrêté",
-  "wapp_host.collections.failed": "{name} n’a pas pu être terminée"
+  "wapp_host.collections.failed": "{name} n’a pas pu être terminée",
+  "wapp_host.select.clear": "Annuler la sélection",
+  "wapp_host.select.all": "Tout sélectionner",
+  "wapp_host.select.count.one": "1 sélectionné",
+  "wapp_host.select.count.other": "{n} sélectionnés"
 }
