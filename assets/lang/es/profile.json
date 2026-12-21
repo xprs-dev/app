@@ -107,7 +107,7 @@
   "profile.backup.restore.protected": "Esta copia está protegida con frase de paso",
   "profile.backup.restore.wrong": "Frase de paso incorrecta o copia dañada",
   "profile.callsigns.title": "Indicativos",
-  "profile.callsigns.help": "El indicativo de tu clave es la base y nunca cambia. Añade el indicativo que te asignó cada autoridad, uno por cada país donde operas, y elige cuál sale al aire. Una conversación conserva el indicativo con el que empezó.",
+  "profile.callsigns.help": "El indicativo de tu clave es la base. Añade el indicativo que te asignó cada autoridad, uno por cada país donde operas, y elige cuál sale al aire. Una conversación conserva el indicativo con el que empezó.",
   "profile.callsigns.base": "Derivado de tu clave",
   "profile.callsigns.contested": "Pertenece a otra clave. Los archivos rechazan lo que firme con él; cree un perfil nuevo o añada otro indicativo.",
   "profile.callsigns.move": "Usar {callsign} en su lugar",

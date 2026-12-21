@@ -353,7 +353,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   /// Conversations that keep a callsign other than the one chosen here.
   int _pinnedCount() {
     if (ProfileService.instance.activeProfile?.id != _p.id) return 0;
-    final act = _active.isEmpty ? _p.callsign.toUpperCase() : _active;
+    final act = _active.isEmpty ? _p.ownCallsign : _active;
     return XprsSelf.instance
         .pinned()
         .values
@@ -696,7 +696,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
               labelText: tr('profile.nickname'),
-              hintText: _p.callsign,
+              hintText: _p.ownCallsign,
               helperText: tr('profile.nickname.help'),
               border: const OutlineInputBorder(),
             ),
@@ -841,7 +841,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               ],
             ),
           _LicenceNote(
-              derived: _p.callsign,
+              derived: _p.ownCallsign,
               typed: _active.isNotEmpty ? _active : _licence.text.trim()),
           const SizedBox(height: 12),
           OtherIdentitiesEditor(

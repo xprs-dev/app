@@ -107,7 +107,7 @@
   "profile.backup.restore.protected": "Diese Sicherung ist durch eine Passphrase geschützt",
   "profile.backup.restore.wrong": "Falsche Passphrase oder beschädigte Sicherung",
   "profile.callsigns.title": "Rufzeichen",
-  "profile.callsigns.help": "Das Rufzeichen deines Schlüssels ist die Basis und ändert sich nie. Füge das Rufzeichen hinzu, das dir jede Behörde zugeteilt hat, eines pro Land, in dem du funkst, und wähle, welches gesendet wird. Ein Gespräch behält das Rufzeichen, mit dem es begann.",
+  "profile.callsigns.help": "Das Rufzeichen deines Schlüssels ist die Basis. Füge das Rufzeichen hinzu, das dir jede Behörde zugeteilt hat, eines pro Land, in dem du funkst, und wähle, welches gesendet wird. Ein Gespräch behält das Rufzeichen, mit dem es begann.",
   "profile.callsigns.base": "Aus deinem Schlüssel abgeleitet",
   "profile.callsigns.contested": "Gehört einem anderen Schlüssel. Die Archive lehnen ab, was Sie darunter signieren; legen Sie ein neues Profil an oder fügen Sie ein anderes Rufzeichen hinzu.",
   "profile.callsigns.move": "Stattdessen {callsign} verwenden",

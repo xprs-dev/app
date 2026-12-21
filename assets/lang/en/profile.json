@@ -107,7 +107,7 @@
   "profile.backup.restore.protected": "This backup is passphrase-protected",
   "profile.backup.restore.wrong": "Wrong passphrase or corrupt backup",
   "profile.callsigns.title": "Callsigns",
-  "profile.callsigns.help": "Your key's own callsign is the base and never changes. Add the callsign each authority issued you, one per country you operate in, and choose which goes on the air. A conversation keeps the callsign it began under.",
+  "profile.callsigns.help": "Your key's own callsign is the base. Add the callsign each authority issued you, one per country you operate in, and choose which goes on the air. A conversation keeps the callsign it began under.",
   "profile.callsigns.base": "Derived from your key",
   "profile.callsigns.contested": "Held by another key. The archives refuse what you sign under it; create a new profile or add another callsign.",
   "profile.callsigns.move": "Use {callsign} instead",
