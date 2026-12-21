@@ -11,8 +11,8 @@ An e-mail server is a gateway from another network (XPRS.md 3.2, 9.11.5),
 exactly as a LoRa gateway is for Meshtastic. Mail to `<callsign>@xprs.chat`
 arrives at the gateway, which writes it as an ordinary XPRS message from the
 e-mail sender, unsigned, `via:` the gateway, sealed so only the recipient can
-read it, and hands it to the recipient's archives like any other mail. From
-there nothing is new: the archives hold it, the person's devices fetch it,
+read it, and hands it to the archives of the recipient like any other mail. From
+there nothing is new: the archives hold it, the devices of the person fetch it,
 receipts end custody.
 
 ## 2. Decisions (owner, 2026-12-21)
@@ -20,10 +20,10 @@ receipts end custody.
 1. **Who may receive and send:** everyone registered in the callsign
    directory. Who may send through which gateway is defined later, with the
    gateway protocol; until then every directory callsign may.
-2. **Privacy:** the whole `.eml` is encrypted to the recipient's public key.
+2. **Privacy:** the whole `.eml` is encrypted to the public key of the recipient.
    Only the holder of the private key can open it, whatever happens to the
    archives that keep it.
-3. **Identity:** the packet is the e-mail sender's words; `via:` names the
+3. **Identity:** the packet is the words of the e-mail sender; `via:` names the
    gateway that received it (`X3N5K5` now, any server later), so a reader
    always sees where it entered XPRS. The gateway never signs it as its own.
 
