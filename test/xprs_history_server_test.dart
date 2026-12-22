@@ -354,6 +354,46 @@ void main() {
       });
     });
 
+    // A reader who knew an Embaixada topic's folder and not the act that
+    // lists it drew the folder as a group of its own (2026-12-22).
+    test("a folder's page brings its group and the act listing it, first", () {
+      final tmpK = Directory.systemTemp.createTempSync('xprskeys');
+      addTearDown(() {
+        XprsGroupKeys.instance.close();
+        tmpK.deleteSync(recursive: true);
+      });
+      XprsGroupKeys.instance.init('${tmpK.path}/k.zx');
+      final folder = TestGroup.found(adm,
+          nowMs: DateTime.parse('2026-08-02T00:00:00Z').millisecondsSinceEpoch);
+      final f = folder.call;
+      final listing = group.act('grant:$f role:sub', '2026-08-13_09:30:00');
+      expect(XprsGroups.instance.offer(listing), isTrue);
+      expect(XprsGroups.instance.parents()[f], g);
+      void keep(String call, XprsPacket p, int ts) => XprsGroupKeys.instance
+          .putAct(call, xprsIdentifier(p), p.encode(), ts);
+      keep(g, group.founding, 1);
+      keep(g, listing, 2);
+      keep(f, folder.founding, 3);
+      a.admit(_p('t:message f:X1BEA d:$f ts:2026-08-13_10:05:00 m:antennas'),
+          bearer: 'ble', nowMs: 1001);
+      a.flush(nowMs: 100000);
+      fakeAsync((async) {
+        aired.clear();
+        ask('t:command f:X1CAI d:X1SELF ts:2026-08-13_12:00:00 cmd:history '
+            'kind:message only:$f until:2026-08-13_11:00:00');
+        async.elapse(const Duration(seconds: 30));
+        final page = [
+          for (final e in aired)
+            if (!e.$1.startsWith('xprs-hist:c')) e.$2
+        ];
+        expect(page, hasLength(4), reason: page.join('\n'));
+        expect(page[0], startsWith(group.founding.encode()));
+        expect(page[1], startsWith(listing.encode()));
+        expect(page[2], startsWith(folder.founding.encode()));
+        expect(page[3], contains('m:antennas'));
+      });
+    });
+
     test('somebody outside the group does not', () {
       fakeAsync((async) {
         expect(replayed(async, 'X1EVE'), isEmpty);
