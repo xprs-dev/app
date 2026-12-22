@@ -1,6 +1,6 @@
 // Bridges > SSH and Telnet: off by default, the owner opens a door and picks
-// the port and the callsigns, and a person sets up access with a password that is
-// typed twice.
+// the port and the callsigns, and a person sets up access with a
+// password that is typed twice.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -51,15 +51,20 @@ void main() {
     await tester.pump();
   }
 
-  /// Files and sockets answer in real time, the page in the test's own: a
-  /// few turns of each.
-  Future<void> settle(WidgetTester tester) async {
-    for (var i = 0; i < 30; i++) {
+  /// Files and sockets answer in real time, the page in the test's own:
+  /// turns of each until [done], however busy the machine is; at most 30 s,
+  /// and then the expectation after it says what is missing.
+  Future<void> settle(WidgetTester tester, bool Function() done) async {
+    final clock = Stopwatch()..start();
+    while (!done() && clock.elapsed < const Duration(seconds: 30)) {
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 50));
     }
+    await tester.pump();
   }
+
+  bool shows(Finder f) => f.evaluate().isNotEmpty;
 
   testWidgets('both doors are off, on 2222 and 2323', (tester) async {
     await show(tester);
@@ -81,10 +86,10 @@ void main() {
     await show(tester);
     await tester.enterText(find.text('2222'), '$port');
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    await settle(tester);
+    await settle(tester, () => store.getInt('door.ssh.port') == port);
     await tester.tap(find.byType(SwitchListTile).first);
-    await settle(tester);
-    expect(t.doors.sshPort, port);
+    await settle(tester, () => shows(find.textContaining('SHA256:')));
+    expect(t.doors.sshPort, port, reason: t.doors.sshError);
     expect(find.text('ssh -p $port x1watt@192.168.1.20'), findsOneWidget);
     expect(find.textContaining('SHA256:'), findsOneWidget);
     await tester.runAsync(t.doors.close);
@@ -94,7 +99,7 @@ void main() {
     await show(tester);
     await tester.enterText(find.byType(TextField).at(2), 'x1anna, x1max');
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    await settle(tester);
+    await settle(tester, () => t.allowed.length == 2);
     expect(t.allowed, ['X1ANNA', 'X1MAX']);
   });
 
@@ -110,7 +115,7 @@ void main() {
     expect(find.text('The two passwords are different'), findsOneWidget);
     await tester.enterText(find.byType(TextField).at(2), '12345678');
     await tester.tap(find.text('Save'));
-    await settle(tester);
+    await settle(tester, () => shows(find.text('X3PHNE (this device)')));
     expect(find.text('X3PHNE (this device)'), findsOneWidget);
     expect(store.getString('door.mine'), isNot(contains('12345678')));
     await tester.runAsync(t.doors.close);
