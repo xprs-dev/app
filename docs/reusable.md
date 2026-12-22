@@ -3038,3 +3038,11 @@ watch's lines.
 `seal <npub> <file> <out>` and `open <in> <out>` (asks for the nsec, unseen).
 Python and the openssl command only, so a backup opens on a computer with no
 XPRS. Any script that leaves something private on a disk or sends it uses it.
+
+## Update check on a virtual phone (`tool/update_check.sh`, `tool/update_check_ui.py`, 2026-12-22)
+
+After every release: `gh workflow run update-check.yml -f to=X.Y.Z -f from="<last beta> <last stable>"`.
+On Android 11 and 14 it checks the release key and the feed, installs the
+published files over the older releases, and updates through the Updates page
+with a real profile. `update_check_ui.py` taps by the words on the screen
+(`find`, `tap`, `swipe`): reuse it for any check of the app on an emulator.

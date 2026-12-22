@@ -101,6 +101,9 @@ def launch():
     shell(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1')
 
 
+# The "App installed" window of an earlier round would be shown again.
+shell('for p in com.google.android.packageinstaller com.android.packageinstaller; do am force-stop $p; done')
+
 # What a person allows with a tap in the settings of Android.
 shell(f'appops set {PKG} REQUEST_INSTALL_PACKAGES allow')
 launch()
@@ -173,6 +176,7 @@ if version() != TO:
     fail(f'Android still says {version()}')
 time.sleep(5)
 shot('installed')
+tap(r'^(Done|DONE)$', 20, must=False)
 launch()
 time.sleep(20)
 if not find(rf'\b{call}\b', 60):
