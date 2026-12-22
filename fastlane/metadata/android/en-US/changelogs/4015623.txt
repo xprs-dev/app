@@ -1,0 +1,4 @@
+Writing screen on a phone: fields step aside while typing the text, scroll while a field has the keyboard, a tap below the text puts the caret there; e-mail input fields; selection count as a number; one-line rows centred; bundle Emails 0.1.7
+Emails 0.1.7: plain-text previews, a mail you wrote keeps To: in any folder, the To field is an e-mail field and loses stray spaces
+Names keeper: log each write of its own names
+...and 29 more changes.
