@@ -1,0 +1,3 @@
+SSH: passwords of 8 to 64 characters, and a login like any other SSH server.
+Groups: folders open inside their group, and older messages of an opened group come at once.
+Emails: messages can carry pictures; written offline, they go out when the connection is back; what cannot be sent returns to the Outbox with the reason; new mail shows at once. Outlook, GMX, Yahoo, T-Online and iCloud still refuse mail from our server.
