@@ -321,6 +321,19 @@ void main() {
       });
     });
 
+    // The founding names the group's key, name and archives (10.1): a page
+    // of its talk is unreadable without it. A fresh reader of Embaixada got
+    // its acts and never its founding (2026-12-22).
+    test("the group's founding rides its page, first", () {
+      a.admit(group.founding, bearer: 'ble', own: true, nowMs: 800);
+      a.flush(nowMs: 100000);
+      fakeAsync((async) {
+        final page = replayed(async, 'X1CAI');
+        expect(page.first, startsWith('t:identity f:$g'));
+        expect(page.last, contains('m:lunch on sunday'));
+      });
+    });
+
     test('somebody outside the group does not', () {
       fakeAsync((async) {
         expect(replayed(async, 'X1EVE'), isEmpty);

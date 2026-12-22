@@ -683,9 +683,18 @@ void main() {
     });
     XprsCatchup.instance.askNow('PICNIC');
     await XprsCatchup.instance.tick(_self);
-    final ask = XprsPacket.parse(
+    // The archive the person named answers at once, holding it or not
+    // (2026-12-22); the holder is asked right after it.
+    final named = XprsPacket.parse(
         aired.where((w) => w.contains('only:PICNIC')).first)!;
-    expect(ask['d'], 'X3HOLD', reason: 'the holder first: it is known to hold it');
+    expect(named['d'], 'X3ARK');
+    XprsCatchup.instance.onResult(XprsPacket.parse(
+        't:result f:X3ARK d:$_self ts:x r:${xprsIdentifier(named)} code:200')!);
+    now += const Duration(seconds: 5).inMilliseconds;
+    await XprsCatchup.instance.tick(_self);
+    final ask = XprsPacket.parse(
+        aired.where((w) => w.contains('only:PICNIC')).last)!;
+    expect(ask['d'], 'X3HOLD', reason: 'the holder next: it is known to hold it');
     expect(xprsParseTs(ask['since']),
         now - XprsCatchup.backfillWindow.inMilliseconds,
         reason: 'a group opened is fetched a month back, once');
@@ -710,6 +719,57 @@ void main() {
         isEmpty);
     expect(aired.where((w) => w.contains('only:CHOIR') && w.contains('d:X3ARK')),
         isNotEmpty);
+  });
+
+  // A closed group is counted by every member's phone, and those do not
+  // answer a stranger: a fresh reader of Embaixada walked them at forty
+  // seconds each and never reached the group's archive it had chosen
+  // itself (2026-12-22).
+  test('the archive the person named is asked before the holders', () async {
+    PreferencesService.instanceSync!.xprsNamedArchivers = const ['X3ARK'];
+    XprsArchive.instance.followedGroups = {'X5GRUP'};
+    final ranking = XprsGroupRanking.instance..debugReset();
+    for (final s in ['X3PHA', 'X3PHB', 'X3PHC']) {
+      ranking.put(s, 'aa$s', {'X5GRUP': XprsGroupStats('X5GRUP')});
+    }
+    addTearDown(() {
+      XprsArchive.instance.followedGroups = const {};
+      PreferencesService.instanceSync!.xprsNamedArchivers = const [];
+      XprsGroupRanking.instance.debugReset();
+    });
+    XprsCatchup.instance.askNow('X5GRUP');
+    await XprsCatchup.instance.tick(_self);
+    final ask = XprsPacket.parse(
+        aired.where((w) => w.contains('only:X5GRUP')).first)!;
+    expect(ask['d'], 'X3ARK');
+  });
+
+  // A page whose rows carried `via:` counted none here, and the next ask
+  // was the first page again: Embaixada's newcomer got the same fifteen
+  // packets twice and nine of its 22 folders (2026-12-22).
+  test("a group's next page starts at the archive's own until:", () async {
+    PreferencesService.instanceSync!.xprsNamedArchivers = const ['X3ARK'];
+    XprsArchive.instance.followedGroups = {'PICNIC'};
+    addTearDown(() {
+      XprsArchive.instance.followedGroups = const {};
+      PreferencesService.instanceSync!.xprsNamedArchivers = const [];
+    });
+    XprsCatchup.instance.askNow('PICNIC');
+    await XprsCatchup.instance.tick(_self);
+    final first = XprsPacket.parse(
+        aired.where((w) => w.contains('only:PICNIC')).single)!;
+    expect(first['until'], isNull);
+    final until = xprsNowTs(now - const Duration(days: 3).inMilliseconds);
+    XprsCatchup.instance.onResult(XprsPacket.parse(
+        't:result f:X3ARK d:$_self ts:x r:${xprsIdentifier(first)} '
+        'code:206 until:$until')!);
+    // Past the archive's floor: a continuation is an ordinary ask.
+    now += const Duration(minutes: 11).inMilliseconds;
+    await XprsCatchup.instance.tick(_self);
+    final next = XprsPacket.parse(
+        aired.where((w) => w.contains('only:PICNIC')).last)!;
+    expect(next['d'], 'X3ARK');
+    expect(next['until'], until);
   });
 
   // ── An archiver's directory, asked for when it is not heard (12.9) ────

@@ -34,8 +34,6 @@ import '../services/social/node_role_api.dart';
 import '../services/share_app_service.dart';
 import '../services/mesh/mesh_carry_broker.dart';
 import '../services/mesh/mesh_service.dart';
-import '../services/xprs/xprs_group_act.dart' show xprsGroupNickShown;
-import '../services/xprs/xprs_group_keys.dart';
 import '../services/xprs/xprs_group_read.dart';
 import '../services/xprs/xprs_group_ops.dart';
 import 'package:xprs_core/src/profile/device_identity.dart';
@@ -62,8 +60,6 @@ import 'package:xprs_core/src/services/xprs/xprs_group_index.dart'
 import 'package:xprs_core/src/services/xprs/xprs_open_group_mods.dart';
 import 'package:xprs_core/src/services/xprs/xprs_public_mod_ops.dart';
 import 'package:xprs_core/src/services/xprs/xprs_public_moderators.dart';
-import 'package:xprs_core/src/services/xprs/xprs_group_act.dart'
-    show xprsGroupNickShown;
 import '../services/xprs/xprs_groups.dart';
 import '../services/xprs/xprs_archive.dart';
 import '../services/xprs/xprs_fetch.dart';
@@ -4879,22 +4875,23 @@ class WappEngine {
     // docs/performance.md 3.2 calls "work redone forever".
     const nickRetryMs = 10 * 1000;
     String groupNick(String call) {
+      // The chain's name is in memory and follows a rename; only the
+      // archive fallback is latched.
+      final named = wappGroupName(call,
+          chainNick: XprsGroups.instance.nickOf(call), identityWires: const []);
+      if (named.isNotEmpty) return named;
       final now = DateTime.now().millisecondsSinceEpoch;
       final hit = _groupNickCache[call];
       if (hit != null && (hit.nick.isNotEmpty || now < hit.retryAtMs)) {
         return hit.nick;
       }
-      var nick = '';
-      // Indexed on (type, fromc) and capped at one row: the newest identity is
-      // the only one that can carry the current name.
-      for (final r in XprsArchive.instance
-          .query(types: const ['identity'], from: call, limit: 1)) {
-        final w = r['wire'];
-        if (w is! String) continue;
-        final p = XprsPacket.parse(w);
-        if (p == null || (p['f'] ?? '').toUpperCase() != call) continue;
-        nick = xprsGroupNickShown(p['nick'] ?? '');
-      }
+      // Indexed on (type, fromc), newest first, at most four rows (the
+      // archive keeps about that many per callsign).
+      final nick = wappGroupName(call, chainNick: '', identityWires: [
+        for (final r in XprsArchive.instance
+            .query(types: const ['identity'], from: call, limit: 4))
+          if (r['wire'] is String) r['wire'] as String,
+      ]);
       _groupNickCache[call] =
           (nick: nick, retryAtMs: now + nickRetryMs);
       return nick;

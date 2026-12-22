@@ -38,4 +38,27 @@ void main() {
         reason: 'the group and all its folders before strangers');
     expect(o, hasLength(heard.length));
   });
+
+  // Embaixada's newest identity said which Telegram group it is and carried
+  // no name: its room stayed "Group X5PTZG" (2026-12-22).
+  group('the name a group is shown by', () {
+    const tg = 't:identity f:X5PTZG ts:2026-12-21_18:02:10 idtype:telegram data:TG1';
+    const founding = 't:identity f:X5PTZG ts:2026-12-21_18:02:10 nick:Embaixada';
+    test("the chain's name first", () {
+      expect(
+          wappGroupName('X5PTZG',
+              chainNick: 'Embaixada_Coimbra', identityWires: const [tg, founding]),
+          'Embaixada Coimbra');
+    });
+    test('else the newest identity that carries a name', () {
+      expect(
+          wappGroupName('X5PTZG', chainNick: '', identityWires: const [tg, founding]),
+          'Embaixada');
+    });
+    test('another callsign is not this group', () {
+      expect(
+          wappGroupName('X5OTHR', chainNick: '', identityWires: const [founding]),
+          '');
+    });
+  });
 }

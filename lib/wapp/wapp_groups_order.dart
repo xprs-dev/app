@@ -1,3 +1,6 @@
+import '../services/xprs/xprs_group_act.dart' show xprsGroupNickShown;
+import '../services/xprs/xprs_packet.dart';
+
 /// The order `hal_xprs_groups` lists groups in: the groups this station
 /// administers, then those it is in or invited to, then those it follows,
 /// then every other group it heard of. A wapp keeps a few dozen (Chat: 160)
@@ -42,4 +45,24 @@ List<String> wappGroupsOursFirst(
     byRank[rank(c)].add(c);
   }
   return [for (final r in byRank) ...r];
+}
+
+/// The name `hal_xprs_groups` shows for [call]: [chainNick], the name its
+/// chain of admins gave it (XprsGroups.nickOf, 10.1), when the core knows
+/// the group; otherwise the newest of [identityWires] (newest first) that
+/// carries a name. Never just the newest row: a group's newest identity may
+/// state something else, as Embaixada's said which Telegram group it is,
+/// and its room stayed "Group X5PTZG" (2026-12-22).
+String wappGroupName(String call,
+    {required String chainNick, required Iterable<String> identityWires}) {
+  final named = xprsGroupNickShown(chainNick);
+  if (named.isNotEmpty) return named;
+  for (final w in identityWires) {
+    final p = XprsPacket.parse(w);
+    if (p == null || (p['f'] ?? '').toUpperCase() != call || !p.has('nick')) {
+      continue;
+    }
+    return xprsGroupNickShown(p['nick'] ?? '');
+  }
+  return '';
 }
