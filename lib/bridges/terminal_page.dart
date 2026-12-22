@@ -12,7 +12,7 @@ import '../services/i18n/core_i18n.dart';
 
 /// The command that reaches a door: what a person types on their computer.
 String sshCommand(String call, String host, int port) =>
-    'ssh -p $port ${call.toLowerCase()}@$host';
+    'ssh ${port == 22 ? '' : '-p $port '}${call.toLowerCase()}@$host';
 String telnetCommand(String host, int port) => 'telnet $host $port';
 
 class TerminalBridgePage extends StatefulWidget {

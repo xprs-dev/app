@@ -3032,3 +3032,9 @@ watch's lines.
   from `rns:` peers.
 - **`SshServer.secretFile(path)`**: a 32-byte secret made on first use,
   owner-only before the secret is in it.
+
+## A file only one person can open (`core/tool/sealed_file.py`, 2026-12-22)
+
+`seal <npub> <file> <out>` and `open <in> <out>` (asks for the nsec, unseen).
+Python and the openssl command only, so a backup opens on a computer with no
+XPRS. Any script that leaves something private on a disk or sends it uses it.

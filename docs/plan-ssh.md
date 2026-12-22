@@ -194,7 +194,9 @@ who enrolled may log in.
 6. Receiving for people who are logged in: direct messages opened with their
    key, new messages shown as they come.
 7. The other folders: blog, bots, people, files; public ones without login.
-8. The router: public 22 (and 23) to 2222 (2323), when the owner says so.
+8. Done for xprs.chat (2026-12-22): the router maps the public 22 to 2222 over
+   IPv4, and `ssh_public_port: 22` makes the app say so. Never open 22 over
+   IPv6: it cannot be mapped there and would reach the OpenSSH of the machine.
 9. `ssh new@xprs.chat` and taking the key over to a phone.
 
 ## Open questions
