@@ -5,7 +5,7 @@
 #
 # Needs one Android emulator that allows `adb root` (update-check.yml starts
 # it); it uninstalls the app, so never point it at the phone of a person.
-# Checked for each <from>, with the files people download from xprs.dev:
+# Checked for each <from>, with the published files:
 #   1. every APK of <to> carries the release key, and the feed names its hash
 #   2. the ARM file most phones get, and the x86_64 file, install over <from>
 #   3. the app data is still there after the update
@@ -33,8 +33,11 @@ adb root >/dev/null; adb wait-for-device
 apk() { echo "$W/xprs-$1-$2.apk"; }
 get() { # <version> <abi>
   local f; f=$(apk "$1" "$2")
+  local base=https://xprs.dev/downloads
+  # xprs.dev keeps the newest releases only; the older ones are on GitHub.
+  [ "$1" = "$TO" ] || base=https://github.com/xprs-dev/app/releases/download
   [ -s "$f" ] || curl -fsSL --retry 4 -o "$f" \
-    "https://xprs.dev/downloads/v$1/xprs-$1-android-$2.apk" || no "download $1 $2"
+    "$base/v$1/xprs-$1-android-$2.apk" || { rm -f "$f"; no "download $1 $2"; }
 }
 have() { adb shell dumpsys package $PKG | grep -m1 -o "$1=[^ ]*" | cut -d= -f2- | tr -d '\r'; }
 shot() { adb exec-out screencap -p > "$O/$1.png"; }
