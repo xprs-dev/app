@@ -24,6 +24,7 @@ import 'package:xprs/services/xprs/xprs_packet.dart';
 import 'dart:typed_data';
 import 'package:hex/hex.dart';
 import 'package:xprs/services/xprs/xprs_groups.dart';
+import 'package:xprs_core/src/platform/core_host.dart';
 import 'package:xprs_core/src/services/xprs/xprs_group_index.dart';
 import 'package:xprs_core/src/services/xprs/xprs_own_devices.dart';
 import 'package:xprs/services/xprs/xprs_sig.dart';
@@ -806,6 +807,43 @@ void main() {
     now += const Duration(seconds: 5).inMilliseconds;
     await XprsCatchup.instance.tick(_self);
     expect(asks(), hasLength(4), reason: 'all of it held: nothing more asked');
+  });
+
+  // Embaixada's urgent round ended once every holder was asked once, and
+  // n5's "more held" came after: its next page waited the floor (2026-12-22).
+  test("an opened group's pages are asked at once after its first round too",
+      () async {
+    PreferencesService.instanceSync!.xprsNamedArchivers = const ['X3ARK'];
+    XprsArchive.instance.followedGroups = {'PICNIC'};
+    addTearDown(() {
+      XprsArchive.instance.followedGroups = const {};
+      PreferencesService.instanceSync!.xprsNamedArchivers = const [];
+    });
+    List<XprsPacket> asks() => [
+          for (final w in aired)
+            if (w.contains('only:PICNIC')) XprsPacket.parse(w)!
+        ];
+    void answer(String code) => XprsCatchup.instance.onResult(XprsPacket.parse(
+        't:result f:X3ARK d:$_self ts:x '
+        'r:${xprsIdentifier(asks().last)} code:$code')!);
+    final was = CoreHost.anyoneLooking;
+    CoreHost.anyoneLooking = () => true; // the room is on screen
+    addTearDown(() => CoreHost.anyoneLooking = was);
+    XprsCatchup.instance.askNow('PICNIC');
+    await XprsCatchup.instance.tick(_self);
+    answer('200');
+    // The period later, the room still open: an ordinary ask, and more held.
+    for (var i = 0; i < 10 && asks().length < 2; i++) {
+      now += const Duration(minutes: 1).inMilliseconds;
+      await XprsCatchup.instance.tick(_self);
+    }
+    expect(asks(), hasLength(2));
+    final until = xprsNowTs(now - const Duration(days: 2).inMilliseconds);
+    answer('206 until:$until');
+    now += const Duration(seconds: 5).inMilliseconds;
+    await XprsCatchup.instance.tick(_self);
+    expect(asks(), hasLength(3), reason: 'the next page at once');
+    expect(asks().last['until'], until);
   });
 
   test("a group nobody is looking at gets its next page at the floor",
