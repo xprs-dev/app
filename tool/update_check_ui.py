@@ -90,6 +90,10 @@ def launch():
     shell(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1')
 
 
+# The emulator starts as a tiny phone; the size of an ordinary one.
+shell('wm size 1080x2280; wm density 420')
+time.sleep(3)
+
 # What a person allows with a tap in the settings of Android.
 shell(f'appops set {PKG} REQUEST_INSTALL_PACKAGES allow')
 launch()
