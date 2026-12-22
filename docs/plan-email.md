@@ -136,10 +136,11 @@ t:message f:X1ABCD d:alice@example.org ts:... relay:X3N5K5 file:<sha>.eml size:<
   | what | at most |
   |---|---|
   | a callsign, out | 20 an hour, 60 a day, 25 new people a day, 10 an hour to one person |
-  | a new callsign (3 days), out | 6 an hour, 12 a day, 6 new people a day |
+  | a new callsign (3 days), out | 10 an hour, 20 a day, 6 new people a day |
   | all new callsigns together, out | 100 a day |
   | everybody together, out | 500 a day |
   | one sender, in | 60 a day, 10 different callsigns a day, 20 an hour to one |
+  | one domain, in | 600 a day, 60 a day to one callsign |
   | one callsign, in | 200 a day |
   | one mail | 10 MB, 10 recipients |
 
@@ -151,6 +152,18 @@ t:message f:X1ABCD d:alice@example.org ts:... relay:X3N5K5 file:<sha>.eml size:<
   nothing said before STARTTLS counts after it.
 - The gateway connects to public addresses only, whatever an MX record says,
   and gives a relay its password only over TLS with a certificate that checks.
+- **One reading of a header.** The sender checked at the door is the one the
+  packet names; a header block with a line that is no field is refused, so no
+  second reader finds another `From:` in it.
+- **Nobody holds up anybody.** One mail at a time per writer and per domain;
+  a file is waited for two minutes and taken later if it arrives; a silent
+  mail server is left after three; a connection that pours in lines is not
+  read faster than it is worked on. What a mail says of its size is not
+  believed: files and the whole are measured.
+- Only the gateway a mail was handed to can confirm it. A mail that will not
+  go returns to the Outbox with the reason.
+- A mail that arrives goes to the phone at once when it is in reach
+  (`XprsMailbox.deliverNow`), not at the next minute.
 - Logs and records of real mail hold no words, no subject and no recipient.
 
 ## 7. Setup on n5
@@ -174,8 +187,11 @@ t:message f:X1ABCD d:alice@example.org ts:... relay:X3N5K5 file:<sha>.eml size:<
 1. **Read** (app): Chat shows mail from an address, opens `x:` with the key
    of `via:`, fetches the `.eml` and the attachments on request.
 2. **Send**: built 2026-12-22. `email_send: on` delivers over SMTP, with a
-   queue on disk (`email_outbound_io.dart`): straight to the mail server of
-   the recipient, or through `email_relay`. Measured from n5 on its home
-   address: Gmail and Proton take it, Outlook, GMX, Yahoo and T-Online refuse
-   the address itself (Spamhaus PBL). Only a relay changes that.
+   queue on disk, straight to the mail server of the recipient or through
+   `email_relay`. What it takes to be accepted, learned the same day:
+   the text as text, never base64; a DKIM signature; and a domain that is on
+   no blocklist. xprs.chat was on the Spamhaus DBL two days after it was
+   registered, and Proton refused every mail naming it; the same mail from
+   `x3n5k5.xprs.dev` was taken (`email_send_as`). Outlook, GMX, Yahoo and
+   T-Online refuse the home address itself (Spamhaus PBL).
 3. **Administration**, in stages.

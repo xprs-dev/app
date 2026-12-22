@@ -51,6 +51,7 @@ import 'package:xprs_core/src/services/xprs/xprs_bot_archive.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bot_groups.dart';
 import 'package:xprs_core/src/services/bridges/email/xprs_email_bridge.dart';
 import 'package:xprs_core/src/services/bridges/email/xprs_email_reader.dart';
+import 'package:xprs_core/src/services/bridges/email/xprs_email_sender.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
 import 'package:xprs_core/src/services/receive/wapp_delivery.dart';
 import 'bot_runner.dart';
@@ -4185,7 +4186,8 @@ class WappEngine {
     // core.email says something moved, and {"op":"mail","file"} /
     // {"op":"attachment_state","file"} write where it stands (a ready mail
     // carries subject, from, to, cc, date, text, html, attachments).
-    // Sending is hal_xprs_post to the address.
+    // Sending is hal_xprs_post to the address; {"op":"unsent"} writes, and
+    // forgets, the mails that did not go: [{"id","why"}].
     final halEmail = WasmFunction(
       (int reqPtr, int reqLen, int outPtr, int outCap) {
         Map<String, dynamic> req;
@@ -4217,6 +4219,13 @@ class WappEngine {
             return 0;
           case 'attachment_state':
             answer = reader.attachment(s('file'));
+          case 'unsent':
+            // Forgotten once they were written, not before.
+            final gone = utf8.encode(jsonEncode(XprsEmailSender.instance.unsent));
+            if (gone.length > outCap) return -gone.length;
+            final wrote = _writeBytes(outPtr, outCap, Uint8List.fromList(gone));
+            if (wrote > 0) XprsEmailSender.instance.clearUnsent();
+            return wrote;
           default:
             return -1;
         }
