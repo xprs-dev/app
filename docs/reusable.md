@@ -3005,3 +3005,18 @@ watch's lines.
   it for any guessable secret at any door.
 - **Argon2id runs through `offThread`** (`derive`, injectable): tests pass a
   cheap stand-in; one test keeps the real round trip.
+
+## The terminal pieces (core `services/terminal/`, `services/station/ssh/`, 2026-12-22)
+
+- **`SshConnection`** (pure, bytes in by `feed`, out by `send`) and
+  **`SshServer`** (the socket): a server-side SSH any host can open; the
+  decisions are an `SshDoor` (keyAllowed, pin, session). `SshWriter` /
+  `SshReader` are the SSH wire types for anything else that speaks SSH.
+- **`TermLine`**: a line editor (history, Tab, the usual control keys)
+  over bytes and ANSI; reuse for Telnet, a serial console, any text door.
+- **`TermShell`**: a Linux-like shell over any `TermTree` (`list(path)`),
+  with sh-style words, globs (`TermShell.pattern`), `ls` columns
+  (`TermLine.columns`) and extra commands by name. A new section is a
+  `TermTree` branch, not a new shell.
+- **`TerminalDoor`**: keys plus owner list plus shell; `TerminalDoors.apply`
+  opens it on the chosen port, called by `StationHost.applyTerminalDoors`.

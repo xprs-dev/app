@@ -2,7 +2,9 @@
 
 > Status: planned (2026-12-22). Decisions taken: the archive keeps the real
 > key, locked; an 8-digit PIN; failed guesses lock the account for hours, not
-> until the phone says so; our own SSH server in the core; Telnet beside it.
+> until the phone says so; our own SSH server in the core; Telnet beside it;
+> a Linux-like shell; every host has the doors (Android too), off until the
+> owner opens them in Bridges.
 
 ## The goal
 
@@ -139,6 +141,40 @@ size), `ECHO` (off while a PIN is typed), `SUPPRESS-GO-AHEAD`, `TERMINAL-TYPE`.
   Use ssh X1ABCD@xprs.chat for anything private."
 - The same rate and lock as SSH (C): the count is per callsign, whichever
   door the guess came through.
+
+## D4. The shell (built 2026-12-22)
+
+The terminal is a Linux-like shell: every feature is a folder.
+
+- `cd chat`, `cd ..`, `cd /`, `cd -`; `ls`, `ls -l`, `ls -a`, `ls *radio*`
+  (`*`, `?`, `[abc]`, `[!x]`; a pattern filters the names it matched);
+  `pwd`, `whoami`, `history`, `clear`, `help`, `exit`.
+- Tab completes commands and names (folders only after `cd`, names with
+  spaces escaped); twice shows the choices. Up and down walk the history;
+  Ctrl-A, Ctrl-E, Ctrl-U, Ctrl-K, Ctrl-W, Ctrl-C, Ctrl-L, Ctrl-D as in bash.
+- The prompt: `x1watt@x3n5k5:/chat$ ` (the person, the archive X3, the
+  folder).
+- `/chat` lists the closed groups the person belongs to, by nick, and each
+  group its folders. More folders (blog, bots, people, files) and the
+  commands inside them (read, say) come with the terminal host (step 5).
+- Core: `TermLine` (the editor), `TermShell` (words, paths, patterns,
+  commands), `XprsTermTree` (the folders), `TerminalDoor` (keys, owner list,
+  shell), `TerminalDoors` (the ports).
+
+## D5. Every host, and who opens the doors
+
+The doors are core (`services/station/ssh/`, `services/terminal/`), so a
+phone, a desktop and a server run the same code: each is an archive.
+
+| | SSH | Telnet | opened by |
+|---|---|---|---|
+| Android, desktop | 2222 | 2323 | the owner, in Bridges: one section for both, on or off, the ports, the callsigns allowed in |
+| Linux server | 2222 | 2323 | the config (`ssh_port`, 0 closes it) |
+
+A phone may not open ports under 1024, and a server usually has its own
+OpenSSH on 22, so the doors listen on 2222 and 2323 and the router maps
+the public 22 and 23 to them. The allow list is empty by default: everybody
+who enrolled may log in.
 
 ## E. Order of work
 
