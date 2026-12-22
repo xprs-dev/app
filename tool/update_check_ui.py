@@ -111,7 +111,7 @@ call = ''
 for _ in range(40):
     s = screen()
     text = '\n'.join(t[0] for t in s)
-    if re.search(MENU, text):
+    if re.search(MENU, text, re.M):
         break
     m = re.search(r'\bX1[A-Z0-9]{3,5}\b', text)
     if m:
