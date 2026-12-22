@@ -436,6 +436,21 @@ void main() {
             'since:2026-08-01_00:00:00 until:2026-08-13_09:59:00');
         expect(next.where((w) => w.contains('role:sub')), isEmpty,
             reason: 'a later page carries the talk only');
+        // A fresh look (a week back) is the whole roster, acts older than
+        // the window too: a member joining a week after the folders were
+        // made gets them all.
+        final fresh = pageOf(async, 'since:2026-08-13_09:20:00');
+        expect(fresh.where((w) => w.startsWith(listings.first.encode())),
+            hasLength(1));
+        // A short window is its acts alone.
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final late = group.act('grant:X5LATE role:sub', xprsNowTs(now - 600000));
+        XprsGroupKeys.instance
+            .putAct(g, xprsIdentifier(late), late.encode(), 99);
+        final short = pageOf(async, 'since:${xprsNowTs(now - 3600000)}');
+        expect(short.where((w) => w.startsWith(late.encode())), hasLength(1));
+        expect(short.where((w) => w.startsWith(listings.first.encode())),
+            isEmpty);
       });
     });
 

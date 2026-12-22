@@ -887,6 +887,54 @@ void main() {
     expect(aired.where((w) => w.contains('only:PICNIC')), hasLength(1));
   });
 
+  // An act lost on the way was older than every later ask's `since:`, and
+  // came back only with a restart: a member kept an Embaixada folder outside
+  // the group for as long as the app ran (2026-12-22).
+  test("a group's roster is asked whole now and then, the acts alone",
+      () async {
+    PreferencesService.instanceSync!.xprsNamedArchivers = const ['X3ARK'];
+    XprsArchive.instance.followedGroups = {'PICNIC'};
+    addTearDown(() {
+      XprsArchive.instance.followedGroups = const {};
+      PreferencesService.instanceSync!.xprsNamedArchivers = const [];
+    });
+    List<XprsPacket> asks() => [
+          for (final w in aired)
+            if (w.contains('only:PICNIC')) XprsPacket.parse(w)!
+        ];
+    void answer(String code) => XprsCatchup.instance.onResult(XprsPacket.parse(
+        't:result f:X3ARK d:$_self ts:x '
+        'r:${xprsIdentifier(asks().last)} code:$code')!);
+    Future<void> next() async {
+      final n = asks().length;
+      for (var i = 0; i < 30 && asks().length == n; i++) {
+        now += const Duration(minutes: 1).inMilliseconds;
+        await XprsCatchup.instance.tick(_self);
+      }
+    }
+
+    await XprsCatchup.instance.tick(_self);
+    expect(asks().single['kind'], contains('message'));
+    answer('200');
+    final markAt = now;
+    await next();
+    expect(asks().last['kind'], contains('message'), reason: 'the talk since');
+    expect(xprsParseTs(asks().last['since']), markAt);
+    answer('200');
+    now += XprsCatchup.rosterEvery.inMilliseconds;
+    await next();
+    final roster = asks().last;
+    expect(roster['kind'], 'identity,moderate');
+    expect(xprsParseTs(roster['since']),
+        lessThanOrEqualTo(now - const Duration(days: 6).inMilliseconds),
+        reason: 'a fresh look: the archive serves the roster whole');
+    answer('206 until:${xprsNowTs(now - 3600000)}');
+    await next();
+    expect(asks().last['kind'], contains('message'),
+        reason: 'the roster is not paged; the talk goes on');
+    expect(asks().last['until'], isNull);
+  });
+
   // ── An archiver's directory, asked for when it is not heard (12.9) ────
   // Its `t:service`, which names the directory and the groups index, rides
   // its radio and LAN only; reached over the internet, it is asked for.
