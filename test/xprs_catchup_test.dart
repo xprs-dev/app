@@ -846,6 +846,27 @@ void main() {
     expect(asks().last['until'], until);
   });
 
+  // A reinstalled member of Embaixada spent n5 on `kind:service` at start,
+  // and its group went to strangers for ten minutes (2026-12-22).
+  test('a followed group is asked of the named archive before stations',
+      () async {
+    PreferencesService.instanceSync!.xprsNamedArchivers = const ['X3ARK'];
+    XprsArchive.instance.followedGroups = {'PICNIC'};
+    XprsArchive.instance.followedStations = {'X4PL3M'};
+    addTearDown(() {
+      XprsArchive.instance.followedGroups = const {};
+      XprsArchive.instance.followedStations = const {};
+      PreferencesService.instanceSync!.xprsNamedArchivers = const [];
+    });
+    await XprsCatchup.instance.tick(_self);
+    final asks = [
+      for (final w in aired)
+        if (w.contains('cmd:history') && w.contains('d:X3ARK')) w
+    ];
+    expect(asks, isNotEmpty);
+    expect(asks.first, contains('only:PICNIC'), reason: asks.join('\n'));
+  });
+
   test("a group nobody is looking at gets its next page at the floor",
       () async {
     PreferencesService.instanceSync!.xprsNamedArchivers = const ['X3ARK'];
