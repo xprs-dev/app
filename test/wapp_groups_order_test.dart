@@ -22,4 +22,20 @@ void main() {
     expect(o.skip(3).take(2), ['X5S000', 'X5S001']);
     expect(o, hasLength(heard.length));
   });
+
+  test('a folder ranks with its group, so a bridged group keeps every folder', () {
+    final heard = [
+      for (var i = 0; i < 60; i++) 'X5S${i.toString().padLeft(3, '0')}',
+      for (var i = 0; i < 22; i++) 'X5F${i.toString().padLeft(3, '0')}',
+      'X5EMBX',
+    ];
+    final o = wappGroupsOursFirst(heard,
+        admin: (_) => false,
+        ours: (c) => c == 'X5EMBX',
+        followed: (_) => false,
+        parentOf: (c) => c.startsWith('X5F') ? 'X5EMBX' : null);
+    expect(o.take(23).toSet(), {'X5EMBX', for (var i = 0; i < 22; i++) 'X5F${i.toString().padLeft(3, '0')}'},
+        reason: 'the group and all its folders before strangers');
+    expect(o, hasLength(heard.length));
+  });
 }

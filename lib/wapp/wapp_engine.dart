@@ -4926,7 +4926,8 @@ class WappEngine {
               return (r.roles[me] ?? XprsRole.none) != XprsRole.none ||
                   r.offers.containsKey(me);
             },
-            followed: followed.contains);
+            followed: followed.contains,
+            parentOf: (c) => tree[c]);
         for (final c in ordered) {
           final r = XprsGroups.instance.rosterOf(c,
               haveKey: XprsGroups.instance.keyResolver?.call(c) != null);
