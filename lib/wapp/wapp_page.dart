@@ -8133,23 +8133,33 @@ class _WappPageState extends State<WappPage>
             tooltip: tr('wapp_host.select.clear'),
             onPressed: () => setState(picked.clear),
           ),
+          // The number alone, as mail apps show it: the phrase ("3
+          // selected") is long in some languages and the bar is narrow.
           Expanded(
-            child: Text(
-              trn('wapp_host.select.count', picked.length),
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: cs.onSecondaryContainer,
+            child: Semantics(
+              label: trn('wapp_host.select.count', picked.length),
+              excludeSemantics: true,
+              child: Text(
+                '${picked.length}',
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSecondaryContainer,
+                ),
               ),
             ),
           ),
           if (picked.length < all.length)
             IconButton(
+              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.select_all),
               tooltip: tr('wapp_host.select.all'),
               onPressed: () => setState(() => picked.addAll(all)),
             ),
           for (final a in actions)
             IconButton(
+              visualDensity: VisualDensity.compact,
               icon: Icon(geoUiResolveIcon(a.getString('icon') ?? 'check')),
               tooltip: _resolveOrNull(a.getString('label')) ?? a.name,
               onPressed: () {

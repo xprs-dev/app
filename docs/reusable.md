@@ -590,6 +590,7 @@ The host never branches on a wapp's name (arch guard
 | panel (`ui.screen.open`) | `ui.nav {back:true,title}` sent while it is open | the panel's one arrow and system back send `nav_back` (up a folder) instead of closing; the title follows. Cleared when the panel closes or another opens. Never add an "Up" action beside it |
 | rooms field | (nothing to declare) | the host sends `rooms_left` with `rooms_convo` when the open room is closed (back on a phone, the room removed), as it sends `rooms_open` when one opens: a wapp keeps "the room on screen" right without guessing |
 | screen | `"tail": false` | the screen keeps its place instead of following new output |
+| string field | `"input": "email"` / `"url"` | an address typed exactly: the phone keyboard for it, no autocorrect (`_renderStringField`) |
 | manifest | `"font": "inter"` | the whole page in a typeface the app ships (Inter, SIL OFL, `assets/fonts/inter`), set on the theme's text styles and the default style (`wappFont`, `_inFont`): Emails reads like a mail service |
 | people row | `"unread": true\|false` | mail rows: sender semibold while unread and regular once read, the subject a step lighter, the first words grey, time at the end of the title line |
 | manifest | `"layout": "editor"` | the host draws its wapp-editor scaffold (App Creator) |

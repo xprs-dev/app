@@ -469,6 +469,23 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
     });
   }
 
+  void _caretToEnd() {
+    if (_focus.hasFocus && _sel != null) return;
+    final last = _doc.isEmpty ? null : _doc.last;
+    if (last != null) {
+      _editor.execute([
+        ChangeSelectionRequest(
+          DocumentSelection.collapsed(
+            position: DocumentPosition(nodeId: last.id, nodePosition: last.endPosition),
+          ),
+          SelectionChangeType.placeCaret,
+          SelectionReason.userInteraction,
+        ),
+      ]);
+    }
+    _focus.requestFocus();
+  }
+
   void _sourceEdited(String md) {
     _emitted = md;
     widget.onChanged(md);
@@ -1138,7 +1155,14 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
                   ),
                 );
               }
-              return _OwnScroll(controller: _scroll, child: editorAt(side));
+              // A tap on the empty part of the page (below a short text) is
+              // a tap on the text: the caret goes to its end. Without it a
+              // phone left the keyboard on the field above.
+              return GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _caretToEnd,
+                child: _OwnScroll(controller: _scroll, child: editorAt(side)),
+              );
             },
           ),
         ),

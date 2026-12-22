@@ -250,6 +250,9 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     });
   }
 
+  /// The writing screen's text has the caret ([_writingScreen]).
+  bool _writingFocused = false;
+
   Widget _writingScreen(List<GeoUiBlock> children, int at) {
     final cs = Theme.of(context).colorScheme;
     final before = children.sublist(0, at);
@@ -259,20 +262,40 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     ];
     final actions = after.where((c) => c.keyword == 'action').toList();
     final rest = after.where((c) => c.keyword != 'action').toList();
-    return Column(
+    // With the keyboard up a phone has room for the fields above or for the
+    // text, not both. While the text has the caret, the fields above and the
+    // notes under it step aside (kept, so nothing typed in them is lost) and
+    // come back when the keyboard goes, as in a mail app. While a field above
+    // has it, the page scrolls and the text keeps a height of its own instead
+    // of being squeezed to nothing under its toolbar.
+    // The page's Scaffold takes the keyboard off its height, so what is
+    // measured is the height left: too little for the fields and the text.
+    return LayoutBuilder(builder: (context, box) {
+    final keyboard = box.maxHeight < 560;
+    final aside = _writingFocused && keyboard;
+    final scroll = keyboard && !_writingFocused && before.isNotEmpty;
+    Widget hide(Widget w) =>
+        Visibility(visible: !aside, maintainState: true, child: w);
+    final editor = Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (on) => setState(() => _writingFocused = on),
+      child: _renderMarkdownField(children[at], fill: true),
+    );
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final b in before)
-          Padding(
+          hide(Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: _renderBlock(b),
-          ),
-        Expanded(child: _renderMarkdownField(children[at], fill: true)),
+          )),
+        Expanded(child: editor),
         for (final b in rest)
-          Padding(
+          hide(Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: _renderBlock(b),
-          ),
+          )),
         if (actions.isNotEmpty)
           Container(
             decoration: BoxDecoration(
@@ -292,6 +315,13 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
           ),
       ],
     );
+    // One tree in both cases (a scroll view over a page of a set height),
+    // so going from one to the other rebuilds nothing and loses no text.
+    return SingleChildScrollView(
+      physics: scroll ? null : const NeverScrollableScrollPhysics(),
+      child: SizedBox(height: scroll ? 680 : box.maxHeight, child: column),
+    );
+    });
   }
 
   /// `$type:"markdown"`: formatted text (XPRS.md 4.11). Written in a WYSIWYG
@@ -1728,6 +1758,13 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     final submit = field.getString('submit');
     final sends = submit != null && submit.isNotEmpty && !multiline;
     final val = widget.bindings.getValue(name)?.toString() ?? '';
+    // `"input": "email"` or `"url"`: an address, typed exactly. The phone
+    // keyboard for it (with @, offering the phone's own addresses), and no
+    // autocorrect ("maria.lopes" became "Maria. lopes"). Suggestions stay
+    // on: turning them off makes Flutter mark the field a password, which
+    // spoils the address type and brings the autocorrecting keyboard back.
+    final input = field.getString('input');
+    final exact = input == 'email' || input == 'url';
     // `"suggest_field": "<field>"`: the values the wapp put in that field (a
     // list) are offered while typing, matched against what is typed after
     // the last comma (an address book under a To line).
@@ -1774,8 +1811,14 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       maxLength: (maxLen != null && maxLen > 0) ? maxLen : null,
       maxLines: multiline ? lines : 1,
       minLines: multiline ? 3 : 1,
-      keyboardType:
-          multiline ? TextInputType.multiline : TextInputType.text,
+      keyboardType: multiline
+          ? TextInputType.multiline
+          : input == 'email'
+              ? TextInputType.emailAddress
+              : input == 'url'
+                  ? TextInputType.url
+                  : TextInputType.text,
+      autocorrect: !exact,
       style: multiline
           ? const TextStyle(fontFamily: 'monospace', fontSize: 13)
           : null,

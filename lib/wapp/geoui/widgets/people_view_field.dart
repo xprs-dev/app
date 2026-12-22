@@ -541,7 +541,11 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
           color: picked ? cs.secondaryContainer.withAlpha(150) : null,
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: mail ? 12 : 10),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            // A row of one line (a folder) sits in the middle of its icon.
+            crossAxisAlignment:
+                subtitle.isEmpty && detail.isEmpty && progress == null
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
             children: [
               if (pick != null)
                 // The picture is where a row is picked, as in a mail app:
