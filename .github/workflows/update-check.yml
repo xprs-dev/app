@@ -1,0 +1,49 @@
+name: update-check
+
+# A published release installed the way people get it: over an older release,
+# on an Android phone (emulator). The files are the published ones, downloaded
+# from xprs.dev; nothing is built. Run it by hand after a release:
+#   gh workflow run update-check.yml -f to=1.17.28 -f from="1.17.27 1.17.0"
+on:
+  workflow_dispatch:
+    inputs:
+      to:
+        description: The version to check (1.17.28)
+        required: true
+      from:
+        description: The versions it must install over, in turn
+        required: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Let the emulator use the processor (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TO: ${{ inputs.to }}
+          FROM: ${{ inputs.from }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash tool/update_check.sh "$TO" "$FROM"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: update-check-android-${{ matrix.api }}
+          path: update-check/out
