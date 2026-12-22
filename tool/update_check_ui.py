@@ -14,6 +14,7 @@ FROM, TO, OUT = sys.argv[1:4]
 PKG = 'com.xprs.app'
 n = 0
 W, H = 0, 0
+MENU = r'^(Menu|Open navigation menu)$'
 
 
 def sh(*a, t=60):
@@ -110,7 +111,7 @@ call = ''
 for _ in range(40):
     s = screen()
     text = '\n'.join(t[0] for t in s)
-    if re.search(r'Open navigation menu', text):
+    if re.search(MENU, text):
         break
     m = re.search(r'\bX1[A-Z0-9]{3,5}\b', text)
     if m:
@@ -134,7 +135,7 @@ shot('home')
 print('profile', call)
 
 # Updates.
-tap(r'Open navigation menu')
+tap(MENU)
 tap(r'^Updates')
 t = find(r'Beta versions', 30, scroll=True) or fail('no Beta versions switch')
 if t[3].get('checked') != 'true':
@@ -177,7 +178,7 @@ time.sleep(20)
 if not find(rf'\b{call}\b', 60):
     fail(f'{call} is not there after the update')
 shot('after')
-tap(r'Open navigation menu')
+tap(MENU)
 if not find(rf'Version {re.escape(TO)}', 20):
     fail(f'the menu does not say Version {TO}')
 shot('menu-after')
