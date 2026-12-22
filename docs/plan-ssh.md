@@ -31,7 +31,7 @@ person never types an nsec.
 ## A. Enrolment (once, from the phone)
 
 1. The app, under Settings, "Terminal access", offers xprs.chat (any archive
-   that serves the terminal says so in its observation's `serve:` list, a
+   that serves the terminal says so in the `serve:` list of its observation, a
    value, not a key).
 2. The person chooses the PIN twice, and may paste or scan SSH public keys.
 3. The phone wraps the nsec with the profile scheme already in the core
