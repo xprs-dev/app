@@ -211,7 +211,7 @@ class _TerminalBridgePageState extends State<TerminalBridgePage> {
               ? '${a['archive']} (${tr('bridges.terminal.this_device')})'
               : '${a['archive']}'),
           subtitle: Text([
-            'PIN',
+            tr('bridges.terminal.password'),
             if ((a['keys'] as int? ?? 0) > 0)
               trn('bridges.terminal.access.keys', a['keys'] as int),
             if (a['telnet'] == true) 'Telnet',
@@ -290,8 +290,8 @@ class _TerminalBridgePageState extends State<TerminalBridgePage> {
   }
 }
 
-/// Set up or change this person's access to one archive: the PIN, their SSH
-/// keys, and whether the PIN may be typed over Telnet.
+/// Set up or change this person's access to one archive: the password, their SSH
+/// keys, and whether it may be typed over Telnet.
 class TerminalAccessPage extends StatefulWidget {
   const TerminalAccessPage({super.key, required this.service, this.archive = ''});
   final XprsTerminal service;

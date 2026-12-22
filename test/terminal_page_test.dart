@@ -1,5 +1,5 @@
 // Bridges > SSH and Telnet: off by default, the owner opens a door and picks
-// the port and the callsigns, and a person sets up access with a PIN that is
+// the port and the callsigns, and a person sets up access with a password that is
 // typed twice.
 import 'dart:io';
 
@@ -98,7 +98,7 @@ void main() {
     expect(t.allowed, ['X1ANNA', 'X1MAX']);
   });
 
-  testWidgets('access: two different PINs are refused, then it is listed',
+  testWidgets('access: two different passwords are refused, then it is listed',
       (tester) async {
     await show(tester);
     await tester.tap(find.text('Set up access'));
@@ -107,7 +107,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(2), '12345679');
     await tester.tap(find.text('Save'));
     await tester.pump();
-    expect(find.text('The two PINs are different'), findsOneWidget);
+    expect(find.text('The two passwords are different'), findsOneWidget);
     await tester.enterText(find.byType(TextField).at(2), '12345678');
     await tester.tap(find.text('Save'));
     await settle(tester);

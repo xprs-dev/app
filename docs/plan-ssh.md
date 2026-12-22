@@ -22,7 +22,10 @@ person never types an nsec.
   weighed and left for later: direct messages sealed to the main key would be
   closed to it, and every group would have to share its reading key with it.
 - **An 8-digit PIN** unlocks the key. Digits only, so it is typed the same way
-  everywhere.
+  everywhere. People are told "password", never "PIN" (user, 2026-12-22): the
+  login looks like any other SSH login, and "PIN" sounds easy to guess. A
+  wrong one is answered after 2 s with the usual "Permission denied, please
+  try again."; only a wait or a lock adds a line of ours.
 - **Failed guesses lock for hours.** After 20 failures in a row the account
   refuses PINs for 6 hours, then counts again. The phone may lift the lock
   sooner with a signed command. Nobody can lock somebody else out for good.
@@ -114,7 +117,7 @@ on the crypto the core already carries for Reticulum:
 | Part | What it does |
 |---|---|
 | Transport | version line, binary packets, `curve25519-sha256` key exchange, `ssh-ed25519` host key, `chacha20-poly1305@openssh.com` and `aes256-gcm@openssh.com`, rekey after 1 GB or an hour |
-| Login | `publickey` (`ssh-ed25519`, `rsa-sha2-256`, `ecdsa-sha2-nistp256`) against the keys the phone enrolled; `keyboard-interactive` for the PIN, digits hidden |
+| Login | `publickey` (`ssh-ed25519`, `rsa-sha2-256`, `ecdsa-sha2-nistp256`) against the keys the phone enrolled; `password` for the PIN, so every client asks in its own usual words (`x1watt@xprs.chat's password:`) |
 | Session | one `session` channel per connection: `pty-req`, `window-change`, `shell`, `exec` for single commands; flow control by window |
 | Refused | port forwarding, agent forwarding, X11, `subsystem` (no SFTP at first) |
 

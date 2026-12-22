@@ -3010,7 +3010,7 @@ watch's lines.
 
 - **`SshConnection`** (pure, bytes in by `feed`, out by `send`) and
   **`SshServer`** (the socket): a server-side SSH any host can open; the
-  decisions are an `SshDoor` (keyAllowed, pin, session). `SshWriter` /
+  decisions are an `SshDoor` (keyAllowed, password, session). `SshWriter` /
   `SshReader` are the SSH wire types for anything else that speaks SSH.
 - **`TermLine`**: a line editor (history, Tab, the usual control keys)
   over bytes and ANSI; reuse for Telnet, a serial console, any text door.
@@ -3023,7 +3023,7 @@ watch's lines.
   deadline that counts typing only). `SshConnection` and `TelnetConnection`
   are the two there are; a third is one class.
 - **`TextSession`**: a terminal whatever carried it; `TermLine.askSecret`
-  asks for a PIN from inside a command, unseen and out of the history.
+  asks for a password from inside a command, unseen and out of the history.
 - **`TerminalDoor`**: keys plus owner rule plus shell; `TerminalDoors.apply`
   opens the doors on the chosen ports.
 - **`XprsTerminal`** (core `bridges/terminal/`): settings, page state and
