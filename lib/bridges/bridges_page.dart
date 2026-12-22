@@ -13,11 +13,13 @@ import 'package:xprs_core/src/services/bridges/bridge_identities.dart'
     show BridgeNetwork;
 import 'package:xprs_core/src/services/bridges/email/xprs_email_bridge.dart';
 import 'package:xprs_core/src/services/bridges/telegram/xprs_telegram.dart';
+import 'package:xprs_core/src/services/bridges/terminal/xprs_terminal.dart';
 import 'package:xprs_core/src/services/bridges/xprs_bridges.dart';
 
 import '../services/i18n/core_i18n.dart';
 import 'email_page.dart';
 import 'telegram_page.dart';
+import 'terminal_page.dart';
 
 String _netTitle(String n) => tr('bridges.net.$n');
 
@@ -37,6 +39,7 @@ mixin _FollowsBridges<T extends StatefulWidget> on State<T> {
     bridges.revision.addListener(_redraw);
     XprsTelegram.instance.revision.addListener(_redraw);
     XprsEmailBridge.instance.revision.addListener(_redraw);
+    XprsTerminal.instance.revision.addListener(_redraw);
     bridges.ensureIdentities();
   }
 
@@ -45,6 +48,7 @@ mixin _FollowsBridges<T extends StatefulWidget> on State<T> {
     bridges.revision.removeListener(_redraw);
     XprsTelegram.instance.revision.removeListener(_redraw);
     XprsEmailBridge.instance.revision.removeListener(_redraw);
+    XprsTerminal.instance.revision.removeListener(_redraw);
     super.dispose();
   }
 
@@ -133,6 +137,18 @@ class _BridgesPageState extends State<BridgesPage>
                                 EmailBridgePage(service: widget.service))),
                   ),
                 ),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.terminal),
+                    title: Text(_netTitle('terminal')),
+                    subtitle: Text(_terminalSummary(
+                        (st['terminal'] as Map?) ?? const {})),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => const TerminalBridgePage())),
+                  ),
+                ),
               ],
             ),
     );
@@ -158,6 +174,20 @@ class _BridgesPageState extends State<BridgesPage>
           if (m['username'] != null) '@${m['username']}',
         ].join(' · ')
       : tr('bridges.tg.not_linked');
+
+  String _terminalSummary(Map m) {
+    String? door(String id, String name) {
+      final d = (m[id] as Map?) ?? const {};
+      if (d['on'] != true) return null;
+      return '$name ${tr('bridges.terminal.port').toLowerCase()} ${d['port']}'
+          '${'${d['error'] ?? ''}'.isEmpty ? '' : ': ${tr('bridges.terminal.not_open')}'}';
+    }
+
+    final open = [door('ssh', 'SSH'), door('telnet', 'Telnet')]
+        .whereType<String>()
+        .join(' · ');
+    return open.isEmpty ? tr('bridges.terminal.off') : open;
+  }
 
   String _emailSummary(Map m) {
     if (m['enabled'] != true) return tr('bridges.email.off');
