@@ -396,7 +396,7 @@ void main() {
 
     // n5's archive held 16 of Embaixada's 23 folder acts, its record all of
     // them; pages were served from the archive alone (2026-12-22).
-    test("a group's acts are served from its record, the archive lacking them",
+    test("a group's whole roster rides its first page, from its record",
         () {
       final tmpK = Directory.systemTemp.createTempSync('xprskeys');
       addTearDown(() {
@@ -404,24 +404,38 @@ void main() {
         tmpK.deleteSync(recursive: true);
       });
       XprsGroupKeys.instance.init('${tmpK.path}/k.zx');
-      final folder = TestGroup.found(adm,
-          nowMs: DateTime.parse('2026-08-02T00:00:00Z').millisecondsSinceEpoch);
-      final listing =
-          group.act('grant:${folder.call} role:sub', '2026-08-13_09:30:00');
-      XprsGroupKeys.instance
-          .putAct(g, xprsIdentifier(listing), listing.encode(), 2);
-      fakeAsync((async) {
+      // More folders than a page holds, none of them in the archive.
+      final listings = [
+        for (var i = 0; i < 24; i++)
+          group.act(
+              'grant:X5F${i.toString().padLeft(3, '0')} role:sub',
+              '2026-08-13_09:${(10 + i).toString().padLeft(2, '0')}:00'),
+      ];
+      for (final (i, l) in listings.indexed) {
+        XprsGroupKeys.instance.putAct(g, xprsIdentifier(l), l.encode(), i);
+      }
+      List<String> pageOf(FakeAsync async, String window) {
         aired.clear();
         ask('t:command f:X1CAI d:X1SELF ts:2026-08-13_12:00:00 cmd:history '
-            'kind:message,moderate only:$g since:2026-08-01_00:00:00');
-        async.elapse(const Duration(seconds: 30));
-        final page = [
+            'kind:message,moderate only:$g $window');
+        async.elapse(const Duration(minutes: 2));
+        return [
           for (final e in aired)
             if (!e.$1.startsWith('xprs-hist:c')) e.$2
         ];
-        expect(page.where((w) => w.startsWith(listing.encode())), hasLength(1),
-            reason: page.join('\n'));
+      }
+
+      fakeAsync((async) {
+        final page = pageOf(async, 'since:2026-08-01_00:00:00');
+        for (final l in listings) {
+          expect(page.where((w) => w.startsWith(l.encode())), hasLength(1),
+              reason: 'every folder on the first page');
+        }
         expect(page.where((w) => w.contains('m:lunch on sunday')), hasLength(1));
+        final next = pageOf(async,
+            'since:2026-08-01_00:00:00 until:2026-08-13_09:59:00');
+        expect(next.where((w) => w.contains('role:sub')), isEmpty,
+            reason: 'a later page carries the talk only');
       });
     });
 
