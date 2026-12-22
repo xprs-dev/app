@@ -3018,5 +3018,17 @@ watch's lines.
   with sh-style words, globs (`TermShell.pattern`), `ls` columns
   (`TermLine.columns`) and extra commands by name. A new section is a
   `TermTree` branch, not a new shell.
-- **`TerminalDoor`**: keys plus owner list plus shell; `TerminalDoors.apply`
-  opens it on the chosen port, called by `StationHost.applyTerminalDoors`.
+- **`DoorConnection` / `DoorListener`**: any TCP text door (a port, one pure
+  connection per client, limits per address, a login deadline, an idle
+  deadline that counts typing only). `SshConnection` and `TelnetConnection`
+  are the two there are; a third is one class.
+- **`TextSession`**: a terminal whatever carried it; `TermLine.askSecret`
+  asks for a PIN from inside a command, unseen and out of the history.
+- **`TerminalDoor`**: keys plus owner rule plus shell; `TerminalDoors.apply`
+  opens the doors on the chosen ports.
+- **`XprsTerminal`** (core `bridges/terminal/`): settings, page state and
+  acts, and both ends of enrolment. Handing an archive something secret of
+  one's own goes the same way: a visit, a session, a `POST` it takes only
+  from `rns:` peers.
+- **`SshServer.secretFile(path)`**: a 32-byte secret made on first use,
+  owner-only before the secret is in it.

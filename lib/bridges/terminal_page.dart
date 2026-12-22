@@ -33,6 +33,7 @@ class _TerminalBridgePageState extends State<TerminalBridgePage> {
   final _telnetPort = TextEditingController();
   final _allow = TextEditingController();
   List<String> _hosts = const [];
+  int _busy = 0;
 
   @override
   void initState() {
@@ -64,8 +65,10 @@ class _TerminalBridgePageState extends State<TerminalBridgePage> {
       .showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _act(Map<String, dynamic> b, {String? done}) async {
+    setState(() => _busy++);
     final why = await _t.act(b);
     if (!mounted) return;
+    setState(() => _busy--);
     if (why != null) {
       _say(why);
     } else if (done != null) {
@@ -259,7 +262,15 @@ class _TerminalBridgePageState extends State<TerminalBridgePage> {
   Widget build(BuildContext context) {
     final st = _t.state();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('bridges.net.terminal'))),
+      appBar: AppBar(
+        title: Text(tr('bridges.net.terminal')),
+        // Another archive may take a while to answer.
+        bottom: _busy > 0
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(4),
+                child: LinearProgressIndicator())
+            : null,
+      ),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 6),
         children: [

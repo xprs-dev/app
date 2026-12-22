@@ -1,6 +1,7 @@
 # Plan: the SSH bridge, xprs.chat in a terminal
 
-> Status: planned (2026-12-22). Decisions taken: the archive keeps the real
+> Status: login, shell, both doors, enrolment and the Bridges page are built
+> and checked live (2026-12-22); reading and writing in rooms comes next. Decisions taken: the archive keeps the real
 > key, locked; an 8-digit PIN; failed guesses lock the account for hours, not
 > until the phone says so; our own SSH server in the core; Telnet beside it;
 > a Linux-like shell; every host has the doors (Android too), off until the
@@ -31,28 +32,29 @@ person never types an nsec.
 - **Telnet too**, on port 23, for old terminals and quick looks. It is
   plain text, so it is limited (D3): what is public needs no login, and a
   PIN over Telnet is taken only from people who switched that on.
-- **No new wire words.** Enrolment is a private-use `z` command (like
-  `cmd:zstore`, firmware `docs/station-api.md`) with a sealed body, as
-  XPRS.md 11.10 already seals `nsec:` and `pass:`. Nothing about terminal
-  access is aired, stated or deposited.
+- **No new wire words.** Enrolment is a call of the station API
+  (`POST /api/terminal`, spec/API-HTTP.md) over a visit: the encrypted
+  Reticulum link on which the archive proved its callsign and the person
+  theirs. A sealed key does not fit one packet, and it is refused on plain
+  HTTP. Nothing about terminal access is aired, stated or deposited.
 
 ## A. Enrolment (once, from the phone)
 
-1. The app, under Settings, "Terminal access", offers xprs.chat (any archive
-   that serves the terminal says so in the `serve:` list of its observation, a
-   value, not a key).
-2. The person chooses the PIN twice, and may paste or scan SSH public keys.
-3. The phone wraps the nsec with the profile scheme already in the core
-   (plan-encrypted-storage.md, `profile/key_derivation.dart`):
+1. Bridges, "SSH and Telnet", "Set up access": the archive (this device, or
+   another by callsign), the PIN twice, SSH public keys if any, and whether
+   the PIN may be typed over Telnet.
+2. The app wraps the nsec with the profile scheme already in the core:
    `Argon2id(PIN, salt, t=3, m=64 MiB)` gives the key that seals the nsec
-   with AES-256-GCM. It sends the sealed blob, the salt and the SSH keys to
-   the archive in one sealed `z` command, signed by the person.
-4. The archive adds its outer lock: AES-256-GCM under a server secret (the
-   pepper) kept in a root-only file outside every store. It keeps the result
-   per callsign in its own store, never served, never handed to another
-   archive.
-5. Changing the PIN, adding a key or ending terminal access is the same
-   command again, from the phone.
+   with AES-256-GCM, worked out off the main isolate. The sealed blob, the
+   salt and the SSH keys go to the archive over the visit.
+3. The archive checks the owner list and takes the public key it knows for
+   that callsign, never one from the request.
+4. It adds its outer lock: AES-256-GCM under a server secret (the pepper) in
+   an owner-only file outside every store, and keeps the result per callsign,
+   never served, never handed to another archive.
+5. "Change PIN and keys" is the same again; "Unlock after failed attempts"
+   lifts a lock; "Remove" deletes the entry there. The app keeps listing an
+   archive until it confirmed the removal.
 
 **A person with no XPRS yet:** `ssh new@xprs.chat` makes a key on the server
 and asks for a PIN. The app later takes the key over ("Take my key to this
@@ -68,8 +70,10 @@ phone": the PIN-sealed nsec as a QR code, opened on the phone with the PIN).
 3. **Acting as the person.** The session gets its own `LocalSigner`
    (`services/nostr/nostr_signer.dart`) and the core signs, seals and opens
    for that session exactly as for a phone profile.
-4. **End.** Logout, a dropped connection or 30 idle minutes wipe the key
-   from memory. Nothing unlocked is written to disk, logs included.
+4. **End.** The key a PIN opened lives as long as the connection, whether
+   or not a shell was opened. Logout, a dropped connection or 30 minutes with
+   nothing typed wipe it from memory (what a client sends by itself to keep a
+   line open does not count). Nothing unlocked is written to disk, logs included.
 
 ## C. Guessing
 
@@ -98,9 +102,9 @@ belongs, and ends terminal access at any time.
 | SSH and Telnet servers | core, `services/station/ssh/`, `telnet/` | bytes between machines; a station feature, so every host may serve it, the server first. Each connection waits on its socket, never on a clock |
 | Locked keys, the PIN gate, the rate and the lock | core, beside `ProfileKeyring` | keys; the lock ends on a one-shot deadline, never a clock that polls |
 | Many people signing at once | core | the largest piece: the core has one active profile today. `XprsBots` already signs for many keys at once and is the model |
-| The enrolment `z` command | core, `XprsStationApi` | the same gate as the other `z` commands, but open to any signer for their own entry |
+| Enrolment, both ends, and the settings | core, `XprsTerminal` | `POST /api/terminal` on the archive, a visit on the phone |
 | The terminal host | server, a third host for wapp screens | draws the UI declarations (fields, lists, feeds, buttons) as text; the wapps do not change |
-| The Terminal access screen | app, `lib/ui/` | a core surface, like Settings |
+| The page | app, `lib/bridges/terminal_page.dart` | a core surface, in Bridges |
 
 ## D2. The SSH server
 
@@ -131,14 +135,14 @@ Port 23, the core again (`services/station/telnet/`), the same terminal host
 behind it. Option negotiation covers what a terminal needs: `NAWS` (window
 size), `ECHO` (off while a PIN is typed), `SUPPRESS-GO-AHEAD`, `TERMINAL-TYPE`.
 
-- **Without login:** everything public (open rooms, blogs, profiles, the
-  station page in text). Nothing is signed.
+- **Without login:** nothing yet. Public rooms and blogs without a login come
+  with the folders that hold them.
 - **Login by PIN only for people who allowed it**, on the phone, under
   Terminal access ("Allow Telnet", off by default). Anybody between the
   terminal and xprs.chat can read a PIN typed over Telnet and then log in by
   SSH as that person; the switch says so.
-- **The banner says it on every connection:** "Telnet is not encrypted.
-  Use ssh X1ABCD@xprs.chat for anything private."
+- **The banner says it on every connection:** Telnet is not encrypted, anybody
+  on the way can read the PIN, use SSH for anything private.
 - The same rate and lock as SSH (C): the count is per callsign, whichever
   door the guess came through.
 
@@ -169,7 +173,7 @@ phone, a desktop and a server run the same code: each is an archive.
 | | SSH | Telnet | opened by |
 |---|---|---|---|
 | Android, desktop | 2222 | 2323 | the owner, in Bridges: one section for both, on or off, the ports, the callsigns allowed in |
-| Linux server | 2222 | 2323 | the config (`ssh_port`, 0 closes it) |
+| Linux server | 2222 | closed | the config (`ssh_port`, `telnet_port`, 0 closes a door) |
 
 A phone may not open ports under 1024, and a server usually has its own
 OpenSSH on 22, so the doors listen on 2222 and 2323 and the router maps
@@ -178,19 +182,24 @@ who enrolled may log in.
 
 ## E. Order of work
 
-1. Many identities at once in the core, with tests: two sessions signing and
-   opening direct messages side by side.
-2. The locked-key store, the PIN gate and the lock, with tests for the rate,
-   the 6-hour lock and a wrong PIN.
-3. The enrolment command and the app screen; validated from a phone against
-   n5.
-4. The SSH server (D2) on n5, port 22 forwarded on the router; login by
-   key and by PIN, checked with every client listed.
-5. The terminal host: Chat first, then the blog, groups, files and Bots.
-6. Telnet (D3), port 23 forwarded.
-7. `ssh new@xprs.chat` and taking the key over to a phone.
+1. Done: the locked-key store, the PIN gate and the lock.
+2. Done: the SSH server (D2), checked with OpenSSH 10.5. PuTTY, Termius and
+   ConnectBot are still to be tried.
+3. Done: the shell (D4) with `/chat` (groups and their folders).
+4. Done: enrolment here and at another archive, the Bridges page, Telnet.
+   Checked live on n5 with the desktop app and the stock clients.
+5. Reading and writing in a room (`read`, `say`), signed by the person; the
+   signer is in place (TerminalKeys), posting for somebody who is not the
+   profile of the machine is not.
+6. Receiving for people who are logged in: direct messages opened with their
+   key, new messages shown as they come.
+7. The other folders: blog, bots, people, files; public ones without login.
+8. The router: public 22 (and 23) to 2222 (2323), when the owner says so.
+9. `ssh new@xprs.chat` and taking the key over to a phone.
 
 ## Open questions
 
 - How the terminal host draws a map, pictures and files (links to the
   station page are the likely answer).
+- A post-quantum key exchange (`mlkem768x25519-sha256`): OpenSSH 10 warns its
+  user when a server has none. It needs ML-KEM in plain Dart.
