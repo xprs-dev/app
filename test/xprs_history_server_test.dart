@@ -26,6 +26,7 @@ import 'package:xprs/services/xprs/xprs_publisher.dart';
 import 'package:xprs/services/xprs/xprs_vocab.dart';
 import 'package:xprs/services/xprs/xprs_monitor.dart';
 import 'package:xprs_core/src/services/xprs/xprs_same_station.dart';
+import 'package:xprs_core/src/services/xprs/xprs_group_keys.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -331,6 +332,25 @@ void main() {
         final page = replayed(async, 'X1CAI');
         expect(page.first, startsWith('t:identity f:$g'));
         expect(page.last, contains('m:lunch on sunday'));
+      });
+    });
+
+    // n5 lost each Embaixada folder's founding from its archive to a rename
+    // (an older collapse rule), and still held it in the group's record.
+    test("the founding comes from the group's record when the archive lost it",
+        () {
+      final tmpK = Directory.systemTemp.createTempSync('xprskeys');
+      addTearDown(() {
+        XprsGroupKeys.instance.close();
+        tmpK.deleteSync(recursive: true);
+      });
+      XprsGroupKeys.instance.init('${tmpK.path}/k.zx');
+      final f = group.founding;
+      XprsGroupKeys.instance.putAct(g, xprsIdentifier(f), f.encode(), 800);
+      fakeAsync((async) {
+        final page = replayed(async, 'X1CAI');
+        expect(page.first, startsWith(f.encode()));
+        expect(page.where((w) => w.startsWith(f.encode())), hasLength(1));
       });
     });
 
