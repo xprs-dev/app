@@ -2987,11 +2987,11 @@ watch's lines.
   `next_obj` to walk result rows, `when` (a date as a list shows it, with
   `hal_time_utc_offset`), `size_text`. Copy them before writing new ones.
 
-## A key kept locked for somebody else (`TerminalKeys`, `PinGate`, core `services/terminal/`, 2026-12-22)
+## A key kept locked for somebody else (`TerminalKeys`, `GuessGate`, core `services/terminal/`, 2026-12-22)
 
-- **`TerminalKeys.sealWithPin(nsec, pin)`**: the phone half. Argon2id (the
+- **`TerminalKeys.sealWithPassword(nsec, password)`**: the phone half. Argon2id (the
   profile parameters, `ProfileCrypto.deriveKekPw`) then AES-256-GCM; returns
-  `{salt, box}`. Reuse it for any secret a person hands a machine under a PIN.
+  `{salt, box}`. Reuse it for any secret a person hands a machine under a password.
 - **`enrol` / `unlock` / `close` / `forget`**: the archive half. An outer
   GCM lock under `HKDF(pepper, "xprs-terminal-v1:" + callsign)`, the guess
   count kept in the same entry, the opened scalar in memory only and
@@ -3000,7 +3000,7 @@ watch's lines.
   `XprsBots.scalarFor`; any later holder of keys for people (a bridge, a
   family station) adds itself the same way, one `??` in
   `XprsPublisher` (the fourth signer).
-- **`PinGate`**: a pure rate rule (fast spacing, slow spacing, a lock for
+- **`GuessGate`**: a pure rate rule (fast spacing, slow spacing, a lock for
   hours, a count that restarts), JSON in and out, no clock of its own. Reuse
   it for any guessable secret at any door.
 - **Argon2id runs through `offThread`** (`derive`, injectable): tests pass a

@@ -185,7 +185,7 @@
   "bridges.terminal.access.telnet.help": "Telnet n’est pas chiffré. Quelqu’un qui lit votre mot de passe peut se connecter à votre place.",
   "bridges.terminal.access.trust": "L’archive garde votre clé verrouillée par ce mot de passe et peut agir en votre nom tant que vous êtes connecté. Ne configurez cela que sur des archives de confiance.",
   "bridges.terminal.password": "Mot de passe",
-  "bridges.terminal.pin": "Mot de passe (8 chiffres)",
-  "bridges.terminal.pin.again": "Répétez le mot de passe",
-  "bridges.terminal.pin.differ": "Les deux mots de passe sont différents"
+  "bridges.terminal.password.help": "De 8 à 64 caractères : lettres sans accents, chiffres, symboles et espaces.",
+  "bridges.terminal.password.again": "Répétez le mot de passe",
+  "bridges.terminal.password.differ": "Les deux mots de passe sont différents"
 }

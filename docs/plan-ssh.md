@@ -2,7 +2,7 @@
 
 > Status: login, shell, both doors, enrolment and the Bridges page are built
 > and checked live (2026-12-22); reading and writing in rooms comes next. Decisions taken: the archive keeps the real
-> key, locked; an 8-digit PIN; failed guesses lock the account for hours, not
+> key, locked; a password of 8 to 64 characters; failed guesses lock the account for hours, not
 > until the phone says so; our own SSH server in the core; Telnet beside it;
 > a Linux-like shell; every host has the doors (Android too), off until the
 > owner opens them in Bridges.
@@ -21,20 +21,21 @@ person never types an nsec.
   key. A key of its own for the terminal, vouched for by the person, was
   weighed and left for later: direct messages sealed to the main key would be
   closed to it, and every group would have to share its reading key with it.
-- **An 8-digit PIN** unlocks the key. Digits only, so it is typed the same way
-  everywhere. People are told "password", never "PIN" (user, 2026-12-22): the
-  login looks like any other SSH login, and "PIN" sounds easy to guess. A
-  wrong one is answered after 2 s with the usual "Permission denied, please
-  try again."; only a wait or a lock adds a line of ours.
+- **A password** unlocks the key: 8 to 64 printable ASCII characters, taken
+  exactly as typed (user, 2026-12-22; it was an 8-digit password for a day, and
+  those still work). The login looks like any other SSH login: the client asks
+  in its own words, a wrong one is answered after 2 s with the usual
+  "Permission denied, please try again.", and only a wait or a lock adds a line
+  of ours.
 - **Failed guesses lock for hours.** After 20 failures in a row the account
-  refuses PINs for 6 hours, then counts again. The phone may lift the lock
+  refuses passwords for 6 hours, then counts again. The phone may lift the lock
   sooner with a signed command. Nobody can lock somebody else out for good.
 - **Our own SSH server, in the core.** No OpenSSH and no system accounts:
   the callsign is the login name and the core answers every step (D2). No
   Dart SSH server exists to reuse (dartssh2 is a client only).
 - **Telnet too**, on port 23, for old terminals and quick looks. It is
   plain text, so it is limited (D3): what is public needs no login, and a
-  PIN over Telnet is taken only from people who switched that on.
+  password over Telnet is taken only from people who switched that on.
 - **No new wire words.** Enrolment is a call of the station API
   (`POST /api/terminal`, spec/API-HTTP.md) over a visit: the encrypted
   Reticulum link on which the archive proved its callsign and the person
@@ -44,10 +45,10 @@ person never types an nsec.
 ## A. Enrolment (once, from the phone)
 
 1. Bridges, "SSH and Telnet", "Set up access": the archive (this device, or
-   another by callsign), the PIN twice, SSH public keys if any, and whether
-   the PIN may be typed over Telnet.
+   another by callsign), the password twice, SSH public keys if any, and whether
+   the password may be typed over Telnet.
 2. The app wraps the nsec with the profile scheme already in the core:
-   `Argon2id(PIN, salt, t=3, m=64 MiB)` gives the key that seals the nsec
+   `Argon2id(password, salt, t=3, m=64 MiB)` gives the key that seals the nsec
    with AES-256-GCM, worked out off the main isolate. The sealed blob, the
    salt and the SSH keys go to the archive over the visit.
 3. The archive checks the owner list and takes the public key it knows for
@@ -55,25 +56,25 @@ person never types an nsec.
 4. It adds its outer lock: AES-256-GCM under a server secret (the pepper) in
    an owner-only file outside every store, and keeps the result per callsign,
    never served, never handed to another archive.
-5. "Change PIN and keys" is the same again; "Unlock after failed attempts"
+5. "Change password and keys" is the same again; "Unlock after failed attempts"
    lifts a lock; "Remove" deletes the entry there. The app keeps listing an
    archive until it confirmed the removal.
 
 **A person with no XPRS yet:** `ssh new@xprs.chat` makes a key on the server
-and asks for a PIN. The app later takes the key over ("Take my key to this
-phone": the PIN-sealed nsec as a QR code, opened on the phone with the PIN).
+and asks for a password. The app later takes the key over ("Take my key to this
+phone": the password-sealed nsec as a QR code, opened on the phone with the password).
 
 ## B. A session
 
 1. **Login.** The SSH user name is the callsign. A known SSH key lets the
-   person in with no prompt; otherwise the terminal asks for the PIN.
-2. **Unlock.** The first act that needs the key (or the PIN at login) opens
-   it: pepper, then the PIN, into the memory of that session only. A wrong
-   PIN is a GCM failure, with no oracle and constant time.
+   person in with no prompt; otherwise the terminal asks for the password.
+2. **Unlock.** The first act that needs the key (or the password at login) opens
+   it: pepper, then the password, into the memory of that session only. A wrong
+   password is a GCM failure, with no oracle and constant time.
 3. **Acting as the person.** The session gets its own `LocalSigner`
    (`services/nostr/nostr_signer.dart`) and the core signs, seals and opens
    for that session exactly as for a phone profile.
-4. **End.** The key a PIN opened lives as long as the connection, whether
+4. **End.** The key a password opened lives as long as the connection, whether
    or not a shell was opened. Logout, a dropped connection or 30 minutes with
    nothing typed wipe it from memory (what a client sends by itself to keep a
    line open does not count). Nothing unlocked is written to disk, logs included.
@@ -83,18 +84,19 @@ phone": the PIN-sealed nsec as a QR code, opened on the phone with the PIN).
 | | Rule |
 |---|---|
 | Rate, per callsign | one try every 2 s for the first 5 failures, then one a minute |
-| Lock | 20 failures in a row: no PIN accepted for 6 hours, then the count restarts |
+| Lock | 20 failures in a row: no password accepted for 6 hours, then the count restarts |
 | Many addresses at once | the count is per callsign, so spreading guesses gains nothing |
 | SSH | the listener itself also limits attempts per address |
 
-At most about 80 guesses a day per account: half of 100,000,000 PINs is
-over a thousand years. A stolen disk or backup holds only blobs locked by the
+At most about 80 guesses a day per account: half of the 100,000,000 passwords
+of 8 random digits is over a thousand years. A common word is found in days,
+so the words people choose are the weak point, not the rate. A stolen disk or backup holds only blobs locked by the
 pepper, useless even for `00000000`.
 
 **The honest limit.** Whoever holds root on the running server can read a
-PIN at login, or take the pepper and try PINs offline; Argon2id makes each
-try cost about a third of a second on one core, so many machines take days
-to months, not centuries. The enrolment screen says it plainly: "xprs.chat
+password at login, or take the pepper and try passwords offline; Argon2id makes each
+try cost about a third of a second on one core, so 8 digits last days to
+months against many machines, a long password practically for ever. The enrolment screen says it plainly: "xprs.chat
 can act as you while you are logged in." The phone stays the place the key
 belongs, and ends terminal access at any time.
 
@@ -103,7 +105,7 @@ belongs, and ends terminal access at any time.
 | Piece | Layer | Notes |
 |---|---|---|
 | SSH and Telnet servers | core, `services/station/ssh/`, `telnet/` | bytes between machines; a station feature, so every host may serve it, the server first. Each connection waits on its socket, never on a clock |
-| Locked keys, the PIN gate, the rate and the lock | core, beside `ProfileKeyring` | keys; the lock ends on a one-shot deadline, never a clock that polls |
+| Locked keys, the password gate, the rate and the lock | core, beside `ProfileKeyring` | keys; the lock ends on a one-shot deadline, never a clock that polls |
 | Many people signing at once | core | the largest piece: the core has one active profile today. `XprsBots` already signs for many keys at once and is the model |
 | Enrolment, both ends, and the settings | core, `XprsTerminal` | `POST /api/terminal` on the archive, a visit on the phone |
 | The terminal host | server, a third host for wapp screens | draws the UI declarations (fields, lists, feeds, buttons) as text; the wapps do not change |
@@ -117,7 +119,7 @@ on the crypto the core already carries for Reticulum:
 | Part | What it does |
 |---|---|
 | Transport | version line, binary packets, `curve25519-sha256` key exchange, `ssh-ed25519` host key, `chacha20-poly1305@openssh.com` and `aes256-gcm@openssh.com`, rekey after 1 GB or an hour |
-| Login | `publickey` (`ssh-ed25519`, `rsa-sha2-256`, `ecdsa-sha2-nistp256`) against the keys the phone enrolled; `password` for the PIN, so every client asks in its own usual words (`x1watt@xprs.chat's password:`) |
+| Login | `publickey` (`ssh-ed25519`, `rsa-sha2-256`, `ecdsa-sha2-nistp256`) against the keys the phone enrolled; `password` for the password, so every client asks in its own usual words (`x1watt@xprs.chat's password:`) |
 | Session | one `session` channel per connection: `pty-req`, `window-change`, `shell`, `exec` for single commands; flow control by window |
 | Refused | port forwarding, agent forwarding, X11, `subsystem` (no SFTP at first) |
 
@@ -136,16 +138,16 @@ on the crypto the core already carries for Reticulum:
 
 Port 23, the core again (`services/station/telnet/`), the same terminal host
 behind it. Option negotiation covers what a terminal needs: `NAWS` (window
-size), `ECHO` (off while a PIN is typed), `SUPPRESS-GO-AHEAD`, `TERMINAL-TYPE`.
+size), `ECHO` (off while a password is typed), `SUPPRESS-GO-AHEAD`, `TERMINAL-TYPE`.
 
 - **Without login:** nothing yet. Public rooms and blogs without a login come
   with the folders that hold them.
-- **Login by PIN only for people who allowed it**, on the phone, under
+- **Login by password only for people who allowed it**, on the phone, under
   Terminal access ("Allow Telnet", off by default). Anybody between the
-  terminal and xprs.chat can read a PIN typed over Telnet and then log in by
+  terminal and xprs.chat can read a password typed over Telnet and then log in by
   SSH as that person; the switch says so.
 - **The banner says it on every connection:** Telnet is not encrypted, anybody
-  on the way can read the PIN, use SSH for anything private.
+  on the way can read the password, use SSH for anything private.
 - The same rate and lock as SSH (C): the count is per callsign, whichever
   door the guess came through.
 
@@ -183,9 +185,58 @@ OpenSSH on 22, so the doors listen on 2222 and 2323 and the router maps
 the public 22 and 23 to them. The allow list is empty by default: everybody
 who enrolled may log in.
 
+## D5. A second step at login (proposed 2026-12-22, not built)
+
+**Why.** A password works for whoever learns it. The user wants a login where
+what was seen or leaked once does not open the account again, and proposed a
+challenge: remember a complement (+3), be asked 5, 10, 20, answer 8, 13, 23.
+
+**What the complement alone gives.** The strength is the number of possible
+secrets, not the number of questions: with -9 to +9 there are 18, the right
+one answers every question, and 18 tries find it. One login seen by somebody
+(10, 13) gives it away. So it cannot replace the password.
+
+**Two kinds of second step, chosen in "Set up access":**
+
+| | Code from the app | Secret word and complement |
+|---|---|---|
+| The person | reads 6 digits in the XPRS app (or any authenticator: RFC 6238) | remembers a word and a complement, needs no device |
+| The question | `Code:` | a random digit under each letter A to Z; type the digits under the letters of the word, each plus the complement, last digit only |
+| Blind guess | 1 in 1,000,000 | 1 in 100,000 with 5 letters |
+| The same answer again | refused | wrong, the digits are new |
+| One login watched on the screen, question and answer | nothing learned | about 2,300 of 226 million secrets are left with 5 random letters; a dictionary word is practically known |
+| Two logins watched | nothing learned | known |
+
+Example, word `RADIO`, complement +3: the digits under R A D I O are 8 4 7 5 2,
+the answer is `17085`.
+
+**How it works.**
+
+- **Order.** Password first, with the prompt of the client as now. When it is
+  right the server answers "partial success" (RFC 4252 5.1) and asks the second
+  step by `keyboard-interactive` (RFC 4256), which every SSH client shows.
+  Telnet asks the same after `Password:`. Without a second step nothing
+  changes.
+- **Where the secret is.** Inside the box the password seals, beside the nsec:
+  the archive can check a second step only after the right password, and a
+  stolen disk gives neither.
+- **What the shell gets.** The key opens for the session only after both.
+- **Guessing.** Somebody who reached the second step has the password: 5 wrong
+  answers in a row lock the account for 6 hours and the app says that the
+  password may be known. A right password alone no longer clears the count.
+- **An SSH key** goes on logging in by itself; `unlock` asks both steps.
+- **Lost phone or forgotten word.** Set up access again from the app; ten
+  one-time codes to write down, shown once.
+
+**By section 3 of architecture.md:** the rules and checks are core (pure, in
+`services/terminal/`), the partial success and the questions are core
+(`SshConnection`, `TermLine`), the choice and the code are the app page. The
+code of the app changes every 30 s and is redrawn by a one-shot at its end, only
+while it is on screen.
+
 ## E. Order of work
 
-1. Done: the locked-key store, the PIN gate and the lock.
+1. Done: the locked-key store, the password gate and the lock.
 2. Done: the SSH server (D2), checked with OpenSSH 10.5. PuTTY, Termius and
    ConnectBot are still to be tried.
 3. Done: the shell (D4) with `/chat` (groups and their folders).

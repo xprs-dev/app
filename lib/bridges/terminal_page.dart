@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xprs_core/src/services/bridges/terminal/xprs_terminal.dart';
+import 'package:xprs_core/src/services/terminal/terminal_keys.dart';
 
 import '../services/i18n/core_i18n.dart';
 
@@ -306,23 +307,27 @@ class _TerminalAccessPageState extends State<TerminalAccessPage> {
       text: widget.archive.isEmpty
           ? '${widget.service.state()['device']}'
           : widget.archive);
-  final _pin = TextEditingController();
+  final _password = TextEditingController();
   final _again = TextEditingController();
   final _keys = TextEditingController();
-  bool _telnet = false, _busy = false;
+  bool _telnet = false, _busy = false, _shown = false;
   String? _why;
 
   @override
   void dispose() {
-    for (final c in [_archive, _pin, _again, _keys]) {
+    for (final c in [_archive, _password, _again, _keys]) {
       c.dispose();
     }
     super.dispose();
   }
 
   Future<void> _save() async {
-    if (_pin.text != _again.text) {
-      setState(() => _why = tr('bridges.terminal.pin.differ'));
+    if (_password.text != _again.text) {
+      setState(() => _why = tr('bridges.terminal.password.differ'));
+      return;
+    }
+    if (!TerminalKeys.passwordShaped(_password.text)) {
+      setState(() => _why = tr('bridges.terminal.password.help'));
       return;
     }
     setState(() {
@@ -332,7 +337,7 @@ class _TerminalAccessPageState extends State<TerminalAccessPage> {
     final why = await widget.service.act({
       'action': 'terminal.enrol',
       'archive': _archive.text.trim(),
-      'pin': _pin.text,
+      'password': _password.text,
       'ssh_keys': _keys.text,
       'telnet': _telnet,
     });
@@ -344,17 +349,28 @@ class _TerminalAccessPageState extends State<TerminalAccessPage> {
     });
   }
 
-  Widget _pinField(TextEditingController c, String label) => Padding(
+  Widget _passwordField(TextEditingController c, String label) => Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: TextField(
           controller: c,
           enabled: !_busy,
-          obscureText: true,
-          keyboardType: TextInputType.number,
-          maxLength: 8,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          obscureText: !_shown,
+          keyboardType: TextInputType.visiblePassword,
+          autocorrect: false,
+          enableSuggestions: false,
+          maxLength: TerminalKeys.passwordMax,
           decoration: InputDecoration(
-              labelText: label, border: const OutlineInputBorder()),
+            labelText: label,
+            helperText: c == _password
+                ? tr('bridges.terminal.password.help')
+                : null,
+            helperMaxLines: 3,
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              icon: Icon(_shown ? Icons.visibility_off : Icons.visibility),
+              onPressed: () => setState(() => _shown = !_shown),
+            ),
+          ),
         ),
       );
 
@@ -376,8 +392,8 @@ class _TerminalAccessPageState extends State<TerminalAccessPage> {
               ),
             ),
             const SizedBox(height: 16),
-            _pinField(_pin, tr('bridges.terminal.pin')),
-            _pinField(_again, tr('bridges.terminal.pin.again')),
+            _passwordField(_password, tr('bridges.terminal.password')),
+            _passwordField(_again, tr('bridges.terminal.password.again')),
             TextField(
               controller: _keys,
               enabled: !_busy,

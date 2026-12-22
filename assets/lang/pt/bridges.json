@@ -185,7 +185,7 @@
   "bridges.terminal.access.telnet.help": "O Telnet não é encriptado. Quem ler a sua palavra-passe pode iniciar sessão como você.",
   "bridges.terminal.access.trust": "O arquivo guarda a sua chave bloqueada com esta palavra-passe e pode agir em seu nome enquanto tiver sessão iniciada. Configure isto apenas em arquivos em que confia.",
   "bridges.terminal.password": "Palavra-passe",
-  "bridges.terminal.pin": "Palavra-passe (8 dígitos)",
-  "bridges.terminal.pin.again": "Repita a palavra-passe",
-  "bridges.terminal.pin.differ": "As duas palavras-passe são diferentes"
+  "bridges.terminal.password.help": "De 8 a 64 caracteres: letras sem acentos, números, símbolos e espaços.",
+  "bridges.terminal.password.again": "Repita a palavra-passe",
+  "bridges.terminal.password.differ": "As duas palavras-passe são diferentes"
 }

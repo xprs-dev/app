@@ -29,7 +29,7 @@ void main() {
       device: () => 'X3PHNE',
       admits: (_) => true,
       owners: () => ['X1WATT'],
-      seal: (nsec, pin) async => {
+      seal: (nsec, password) async => {
         'salt': 'AAAAAAAAAAAAAAAAAAAAAA==',
         'box': {
           'iv': 'AAAAAAAAAAAAAAAA',
@@ -113,11 +113,20 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pump();
     expect(find.text('The two passwords are different'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).at(2), '12345678');
+    for (final i in [1, 2]) {
+      await tester.enterText(find.byType(TextField).at(i), 'schöne Grüße');
+    }
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(find.textContaining('8 to 64 characters'), findsNWidgets(2),
+        reason: 'the help and the refusal');
+    for (final i in [1, 2]) {
+      await tester.enterText(find.byType(TextField).at(i), 'A long one, 64%');
+    }
     await tester.tap(find.text('Save'));
     await settle(tester, () => shows(find.text('X3PHNE (this device)')));
     expect(find.text('X3PHNE (this device)'), findsOneWidget);
-    expect(store.getString('door.mine'), isNot(contains('12345678')));
+    expect(store.getString('door.mine'), isNot(contains('A long one')));
     await tester.runAsync(t.doors.close);
   });
 }

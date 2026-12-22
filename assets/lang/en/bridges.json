@@ -185,7 +185,7 @@
   "bridges.terminal.access.telnet.help": "Telnet is not encrypted. Somebody who reads your password can log in as you.",
   "bridges.terminal.access.trust": "The archive keeps your key locked with this password and can act as you while you are logged in. Set this up only on archives you trust.",
   "bridges.terminal.password": "Password",
-  "bridges.terminal.pin": "Password (8 digits)",
-  "bridges.terminal.pin.again": "Repeat the password",
-  "bridges.terminal.pin.differ": "The two passwords are different"
+  "bridges.terminal.password.help": "8 to 64 characters: letters without accents, digits, symbols and spaces.",
+  "bridges.terminal.password.again": "Repeat the password",
+  "bridges.terminal.password.differ": "The two passwords are different"
 }

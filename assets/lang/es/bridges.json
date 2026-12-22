@@ -185,7 +185,7 @@
   "bridges.terminal.access.telnet.help": "Telnet no está cifrado. Quien lea tu contraseña puede iniciar sesión como tú.",
   "bridges.terminal.access.trust": "El archivo guarda tu clave bloqueada con esta contraseña y puede actuar en tu nombre mientras tengas la sesión iniciada. Configúralo solo en archivos de confianza.",
   "bridges.terminal.password": "Contraseña",
-  "bridges.terminal.pin": "Contraseña (8 dígitos)",
-  "bridges.terminal.pin.again": "Repite la contraseña",
-  "bridges.terminal.pin.differ": "Las dos contraseñas son distintas"
+  "bridges.terminal.password.help": "De 8 a 64 caracteres: letras sin acentos, números, símbolos y espacios.",
+  "bridges.terminal.password.again": "Repite la contraseña",
+  "bridges.terminal.password.differ": "Las dos contraseñas son distintas"
 }

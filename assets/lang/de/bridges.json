@@ -185,7 +185,7 @@
   "bridges.terminal.access.telnet.help": "Telnet ist nicht verschlüsselt. Wer dein Passwort mitliest, kann sich als du anmelden.",
   "bridges.terminal.access.trust": "Das Archiv bewahrt deinen Schlüssel mit diesem Passwort gesperrt auf und kann in deinem Namen handeln, solange du angemeldet bist. Richte das nur bei Archiven ein, denen du vertraust.",
   "bridges.terminal.password": "Passwort",
-  "bridges.terminal.pin": "Passwort (8 Ziffern)",
-  "bridges.terminal.pin.again": "Passwort wiederholen",
-  "bridges.terminal.pin.differ": "Die beiden Passwörter sind verschieden"
+  "bridges.terminal.password.help": "8 bis 64 Zeichen: Buchstaben ohne Umlaute und Akzente, Ziffern, Symbole und Leerzeichen.",
+  "bridges.terminal.password.again": "Passwort wiederholen",
+  "bridges.terminal.password.differ": "Die beiden Passwörter sind verschieden"
 }
