@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 FROM, TO, OUT = sys.argv[1:4]
 PKG = 'com.xprs.app'
 n = 0
+W, H = 0, 0
 
 
 def sh(*a, t=60):
@@ -49,6 +50,15 @@ def screen():
     return out
 
 
+def swipe(up=True):
+    """A page further down (or back up), whatever the size of the screen."""
+    global W, H
+    if not W:
+        W, H = map(int, re.findall(r'(\d+)x(\d+)', shell('wm size'))[-1])
+    a, b = (int(H * .75), int(H * .3)) if up else (int(H * .3), int(H * .75))
+    shell(f'input swipe {W // 2} {a} {W // 2} {b} 300')
+
+
 def find(pat, wait=30, scroll=False):
     end = time.time() + wait
     while True:
@@ -59,7 +69,7 @@ def find(pat, wait=30, scroll=False):
         if time.time() > end:
             return None
         if scroll:
-            shell('input swipe 500 1500 500 700 300')
+            swipe()
         time.sleep(1.5)
 
 
@@ -90,10 +100,6 @@ def launch():
     shell(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1')
 
 
-# The emulator starts as a tiny phone; the size of an ordinary one.
-shell('wm size 1080x2280; wm density 420')
-time.sleep(3)
-
 # What a person allows with a tap in the settings of Android.
 shell(f'appops set {PKG} REQUEST_INSTALL_PACKAGES allow')
 launch()
@@ -118,7 +124,7 @@ for _ in range(40):
             shell(f'input tap {b[-1][1]} {b[-1][2]}')
             break
     else:
-        shell('input swipe 500 1500 500 600 300')
+        swipe()
     time.sleep(3)
 else:
     fail('the first-start screens did not end')
@@ -135,7 +141,7 @@ if t[3].get('checked') != 'true':
     shell(f'input tap {t[1]} {t[2]}')
     time.sleep(3)
 shot('updates')
-shell('input swipe 500 600 500 1600 300')
+swipe(up=False)
 tap(r'^Check now', 20, must=False)
 end, ready = time.time() + 900, False
 while time.time() < end:
