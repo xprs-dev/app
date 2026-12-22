@@ -228,7 +228,9 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
   /// A section that says `collapsed` (true or false) folds: its header is a
   /// row with the count and a chevron, and a tap opens or closes it.
   Widget _stacked(ColorScheme cs, List<Map<String, dynamic>> sections) {
-    final rows = <Widget>[];
+    // How to build each row, not the rows: the list builds only those on
+    // screen (performance.md 8.36), however many the wapp pushed.
+    final rows = <Widget Function()>[];
     for (final s in sections) {
       final items = ((s['items'] as List?) ?? const [])
           .whereType<Map>()
@@ -245,8 +247,9 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
           );
       if (foldable) {
         final n = items.where((m) => m['note'] != true).length;
-        rows.add(Padding(
-          padding: EdgeInsets.only(top: rows.isEmpty ? 4 : 10),
+        final top = rows.isEmpty ? 4.0 : 10.0;
+        rows.add(() => Padding(
+          padding: EdgeInsets.only(top: top),
           child: InkWell(
             onTap: () {
               setState(() => _folded[title] = !folded);
@@ -275,28 +278,33 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
           ),
         ));
         if (folded) {
-          rows.add(Divider(height: 1, color: cs.outlineVariant.withAlpha(50)));
+          rows.add(() => Divider(height: 1, color: cs.outlineVariant.withAlpha(50)));
           continue;
         }
       } else if (title.isNotEmpty) {
-        rows.add(Padding(
-          padding: EdgeInsets.fromLTRB(16, rows.isEmpty ? 12 : 22, 16, 4),
+        final top = rows.isEmpty ? 12.0 : 22.0;
+        rows.add(() => Padding(
+          padding: EdgeInsets.fromLTRB(16, top, 16, 4),
           child: Text(title.toUpperCase(), style: label),
         ));
       }
       for (var i = 0; i < items.length; i++) {
         if (i > 0) {
-          rows.add(Divider(
+          rows.add(() => Divider(
               height: 1, indent: 72, color: cs.outlineVariant.withAlpha(50)));
         }
-        rows.add(_row(cs, items[i]));
+        final item = items[i];
+        rows.add(() => _row(cs, item));
       }
     }
     if (rows.isEmpty) return widget.inline ? const SizedBox.shrink() : _empty(cs);
     if (widget.inline) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+      return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (final r in rows) r()]);
     }
-    return ListView(children: rows);
+    return ListView.builder(
+        itemCount: rows.length, itemBuilder: (_, i) => rows[i]());
   }
 
   Widget _sectionChip(ColorScheme cs, Map<String, dynamic> s, int idx) {

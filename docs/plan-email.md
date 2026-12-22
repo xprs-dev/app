@@ -38,8 +38,8 @@ the recipient, the devices of the person fetch it, receipts end custody.
 
 ## 3. The packets
 
-Always ONE packet, never parts (owner, 2026-12-21). Words, when a plain
-text mail fits one sealed packet (about 75 characters):
+Always ONE packet, never parts (owner, 2026-12-21). Coming in: words,
+when a plain text mail fits one sealed packet (about 75 characters):
 
 ```
 t:message f:alice@example.org d:X1ABCD ts:2026-12-21_16:04:00 zmid:em1a2b3c4d5e6f7a8b x:<sealed subject + words> via:X3N5K5
@@ -66,6 +66,36 @@ t:message f:alice@example.org d:X1ABCD ts:... zmid:... file:<sha>.eml size:<byte
   person is the same bytes and the same `file:`.
 - The files are kept before the packets are handed on, so no packet names
   bytes nobody holds.
+- The `file:` value is `<sha>.<ext>` (XPRS.md 7.7), not the `file:` token
+  (the first build wrote `file:file:...`; readers take both,
+  `emailFileRef`).
+
+### Going out (2026-12-22): the same route reversed
+
+A person writing to an address never sends the mail in a packet. The
+device writes it as an EML (From: their address, the text, the files they
+put in it as attachments), and the same cut and seal as above runs on a
+worker with the gateway key in place of the recipient: the mail and each
+attachment become sealed files, kept in the device own archive (its X3
+serves files by hash). What leaves is one signed packet:
+
+```
+t:message f:X1ABCD d:alice@example.org ts:... relay:X3N5K5 file:<sha>.eml size:<bytes> x:<sealed subject + attachment list> sig:...
+```
+
+- No `zmid:`: the mail is named by its file.
+- Held for the gateway like any mail while it is out of reach
+  (XprsMailbox); "Sent." means the device has the mail and the packet
+  will reach the gateway.
+- The gateway checks the signature and that `x:` opens with its key
+  against the writer key, fetches the `.eml` and the attachments from the
+  writer through the one file door (`MediaFetch.want`, writer first),
+  opens them, checks each against its content hash, puts the mail back
+  together as it was written (`emailJoinPlan`, streamed, on a worker),
+  takes it only when From is the writer own address at its domain, and
+  sends it out (or delivers it inside XPRS for its own domain).
+- A mail the gateway does not send (sending off, not its domain) is not
+  written at all (`XprsEmailBridge.maySendTo`).
 
 ## 4. Where each piece is
 
@@ -103,12 +133,22 @@ t:message f:alice@example.org d:X1ABCD ts:... zmid:... file:<sha>.eml size:<byte
 2. `mail.xprs.chat` in `also_names`, so STARTTLS has a certificate for it.
 3. `email_domains: [xprs.chat]` in `/etc/xprs-server/config.yaml`, install.
 
+## 4a. Where the outgoing pieces are
+
+| piece | layer | learns of change by |
+|---|---|---|
+| words to an address become a mail | core `XprsSend` (one branch) -> `XprsEmailSender` (`foreignSend['email']`) | called per message |
+| writing the EML, cutting and sealing it | core `bridges/email/xprs_email_out_io.dart`, a worker per mail (`offThread`), attachments streamed in (`emailComposeFrames`, `EmailBase64Encoder`) | called per mail |
+| keeping the files, sending the notice | core `XprsEmailSender`: store in pieces, then `publishWire` | the worker's answer |
+| holding the notice while the gateway is away | core `XprsMailbox` (an e-mail address is held for its gateway) | reachability flush |
+| fetching, opening, joining, writing out | core `station/email/email_listener_io.dart` (`takeOut`), workers for open and join | the notice arriving at the receive door |
+
 ## 8. Next stages
 
 1. **Read** (app): Chat shows mail from an address, opens `x:` with the key
    of `via:`, fetches the `.eml` and the attachments on request.
-2. **Send**: a reply `d:alice@example.org` to a gateway; a first mail to a
-   new address needs the gateway protocol. n5 is on a home IP that large
+2. **Send**: built 2026-12-22 as above (the gateway records in `mock`).
+   Real delivery out needs: n5 is on a home IP that large
    providers refuse: a relay service, a small VPS or a business line, plus
    DKIM and DMARC for xprs.chat.
 3. **Administration**, in stages.

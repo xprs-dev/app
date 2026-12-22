@@ -2946,15 +2946,37 @@ watch's lines.
   MB). Lift them to `util/` the day a second user appears.
 - `emailSealedParts` (`email_gateway.dart`): words sealed into ONE packet,
   unsigned, or null when they do not fit (mail is never split, owner
-  2026-12-21); `emailNotice` shortens what it says until it fits.
+  2026-12-21); `emailNotice` shortens what it says until it fits. Both take
+  `close` (`EmailClose`) to finish the packet another way: mail going out
+  is `f:` the writer, `relay:` the gateway, signed.
+- `emailPrepareFile(asFile:, close:)`: the same cut and seal for mail going
+  out, the gateway key in place of the recipient (`xprs_email_out_io.dart`).
+- `emailComposeFrames` (`email_writer.dart`): a mail in frames with the
+  attachment bodies streamed between them; `emailCompose` is the in-memory
+  form for tests. `EmailBase64Encoder` / `emailBase64Lines` /
+  `emailBase64Text` (`email_gateway.dart`): base64 in 76-character lines,
+  fed in pieces. Any MIME writer uses these.
+- `emailJoinPlan` (`email_gateway.dart`): a cut mail put back together,
+  the attachment content streamed in by the caller (the gateway, on a
+  worker, decrypting and hashing as it writes).
+- `emailCbcOpen` (`email_gateway.dart`): AES-256-CBC opened from a stream
+  of pieces, padding checked on the last block. The one implementation;
+  the reader and the gateway use it.
+- `emailFileRef`: a packet `file:` value (`<sha>.<ext>`, XPRS.md 7.7) or a
+  `file:` token, as a `MediaRef`.
 - `emailRead` / `emailTextOfHtml` (`email_read.dart`): a mail read into
   headers, text, HTML and the attachment references; readable text from
   HTML. Pure.
 - `XprsEmailReader` (core `bridges/email/`): a sealed file fetched through
-  `MediaFetch`, copied out of the media store in pieces, opened on a worker
-  (`_decryptFile`: AES-256-CBC read in pieces, padding checked on the last
-  block). The shape for any "fetch a sealed file and open it" feature; lift
-  `_decryptFile` to `util/` when a second user appears.
+  `MediaFetch`, copied out of the media store in pieces, opened on a worker.
+  `XprsEmailReader.fetchToFile` (the one file door, then out of the store
+  to a work file) and `copyOut` (the store to a file, a piece at a time,
+  yielding between pieces) are public: the gateway and the sender use them.
+- `XprsEmailSender` (core `bridges/email/`): a network a person writes to
+  through `XprsSend.foreignSend` whose heavy half runs on a worker
+  (`xprs_email_out.dart`, `_io` / `_web`) and whose files are kept before
+  the packet naming them leaves. The shape for any "send it as files"
+  bridge.
 - `hal_email` (app `wapp_engine.dart`, permission `email.read`): the
   bridge state, open a mail, open an attachment; told on `core.email`.
 - People list row keys `time`, `detail` and `unread`
