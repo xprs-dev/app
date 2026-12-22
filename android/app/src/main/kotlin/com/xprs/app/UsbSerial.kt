@@ -75,6 +75,7 @@ object UsbSerial {
         val writeEndpoint: UsbEndpoint,
         var dtr: Boolean = true,
         var rts: Boolean = true,
+        var inHalts: Int = 0,
     )
 
     private var channel: MethodChannel? = null
@@ -412,14 +413,35 @@ object UsbSerial {
             try {
                 val buf = ByteArray(minOf(max, READ_MAX))
                 // A negative answer is a timeout or a pipe error; both read
-                // as "nothing yet" and the loader's own deadline decides.
+                // as "nothing yet" and the loader's own deadline decides. A
+                // pipe error (it comes back at once) is a halted IN
+                // endpoint, cleared as a kernel driver would.
+                val t0 = System.currentTimeMillis()
                 val n = c.connection.bulkTransfer(c.readEndpoint, buf, buf.size, timeoutMs)
+                if (n < 0) readFailed(c, name, System.currentTimeMillis() - t0, timeoutMs)
                 val out = if (n > 0) buf.copyOf(n) else ByteArray(0)
                 main.post { result.success(out) }
             } catch (t: Throwable) {
                 main.post { result.error("READ_ERROR", t.message, null) }
             }
         }
+    }
+
+    /**
+     * A read that failed long before its timeout is a STALL, not silence:
+     * the chip's own USB block halts its IN endpoint when the board is
+     * reset (the restart after a probe), and every later read fails at once
+     * until CLEAR_FEATURE(ENDPOINT_HALT). Linux's cdc_acm clears it in the
+     * kernel; here nobody did, so a board that had just been probed never
+     * showed its console: no banner, no `cfg get` answer, 23 s of
+     * "Identifying the board". The short pause keeps a dead pipe from
+     * spinning the executor.
+     */
+    private fun readFailed(c: Conn, name: String, tookMs: Long, timeoutMs: Int) {
+        if (tookMs * 2 >= timeoutMs) return
+        if (c.inHalts++ < 3 || c.inHalts % 50 == 0) Log.d(TAG, "read pipe error on $name, clearing the halt (${c.inHalts})")
+        c.connection.controlTransfer(0x02, 0x01, 0x00, c.readEndpoint.address, null, 0, USB_TIMEOUT_MS)
+        Thread.sleep(20)
     }
 
     /** Write [data] fully; the bytes sent, or -1 when the pipe stayed dead. */
@@ -471,7 +493,9 @@ object UsbSerial {
         var payload = false
         while (System.currentTimeMillis() < deadline) {
             val left = (deadline - System.currentTimeMillis()).toInt().coerceIn(1, timeoutMs)
+            val t0 = System.currentTimeMillis()
             val n = c.connection.bulkTransfer(c.readEndpoint, buf, buf.size, left)
+            if (n < 0) readFailed(c, "frame", System.currentTimeMillis() - t0, left)
             if (n <= 0) continue
             out.write(buf, 0, n)
             for (i in 0 until n) {
