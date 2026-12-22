@@ -43,10 +43,10 @@ void main() {
   });
 
   test('a later identity is signed by the admin; hold is deduplicated', () {
-    final p = XprsGroupAct.identity(
+    final p = XprsGroupAct.identities(
         group: g, npub: kp.npub, scalar: d, nick: 'lisboa-net',
         hold: ['x3arc', 'X3NET', 'X3ARC', g, ' ', 'X3C', 'X3D', 'X3E'],
-        nowMs: now)!;
+        nowMs: now).single;
     expect(p['f'], g);
     expect(p['hold'], 'X3ARC,X3NET,X3C,X3D',
         reason: 'in order, once each, never itself, four at most');
