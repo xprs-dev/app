@@ -772,6 +772,62 @@ void main() {
     expect(next['until'], until);
   });
 
+  // Somebody opened the group and is looking at it: the rest of the
+  // archive's answer is theirs too, not the background's. At the floor,
+  // Embaixada's older pages (most of its folders) came one per ten minutes
+  // (2026-12-22).
+  test("an opened group's next page is asked at once, until it is all",
+      () async {
+    PreferencesService.instanceSync!.xprsNamedArchivers = const ['X3ARK'];
+    XprsArchive.instance.followedGroups = {'PICNIC'};
+    addTearDown(() {
+      XprsArchive.instance.followedGroups = const {};
+      PreferencesService.instanceSync!.xprsNamedArchivers = const [];
+    });
+    List<XprsPacket> asks() => [
+          for (final w in aired)
+            if (w.contains('only:PICNIC')) XprsPacket.parse(w)!
+        ];
+    void answer(XprsPacket ask, String code) => XprsCatchup.instance.onResult(
+        XprsPacket.parse('t:result f:X3ARK d:$_self ts:x '
+            'r:${xprsIdentifier(ask)} code:$code')!);
+    XprsCatchup.instance.askNow('PICNIC');
+    await XprsCatchup.instance.tick(_self);
+    expect(asks(), hasLength(1));
+    for (var page = 1; page <= 3; page++) {
+      final until = xprsNowTs(now - Duration(days: page).inMilliseconds);
+      answer(asks().last, '206 until:$until');
+      now += const Duration(seconds: 5).inMilliseconds;
+      await XprsCatchup.instance.tick(_self);
+      expect(asks(), hasLength(page + 1), reason: 'page ${page + 1} at once');
+      expect(asks().last['until'], until);
+    }
+    answer(asks().last, '200');
+    now += const Duration(seconds: 5).inMilliseconds;
+    await XprsCatchup.instance.tick(_self);
+    expect(asks(), hasLength(4), reason: 'all of it held: nothing more asked');
+  });
+
+  test("a group nobody is looking at gets its next page at the floor",
+      () async {
+    PreferencesService.instanceSync!.xprsNamedArchivers = const ['X3ARK'];
+    XprsArchive.instance.followedGroups = {'PICNIC'};
+    addTearDown(() {
+      XprsArchive.instance.followedGroups = const {};
+      PreferencesService.instanceSync!.xprsNamedArchivers = const [];
+    });
+    await XprsCatchup.instance.tick(_self);
+    final first = aired.where((w) => w.contains('only:PICNIC')).toList();
+    expect(first, hasLength(1));
+    XprsCatchup.instance.onResult(XprsPacket.parse(
+        't:result f:X3ARK d:$_self ts:x '
+        'r:${xprsIdentifier(XprsPacket.parse(first.single)!)} code:206 '
+        'until:${xprsNowTs(now - const Duration(days: 1).inMilliseconds)}')!);
+    now += const Duration(seconds: 5).inMilliseconds;
+    await XprsCatchup.instance.tick(_self);
+    expect(aired.where((w) => w.contains('only:PICNIC')), hasLength(1));
+  });
+
   // ── An archiver's directory, asked for when it is not heard (12.9) ────
   // Its `t:service`, which names the directory and the groups index, rides
   // its radio and LAN only; reached over the internet, it is asked for.
