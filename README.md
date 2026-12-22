@@ -295,3 +295,13 @@ BSD-3-Clause, copyright Max Brito and XPRS contributors. See [LICENSE](LICENSE).
 The vendored packages under `third_party/` (`dtorrent_task_v2`,
 `geolocator_android`, `wasm_run`, `wasm_run_flutter`) keep their upstream
 licences, in each directory's `LICENSE`.
+
+## Working on XPRS on a new computer
+
+`tool/setup_workspace.sh` clones every repository into the layout they expect
+(`~/code/xprs/*` and `~/code/x1watt/zx`) and updates them when run again:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/xprs-dev/app/main/tool/setup_workspace.sh
+sh setup_workspace.sh            # XPRS_GIT=ssh sh setup_workspace.sh, to push
+```
