@@ -122,10 +122,36 @@ t:message f:X1ABCD d:alice@example.org ts:... relay:X3N5K5 file:<sha>.eml size:<
 
 ## 6. Abuse
 
-- Unknown recipients refused at RCPT (550): no bounce is generated.
-- Only the domains in `email_domains`; nothing is relayed out.
-- Still to do: SPF/DKIM checks of the writer (the address in `f:` is what a
-  reader trusts), and a quota per recipient.
+- Unknown recipients refused at RCPT (550): no bounce is generated. Each
+  question about a recipient counts (120 an hour an address), or the replies
+  give the directory away.
+- Only the domains in `email_domains`; nothing is relayed for a stranger.
+- **Who a mail may say it is from.** Exactly one `From:`. Never this domain:
+  its people write through XPRS, signed. SPF, and DMARC with DKIM when the
+  domain asks for proof (`email_policy.dart`, `email_dkim_io.dart`); no DNS
+  answer is "later" (451), never "yes".
+- **Limits** (`email_limits.dart`), kept across restarts, checked before
+  anything is fetched:
+
+  | what | at most |
+  |---|---|
+  | a callsign, out | 20 an hour, 60 a day, 25 new people a day, 10 an hour to one person |
+  | a new callsign (3 days), out | 6 an hour, 12 a day, 6 new people a day |
+  | all new callsigns together, out | 100 a day |
+  | everybody together, out | 500 a day |
+  | one sender, in | 60 a day, 10 different callsigns a day, 20 an hour to one |
+  | one callsign, in | 200 a day |
+  | one mail | 10 MB, 10 recipients |
+
+  A callsign costs nothing to make, so the pool for new ones is the limit
+  that counts. Over a limit, the writer gets a "Not delivered" mail.
+- **What leaves** has its headers written by the gateway (`email_outmail.dart`):
+  the writer cannot add a `From:`, `Reply-To:` or `Bcc:`. Line breaks are made
+  whole on the way out and required on the way in (SMTP smuggling), and
+  nothing said before STARTTLS counts after it.
+- The gateway connects to public addresses only, whatever an MX record says,
+  and gives a relay its password only over TLS with a certificate that checks.
+- Logs and records of real mail hold no words, no subject and no recipient.
 
 ## 7. Setup on n5
 
@@ -147,8 +173,9 @@ t:message f:X1ABCD d:alice@example.org ts:... relay:X3N5K5 file:<sha>.eml size:<
 
 1. **Read** (app): Chat shows mail from an address, opens `x:` with the key
    of `via:`, fetches the `.eml` and the attachments on request.
-2. **Send**: built 2026-12-22 as above (the gateway records in `mock`).
-   Real delivery out needs: n5 is on a home IP that large
-   providers refuse: a relay service, a small VPS or a business line, plus
-   DKIM and DMARC for xprs.chat.
+2. **Send**: built 2026-12-22. `email_send: on` delivers over SMTP, with a
+   queue on disk (`email_outbound_io.dart`): straight to the mail server of
+   the recipient, or through `email_relay`. Measured from n5 on its home
+   address: Gmail and Proton take it, Outlook, GMX, Yahoo and T-Online refuse
+   the address itself (Spamhaus PBL). Only a relay changes that.
 3. **Administration**, in stages.
