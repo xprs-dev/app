@@ -1,0 +1,5 @@
+SSH: use XPRS from a terminal. In Bridges, SSH and Telnet, set up access with an 8-digit PIN on this device or on another archive such as X3N5K5, then log in with ssh.
+SSH and Telnet to this device are off until you turn them on, with your own ports and list of callsigns.
+Folders are listed with their group.
+Archive: messages that share a short id are no longer lost.
+Emails: unfinished messages are kept in Drafts.
