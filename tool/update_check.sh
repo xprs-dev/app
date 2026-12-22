@@ -10,6 +10,7 @@
 #   2. the ARM file most phones get, and the x86_64 file, install over <from>
 #   3. the app data is still there after the update
 #   4. the updated app starts and is still running a minute later
+#   5. a person who made a profile updates in the app (update_check_ui.py)
 # and once: the same APK signed with another key is refused, so a pass of 2
 # means the key was really checked.
 # =============================================================================
@@ -79,6 +80,16 @@ for from in $FROM; do
       grep -qE "FATAL EXCEPTION|ANR in $PKG" "$O/$from-to-$TO.log" && no "$t: crash or hang in the log"
     fi
   done
+done
+
+# The way of a person: a profile, the Updates page, Install.
+for from in $FROM; do
+  t="$from -> $TO through the Updates page"
+  get "$from" x86_64
+  adb uninstall $PKG >/dev/null 2>&1
+  adb install "$(apk "$from" x86_64)" >/dev/null 2>&1 || { no "$t: $from did not install"; continue; }
+  adb logcat -c
+  r=$(python3 tool/update_check_ui.py "$from" "$TO" "$O" 2>&1) && ok "$t: $(echo "$r" | tail -1)" || { no "$t: $(echo "$r" | tail -2 | tr '\n' ' ')"; adb logcat -d > "$O/ui-$from.log"; }
 done
 
 # The control: another key must be refused.
