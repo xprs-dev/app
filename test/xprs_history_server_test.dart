@@ -394,6 +394,37 @@ void main() {
       });
     });
 
+    // n5's archive held 16 of Embaixada's 23 folder acts, its record all of
+    // them; pages were served from the archive alone (2026-12-22).
+    test("a group's acts are served from its record, the archive lacking them",
+        () {
+      final tmpK = Directory.systemTemp.createTempSync('xprskeys');
+      addTearDown(() {
+        XprsGroupKeys.instance.close();
+        tmpK.deleteSync(recursive: true);
+      });
+      XprsGroupKeys.instance.init('${tmpK.path}/k.zx');
+      final folder = TestGroup.found(adm,
+          nowMs: DateTime.parse('2026-08-02T00:00:00Z').millisecondsSinceEpoch);
+      final listing =
+          group.act('grant:${folder.call} role:sub', '2026-08-13_09:30:00');
+      XprsGroupKeys.instance
+          .putAct(g, xprsIdentifier(listing), listing.encode(), 2);
+      fakeAsync((async) {
+        aired.clear();
+        ask('t:command f:X1CAI d:X1SELF ts:2026-08-13_12:00:00 cmd:history '
+            'kind:message,moderate only:$g since:2026-08-01_00:00:00');
+        async.elapse(const Duration(seconds: 30));
+        final page = [
+          for (final e in aired)
+            if (!e.$1.startsWith('xprs-hist:c')) e.$2
+        ];
+        expect(page.where((w) => w.startsWith(listing.encode())), hasLength(1),
+            reason: page.join('\n'));
+        expect(page.where((w) => w.contains('m:lunch on sunday')), hasLength(1));
+      });
+    });
+
     test('somebody outside the group does not', () {
       fakeAsync((async) {
         expect(replayed(async, 'X1EVE'), isEmpty);
