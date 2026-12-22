@@ -2,7 +2,7 @@
 
 > Status: planned (2026-12-22). Decisions taken: the archive keeps the real
 > key, locked; an 8-digit PIN; failed guesses lock the account for hours, not
-> until the phone says so.
+> until the phone says so; our own SSH server in the core; Telnet beside it.
 
 ## The goal
 
@@ -23,6 +23,12 @@ person never types an nsec.
 - **Failed guesses lock for hours.** After 20 failures in a row the account
   refuses PINs for 6 hours, then counts again. The phone may lift the lock
   sooner with a signed command. Nobody can lock somebody else out for good.
+- **Our own SSH server, in the core.** No OpenSSH and no system accounts:
+  the callsign is the login name and the core answers every step (D2). No
+  Dart SSH server exists to reuse (dartssh2 is a client only).
+- **Telnet too**, on port 23, for old terminals and quick looks. It is
+  plain text, so it is limited (D3): what is public needs no login, and a
+  PIN over Telnet is taken only from people who switched that on.
 - **No new wire words.** Enrolment is a private-use `z` command (like
   `cmd:zstore`, firmware `docs/station-api.md`) with a sealed body, as
   XPRS.md 11.10 already seals `nsec:` and `pass:`. Nothing about terminal
@@ -87,12 +93,52 @@ belongs, and ends terminal access at any time.
 
 | Piece | Layer | Notes |
 |---|---|---|
-| SSH listener | core, `services/station/` | bytes between machines; a station feature, so every host may serve it, the server first |
+| SSH and Telnet servers | core, `services/station/ssh/`, `telnet/` | bytes between machines; a station feature, so every host may serve it, the server first. Each connection waits on its socket, never on a clock |
 | Locked keys, the PIN gate, the rate and the lock | core, beside `ProfileKeyring` | keys; the lock ends on a one-shot deadline, never a clock that polls |
 | Many people signing at once | core | the largest piece: the core has one active profile today. `XprsBots` already signs for many keys at once and is the model |
 | The enrolment `z` command | core, `XprsStationApi` | the same gate as the other `z` commands, but open to any signer for their own entry |
 | The terminal host | server, a third host for wapp screens | draws the UI declarations (fields, lists, feeds, buttons) as text; the wapps do not change |
 | The Terminal access screen | app, `lib/ui/` | a core surface, like Settings |
+
+## D2. The SSH server
+
+Written in the core (`services/station/ssh/`), only what a terminal needs,
+on the crypto the core already carries for Reticulum:
+
+| Part | What it does |
+|---|---|
+| Transport | version line, binary packets, `curve25519-sha256` key exchange, `ssh-ed25519` host key, `chacha20-poly1305@openssh.com` and `aes256-gcm@openssh.com`, rekey after 1 GB or an hour |
+| Login | `publickey` (`ssh-ed25519`, `rsa-sha2-256`, `ecdsa-sha2-nistp256`) against the keys the phone enrolled; `keyboard-interactive` for the PIN, digits hidden |
+| Session | one `session` channel per connection: `pty-req`, `window-change`, `shell`, `exec` for single commands; flow control by window |
+| Refused | port forwarding, agent forwarding, X11, `subsystem` (no SFTP at first) |
+
+- **The host key** is an Ed25519 key of the archive, kept like the `X3` key.
+  Its fingerprint is shown on the station page and in the app before the
+  first login, and published as an `SSHFP` record for the name the names
+  keeper holds (`<callsign>.xprs.dev`), so `VerifyHostKeyDNS` works.
+- **Tested against real clients**: OpenSSH, PuTTY, Termius and the Android
+  ConnectBot, plus a conformance run with OpenSSH in `-vvv` for every
+  cipher listed.
+- **The parsing runs per connection with bounded buffers**; a packet over
+  35,000 bytes or a stalled handshake (30 s, one-shot deadline) closes the
+  connection.
+
+## D3. Telnet
+
+Port 23, the core again (`services/station/telnet/`), the same terminal host
+behind it. Option negotiation covers what a terminal needs: `NAWS` (window
+size), `ECHO` (off while a PIN is typed), `SUPPRESS-GO-AHEAD`, `TERMINAL-TYPE`.
+
+- **Without login:** everything public (open rooms, blogs, profiles, the
+  station page in text). Nothing is signed.
+- **Login by PIN only for people who allowed it**, on the phone, under
+  Terminal access ("Allow Telnet", off by default). Anybody between the
+  terminal and xprs.chat can read a PIN typed over Telnet and then log in by
+  SSH as that person; the switch says so.
+- **The banner says it on every connection:** "Telnet is not encrypted.
+  Use ssh X1ABCD@xprs.chat for anything private."
+- The same rate and lock as SSH (C): the count is per callsign, whichever
+  door the guess came through.
 
 ## E. Order of work
 
@@ -102,16 +148,13 @@ belongs, and ends terminal access at any time.
    the 6-hour lock and a wrong PIN.
 3. The enrolment command and the app screen; validated from a phone against
    n5.
-4. The SSH listener on n5 (port 22 forwarded on the router), login by key
-   and by PIN.
+4. The SSH server (D2) on n5, port 22 forwarded on the router; login by
+   key and by PIN, checked with every client listed.
 5. The terminal host: Chat first, then the blog, groups, files and Bots.
-6. `ssh new@xprs.chat` and taking the key over to a phone.
+6. Telnet (D3), port 23 forwarded.
+7. `ssh new@xprs.chat` and taking the key over to a phone.
 
 ## Open questions
 
-- The SSH server: a Dart implementation inside the core, or OpenSSH with its
-  own configuration handing each session to the core over a local socket.
-  OpenSSH wants a system user per login name, so the callsign as user name
-  favours the first. To measure before step 4.
 - How the terminal host draws a map, pictures and files (links to the
   station page are the likely answer).
