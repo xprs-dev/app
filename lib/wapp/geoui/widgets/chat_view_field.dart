@@ -162,6 +162,12 @@ class ChatViewField extends StatefulWidget {
   /// (the host archives the file + advertises it), or null if cancelled.
   final Future<String?> Function()? onAttach;
 
+  /// Whether a form of the message being sent may go as it is: asked of each
+  /// form a link's card would give it (ComposeDraft.finish `fits`), largest
+  /// first. Null: every form may. The room knows (a sealed one-to-one chat
+  /// has little room beside a picture, `sealedFits`); this view does not.
+  final bool Function(String text)? cardFits;
+
   /// Long-press message actions. When set, the bubble menu offers each one.
   /// Forward gives the whole message; hide gives it (host reads its `key`);
   /// block gives it (host reads its `from`). All purely local on the host.
@@ -263,6 +269,7 @@ class ChatViewField extends StatefulWidget {
     this.onSendPlain,
     this.onReveal,
     this.onAttach,
+    this.cardFits,
     this.onForward,
     this.onRepeat,
     this.onHide,
@@ -705,14 +712,20 @@ class _ChatViewFieldState extends State<ChatViewField> {
       }
       return;
     }
-    // The link's card and the staged attachments travel with the words.
-    final text = _draft.finish(xprsMdUpcaseRefs(wireLines(_input.text)));
-    if (text.isEmpty) return;
+    // The link's card and the staged attachments travel with the words:
+    // one file per message (XPRS.md 7.7.7), so several files are several
+    // messages, the words with the first.
+    final texts = _draft.finishEach(
+        xprsMdUpcaseRefs(wireLines(_input.text)),
+        fits: widget.cardFits);
+    if (texts.isEmpty) return;
     // Reply target: an explicit pick, else — inside a focused thread — the
     // thread itself, so a plain post stays in the thread (4chan style).
     var target = (_replyingTo?['mid'] ?? '').toString();
     if (target.isEmpty && _threadRootMid != null) target = _threadRootMid!;
-    widget.onSend(text, target);
+    for (final text in texts) {
+      widget.onSend(text, target);
+    }
     _draft.clear();
     if (_replyingTo != null) setState(() => _replyingTo = null);
     _atBottom = true;

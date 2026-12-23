@@ -28,6 +28,10 @@ void main() {
     // Room for the picture but not the card's words.
     final picOnly = d.finish(words, fits: (t) => !t.contains('Harbour'));
     expect(picOnly, '$words file:$_pic.jpg');
+    // No room for the picture at all: the card's words go without it.
+    final wordsOnly = d.finish(words, fits: (t) => !t.contains('file:'));
+    expect(wordsOnly, contains('Harbour news'));
+    expect(wordsOnly, isNot(contains(_pic)));
     // Room for nothing more.
     expect(d.finish(words, fits: (t) => t == words), words);
     // A link the words no longer hold brings no card.
@@ -54,6 +58,57 @@ void main() {
     expect(d.pending, hasLength(1));
     d.removeAttachment(0);
     expect(d.canAttach, isTrue);
+    d.dispose();
+  });
+
+  test('sealed to one person, a link stays whole: its card goes without the picture',
+      () {
+    const wiki = 'https://en.wikipedia.org/wiki/Bulletin_board_system';
+    final d = ComposeDraft()
+      ..cardUrl = wiki
+      ..card = const LinkCard(
+          url: wiki,
+          title: 'Bulletin board system',
+          summary: 'A computer server running software',
+          site: 'en.wikipedia.org',
+          token: 'file:$_pic.jpg');
+    bool fits(String t) => sealedFits(t, from: 'X1PT9T', to: 'X1EPZ2');
+    final out = d.finish('see $wiki', fits: fits);
+    expect(out, contains(wiki), reason: 'the link whole');
+    expect(out, contains('Bulletin board system'), reason: 'the card line');
+    expect(out, isNot(contains('file:')), reason: 'no picture');
+    // Not sealed (no check): the picture goes as before.
+    expect(d.finish('see $wiki'), endsWith('file:$_pic.jpg'));
+    // A short message beside a picture is fine sealed.
+    expect(fits('hello file:$_pic.jpg'), isTrue);
+    d.dispose();
+  });
+
+  test('one visit to the picker stages every file it brings', () async {
+    final d = ComposeDraft();
+    await d.attach(() async => 'file:$_sha.jpg file:$_pic.pdf');
+    expect(d.pending.map((p) => p.token),
+        ['file:$_sha.jpg', 'file:$_pic.pdf']);
+    // The same file picked again is not staged twice.
+    await d.attach(() async => 'file:$_sha.jpg');
+    expect(d.pending, hasLength(2));
+    d.dispose();
+  });
+
+  test('several files are several messages, the words with the first',
+      () async {
+    final d = ComposeDraft();
+    expect(d.finishEach(''), isEmpty);
+    expect(d.finishEach('just words'), ['just words']);
+    await d.attach(() async => 'file:$_sha.jpg file:$_pic.pdf');
+    // One file per message (XPRS.md 7.7.7).
+    expect(d.finishEach('the mast'),
+        ['the mast file:$_sha.jpg', 'file:$_pic.pdf']);
+    expect(d.finishEach(''), ['file:$_sha.jpg', 'file:$_pic.pdf']);
+    // Nothing was taken out of the draft by asking.
+    expect(d.pending, hasLength(2));
+    d.removeAttachment(1);
+    expect(d.finishEach('the mast'), ['the mast file:$_sha.jpg']);
     d.dispose();
   });
 

@@ -105,21 +105,102 @@ void main() {
         reason: 'absent in the file means unknown, not false');
     expect(legacy.toJson().containsKey('seen'), isFalse);
   });
-  test('a chat message does not light the bell (the chat icon owns it)',
-      () async {
+  XprsNotification said(String room, String mid, String words) =>
+      XprsNotification(
+        level: NotificationLevel.info,
+        title: room,
+        body: words,
+        source: 'wapp:chat',
+        convo: room,
+        tag: 'chat:$room:$mid',
+      );
+
+  test('a conversation is one row on the bell, however many messages', () async {
     final store = NotificationStore.instance;
-    // A conversation notification: source wapp + a convo tap target.
+    await store.record(said('#LOCAL', 'a1', 'first'));
+    await store.record(said('#LOCAL', 'a2', 'second'));
+    await store.record(said('X1PEER', 'b1', 'hello'));
+    expect(store.items.value.length, 2,
+        reason: 'one row for #LOCAL, one for X1PEER');
+    expect(store.unreadCount.value, 2);
+    final local = store.items.value.firstWhere((r) => r.convo == '#LOCAL');
+    expect(local.count, 2);
+    expect(local.body, 'second', reason: 'the row shows the newest words');
+    expect(local.last, 'chat:#LOCAL:a2');
+  });
+
+  test('the same message announced twice is not counted twice', () async {
+    final store = NotificationStore.instance;
+    await store.record(said('#LOCAL', 'a1', 'first'));
+    await store.record(said('#LOCAL', 'a1', 'first'));
+    final local = store.items.value.single;
+    expect(local.count, 1);
+    expect(store.unreadCount.value, 1);
+  });
+
+  test('showing the conversation reads its row; a later message is news',
+      () async {
+    final store = NotificationStore.instance..init();
+    await store.record(said('#LOCAL', 'a1', 'first'));
+    await store.record(said('X1PEER', 'b1', 'hello'));
+    // The chat shows #LOCAL.
+    NotificationService.instance.markSeen('wapp:chat', convo: '#LOCAL');
+    await Future<void>.delayed(Duration.zero);
+    expect(store.items.value.firstWhere((r) => r.convo == 'X1PEER').seen,
+        isFalse);
+    await store.record(said('#LOCAL', 'a2', 'second'));
+    final local = store.items.value.firstWhere((r) => r.convo == '#LOCAL');
+    expect(local.seen, isFalse);
+    expect(local.count, 1, reason: 'counted from the last read');
+  });
+
+  // With init() the store also reloads what earlier cases wrote, so these
+  // cases look at their own rows, never at the total.
+  bool? seenOf(String convo) => NotificationStore.instance.items.value
+      .firstWhere((r) => r.convo == convo)
+      .seen;
+
+  test('looking at the bell list does not read a conversation', () async {
+    final store = NotificationStore.instance..init();
+    await store.record(said('X1LIST', 'd1', 'hello'));
+    await store.record(_n('mail:new1', source: 'wapp:mail'));
+    await store.markAllSeen();
+    expect(seenOf('X1LIST'), isFalse,
+        reason: 'the conversation is unread until it is opened');
+    expect(store.items.value.firstWhere((r) => r.id == 'mail:new1').seen,
+        isTrue);
+    expect(store.unreadCount.value, greaterThan(0));
+    NotificationService.instance.markSeen('wapp:chat', convo: 'X1LIST');
+    await Future<void>.delayed(Duration.zero);
+    expect(seenOf('X1LIST'), isTrue);
+  });
+
+  test('a tap on the one notification reads its conversation row', () async {
+    final store = NotificationStore.instance..init();
+    await store.record(said('X1TAP', 'b1', 'hello'));
+    expect(seenOf('X1TAP'), isFalse);
+    // The system shade's link carries the notification's own identity.
+    NotificationService.instance.markSeenById('chat:X1TAP:b1');
+    await Future<void>.delayed(Duration.zero);
+    expect(seenOf('X1TAP'), isTrue);
+  });
+
+  test('leaving a wapp reads what named no conversation, nothing else',
+      () async {
+    final store = NotificationStore.instance..init();
+    await store.record(said('X1AWAY', 'c1', 'hello'));
     await store.record(XprsNotification(
       level: NotificationLevel.info,
-      title: '#LOCAL',
+      title: 'Chat was updated',
       source: 'wapp:chat',
-      convo: '#LOCAL',
-      tag: 'chat:#LOCAL:abc',
+      tag: 'chat:updated',
     ));
-    expect(store.unreadCount.value, 0,
-        reason: 'chat unread belongs to the chat icon, not the bell');
-    expect(store.items.value, isEmpty,
-        reason: 'and it is not stacked into the bell panel either');
+    // WappPage._leavePage: the wapp itself was on screen.
+    NotificationService.instance.markSeen('wapp:chat');
+    await Future<void>.delayed(Duration.zero);
+    expect(store.items.value.firstWhere((r) => r.convo == 'X1AWAY').seen,
+        isFalse,
+        reason: 'a conversation never opened keeps its notification');
   });
 
   test('a non-conversation wapp notification still lights the bell', () async {

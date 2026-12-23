@@ -1648,9 +1648,20 @@ existing gates do the rest in both engines: `mayNotifyFor` drops the
 row still shows its count. `RoomsField(onToggleNotify:)` draws the switch,
 in the row menu and as the open room's header bell (`_notifyButton`), and
 the page sends `<field>_notify` with `<field>_convo`. Chat keeps the choice
-in `rooms.notify`, where NULL means the room's default (`NOTIFY_ON` in
-`apps/chat/room.c`: on everywhere but `#GLOBAL`). Any other wapp gets the
-same switch by stating the flag and answering the command.
+in `rooms.notify`, where NULL means "as the room it belongs to"
+(`room_notifies` in `apps/chat/room.c`: a folder follows its group, a folded
+Telegram group the XPRS group, and a room of its own is on everywhere but
+`#GLOBAL`). `room_notifies` is the one answer for the notice, the launcher
+count and the row; ask it, never the column. A muted row's count is drawn
+with `ChatPalette.quietBadge`. Any other wapp gets the same switch by
+stating the flag and answering the command.
+
+### A conversation on the bell: one row — `StoredNotification.rowIdOf`
+
+A notification that names a conversation (`convo`) is kept on the bell under
+the conversation, not per message: newest words, `count` since it was read,
+`last` (the identity of the newest, which a system-shade tap carries). Any
+wapp gets this by sending `convo` with its `notify`; nothing is chat's own.
 
 ## Archive admission
 
@@ -2775,6 +2786,31 @@ the box past those limits. `MediaThumbnail(wholePicture: true)` uses it and
 learns the shape from the decode that draws it (`_learnAspect`, an
 ImageStream listener, cached per file). Any other surface that shows a
 picture in a message reuses both.
+
+**The original, not the preview (2026-12-23).** A large picture travels as
+a small preview the message carries, with a `t:file r:` naming the original
+(XPRS.md 7.7.7). `MediaThumbnail(wholePicture: true)` draws the original as
+soon as this device holds it (`_resolveOriginal`, `_shown`), asks for it
+through `MediaFetch.want` without a tap (the core decides whether a lane may
+carry it), and marks a preview whose original is still away with its size or
+progress (`_originalMark`). It is told, never asks again: `MediaFetch.events`
+under the preview's hash when the original is named
+(`MediaFetch.noteDescribed`), under the original's as bytes move. The viewer
+(`MediaViewerItem`) asks for the original on arriving at the page. Any
+surface that shows a message's picture gets this by using the thumbnail.
+
+**Save to this device.** The viewer's bar has Save (`_save`): the original
+when held, else the file opened, written untouched by the core's
+`RnsService.saveArchivedFile` (Pictures/XPRS or Download/XPRS on Android,
+Downloads/XPRS elsewhere). Every surface that opens `MediaViewerPage` has it
+(chat, mail, listings); do not add a second save button elsewhere.
+
+**Several files in one send.** `ComposeDraft.attach` stages every token one
+picker visit answers (`_attachFileToChat` uses `openFiles`), and
+`ComposeDraft.finishEach` gives one message per file, the words with the
+first: a message carries one `file:` (7.7.7), so each file keeps its own
+`size:`, `name:`, preview and description. A composer that sends files uses
+`finishEach`; `finish` stays for a post kept to one packet.
 
 ## Swiping through the pictures of a list — `MediaGallery` (2026-12-17)
 

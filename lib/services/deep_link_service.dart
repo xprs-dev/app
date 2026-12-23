@@ -25,6 +25,7 @@ import '../wapp/wapp_open.dart';
 import '../wapp/wapp_page.dart';
 import 'desktop_link.dart';
 import 'log_service.dart';
+import 'notification_service.dart';
 
 class DeepLinkService with WidgetsBindingObserver {
   DeepLinkService._();
@@ -96,6 +97,20 @@ class DeepLinkService with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) unawaited(_pullLaunchLink());
   }
 
+  /// The navigator, once it is built. A tapped notification can start the
+  /// Activity over an engine that ran headless: the link is here before the
+  /// first frame has built the app. It waits for the frames that build it
+  /// (each one an event, a few at most) instead of opening into nothing.
+  Future<NavigatorState?> _navigator() async {
+    for (var frames = 0;
+        rootNavigatorKey.currentState == null && frames < 8;
+        frames++) {
+      WidgetsBinding.instance.scheduleFrame();
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    return rootNavigatorKey.currentState;
+  }
+
   Future<void> _handle(String url) async {
     LogService.instance.add('DeepLink: $url');
     final lower = url.toLowerCase();
@@ -109,13 +124,27 @@ class DeepLinkService with WidgetsBindingObserver {
     if (lower.startsWith('xprs://open') || lower.startsWith('xprs://open')) {
       final uri = Uri.tryParse(url);
       if (uri == null) return;
+      // The permanent Android status line: a tap on it is "show me the app",
+      // which is its main screen, whatever page was left open.
+      // Tapped is read, at once and whatever becomes of opening it
+      // (openNotificationTarget says the same for every door).
+      final tapped = uri.queryParameters['n'] ?? '';
+      if (tapped.isNotEmpty) {
+        NotificationService.instance.markSeenById(tapped);
+      }
+      final nav = await _navigator();
+      if (nav == null) LogService.instance.add('DeepLink: no navigator');
+      if (uri.queryParameters['home'] == '1') {
+        nav?.popUntil((r) => r.isFirst);
+        return;
+      }
       await openNotificationTarget(
         uri.queryParameters['wapp'] ?? '',
         convo: uri.queryParameters['convo'],
         view: uri.queryParameters['view'],
         // Which notification was tapped (BgBridge.notify puts it there).
         notificationId: uri.queryParameters['n'],
-        navigator: rootNavigatorKey.currentState,
+        navigator: nav,
       );
       return;
     }

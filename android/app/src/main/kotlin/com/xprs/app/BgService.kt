@@ -333,27 +333,35 @@ class BgService : Service() {
                 nm.deleteNotificationChannel("aurora_bg")
             }
         }
-        // A tap opens the Mesh wapp, which lists the stations the text counts
-        // ("3 reachable"): the same xprs://open link event notifications use
-        // (BgBridge.notify), so it lands through DeepLinkService.
-        val open = (packageManager.getLaunchIntentForPackage(packageName)
-            ?: Intent(this, MainActivity::class.java)).apply {
-            action = Intent.ACTION_VIEW
-            data = android.net.Uri.parse("xprs://open?wapp=mesh")
+        // A tap opens the app on its main screen. The stations the text
+        // counts ("Active as X1ABCD · 3 reachable") are a button of their own,
+        // which opens the Mesh wapp that lists them: Android cannot make part
+        // of a notification's text tappable, so the count after the dot is
+        // drawn as the button. Both are xprs://open links, as event
+        // notifications use (BgBridge.notify), and land through
+        // DeepLinkService.
+        fun open(query: String, code: Int): PendingIntent {
+            val i = (packageManager.getLaunchIntentForPackage(packageName)
+                ?: Intent(this, MainActivity::class.java)).apply {
+                action = Intent.ACTION_VIEW
+                data = android.net.Uri.parse("xprs://open?$query")
+            }
+            return PendingIntent.getActivity(
+                this, code, i,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
         }
-        val pi = PendingIntent.getActivity(
-            this,
-            0,
-            open,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        val dot = text.lastIndexOf(" \u00b7 ")
+        val body = if (dot > 0) text.substring(0, dot) else text
+        val reachable = if (dot > 0) text.substring(dot + 3).trim() else ""
         val b = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("XPRS")
-            .setContentText(text)
+            .setContentText(body)
             .setSmallIcon(R.drawable.ic_stat_xprs)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setContentIntent(pi)
+            .setContentIntent(open("home=1", 0))
+        if (reachable.isNotEmpty()) b.addAction(0, reachable, open("wapp=mesh", 1))
         if (progress in 0..100) b.setProgress(100, progress, false)
         else if (progress == -2) b.setProgress(0, 0, true) // size not known yet
         return b.build()

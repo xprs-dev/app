@@ -55,6 +55,28 @@ void main() {
     expect(MediaRefIndex.instance.originalOf(original), isNull);
   });
 
+  test('naming an original tells whoever draws the carried preview', () {
+    final told = <String>[];
+    MediaRefIndex.instance.onOriginal = told.add;
+    addTearDown(() => MediaRefIndex.instance.onOriginal = null);
+    // The description before its message: nobody draws it yet.
+    MediaRefIndex.instance.note(
+        pkt('t:file f:X1ARKL d:X1WATT ts:2026-09-08_10:00:01 r:zz99 '
+            'file:$original.jpg size:2457600'),
+        msgId: 'x');
+    expect(told, isEmpty);
+    MediaRefIndex.instance.note(
+        pkt('t:message f:X1ARKL d:X1WATT ts:2026-09-08_10:00:00 '
+            'file:$preview.jpg size:23800 m:x'),
+        msgId: 'aa11bb');
+    expect(told, isEmpty, reason: 'a message names no original');
+    MediaRefIndex.instance.note(
+        pkt('t:file f:X1ARKL d:X1WATT ts:2026-09-08_10:00:01 r:aa11bb '
+            'file:$original.jpg size:2457600 name:antenna.jpg'),
+        msgId: 'y');
+    expect(told, [preview]);
+  });
+
   test('size: with a unit is read as bytes', () {
     MediaRefIndex.instance.note(
         pkt('t:message f:X1A d:X1B ts:2026-09-08_10:00:00 '

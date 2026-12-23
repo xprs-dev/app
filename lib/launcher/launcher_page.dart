@@ -536,9 +536,7 @@ class _LauncherPageState extends State<LauncherPage> with RouteAware {
           ).push(MaterialPageRoute(builder: (_) => const NotificationsPage()));
         },
         mailWapp: _wappForIntent('mail'),
-        chatWapp: _wappForIntent('chat'),
         onMail: () => _openWappIntent('mail'),
-        onChat: () => _openWappIntent('chat'),
       ),
       body: _buildBody(),
     );

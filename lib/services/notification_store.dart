@@ -41,6 +41,17 @@ class StoredNotification {
   /// the upgrade shows exactly what the old build showed.
   final bool? seen;
 
+  /// For a row that stands for a conversation: the identity
+  /// ([NotificationService.idOf]) of the newest notification it took in, so
+  /// a tap on that one notification anywhere (the system shade, a card)
+  /// reads this row, and the same event announced twice is not counted twice.
+  final String? last;
+
+  /// How many notifications this row stands for since it was last read. A
+  /// conversation is ONE row however many messages arrived in it: fifty
+  /// lines of a busy group are one thing to look at, not fifty.
+  final int count;
+
   const StoredNotification({
     required this.id,
     required this.level,
@@ -51,9 +62,11 @@ class StoredNotification {
     this.view,
     required this.timestamp,
     this.seen,
+    this.last,
+    this.count = 1,
   });
 
-  StoredNotification copyWith({bool? seen, DateTime? timestamp}) =>
+  StoredNotification copyWith({bool? seen, DateTime? timestamp, int? count}) =>
       StoredNotification(
         id: id,
         level: level,
@@ -64,6 +77,8 @@ class StoredNotification {
         view: view,
         timestamp: timestamp ?? this.timestamp,
         seen: seen ?? this.seen,
+        last: last,
+        count: count ?? this.count,
       );
 
   factory StoredNotification.fromJson(Map<String, dynamic> json) {
@@ -79,16 +94,28 @@ class StoredNotification {
         (json['timestamp'] as num?)?.toInt() ?? 0,
       ),
       seen: json['seen'] as bool?,
+      last: json['last']?.toString(),
+      count: (json['count'] as num?)?.toInt() ?? 1,
     );
   }
 
+  /// The row a notification is kept under. One about a conversation shares
+  /// the conversation's row; any other is its own, by its identity.
+  static String rowIdOf(XprsNotification n) =>
+      (n.source.startsWith('wapp:') && (n.convo?.isNotEmpty ?? false))
+          ? 'convo|${n.source}|${n.convo}'
+          : NotificationService.idOf(n);
+
   factory StoredNotification.fromNotification(XprsNotification n) {
     final ts = n.timestamp;
+    final own = NotificationService.idOf(n);
+    final row = rowIdOf(n);
     return StoredNotification(
       // The tag, when there is one, IS the identity: the same event announced
       // twice must be the same ROW. A timestamp id made every repeat a new row,
       // so the bell could never stop counting the same thing.
-      id: NotificationService.idOf(n),
+      id: row,
+      last: row == own ? null : own,
       level: n.level,
       title: n.title,
       body: n.body,
@@ -112,6 +139,8 @@ class StoredNotification {
     // Written, or a restart forgets which rows were read and falls back to
     // the watermark, which reads every row older than the last thing marked.
     if (seen != null) 'seen': seen,
+    if (last != null) 'last': last,
+    if (count != 1) 'count': count,
   };
 }
 
@@ -150,8 +179,18 @@ class NotificationStore {
     // Shown what they were about (NotificationService.markSeen): the same
     // rule that withdraws them from the OS shade marks them read here.
     _seenSub = EventBus().on<NotificationsSeenEvent>((e) {
-      unawaited(_markSeenWhere((n) => e.coversRow(
-              id: n.id, source: n.source, convo: n.convo, view: n.view))
+      // A conversation's row answers to its own id and to the notification
+      // it last took in: a tap on that one reads the row.
+      unawaited(_markSeenWhere((n) =>
+              e.coversRow(
+                  id: n.id, source: n.source, convo: n.convo, view: n.view) ||
+              (e.id != null &&
+                  n.last != null &&
+                  e.coversRow(
+                      id: n.last!,
+                      source: n.source,
+                      convo: n.convo,
+                      view: n.view)))
           .catchError((_) {}));
     });
     ProfileService.instance.activeProfileNotifier.addListener(_reload);
@@ -164,20 +203,11 @@ class NotificationStore {
   /// recorded and then wiped off the bell by its own history arriving.
   Future<void>? _loading;
 
-  /// Whether [n] belongs on the bell at all.
-  ///
-  /// The bell is for notifications that have nowhere else to go. A conversation
-  /// message does: the source wapp's own icon carries its unread count (chat's
-  /// forum badge, mail's envelope), and the in-app card already announced it.
-  /// Letting it ALSO light the bell shows one message on two counters, which is
-  /// exactly what a person reads as wrong. `convo` is set only by messaging
-  /// wapps and names the thread a tap opens, so it is the precise mark of
-  /// "this is a wapp badge's business, not the bell's".
-  static bool countsOnBell(XprsNotification n) =>
-      !(n.source.startsWith('wapp:') && (n.convo?.isNotEmpty ?? false));
-
+  /// Everything that was announced is on the bell, a conversation's
+  /// messages included (2026-12-23): a notification the person saw on a card
+  /// or in the system shade must be findable afterwards, and the bell is the
+  /// one place for it. A conversation is one row ([StoredNotification.rowIdOf]).
   Future<void> record(XprsNotification n) async {
-    if (!countsOnBell(n)) return;
     await _loading;
     var incoming = StoredNotification.fromNotification(n);
     // Same id = same notification. Replace it in place instead of stacking
@@ -194,7 +224,14 @@ class NotificationStore {
         break;
       }
     }
-    if (prior != null) {
+    if (prior != null && incoming.last != null) {
+      // A conversation's row. The notification it already took in, announced
+      // again, changes nothing; a new one is news: the row is unread, moves
+      // up, and counts one more since it was last read.
+      if (prior.last == incoming.last) return;
+      final wasSeen = prior.seen ?? _legacySeen(prior);
+      incoming = incoming.copyWith(count: wasSeen ? 1 : prior.count + 1);
+    } else if (prior != null) {
       incoming = incoming.copyWith(
         seen: prior.seen ?? _legacySeen(prior),
         timestamp: prior.timestamp,
@@ -211,12 +248,19 @@ class NotificationStore {
     } catch (_) {}
   }
 
+  /// The list was looked at: what it showed whole is read. A conversation's
+  /// row shows only its newest words; it stays unread, and counted on the
+  /// bell, until the conversation itself is opened (by its row, by a card,
+  /// or in the wapp), which is the one thing that reads it everywhere.
   Future<void> markAllSeen() async {
-    await _markSeenWhere((_) => true);
+    await _markSeenWhere((n) => n.last == null);
     // Read in-app = read everywhere: drop the Android shade's event
     // notifications (and with them the launcher-icon dot). One lifecycle —
-    // the shade must never disagree with the notification center.
-    unawaited(platform.clearSystemNotifications());
+    // the shade must never disagree with the notification center, so it is
+    // left alone while a conversation is still unread here.
+    if (unreadCount.value == 0) {
+      unawaited(platform.clearSystemNotifications());
+    }
   }
 
   /// Flag every row matching [pick] as seen and persist. No-op when nothing

@@ -177,7 +177,7 @@ class _NotificationRow extends StatelessWidget {
           _openWappBySource(context, source,
               convo: notification.convo,
               view: notification.view,
-              notificationId: notification.id));
+              notificationId: notification.last ?? notification.id));
     } else if (isHostNotificationTarget(source)) {
       onTap = () => unawaited(openNotificationTarget(source,
           notificationId: notification.id, navigator: Navigator.of(context)));
@@ -195,7 +195,13 @@ class _NotificationRow extends StatelessWidget {
           ),
           child: Icon(_iconFor(notification), color: color),
         ),
-        title: Text(notification.title),
+        // An unread conversation says so: it stays unread until opened.
+        title: Text(
+          notification.title,
+          style: notification.last != null && notification.seen == false
+              ? const TextStyle(fontWeight: FontWeight.w700)
+              : null,
+        ),
         subtitle: (notification.body ?? '').isEmpty
             ? null
             : Text(notification.body!),
@@ -207,7 +213,10 @@ class _NotificationRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              _sourceLabel(source),
+              // A conversation's row says how many arrived since it was read.
+              notification.count > 1
+                  ? '${_sourceLabel(source)} · ${notification.count}'
+                  : _sourceLabel(source),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontSize: 12,

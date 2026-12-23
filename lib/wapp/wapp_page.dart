@@ -3834,9 +3834,11 @@ class _WappPageState extends State<WappPage>
     } catch (_) {}
   }
 
-  /// Attach a file to the chat composer: pick a file (native dialog), archive
-  /// it into the shared media archive, advertise it on Reticulum so receivers
-  /// can fetch it, and return its `file:<sha>.<ext>` token to insert.
+  /// Attach files to the chat composer: pick one or several (native dialog),
+  /// keep each in the shared media archive as it is, byte for byte, advertise
+  /// it on Reticulum so receivers can fetch it, and return their
+  /// `file:<sha>.<ext>` tokens, one space between (ComposeDraft.attach stages
+  /// each).
   Future<String?> _attachFileToChat() async {
     try {
       final images = XTypeGroup(
@@ -3844,23 +3846,28 @@ class _WappPageState extends State<WappPage>
         extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'heic'],
       );
       final any = XTypeGroup(label: tr('wapp_host.file.all'));
-      final file = await openFile(acceptedTypeGroups: [images, any]);
-      if (file == null) return null;
-      // Same ceiling as the wapp verb: a conversation carries files a phone
-      // can hold once; anything bigger is shared from a folder.
-      if (await file.length() > kMediaPutMaxBytes) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(tr('wapp_host.file.too_large',
-                  {'name': file.name, 'mb': kMediaPutMaxBytes >> 20}))));
+      final files = await openFiles(acceptedTypeGroups: [images, any]);
+      final tokens = <String>[];
+      for (final file in files) {
+        // Same ceiling as the wapp verb: a conversation carries files a phone
+        // can hold once; anything bigger is shared from a folder.
+        if (await file.length() > kMediaPutMaxBytes) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(tr('wapp_host.file.too_large',
+                    {'name': file.name, 'mb': kMediaPutMaxBytes >> 20}))));
+          }
+          continue;
         }
-        return null;
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty) continue;
+        final dot = file.name.lastIndexOf('.');
+        final ext =
+            dot >= 0 ? file.name.substring(dot + 1).toLowerCase() : 'bin';
+        final token = await attachMediaFile(bytes, ext, name: file.name);
+        if (token != null && token.isNotEmpty) tokens.add(token);
       }
-      final bytes = await file.readAsBytes();
-      if (bytes.isEmpty) return null;
-      final dot = file.name.lastIndexOf('.');
-      final ext = dot >= 0 ? file.name.substring(dot + 1).toLowerCase() : 'bin';
-      return attachMediaFile(bytes, ext, name: file.name);
+      return tokens.isEmpty ? null : tokens.join(' ');
     } catch (_) {
       return null;
     }
@@ -4253,23 +4260,23 @@ class _WappPageState extends State<WappPage>
     }
   }
 
-  /// Leaving the page is having seen what it showed (owner, 2026-12-21:
-  /// "when I click on them to see them, all of them must be marked as read,
-  /// no exceptions"). The host's own conversation stores are marked read, the
-  /// wapp is told `{"type":"host.leave"}` so it reads what it keeps itself
-  /// (the chat's rooms and their late-word marks), and this wapp's
-  /// notifications leave the bell and the system shade. Of the wapp's answer
-  /// only its unread count is taken: nothing is drawn any more. Runs first in
-  /// dispose, while the engine and the conversation database are open; only
-  /// what arrives after it counts again.
+  /// The person leaves this wapp's page. The wapp is told
+  /// `{"type":"host.leave"}` so it ends what lasts one visit (the chat's
+  /// late-word marks), and of its answer only its unread count is taken:
+  /// nothing is drawn any more. Runs first in dispose, while the engine and
+  /// the conversation database are open.
   void _leavePage() {
-    for (final s in _convStores.values) {
-      s.markAllRead();
-    }
+    // Read is what was SHOWN, nothing more (2026-12-23): a conversation is
+    // read when it is opened (clearUnread, and NotificationService.viewing
+    // for its notifications), so a room never opened keeps its count and its
+    // notification. Until then every conversation was zeroed here, and a
+    // message a notification had named lost its mark to a visit elsewhere.
     _geoUnread = 0;
     final folder = BackgroundWappManager.folderName(widget.wappDir);
-    WappUnreadService.instance.clearAll(folder);
-    NotificationService.instance.markSeen('wapp:$_wappName', all: true);
+    _syncAppBadge();
+    // What names no conversation and no view is about the wapp itself, and
+    // the wapp was on screen.
+    NotificationService.instance.markSeen('wapp:$_wappName');
     if (!_engine.isLoaded) return;
     _engine.sendMessage(jsonEncode({'type': 'host.leave'}));
     var pumps = 0;

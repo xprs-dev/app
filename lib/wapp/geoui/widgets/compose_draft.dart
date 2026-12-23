@@ -11,6 +11,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../services/i18n/core_i18n.dart';
+import '../../../services/xprs/xprs_body.dart' show xprsSealedKeepsWords;
 import '../../link_cards.dart';
 import 'media_view.dart' show sharedMediaArchive;
 import '../../../util/media_ref.dart';
@@ -89,15 +90,20 @@ class ComposeDraft extends ChangeNotifier {
     _tell();
   }
 
-  /// Ask [pick] for a file and stage it. Something that is not a file token
-  /// goes into the words instead.
+  /// Ask [pick] for files and stage them: every file token it answers (one
+  /// picker visit may bring several), up to [maxFiles]. Something that is not
+  /// a file token goes into the words instead.
   Future<void> attach(Future<String?> Function() pick) async {
     if (!canAttach) return;
     final token = await pick();
     if (token == null || token.isEmpty || _disposed) return;
     final refs = MediaRef.findAll(token);
     if (refs.isNotEmpty) {
-      pending.add((token: token, ref: refs.first));
+      for (final ref in refs) {
+        if (!canAttach) break;
+        if (pending.any((p) => p.ref.sha256 == ref.sha256)) continue;
+        pending.add((token: ref.token, ref: ref));
+      }
     } else {
       final cur = input.text;
       input.text = cur.isEmpty ? token : '$cur $token';
@@ -116,7 +122,8 @@ class ComposeDraft extends ChangeNotifier {
   /// its picture as the message's file unless a file is attached already —
   /// a message carries one file, XPRS.md 7.7.7, and the person's own comes
   /// first), then the attachments. With [fits], the largest form that fits
-  /// is chosen: card words and picture, then the picture alone, then none.
+  /// is chosen: card words and picture, then the picture alone, then the
+  /// card words alone, then none.
   String finish(String words, {bool Function(String text)? fits}) {
     final tokens = pending.map((p) => p.token).join(' ');
     String withTokens(String t) =>
@@ -129,10 +136,31 @@ class ComposeDraft extends ChangeNotifier {
     for (final t in [
       withTokens(pic == null ? worded : '$worded $pic'),
       if (pic != null) withTokens('$words $pic'),
+      // The picture is what does not fit (a sealed message leaves little
+      // room beside a file): the card's words go without it.
+      if (pic != null) worded,
     ]) {
       if (fits == null || fits(t)) return t;
     }
     return plain;
+  }
+
+  /// What is sent for [words] where a message carries one file (XPRS.md
+  /// 7.7.7: one `file:` beside the words, with its own `size:`, `name:` and,
+  /// for a large picture, its own preview and description): the first
+  /// message is [finish] with the first attachment, and each further
+  /// attachment is a message of its own with no words. With one attachment
+  /// or none this is [finish].
+  List<String> finishEach(String words, {bool Function(String text)? fits}) {
+    if (pending.length < 2) {
+      final one = finish(words, fits: fits);
+      return one.isEmpty ? const [] : [one];
+    }
+    final rest = pending.sublist(1);
+    pending.removeRange(1, pending.length);
+    final first = finish(words, fits: fits);
+    pending.addAll(rest);
+    return [first, for (final p in rest) p.token];
   }
 
   /// Everything sent: the words go, the draft starts over.
@@ -152,6 +180,22 @@ class ComposeDraft extends ChangeNotifier {
     input.dispose();
     super.dispose();
   }
+}
+
+/// A `fits` for [ComposeDraft.finish] in a sealed one-to-one chat ([from]
+/// to [to]): whether [text] keeps every word whole once sealed beside the
+/// file it names. Every part of a sealed message repeats its `file:`, which
+/// leaves so little room that a web address is cut and arrives broken
+/// (the core's xprsSealedKeepsWords); a link's card then goes without its
+/// picture. A picture the person attached is not the draft's to drop.
+bool sealedFits(String text, {required String from, required String to}) {
+  final refs = MediaRef.findAll(text);
+  if (refs.isEmpty) return xprsSealedKeepsWords(text, from: from, to: to);
+  final ref = refs.first;
+  final words =
+      text.replaceFirst(ref.token, '').replaceAll(RegExp(' {2,}'), ' ').trim();
+  return xprsSealedKeepsWords(words,
+      from: from, to: to, file: ref.token.substring('file:'.length));
 }
 
 /// The staged attachments as thumbnail chips, each with a remove button.

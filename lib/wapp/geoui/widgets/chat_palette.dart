@@ -40,6 +40,11 @@ abstract final class ChatPalette {
   /// Telegram's blue.
   static const Color accent = Color(0xFF2AABEE);
 
+  /// The unread count of a conversation whose notifications are off: there
+  /// is something not read, and it is not asking for attention. Grey, with
+  /// the same white digits.
+  static const Color quietBadge = Color(0xFF4A5560);
+
   /// Text drawn ON the accent (an unread count, the send icon).
   static const Color onAccent = Color(0xFFFFFFFF);
 

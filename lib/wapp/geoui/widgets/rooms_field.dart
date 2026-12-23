@@ -8,6 +8,7 @@ import '../../../services/i18n/core_i18n.dart';
 import 'chat_palette.dart';
 import 'generated_avatar.dart';
 import 'chat_view_field.dart';
+import 'compose_draft.dart' show sealedFits;
 
 /// What the menu of room [at] offers on a narrow screen, as the command each
 /// item sends (`<field>_<name>`), in the order shown. Read from what the wapp
@@ -517,6 +518,13 @@ class _RoomsFieldState extends State<RoomsField> {
     // A folded row counts what waits in its folders too.
     final unread = unreadOf(r) +
         (folded ? below.fold<int>(0, (n, x) => n + unreadOf(x)) : 0);
+    // Whether any of it asks for attention: unread in a conversation whose
+    // notifications are on. With all of it silent the count is drawn grey.
+    bool loudOf(Map<String, dynamic> x) =>
+        unreadOf(x) > 0 &&
+        !(widget.store.items['${x['id'] ?? ''}']?.muted ?? false);
+    final loud = loudOf(r) || (folded && below.any(loudOf));
+    final badgeColor = loud ? ChatPalette.accent : ChatPalette.quietBadge;
     final selected = r['selected'] == true || id == widget.openId;
     final item = widget.store.items[id];
     // Reachability is the core's, not the wapp's: a callsign room is "live"
@@ -590,7 +598,7 @@ class _RoomsFieldState extends State<RoomsField> {
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
               constraints: const BoxConstraints(minWidth: 16),
               decoration: BoxDecoration(
-                color: ChatPalette.accent,
+                color: badgeColor,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: ChatPalette.windowBg, width: 1.5),
               ),
@@ -687,7 +695,7 @@ class _RoomsFieldState extends State<RoomsField> {
                               age,
                               style: TextStyle(
                                 fontSize: ChatPalette.rowMetaSize,
-                                color: unread > 0
+                                color: loud
                                     ? ChatPalette.accent
                                     : ChatPalette.secondary,
                               ),
@@ -728,7 +736,7 @@ class _RoomsFieldState extends State<RoomsField> {
                                 minWidth: 20, minHeight: 20),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: ChatPalette.accent,
+                              color: badgeColor,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
@@ -1138,6 +1146,11 @@ class _RoomsFieldState extends State<RoomsField> {
                     // key to seal a group message with and the switch is not
                     // offered there.
                     onTogglePrivacy: isDirect ? widget.onTogglePrivacy : null,
+                    // Sealed to one person: a link's card keeps its
+                    // picture only while the link stays whole.
+                    cardFits: isDirect && widget.privacyOn && widget.self.isNotEmpty
+                        ? (t) => sealedFits(t, from: widget.self, to: open)
+                        : null,
                     onEdit: widget.onEdit,
                     onUnsend: widget.onUnsend,
                     onRepeat: widget.onRepeat,

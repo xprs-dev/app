@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xprs/wapp/geoui/conversation_store.dart';
+import 'package:xprs/wapp/geoui/widgets/chat_palette.dart';
 import 'package:xprs/wapp/geoui/widgets/rooms_field.dart';
 
 import 'i18n_english.dart';
@@ -41,6 +42,46 @@ void main() {
     await tester.pump();
     return toggled;
   }
+
+  // The count of a room whose notifications are off is drawn grey: there is
+  // something not read, and it is not asking for attention.
+  testWidgets('a muted room counts in grey, a room that notifies in blue',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final store = ConversationStore()
+      ..upsert({'id': '#GLOBAL', 'title': 'Global chat', 'muted': true, 'unread': 51})
+      ..upsert({'id': '#LOCAL', 'title': 'Local chat', 'muted': false, 'unread': 3});
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: RoomsField(
+          rooms: const [
+            {'id': '#LOCAL', 'name': 'Local chat'},
+            {'id': '#GLOBAL', 'name': 'Global chat'},
+          ],
+          store: store,
+          openId: null,
+          onOpenRoom: (_) {},
+          onSend: (_, _, _) {},
+          onNewRoom: (_) {},
+          onMembers: () {},
+          onArchive: (_) {},
+          onToggleNotify: (_) {},
+        ),
+      ),
+    ));
+    await tester.pump();
+    Color? badge(String count) {
+      final box = tester.widget<Container>(find
+          .ancestor(of: find.text(count), matching: find.byType(Container))
+          .first);
+      return (box.decoration as BoxDecoration?)?.color;
+    }
+
+    expect(badge('51'), ChatPalette.quietBadge);
+    expect(badge('3'), ChatPalette.accent);
+  });
 
   testWidgets('a muted room offers to turn notifications on', (tester) async {
     final toggled = await pumpRooms(tester, globalMuted: true);

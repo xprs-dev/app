@@ -317,19 +317,36 @@ in-app card and the Android shade together:
 | What it is about is on screen | `viewing(source, convo:, view:)` → `markSeen` | everything about that target (`isAbout`) |
 | What it said stopped being true | `markSeenById(tag, source:)`, or a source-wide `markSeen(source, all: true)` | that notification, or all of that source's |
 
-- **Leaving a wapp page reads everything it showed** (2026-12-21, the
-  owner: "all of the notifications there must be automatically marked as
-  read, no exceptions"). `WappPage._leavePage`, first in `dispose`: the
-  host's conversation stores are marked read, every notification of that
-  wapp is seen (`markSeen('wapp:<name>', all: true)`), and the wapp is told
-  `{"type":"host.leave"}` so it reads what it keeps itself; its answering
-  `unread` count is applied. The chat zeroes every room's unread and ends the
-  open room's late-word marks (apps/chat `room_page_left`); its marks also
-  end whenever a room is left, so the up-arrow shows them for one visit
-  only. Before this the chat badge came back after every visit with the
-  rooms not opened, and marks whose bubbles never reached the screen were
-  offered forever. Only what arrives after the leave counts again. Sending
-  the app to the background with the page open is not leaving it.
+- **Read is what was shown, nothing more** (2026-12-23; this replaces the
+  2026-12-21 rule that leaving a wapp page read everything, which the owner
+  said had misread the request). A conversation is read when it is opened:
+  its unread goes to zero and `viewing` marks its notifications. A
+  conversation never opened keeps its unread, its place in the launcher's
+  count and its row on the bell. `WappPage._leavePage`, first in `dispose`,
+  marks only what names no conversation (`markSeen('wapp:<name>')`) and tells
+  the wapp `{"type":"host.leave"}`; the chat ends the open room's late-word
+  marks (apps/chat `room_page_left`) and states its count. Measured before
+  the change on two desktop apps: a message announced by a card while
+  another room was read, then the page left: no badge and no bell row, so
+  what had been announced could not be found again.
+- **Everything announced is on the bell, a conversation as ONE row.** A
+  notification about a conversation is kept under the conversation
+  (`StoredNotification.rowIdOf`: `convo|<source>|<convo>`), showing the
+  newest words, how many arrived since it was read (`count`), and the
+  identity of the newest (`last`), so a tap on that one notification in the
+  system shade reads the row. Until 2026-12-23 these were kept off the bell
+  for a chat icon beside it; a notification seen on a card could then be
+  found nowhere. The top bar has the bell and mail only.
+- **Whether a room may ask for attention is one answer** (apps/chat
+  `room_notifies`): the room's own switch; with none, the room it belongs
+  to (a folder its group, a Telegram group folded into an XPRS group that
+  group); with neither, on everywhere but Global. The notice, the launcher's
+  count and the row's `muted` all read it. A silent room's unread is drawn
+  grey on its row (`ChatPalette.quietBadge`) and counts nowhere else.
+- **The permanent Android status line opens the main screen**
+  (`xprs://open?home=1`); the stations it counts are its button, which opens
+  Mesh. A link that arrives before the app is built waits for the frames
+  that build it (`DeepLinkService._navigator`).
 - **Every tap goes through `openNotificationTarget`**, so a new door inherits
   the rule by passing the id; none marks anything itself.
 - **A host page reports itself like a wapp page.** A wapp page calls

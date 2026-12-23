@@ -23,7 +23,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
@@ -48,11 +49,17 @@ import 'media_gallery.dart';
 /// The device's shared media archive (devices/&lt;id&gt;/data/media.zx),
 /// or null when storage isn't ready (e.g. web).
 MediaArchive? sharedMediaArchive() {
+  final test = debugSharedMediaArchive;
+  if (test != null) return test;
   if (kIsWeb) return null;
   final prefs = PreferencesService.instanceSync;
   if (prefs == null) return null;
   return MediaArchive.forDirectory(wappsDataStorage(prefs).getAbsolutePath(''));
 }
+
+/// A test's store in place of the device's.
+@visibleForTesting
+MediaArchive? debugSharedMediaArchive;
 
 /// The box a picture gets in a chat bubble, as Telegram lays one out: the
 /// bubble's width for an ordinary picture, its own shape kept; a tall one is
@@ -289,9 +296,128 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     if (!have && !_tooLargeForAuto && !_tapOnly && !_byConnector) {
       _maybeBeginWindow();
     }
+    _resolveOriginal();
   }
 
   bool _byConnector = false;
+
+  // ---- The original behind a carried preview (XPRS.md 7.7.7) -----------
+  //
+  // A large picture travels as a small preview the message carries, and a
+  // `t:file r:` names the original. The preview is what crosses any lane at
+  // once; it is not what a person should be left looking at. A chat bubble
+  // ([MediaThumbnail.wholePicture]) therefore draws the original as soon as
+  // this device holds it (the sender always does), and asks for it through
+  // the one door; the core decides whether a lane may carry it unasked.
+
+  /// The original the companion named, when it is a picture. Read once per
+  /// file and again when the core says it was just named, never per build.
+  MediaRefInfo? _orig;
+  MediaRef? _origRef;
+  StreamSubscription<MediaEvent>? _origWatch;
+
+  /// The original is on this device. Looked up when it is named and when
+  /// its fetch moves, never per build (performance.md 8.7).
+  bool _origHeld = false;
+
+  bool _hasOriginal() {
+    final r = _origRef;
+    return _origHeld =
+        r != null && (sharedMediaArchive()?.has(r.sha256) ?? false);
+  }
+
+  /// What the bubble draws: the original once held, else what was carried.
+  MediaRef get _shown => _origHeld ? _origRef! : ref;
+
+  void _resolveOriginal() {
+    unawaited(_origWatch?.cancel());
+    _origWatch = null;
+    _orig = null;
+    _origRef = null;
+    if (!widget.wholePicture || ref.kind != MediaKind.image) return;
+    final o = MediaFetch.instance.originalOf(ref.sha256);
+    final r = o == null ? null : MediaRef.parse('file:${o.sha}.${o.ext}');
+    if (r != null && r.kind == MediaKind.image) {
+      _orig = o;
+      _origRef = r;
+    }
+    if (_hasOriginal()) {
+      _preview = null; // the next build reads the original
+      return;
+    }
+    // Told, not asked: under the preview's hash when its original is named
+    // (MediaFetch.noteDescribed), under the original's as its bytes move.
+    final mine = ref.sha256;
+    _origWatch = MediaFetch.instance.events.listen((e) {
+      if (!mounted) return;
+      if (_origRef == null) {
+        if (e.sha == mine) _resolveOriginal();
+        if (_origRef != null) setState(() {});
+        return;
+      }
+      if (e.sha != _origRef!.sha256) return;
+      if (_hasOriginal()) {
+        unawaited(_origWatch?.cancel());
+        _origWatch = null;
+        _preview = null; // the next build reads the original
+      }
+      setState(() {});
+    });
+    final want = _origRef;
+    if (want != null) {
+      // Not a tap: within the operator's ceiling and never over a shared
+      // radio (MediaFetch.decide). Opening the viewer is the tap.
+      unawaited(MediaFetch.instance
+          .want(want, from: o?.from ?? widget.from, size: o?.size)
+          .catchError((_) => false));
+    }
+  }
+
+  /// A small mark on a preview whose original is not here: its progress
+  /// while it comes, else its size (a tap opens the viewer, which gets it).
+  Widget? _originalMark() {
+    final r = _origRef;
+    if (r == null || _origHeld) return null;
+    final p = MediaFetch.instance.progress(r.sha256);
+    final size = _orig?.size ?? p.total;
+    final coming =
+        p.state == MediaState.seeking || p.state == MediaState.fetching;
+    final String label;
+    if (coming && p.received > 0 && size > 0) {
+      label = '${(100 * p.received / size).clamp(0, 100).round()}%';
+    } else if (size > 0) {
+      label = formatBytes(size);
+    } else {
+      return null;
+    }
+    return Positioned(
+      left: 6,
+      bottom: 6,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: Colors.black.withAlpha(150),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (coming)
+            const SizedBox(
+                width: 10,
+                height: 10,
+                child: CircularProgressIndicator(
+                    strokeWidth: 1.5, color: Colors.white))
+          else
+            const Icon(Icons.hd_outlined, size: 13, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(label,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600)),
+        ]),
+      ),
+    );
+  }
 
   @override
   void didUpdateWidget(covariant MediaThumbnail old) {
@@ -309,6 +435,7 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
       final a = sharedMediaArchive();
       final have = a != null && a.getMeta(ref.sha256) != null;
       if (!have && !_tooLargeForAuto && !_tapOnly) _maybeBeginWindow();
+      _resolveOriginal();
     }
   }
 
@@ -457,6 +584,7 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
   @override
   void dispose() {
     _stopWatch();
+    unawaited(_origWatch?.cancel());
     final l = _aspectListener;
     if (l != null) _aspectStream?.removeListener(l);
     super.dispose();
@@ -755,8 +883,12 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
 
     // Preview bytes: the stored screenshot wins; otherwise images decode their
     // own (small) data directly. Read ONCE and cache (see [_preview]).
-    _preview ??= archive.getScreenshot(ref.sha256) ??
-        (ref.kind == MediaKind.image ? archive.get(ref.sha256) : null);
+    // A carried preview whose original is here is drawn from the original.
+    final shown = _shown;
+    _preview ??= shown.sha256 != ref.sha256
+        ? archive.get(shown.sha256)
+        : archive.getScreenshot(ref.sha256) ??
+            (ref.kind == MediaKind.image ? archive.get(ref.sha256) : null);
     // Ensure the clip has an attractive poster (generates once, persisted +
     // reused; upgrades old first-frame posters). Self-guards against repeats.
     if (ref.kind == MediaKind.video) {
@@ -769,8 +901,12 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     if (widget.wholePicture && ref.kind == MediaKind.image && preview != null) {
       final maxW = (MediaQuery.sizeOf(context).shortestSide * 0.7)
           .clamp(180.0, 320.0);
-      final provider = ResizeImage(MemoryImage(preview), width: _decodeW);
+      // Never drawn larger than the file is: a small picture stays sharp
+      // at its own size on the decode and is only scaled by the box.
+      final provider = ResizeImage(MemoryImage(preview),
+          width: _decodeW, allowUpscaling: false);
       final aspect = _aspects[ref.sha256];
+      final mark = _originalMark();
       if (aspect == null) _learnAspect(provider);
       final box = aspect == null
           ? Size(maxW, maxW * 0.75)
@@ -785,12 +921,16 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
             height: box.height,
             child: aspect == null
                 ? ColoredBox(color: cs.surfaceContainerHighest)
-                : Image(
-                    image: provider,
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                    errorBuilder: (_, __, ___) => _iconBox(cs),
-                  ),
+                : Stack(fit: StackFit.expand, children: [
+                    Image(
+                      image: provider,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.medium,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, __, ___) => _iconBox(cs),
+                    ),
+                    if (mark != null) mark,
+                  ]),
           ),
         ),
       );
@@ -1177,6 +1317,65 @@ class _MediaViewerPageState extends State<MediaViewerPage> {
     );
   }
 
+  /// What Save keeps of the item on screen: the original behind a carried
+  /// preview when this device holds it, else the file opened. Null while
+  /// neither is here.
+  ({MediaRef ref, String? name})? _savable() {
+    final a = sharedMediaArchive();
+    if (a == null) return null;
+    final o = MediaFetch.instance.originalOf(_current.sha256);
+    if (o != null && a.has(o.sha)) {
+      final r = MediaRef.parse('file:${o.sha}.${o.ext}');
+      if (r != null) return (ref: r, name: a.getMeta(o.sha)?.name ?? o.name);
+    }
+    if (!a.has(_current.sha256)) return null;
+    return (
+      ref: _current,
+      name: a.getMeta(_current.sha256)?.name ??
+          MediaFetch.instance.describe(_current.sha256)?.name
+    );
+  }
+
+  bool _saving = false;
+
+  /// Keep the file on screen in the device's own folders, as it is
+  /// (RnsService.saveArchivedFile: no change to its bytes).
+  Future<void> _save() async {
+    if (_saving) return;
+    final what = _savable();
+    final messenger = ScaffoldMessenger.of(context);
+    if (what == null) {
+      messenger.showSnackBar(
+          SnackBar(content: Text(tr('geoui.media.save_not_here'))));
+      return;
+    }
+    setState(() => _saving = true);
+    String? path;
+    try {
+      path = await RnsService.instance
+          .saveArchivedFile(what.ref.sha256, name: what.name);
+    } catch (_) {
+      path = null;
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    messenger.showSnackBar(SnackBar(
+        content: Text(path == null
+            ? tr('geoui.media.save_failed')
+            : tr('geoui.media.saved', {'path': _shortPath(path)}))));
+  }
+
+  /// A saved file's place as a person reads it: from the shared storage's
+  /// root on a phone, from the home folder elsewhere.
+  static String _shortPath(String path) {
+    const phone = '/storage/emulated/0/';
+    if (path.startsWith(phone)) return path.substring(phone.length);
+    final parts = path.split(RegExp(r'[/\\]'));
+    return parts.length <= 3
+        ? path
+        : parts.sublist(parts.length - 3).join('/');
+  }
+
   static bool get _desktop =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.linux ||
@@ -1244,6 +1443,20 @@ class _MediaViewerPageState extends State<MediaViewerPage> {
               ),
           ],
         ),
+        actions: [
+          if (!kIsWeb)
+            IconButton(
+              tooltip: tr('geoui.media.save'),
+              onPressed: _saving ? null : _save,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.download),
+            ),
+        ],
       ),
       body: Focus(
         focusNode: _focus,
@@ -1326,8 +1539,11 @@ class MediaViewerItem extends StatefulWidget {
 
   /// The name the viewer's bar shows for [ref].
   static String titleOf(MediaRef ref) {
-    final meta = sharedMediaArchive()?.getMeta(ref.sha256);
+    // A carried preview is named as the picture it stands for.
+    final o = MediaFetch.instance.originalOf(ref.sha256);
+    final meta = sharedMediaArchive()?.getMeta(o?.sha ?? ref.sha256);
     return meta?.name ??
+        o?.name ??
         MediaFetch.instance.describe(ref.sha256)?.name ??
         'file.${ref.ext}';
   }
@@ -1406,6 +1622,12 @@ class _MediaViewerItemState extends State<MediaViewerItem> {
     if (_gotten) return;
     _gotten = true;
     final r = _originalRef;
+    // A carried preview: the viewer shows the original, so it is asked for
+    // on arriving here, with no button to find first.
+    if (r != null && _ref.sha256 != r.sha256) {
+      _fetchOriginal(redraw: false);
+      return;
+    }
     if (r == null && !(sharedMediaArchive()?.has(_ref.sha256) ?? false)) {
       _getting = true;
       final want = _ref;
@@ -1434,10 +1656,12 @@ class _MediaViewerItemState extends State<MediaViewerItem> {
   /// Ask for the original, through the one door there is. The lane is the
   /// core's to choose (a link fetches it, a shared radio waits for a tap, and
   /// this IS the tap), and the arrival is an event, not a poll.
-  void _fetchOriginal() {
+  void _fetchOriginal({bool redraw = true}) {
     final r = _originalRef;
     if (r == null || _asked) return;
-    setState(() => _asked = true);
+    _asked = true;
+    // Not from initState or didUpdateWidget: the build that follows draws it.
+    if (redraw) setState(() {});
     _events ??= MediaFetch.instance.events.listen((e) {
       if (e.sha != r.sha256 || !mounted) return;
       if (sharedMediaArchive()?.has(r.sha256) ?? false) {
@@ -1451,7 +1675,16 @@ class _MediaViewerItemState extends State<MediaViewerItem> {
     unawaited(MediaFetch.instance
         .want(r, from: _original?.from, size: _original?.size, userTapped: true)
         .then((ok) {
-      if (mounted && ok) setState(() => _ref = r);
+      if (!mounted) return;
+      // Not carried now (nobody holding it in reach): the button is back,
+      // to ask again.
+      setState(() {
+        if (ok) {
+          _ref = r;
+        } else {
+          _asked = false;
+        }
+      });
     }).catchError((_) {}));
   }
 

@@ -4,17 +4,13 @@ class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onMenu;
   final VoidCallback onNotifications;
   final VoidCallback? onMail;
-  final VoidCallback? onChat;
   final WappManifest? mailWapp;
-  final WappManifest? chatWapp;
 
   const _HomeHeader({
     required this.onMenu,
     required this.onNotifications,
     this.onMail,
-    this.onChat,
     this.mailWapp,
-    this.chatWapp,
   });
 
   @override
@@ -65,14 +61,8 @@ class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
             intent: 'mail',
             onPressed: onMail!,
           ),
-        if (chatWapp != null && onChat != null)
-          _IntentBadgeIcon(
-            icon: Icons.forum_outlined,
-            tooltip: tr('launcher.header.chat'),
-            wappId: BackgroundWappManager.folderName(chatWapp!.dirPath),
-            intent: 'chat',
-            onPressed: onChat!,
-          ),
+        // No chat icon here (2026-12-23): a conversation's news is on the
+        // bell, one place for everything that asked for attention.
         const SizedBox(width: 6),
       ],
     );
