@@ -794,7 +794,9 @@ and every new store would have had to remember to take part. So:
   (`restartIntoNextProfile`, `lib/profile/profile_restart.dart`): the
   switcher, adding or importing one, deleting the one in use. What stores
   hold in memory is written first. On Android `RestartActivity`, in a process
-  of its own, ends the app and opens it again.
+  of its own, ends the app and opens it again. Our Bluetooth is switched off
+  before that (`radio.off`), as for Exit: a process that dies advertising can
+  take Android's Bluetooth service down with it.
 - **Making the first profile is not a change**, because nothing is open yet:
   no service starts before there is a profile
   (`PermissionGate.startGatedServices`). They used to, and a new person's

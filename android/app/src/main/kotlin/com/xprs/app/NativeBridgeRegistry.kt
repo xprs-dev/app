@@ -1,6 +1,8 @@
 package com.xprs.app
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -63,6 +65,36 @@ object NativeBridgeRegistry {
 
     @Synchronized
     fun hasEngine(flutterEngine: FlutterEngine): Boolean = engine === flutterEngine
+
+    /**
+     * Switch our Bluetooth off for good, before this process ends itself, and
+     * call [then] on the main thread when the chip has had time to hear it.
+     *
+     * A process that dies while it advertises leaves the clean-up to Android:
+     * the Bluetooth service stops the dead app's advertising in one burst, and
+     * a chip that does not answer in ten seconds takes the whole service down,
+     * with a system dialog about it (TANK2, 2026-12-23, on a profile change).
+     * The bridge stays attached, and inert, so nothing starts a new one.
+     */
+    fun radioOff(then: () -> Unit) {
+        val ui = Handler(Looper.getMainLooper())
+        var called = false
+        val once = Runnable {
+            if (!called) {
+                called = true
+                then()
+            }
+        }
+        val radio = synchronized(this) { ble5 }
+        if (radio == null) {
+            ui.post(once)
+            return
+        }
+        // Never waited for longer: a stuck stack must not keep the app open.
+        ui.postDelayed(once, 2_000)
+        // Stopping advertising is answered later, by a callback of the stack.
+        radio.dispose { ui.postDelayed(once, 400) }
+    }
 
     private fun disposeLocked() {
         try {

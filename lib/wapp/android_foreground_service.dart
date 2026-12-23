@@ -217,6 +217,20 @@ class AndroidForegroundService implements KeepAlive {
     await release('wapps');
   }
 
+  /// Switch our Bluetooth off for good, before this process ends itself
+  /// (NativeBridgeRegistry.radioOff says why). Returns when it is off, or
+  /// after three seconds.
+  Future<void> radioOff() async {
+    if (!_supported) return;
+    try {
+      await _channel
+          .invokeMethod('radio.off')
+          .timeout(const Duration(seconds: 3), onTimeout: () => null);
+    } catch (e) {
+      debugPrint('AndroidForegroundService: radio off failed: $e');
+    }
+  }
+
   /// End this process and open the app again (RestartActivity.kt). False
   /// when Android did not start it; on success this process is about to end.
   Future<bool> restartApp() async {

@@ -443,8 +443,13 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         )
     }
 
-    fun dispose() {
-        if (disposed) return
+    /** [done] is called on the radio's own thread once everything is
+     * stopped; at once when it was already. */
+    fun dispose(done: (() -> Unit)? = null) {
+        if (disposed) {
+            done?.invoke()
+            return
+        }
         disposed = true
         events = null
         gattEvents = null
@@ -459,6 +464,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
             stopServer()
             gattDisconnect()
             synchronized(scanDedupLock) { recentScanEvents.clear() }
+            done?.invoke()
             worker.quitSafely()
         }
         ui.removeCallbacksAndMessages(null)

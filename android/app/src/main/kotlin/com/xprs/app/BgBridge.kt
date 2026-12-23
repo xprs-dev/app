@@ -86,6 +86,8 @@ object BgBridge {
                     appCtx.stopService(Intent(appCtx, BgService::class.java))
                     result.success(true)
                 }
+                // Before this process ends itself: answered when it is off.
+                "radio.off" -> NativeBridgeRegistry.radioOff { result.success(true) }
                 // Profile change: this process ends and the app opens again.
                 "restart" -> {
                     try {

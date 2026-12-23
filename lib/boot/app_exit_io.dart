@@ -26,6 +26,7 @@ Future<void> exitApp() async {
   LogService.instance.add('app: exit requested by the person');
   await _writeWhatIsHeld();
   await AndroidForegroundService.instance.shutdown();
+  await AndroidForegroundService.instance.radioOff();
   exit(0);
 }
 
@@ -40,6 +41,7 @@ Future<void> restartApp() async {
   LogService.instance.add('app: restarting');
   await _writeWhatIsHeld();
   if (Platform.isAndroid) {
+    await AndroidForegroundService.instance.radioOff();
     // RestartActivity ends this process from its own. Refused (it never was
     // in the foreground, where the person is), the app just closes: the next
     // start opens the chosen profile.
