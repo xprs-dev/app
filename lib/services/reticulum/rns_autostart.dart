@@ -29,6 +29,7 @@ import '../../util/media_archive.dart';
 import 'rns_service.dart';
 import 'package:xprs_core/src/platform/os.dart' as platform;
 import 'package:xprs_core/src/platform/core_host.dart';
+import 'package:xprs_core/src/services/reticulum/hub_redial.dart';
 import 'rns_session.dart';
 
 // "No hub and no Bluetooth" is said once per refusal, not on every tick.
@@ -315,6 +316,15 @@ void startRnsAutostart() {
     LogService.instance.add('RNS autostart: uplink dropped — reconnecting now');
     unawaited(_attempt());
   };
+  // And again in some seconds: a hub that restarts is not listening yet.
+  _redial ??= HubRedial(
+    attempt: _attempt,
+    connected: () => RnsService.instance.connectedHubs,
+    wanted: () =>
+        (PreferencesService.instanceSync?.rnsAutoStart ?? true) &&
+        PowerState.instance.profile.value == PowerProfile.station,
+  );
+  _redialSub ??= RnsService.instance.uplinkDowns.listen(_redial!.lost);
   // The charger decides the profile; the profile decides the hubs. Station:
   // connect them now (the attempt tops up the mesh on a node that is up).
   // Normal: release them, keep the local bearers.
@@ -368,6 +378,9 @@ void _armRetry(Duration every) {
         : const Duration(seconds: 30));
   });
 }
+
+HubRedial? _redial;
+StreamSubscription<String>? _redialSub;
 
 bool _attempting = false;
 
