@@ -2,6 +2,7 @@
 // reachability, that a file already held is re-used with no wire, and that a
 // second ask for the same file joins the first rather than starting a
 // duplicate. The lane policy (decide) is pure and tested on its own.
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -154,6 +155,40 @@ void main() {
           bearer: 'lan',
           selfCallsign: 'X1SELF');
 
+      expect(MediaFetch.instance.progress(ref.sha256).state, MediaState.absent);
+    });
+
+    MediaRef refOf(int seed) => MediaRef.parse(MediaArchive.forDirectory(
+            Directory.systemTemp.createTempSync('probe_').path)
+        .putBytes(Uint8List.fromList(List.generate(300, (i) => (i * seed) % 251)), 'png'))!;
+
+    test('a holder not named before is asked too, once; an address is none',
+        () async {
+      final asked = <String?>[];
+      MediaFetch.instance.internetResolve = (sha, ext, {from}) async {
+        asked.add(from);
+        return false;
+      };
+      final ref = refOf(11);
+      unawaited(MediaFetch.instance.want(ref, from: 'ann@example.org', size: 300));
+      await pumpEventQueue();
+      expect(asked, isNot(contains('ann@example.org')));
+      asked.clear();
+      for (var i = 0; i < 3; i++) {
+        unawaited(MediaFetch.instance.want(ref, from: 'X3GATE', size: 300));
+        await pumpEventQueue();
+      }
+      expect(asked, ['X3GATE'], reason: 'joined, and asked as one more source');
+    });
+
+    test('the file of an e-mail is left to the mail reader', () {
+      final ref = refOf(13);
+      XprsArchive.instance.selfCallsign = 'X1SELF';
+      XprsIngest.heard(
+          XprsPacket.parse('t:message f:ann@example.org d:X1SELF '
+              'ts:2026-12-23_07:55:00 file:${ref.sha256}.eml size:976 via:X3GATE')!,
+          bearer: 'lan',
+          selfCallsign: 'X1SELF');
       expect(MediaFetch.instance.progress(ref.sha256).state, MediaState.absent);
     });
 
