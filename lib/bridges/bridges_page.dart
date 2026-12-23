@@ -90,8 +90,22 @@ class _BridgesPageState extends State<BridgesPage>
           : ListView(
               padding: const EdgeInsets.all(12),
               children: [
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.terminal),
+                    title: Text(_netTitle('terminal')),
+                    subtitle: Text(_terminalSummary(
+                        (st['terminal'] as Map?) ?? const {})),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => const TerminalBridgePage())),
+                  ),
+                ),
+                // Of the networks below, not of SSH, whose archive holds a
+                // locked copy of the key.
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+                  padding: const EdgeInsets.fromLTRB(4, 16, 4, 12),
                   child: Text(tr('bridges.intro'),
                       style: Theme.of(context).textTheme.bodyMedium),
                 ),
@@ -137,18 +151,6 @@ class _BridgesPageState extends State<BridgesPage>
                                 EmailBridgePage(service: widget.service))),
                   ),
                 ),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.terminal),
-                    title: Text(_netTitle('terminal')),
-                    subtitle: Text(_terminalSummary(
-                        (st['terminal'] as Map?) ?? const {})),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                            builder: (_) => const TerminalBridgePage())),
-                  ),
-                ),
               ],
             ),
     );
@@ -176,17 +178,14 @@ class _BridgesPageState extends State<BridgesPage>
       : tr('bridges.tg.not_linked');
 
   String _terminalSummary(Map m) {
-    String? door(String id, String name) {
-      final d = (m[id] as Map?) ?? const {};
-      if (d['on'] != true) return null;
-      return '$name ${tr('bridges.terminal.port').toLowerCase()} ${d['port']}'
-          '${'${d['error'] ?? ''}'.isEmpty ? '' : ': ${tr('bridges.terminal.not_open')}'}';
+    final me = (m['me'] as Map?) ?? const {};
+    if (me['on'] == true) {
+      return sshCommand('${m['callsign']}', '${me['host']}', 22);
     }
-
-    final open = [door('ssh', 'SSH'), door('telnet', 'Telnet')]
-        .whereType<String>()
-        .join(' · ');
-    return open.isEmpty ? tr('bridges.terminal.off') : open;
+    final own = (m['ssh'] as Map?) ?? const {};
+    return own['on'] == true
+        ? tr('bridges.terminal.device')
+        : tr('bridges.terminal.off');
   }
 
   String _emailSummary(Map m) {

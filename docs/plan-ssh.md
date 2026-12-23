@@ -42,23 +42,38 @@ person never types an nsec.
   theirs. A sealed key does not fit one packet, and it is refused on plain
   HTTP. Nothing about terminal access is aired, stated or deposited.
 
-## A. Enrolment (once, from the phone)
+## A. Your account: one switch, one password (rebuilt 2026-12-23)
 
-1. Bridges, "SSH and Telnet", "Set up access": the archive (this device, or
-   another by callsign), the password twice, SSH public keys if any, and whether
-   the password may be typed over Telnet.
-2. The app wraps the nsec with the profile scheme already in the core:
+The first version asked which archive, the password twice, SSH keys and
+Telnet. The person knows none of that and needs none of it (user,
+2026-12-23): they turn on "Log in over SSH", choose a password, and the page
+shows `ssh x1abcd@xprs.chat`.
+
+1. The app wraps the nsec with the profile scheme already in the core:
    `Argon2id(password, salt, t=3, m=64 MiB)` gives the key that seals the nsec
-   with AES-256-GCM, worked out off the main isolate. The sealed blob, the
-   salt and the SSH keys go to the archive over the visit.
-3. The archive checks the owner list and takes the public key it knows for
-   that callsign, never one from the request.
-4. It adds its outer lock: AES-256-GCM under a server secret (the pepper) in
-   an owner-only file outside every store, and keeps the result per callsign,
-   never served, never handed to another archive.
-5. "Change password and keys" is the same again; "Unlock after failed attempts"
-   lifts a lock; "Remove" deletes the entry there. The app keeps listing an
-   archive until it confirmed the removal.
+   with AES-256-GCM, worked out off the main isolate. The sealed key waits in
+   the encrypted profile storage (`terminal/access.json`), so an archive that
+   is away gets it later without the password being asked again.
+2. `XprsTerminal.sync` hands it to **the archives the person named**. An
+   archive the app adopted by itself is a volunteer, nobody chose it, and it
+   never gets a key, locked or not. When none is named, or none of the named
+   ones offers terminals, it goes to the one behind xprs.chat. An archive that
+   is only away is waited for, never replaced.
+3. It runs when a way out comes up, the list of archives changes, or an archive
+   it waits for is heard. An archive taken off the list deletes its copy.
+   Turning the switch off deletes all of them; the page names the ones that
+   have not confirmed yet.
+4. The archive checks its owner list and takes the public key it knows for
+   that callsign, never one from the request. It adds its outer lock:
+   AES-256-GCM under a server secret (the pepper) in an owner-only file outside
+   every store. The result is never served and never handed to another archive.
+5. With it comes a **grant**: the signature of the person over their callsign,
+   the callsign of the archive and the time (section E).
+6. A profile restored on another device asks the archives whether they hold its
+   access, so the switch never says off while a copy exists.
+
+SSH keys and the Telnet permission stay in the API (`ssh_keys`, `telnet`); a
+new password leaves them as they are.
 
 **A person with no XPRS yet:** `ssh new@xprs.chat` makes a key on the server
 and asks for a password. The app later takes the key over ("Take my key to this
@@ -99,6 +114,34 @@ try cost about a third of a second on one core, so 8 digits last days to
 months against many machines, a long password practically for ever. The enrolment screen says it plainly: "xprs.chat
 can act as you while you are logged in." The phone stays the place the key
 belongs, and ends terminal access at any time.
+
+## E. Logging in at one server, the key at another (2026-12-23)
+
+`ssh x1abcd@xprs.chat` works wherever the archives of X1ABCD are. The server
+takes the archive the person noted there; without a note it asks the archives
+that callsign declared, and xprs.chat. Then it carries the session (core
+`terminal_relay.dart`). Measured 2026-12-23: 0.8 s to the prompt, about 90 ms a
+key; the first contact with an archive after a start may take 40 s.
+
+| Step | Who | What |
+|---|---|---|
+| `at` | the app to xprs.chat, beforehand | the grants of the archives that have the key: where to send this person, no key. The page shows the command only once this is there |
+| `has` | server to each declared archive, four at most | the archive shows its grant; the server checks the signature and takes the newest |
+| `login` | server to that one archive | the password, over the encrypted link to the proven archive; guesses are counted there |
+| `shell`, `type`, `read`, `end` | both | text both ways. A `read` waits at the archive until there is something to show, so nothing is polled |
+
+- **The key never reaches the server in the middle.** The archive opens it, runs
+  the shell and closes it. Handing the key over on a right password was
+  rejected: whoever learned a password could then take the key for ever.
+- **No grant, no password.** The declared list also holds volunteers. Without
+  the grant one of them could answer "I have this account" and be given the
+  password of the person.
+- **Only servers carry logins**, at most 16 at once. A phone or a desktop lets in
+  its owner and the callsigns they list.
+- A session belongs to the station that opened it, and ends 60 s after nobody
+  asked for it.
+- The server in the middle sees the password and the text, as any server
+  one logs in to does.
 
 ## D. Where each piece goes (architecture.md 3)
 
@@ -177,13 +220,14 @@ phone, a desktop and a server run the same code: each is an archive.
 
 | | SSH | Telnet | opened by |
 |---|---|---|---|
-| Android, desktop | 2222 | 2323 | the owner, in Bridges: one section for both, on or off, the ports, the callsigns allowed in |
+| Android, desktop | 2222 | 2323 | the owner, in Bridges > SSH, "This device": one switch; the ports, other callsigns and Telnet under Advanced |
 | Linux server | 2222 | closed | the config (`ssh_port`, `telnet_port`, 0 closes a door) |
 
 A phone may not open ports under 1024, and a server usually has its own
 OpenSSH on 22, so the doors listen on 2222 and 2323 and the router maps
-the public 22 and 23 to them. The allow list is empty by default: everybody
-who enrolled may log in.
+the public 22 and 23 to them. The allow list is empty by default: on a server
+that means everybody who has access there, on a phone or a desktop only its
+owner.
 
 ## D5. A second step at login (proposed 2026-12-22, not built)
 

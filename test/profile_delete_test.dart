@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:xprs/profile/profile_service.dart';
 import 'package:xprs/profile/storage_paths.dart';
@@ -23,6 +24,8 @@ void main() {
 
   test('a profile goes with its folder; never the last; in use goes later',
       () async {
+    // The backup waits for the settings.
+    SharedPreferences.setMockInitialValues({});
     final service = ProfileService.instance;
     await service.load();
     final root = xprsRootStorage().basePath;

@@ -3047,6 +3047,13 @@ watch's lines.
   from `rns:` peers.
 - **`SshServer.secretFile(path)`**: a 32-byte secret made on first use,
   owner-only before the secret is in it.
+- `TerminalRelay` and `TerminalFar` (`terminal_relay.dart`): a text session
+  carried between two stations over `POST /api/terminal`, both ways counted in
+  bytes so a call may be repeated. `TerminalGrant`: the signature of a person that
+  names a station, checked before anything secret goes there. Use the same
+  shape for anything else a server does for the archive of a person.
+- `XprsTerminal.sync`: something of the person kept in step with the archives they
+  NAMED (`_chosen`, without the adopted volunteers), driven by events.
 
 ## A file only one person can open (`core/tool/sealed_file.py`, 2026-12-22)
 
