@@ -54,13 +54,16 @@ to type that line.
 `XprsNewIdentity` (core `services/people/`) is the one component that draws an
 identity; the welcome page of the app uses it too.
 
-1. It draws a key and asks the directory whether its callsign is free: the
+1. The terminal greets like a bulletin board: the name in large letters, where one
+   is, who is here (`TermWelcome`, 40 columns, a phone held upright). Only Enter
+   asks for an identity.
+2. It draws a key and asks the directory whether its callsign is free: the
    leases this station holds, then hub1. Taken, it draws again, six times at
    most (a clash is one in a million). A callsign it gave out stays reserved for
    30 minutes, so two people at once never get the same.
-2. The terminal shows the callsign, the nsec, that it is shown only this once,
+3. The terminal shows the callsign, the nsec, that it is shown only this once,
    and the line to type to come back.
-3. Enter says it is saved. The key goes off the screen and the scrollback, the
+4. Enter says it is saved. The key goes off the screen and the scrollback, the
    signed `t:identity` enters the directory like any other, and the shell opens.
    Somebody who leaves before that has taken no callsign.
 
@@ -132,6 +135,12 @@ history. Folder names are taken in any case and as far as they are typed
   login, so adding or removing a file adds or removes a wapp without a restart)
   and those built into the program, today Chat;
 - **`/settings`**: `set name Anna`, `set about ...`, `cat key`.
+
+**`ls` says what each thing is**, one a line: name, type, value. Blue goes in, green
+does something (an action of the wapp, run by its name), white can be changed with
+`set`, dim cannot, yellow has news; an unset value reads `(empty)`. Colors are the
+shell's (`paint`, `rich`, `bad`, `good`, `tell`), so every wapp has them, and
+everything fits 40 columns (`wrap`; `TermLine` edits a line over several rows).
 
 **One wapp, two screens.** `WappText` (core `lib/src/services/wapps/text/`) is the CLI
 column of `apps/wapps.md` 6: it reads the wapp's declared screens, takes the
