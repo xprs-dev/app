@@ -3199,8 +3199,21 @@ room with messages asked from its newest; an empty one had no date at all.
 It asks from a date now: thirty days back the first time, afterwards from
 its last answered ask less a week (a message left with a station arrives
 days late under its own date), kept per room in the wapp's key-value store
-(`xfill.<room>`), and never from a date ahead of the clock. This bounds the
-read; the cure is the room as a key of the archive (a core change, owed).
+(`xfill.<room>`), and never from a date ahead of the clock. That bounded
+the read and did not cure it: TANK2 held enough public traffic of the last
+week that the same ask still took 405 and 648 ms.
+
+**The cure: the room is a key of the archive** (core `XprsArchive`,
+`room_of(id, room, type, pts)` with `idx_room_of(room, type, pts)`). Every
+talk row sent to nobody is listed under its room when it is filed; an old
+archive is listed once by the writer thread, a page at a time on
+`(toc, type, pts)`, and the index is made last, so its presence says the
+list is whole (the `heard_by` pattern). A room ask with nothing else
+narrowing it reads the list on its index and each packet by its key; any
+other ask is answered as before. Lines age out by key range per room and
+type, and a line whose packet went another way is taken out when an ask
+meets it. No statement of it reads a whole table (the scan guard runs in
+its test, `core/test/xprs_archive_room_list_test.dart`).
 
 The test that holds it: Chat's native suite records every statement of an
 open, an older page and a jump, asks zx for the plan of each
