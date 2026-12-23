@@ -3232,7 +3232,9 @@ extension _WappEditor on _WappPageState {
               }).toList(),
               onChanged: (id) async {
                 if (id == null) return;
+                final navigator = Navigator.of(context);
                 await ProfileService.instance.switchTo(id);
+                await restartIntoNextProfile(navigator, ask: true);
                 if (mounted) setState(() {});
               },
             )
@@ -3265,7 +3267,10 @@ extension _WappEditor on _WappPageState {
                 onPressed: () async {
                   final preview = ProfileService.instance.generatePreview();
                   await ProfileService.instance.saveAndActivate(preview);
-                  if (!mounted) return;
+                  if (!context.mounted) return;
+                  await restartIntoNextProfile(Navigator.of(context),
+                      ask: true);
+                  if (!context.mounted) return;
                   setState(() {});
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(

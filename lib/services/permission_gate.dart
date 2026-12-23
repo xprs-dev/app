@@ -74,6 +74,26 @@ class PermissionGate {
         return;
       }
     }
+    // Nothing starts before there is a profile. On a fresh device this runs
+    // from the permission intro, or at boot, which come before the first
+    // profile is made.
+    //
+    // The stores and the Reticulum identity belong to a profile and are
+    // opened once (architecture.md, "Changing profile is a restart"). Started
+    // here without one, they opened in the `_no_profile` folder and stayed
+    // there for the whole first session: a new person's first picture could
+    // not be sent, and their address changed at the next start. And wapps
+    // started against a profile that does not exist turned into a crash loop
+    // on a device where the wasm engine is unusable, before setup could be
+    // finished.
+    //
+    // NOT latched: the seed gate (launcher_app.dart) calls this again as soon
+    // as the first profile is there.
+    if (active == null) {
+      LogService.instance
+          .add('permissions: no profile yet, services wait for setup to finish');
+      return;
+    }
     // What the person allowed decides what starts: no Bluetooth means no
     // radio (BleService and Reticulum's BLE side wait for the grant), while
     // the internet hubs, the stores and the wapps start regardless.
@@ -110,22 +130,6 @@ class PermissionGate {
 
     // Background wapps: Chat scans/advertises over BLE, reads GPS, and runs
     // under a foreground-service notification.
-    //
-    // Only once the user actually HAS a profile. A device where setup was
-    // abandoned half-way (app closed on the welcome/callsign screen) would
-    // otherwise autostart engines against a profile that does not exist yet —
-    // and on a device where the wasm engine is unusable that turned into a
-    // crash loop the user could never escape, because the crash arrived before
-    // they could finish setup. Setup first, wapps after.
-    if (ProfileService.instance.activeProfile == null) {
-      // NOT latched: on a fresh device this runs from the permission intro,
-      // which comes BEFORE profile creation. Latching here left that whole
-      // session with no wapps. (Bluetooth no longer depends on it: the core
-      // starts the radio above, as it should have all along.)
-      LogService.instance
-          .add('permissions: no profile yet — wapps wait for setup to finish');
-      return;
-    }
     _started = true;
     unawaited(BackgroundWappManager.instance.startAutostart());
     // Bots that run a script of their own, one engine each.

@@ -801,6 +801,7 @@ class _ProfileSwitcherState extends State<_ProfileSwitcher> {
         fullscreenDialog: true,
       ),
     );
+    await restartIntoNextProfile(navigator);
   }
 
   @override
@@ -828,7 +829,9 @@ class _ProfileSwitcherState extends State<_ProfileSwitcher> {
           // "Edit profile" entry to find.
           await _editProfileFlow(active);
         } else {
+          final navigator = Navigator.of(context);
           await service.switchTo(value);
+          await restartIntoNextProfile(navigator);
         }
       },
       itemBuilder: (ctx) => [

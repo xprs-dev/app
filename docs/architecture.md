@@ -772,6 +772,43 @@ a device with two profiles archives from the active one. A headless server
 whose profile is already an `X3` is its own device and airs one observation,
 as before.
 
+### Changing profile is a restart (2026-12-23)
+
+Everything a profile has on disk is opened once, when the core comes up: its
+archive and custody stores, its media store, its Reticulum identity. A change
+of profile used to flip the active id under the running services, and then
+only the wapps, the callsign and the signing key followed. A mail with a
+picture written after a change stayed in the Outbox (the core looked for the
+picture in the old profile's store), and the new callsign was announced from
+the old profile's Reticulum identity, so a server looked for that person at
+an address that was not theirs (TANK2, 2026-12-22).
+
+Re-opening each store and the node inside a running core was the other way,
+and every new store would have had to remember to take part. So:
+
+- **The core writes the choice down** (`ProfileService.nextProfileId`) when
+  the host says it can restart (`changeNeedsRestart`: Android, Linux,
+  Windows). Nothing changes in the running process: `activeProfile` stays,
+  no notifier says otherwise, and a deleted profile answers until the end.
+- **The app restarts** at the end of each flow that can change the profile
+  (`restartIntoNextProfile`, `lib/profile/profile_restart.dart`): the
+  switcher, adding or importing one, deleting the one in use. What stores
+  hold in memory is written first. On Android `RestartActivity`, in a process
+  of its own, ends the app and opens it again.
+- **Making the first profile is not a change**, because nothing is open yet:
+  no service starts before there is a profile
+  (`PermissionGate.startGatedServices`). They used to, and a new person's
+  whole first session ran in the `_no_profile` folder.
+- The server has one profile, and a browser tab changes in place as before.
+
+**An address is believed by who said it and when.** For a file, the address
+in a station's newest signed beacon (`lx:`) comes first, whatever announce
+came last, and an archive's replay of an older beacon does not undo it
+(`RnsService.noteSignedLx`). A device that announces another person's name
+has left the first one's record (`XprsPeople.leftAddress`), except what was
+signed. And a file is asked of up to three addresses of its holder
+(`identitiesForCallsign`), not of one: a person has several devices.
+
 ### One wapp for every machine, and a station its owners run from anywhere (2026-11-28)
 
 Firmwares (boards and stations) and Things (`X4` equipment) were two wapps

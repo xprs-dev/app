@@ -924,6 +924,21 @@ else that must end the app (a profile lock, an update that restarts) should
 call it rather than `exit(0)` directly, so nothing received in the last
 seconds is lost.
 
+### `restartApp()` and `restartIntoNextProfile()` — start XPRS again
+
+`restartApp()` (`lib/boot/app_exit.dart`) writes what the stores hold, ends
+the process and opens the app again: `RestartActivity.kt` on Android, a small
+shell that waits for this process on Linux and Windows. `canRestartApp` says
+whether the system can. Use it for anything the core reads only when it comes
+up.
+
+A flow that calls `switchTo`, `saveAndActivate` or `deleteForever`, or opens
+`WelcomePage`, ends with `restartIntoNextProfile(navigator)`
+(`lib/profile/profile_restart.dart`); with `ask: true` where the person may
+have unsaved work open. It does nothing when the profile in use stays.
+`test/profile_restart_test.dart` finds a flow that forgets it. The reason is
+in architecture.md, "Changing profile is a restart".
+
 ### `PermissionState` — may this feature use X? (Android permissions)
 
 `lib/services/permission_state.dart`. Every Android permission is optional:

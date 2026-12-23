@@ -80,6 +80,7 @@ import 'app_theme.dart';
 import 'archiver_page.dart';
 import '../profile/iwi_profile.dart';
 import '../profile/profile_encryption.dart';
+import '../profile/profile_restart.dart';
 import '../profile/profile_service.dart';
 import '../profile/unlock_page.dart';
 import '../profile/profile_avatar.dart';

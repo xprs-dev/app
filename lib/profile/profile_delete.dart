@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'iwi_profile.dart';
+import 'profile_restart.dart';
 import 'profile_service.dart';
 import 'welcome_page.dart';
 import '../services/i18n/core_i18n.dart';
@@ -57,8 +58,13 @@ Future<bool> deleteProfileFlow(BuildContext context, IwiProfile p) async {
     context: navigator.context,
     builder: (_) => _ConfirmDelete(profile: p),
   );
-  if (sure != true) return false;
+  if (sure != true) {
+    // The one made above to replace it stays, and is opened.
+    await restartIntoNextProfile(navigator);
+    return false;
+  }
   await service.deleteForever(p.id);
+  await restartIntoNextProfile(navigator);
   return true;
 }
 

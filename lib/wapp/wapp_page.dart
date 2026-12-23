@@ -100,6 +100,7 @@ import '../services/xprs/xprs_passphrases.dart';
 import '../util/time_ago.dart';
 import '../services/wapp_unread_service.dart';
 import '../services/hero/hero_inbox.dart';
+import '../profile/profile_restart.dart';
 import '../profile/profile_service.dart';
 import '../profile/station_avatar.dart';
 import '../services/xprs/xprs_profiles.dart';
@@ -13202,6 +13203,9 @@ class _WappPageState extends State<WappPage>
     try {
       final profile = ProfileService.instance.buildFromNsec(nsec);
       await ProfileService.instance.saveAndActivate(profile);
+      if (mounted) {
+        await restartIntoNextProfile(Navigator.of(context), ask: true);
+      }
       if (mounted) {
         setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(

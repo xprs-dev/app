@@ -217,6 +217,19 @@ class AndroidForegroundService implements KeepAlive {
     await release('wapps');
   }
 
+  /// End this process and open the app again (RestartActivity.kt). False
+  /// when Android did not start it; on success this process is about to end.
+  Future<bool> restartApp() async {
+    if (!_supported) return false;
+    _holders.clear();
+    try {
+      return await _channel.invokeMethod<bool>('restart') ?? false;
+    } catch (e) {
+      debugPrint('AndroidForegroundService: restart failed: $e');
+      return false;
+    }
+  }
+
   /// The person asked to exit: drop every holder and stop the service
   /// whatever this side believes is running. The service is START_STICKY,
   /// so a process that died with it still started would be brought back.

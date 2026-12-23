@@ -86,6 +86,16 @@ object BgBridge {
                     appCtx.stopService(Intent(appCtx, BgService::class.java))
                     result.success(true)
                 }
+                // Profile change: this process ends and the app opens again.
+                "restart" -> {
+                    try {
+                        RestartActivity.restart(appCtx)
+                        result.success(true)
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "restart refused: ${e.message}")
+                        result.success(false)
+                    }
+                }
                 "notify" -> {
                     val id = call.argument<Int>("id") ?: (System.currentTimeMillis() and 0x7fffffff).toInt()
                     val title = call.argument<String>("title") ?: "XPRS"

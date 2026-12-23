@@ -219,6 +219,15 @@
                     android:host="in"/>
             </intent-filter>
         </activity>
+        <!-- Ends the app's process and opens the app again (profile change).
+             In a process of its own, which outlives the one it ends. -->
+        <activity
+            android:name=".RestartActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:process=":restart"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <!-- Background-service runtime for autostarted wapps (keeps BLE/APRS-IS
              receiving with the screen off). Started via the bg_service channel. -->
         <service

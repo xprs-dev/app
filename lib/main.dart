@@ -33,6 +33,7 @@ import 'package:xprs_core/src/platform/stall_watch.dart';
 import 'services/remote_api_service.dart';
 import 'services/deep_link_service.dart';
 import 'profile/profile_encryption.dart';
+import 'boot/app_exit.dart' show canRestartApp;
 import 'profile/profile_service.dart';
 import 'platform/platform.dart' show hasImplicitView, signalDartReady;
 import 'profile/storage_paths.dart';
@@ -99,6 +100,8 @@ Future<void> _boot() async {
   // so it reaches the host only through CoreHost. Wire this app's Flutter-
   // backed implementations before any core service starts.
   wireCoreHost();
+  // Changing profile restarts the app (lib/profile/profile_restart.dart).
+  ProfileService.instance.changeNeedsRestart = canRestartApp;
 
   // Lock to portrait — the UI is designed portrait-first and auto-rotation is
   // disorienting on phones (the manifest also pins screenOrientation=portrait,
