@@ -3166,3 +3166,19 @@ one `Answer Function(name, args, blob)`; see `person_wapp.dart` and `bot_host.da
 The server never waits for a module. `Restarts` says when something that keeps
 failing is tried again. `watch/incidents.dart` notes what went wrong and what was
 done; `watch/standstill.dart` watches the server itself.
+
+## Storing and reading files without holding the screen (2026-12-23)
+
+- `MediaArchive.putBytesAsync`, `putHostedAsync`, `getAsync` and
+  `beginHostedAsync` (reticulum-dart; a `HostedUpload` with awaited `add`,
+  `finish`, `abort`) do the work on the store's worker (core
+  `MediaStoreWorker`, started with the openers in `ProfileService.load`) and
+  inline where there is none. New code uses these, never `putBytes`,
+  `putHosted`, `get` or `beginHosted`, from anything a screen waits for.
+- `StoreWorker` (core `storage/store_worker.dart`) is the shape for any other
+  store: named operations on a second handle of the same file.
+- `ScanGuard` (reticulum-dart `util/scan_guard.dart`): tests fail on a
+  statement that reads a whole table; `ScanGuard.keyOf` names a statement.
+- `tool/stall_gate.py`: `run` on a bench phone, `check` in `release.sh`;
+  a device's own taps go in `tool/stall_gate/<device>.json`.
+

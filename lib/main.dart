@@ -73,10 +73,13 @@ Future<void> main(List<String> args) async {
     DeepLinkService.instance.launchLink = link;
   }
   // Every callback this isolate runs goes through this zone, which names any
-  // that holds it for a quarter of a second (core/lib/src/platform/
+  // that holds it for a tenth of a second (core/lib/src/platform/
   // stall_watch.dart, performance.md 8.29): the isolate that draws, the
   // touches and the platform channels is this one.
-  final watch = StallWatch(report: LogService.instance.add);
+  // A tenth of a second: what a person feels, and what the stall gate
+  // fails on (tool/stall_gate.py). Lines are capped per minute.
+  final watch =
+      StallWatch(report: LogService.instance.add, thresholdMs: 100);
   runZonedGuarded(_boot, zoneSpecification: watch.spec, (error, stack) {
     // The zone outlives boot, so it catches every uncaught async error for the
     // life of the process. Only the ones that land before the first runApp are

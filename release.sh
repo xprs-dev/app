@@ -35,10 +35,12 @@ fi
 YES=0
 VERSION=""
 LOCK_CHANGED=0
+GATE_WAIVED=0
 for a in "$@"; do
   case "$a" in
     -y|--yes) YES=1 ;;
     --lock-changed) LOCK_CHANGED=1 ;;   # a deliberate pubspec.lock fix
+    --stall-gate-waived) GATE_WAIVED=1 ;; # the owner said so, for this release
     *) VERSION="$a" ;;
   esac
 done
@@ -148,6 +150,19 @@ for s in fdroid/srclibs/*.yml; do
     echo "         release until an fdroiddata MR adds it (docs/f-droid.md section 2)" >&2
   fi
 done
+
+# The stall gate (tool/stall_gate.py, docs/performance.md 8.50): a phone with
+# a profile of real size ran this code through start, every wapp and a mail,
+# and nothing held the thread that draws. A release went out twice with a
+# store sweep that froze a phone holding years of media; no test on an empty
+# profile shows that. Waived only on the owner's word, for one release.
+if [[ $GATE_WAIVED -eq 1 ]]; then
+  echo "warning: releasing without the stall gate (--stall-gate-waived)" >&2
+elif ! python3 tool/stall_gate.py check >&2; then
+  echo "error: the stall gate has no pass for this code." >&2
+  echo "       Install the build on a bench phone, then: tool/stall_gate.py run <adb serial> --steps tool/stall_gate/<device>.json" >&2
+  exit 1
+fi
 
 # F-Droid's build runs `flutter pub get --enforce-lockfile` against the
 # pinned siblings, and refuses a pubspec.lock that names another version of

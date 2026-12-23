@@ -3096,3 +3096,48 @@ keep its result.
   stall watch named the hold in one send after a fresh start.
 - **The biggest legitimate input is the owner's store** (8.32): TANK2 holds
   a few test pictures, the Hotwav years of media.
+
+### 8.50 Three checks that fail by themselves (2026-12-23)
+
+8.49 was the same kind of fault as 8.37 and 8.7: work that reads as free
+where it is written and is paid for on the owner's phone. A rule in this file
+did not stop it (the slow statement was old code a new path began to call),
+and the spelling guard cannot know that one statement reads a table. So three
+things now fail without anybody remembering anything:
+
+**1. A statement that reads a whole table fails its test.** zx says when a
+statement read a table to its end with no key narrowing it (`ZxScanWatch`).
+Where assertions are on (every test, every debug run, never a release),
+reticulum-dart's `ScanGuard` (started by the store openers) prints the
+statement and throws outside it, so the test fails even when the store
+swallows its own exceptions, as the sweep of 8.49 did. The check is on the
+shape, not the size: three rows are enough, so it fails on the day the
+statement is written. The 82 statements the four suites made on the day it
+was added are listed as known (`core/lib/src/storage/scan_known.dart`,
+`ScanGuard.known`): found, not judged right. That list only gets shorter. A
+new one is given a key, a key range, an index or a LIMIT.
+
+**2. The media store works on its own thread.** `MediaStoreWorker` (core)
+gives each media store a worker on the same file; `putBytesAsync`,
+`putHostedAsync`, `getAsync` and `beginHostedAsync` hand it the hashing, the
+sealing of pieces and the commit, and say "the file is here" on the asking
+isolate when it is done. Mail (both ways), a fetch through a visit, the page's
+upload door, attaching in a wapp, link cards, kept media, torrents, Blossom
+and the remote API go through it. Still on the asking isolate, because the
+code around them is synchronous: the packet-lane and inline-sender stores,
+the group index, directory and keys files, shared folders, deposits, the
+bulk spool, a group picture, two reads from disk in `rns_service`, the i2p
+store and the two `hal_media_put` verbs (a wapp is answered in the call).
+They are the next to move, and a guard rule follows when none is left.
+
+**3. The stall gate.** `tool/stall_gate.py run <adb serial> --steps
+tool/stall_gate/<device>.json` stops the app, starts it, opens every wapp,
+runs the device's taps (TANK2: a mail to its own address) and fails on a
+`held` of 100 ms or more (the stall watch reports from 100 ms now, it was
+250), a frame of 250 ms or more, or 30 skipped frames. It records the
+commits of the app, the core and reticulum-dart; `release.sh` asks
+`stall_gate.py check` and refuses a release with no pass since `lib/` or
+`assets/` last changed in any of them (`--stall-gate-waived` on the owner's
+word only). The phone should hold a profile of real size; one made for that
+is still owed.
+

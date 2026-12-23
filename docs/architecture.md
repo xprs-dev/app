@@ -36,7 +36,9 @@ each piece goes by §3 (core, wapp or screen). Then answer for each piece:
   it (manifest key, UI declaration) and every wapp gets the capability; the
   host never compares a wapp's name.
 - Does it count, scan or read a whole file? COUNT, keyed lookup, LIMIT,
-  streaming (performance.md §8.7, §8.9).
+  streaming (performance.md §8.7, §8.9). A statement that reads a whole table
+  fails its test (`ScanGuard`, performance.md §8.50); bytes into the media
+  store go through its worker (`putBytesAsync`, `beginHostedAsync`).
 - Does it run on the UI isolate? Nothing blocking, nothing heavy (§2).
 
 **After** writing it, before committing:
@@ -1537,6 +1539,12 @@ fixed, even when it sits outside the task at hand; `arch-ignore` and a growing
 baseline are what the guard was before it was enforced. The one legitimate
 re-baseline is code that moved (the same rule and line under a new path), and
 the commit says so.
+
+Two checks stand beside the guard, for what a spelling cannot show
+(performance.md §8.50): `ScanGuard` fails any test in which a statement read
+a whole table, and `tool/stall_gate.py` fails a build that held the thread
+that draws on a bench phone; `release.sh` refuses to release without its
+pass.
 
 Deleting a rule is not an accepted response to it firing. Each rule encodes a
 defect that has already occurred.

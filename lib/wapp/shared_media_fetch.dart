@@ -232,7 +232,7 @@ Future<bool> resolveSharedMedia(String sha256, String ext,
 Future<String?> attachMediaFile(Uint8List bytes, String ext, {String? name}) async {
   final archive = sharedMediaArchive();
   if (archive == null) return null;
-  final token = archive.putBytes(bytes, ext, name: name);
+  final token = await archive.putBytesAsync(bytes, ext, name: name);
   final ref = MediaRef.parse(token);
   if (ref != null) {
     final sha = _sha256Bytes(ref.sha256);

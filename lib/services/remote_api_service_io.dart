@@ -407,7 +407,7 @@ class RemoteApiService {
         }
         try {
           final bytes = base64Decode((data['data'] ?? '').toString());
-          final token = archive.putBytes(
+          final token = await archive.putBytesAsync(
               bytes, (data['ext'] ?? 'bin').toString(),
               name: data['name']?.toString());
           // The same preview the attach doors make: a picture the packet lane
@@ -488,7 +488,7 @@ class RemoteApiService {
         }
         final bytes = base64.decode((data['data'] ?? '').toString());
         final ext = (data['ext'] ?? 'bin').toString();
-        final token = archive.putBytes(bytes, ext);
+        final token = await archive.putBytesAsync(bytes, ext);
         final ref = MediaRef.parse(token);
         return _json(res, {
           'ok': true,
@@ -623,7 +623,7 @@ class RemoteApiService {
         final ms = DateTime.now().difference(t0).inMilliseconds;
         // Store the received bytes so a subsequent /api/media/has confirms it.
         if (bytes != null) {
-          _mediaArchive()?.putBytes(bytes, 'bin');
+          await _mediaArchive()?.putBytesAsync(bytes, 'bin');
         }
         return _json(res, {
           'ok': bytes != null,
@@ -813,7 +813,7 @@ class RemoteApiService {
         }
         String? token;
         final arch = _mediaArchive();
-        if (arch != null) token = arch.putBytes(bytes, ext);
+        if (arch != null) token = await arch.putBytesAsync(bytes, ext);
         final holders = await RnsService.instance.dhtPublish(shaB); // auto-seed
         return _json(res,
             {'ok': true, 'len': bytes.length, 'token': token, 'seeded': holders});
@@ -848,7 +848,7 @@ class RemoteApiService {
         }
         String? token;
         final arch = _mediaArchive();
-        if (arch != null) token = arch.putBytes(bytes, ext);
+        if (arch != null) token = await arch.putBytesAsync(bytes, ext);
         return _json(res, {'ok': true, 'len': bytes.length, 'token': token});
       }
       if (req.method == 'POST' && path == '/api/rns/relay/publish') {

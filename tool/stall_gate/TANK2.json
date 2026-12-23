@@ -1,0 +1,14 @@
+[
+ {"do": "launch", "wapp": "emails", "wait": 5},
+ {"do": "tap", "x": 862, "y": 193, "wait": 3},
+ {"do": "tap", "x": 540, "y": 535, "wait": 1.2},
+ {"do": "text", "text": "x1srwv@xprs.chat", "wait": 0.8},
+ {"do": "key", "key": 4, "wait": 1.2},
+ {"do": "tap", "x": 540, "y": 680, "wait": 1.2},
+ {"do": "text", "text": "Stall gate", "wait": 0.8},
+ {"do": "key", "key": 4, "wait": 1.2},
+ {"do": "tap", "x": 540, "y": 1300, "wait": 2},
+ {"do": "text", "text": "A mail to myself, sent by the stall gate.", "wait": 1.5},
+ {"do": "tap", "x": 1005, "y": 193, "wait": 8, "say": "write and send a mail to this profile's own address"},
+ {"do": "key", "key": 4, "wait": 1.5}
+]

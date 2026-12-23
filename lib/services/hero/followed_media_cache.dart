@@ -110,7 +110,7 @@ class FollowedMediaCache {
       // "keep data" — a device that quietly deleted it under pressure would be
       // worse than one that never offered.
       final pin = author.isNotEmpty && RnsService.instance.isKeepData(author);
-      final token = archive.putHosted(
+      final token = await archive.putHostedAsync(
         bytes,
         _extOf(url),
         originPubHex: author,

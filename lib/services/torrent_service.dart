@@ -280,7 +280,7 @@ class TorrentService {
             // Extension: prefer the deterministic "<hex>.<ext>" name.
             final dot = model.name.lastIndexOf('.');
             final fext = dot > 0 ? model.name.substring(dot + 1) : ext;
-            final token = archive.putBytes(data, fext);
+            final token = await archive.putBytesAsync(data, fext);
             final got = MediaRef.parse(token)!;
             final want = expectedSha256 == null
                 ? null
