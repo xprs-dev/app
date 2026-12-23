@@ -65,27 +65,10 @@ class LinkCards {
 
   /// The longest message the composer sends with a preview on it; past this
   /// the words go alone.
-  static const maxMessageChars = 880;
+  static const maxMessageChars = kCardMessageMax;
 
-  static final RegExp _url =
-      RegExp(r"""https?://[^\s<>"'`]+""", caseSensitive: false);
-
-  /// The first web address in [text], without the punctuation a sentence
-  /// puts after it. Null when there is none.
-  static String? firstUrl(String text) {
-    final m = _url.firstMatch(text);
-    if (m == null) return null;
-    var u = m[0]!;
-    while (u.isNotEmpty && '.,;:!?)]}'.contains(u[u.length - 1])) {
-      // A closing bracket the address itself opened stays.
-      final last = u[u.length - 1];
-      if (last == ')' && '('.allMatches(u).length >= ')'.allMatches(u).length) {
-        break;
-      }
-      u = u.substring(0, u.length - 1);
-    }
-    return u.length > 10 ? u : null;
-  }
+  /// The first web address in [text], or null (core, [xprsFirstUrl]).
+  static String? firstUrl(String text) => xprsFirstUrl(text);
 
   /// Answers by address, so typing around a link does not ask twice.
   final Map<String, Future<LinkCard?>> _cards = {};
@@ -112,11 +95,6 @@ class LinkCards {
   /// between, cut to fit, or [text] alone when it would not fit. The blank
   /// line keeps the card apart from the words: whatever the sender wrote,
   /// before or after the link, comes first and whole.
-  static String withCard(String text, LinkCard card) {
-    final line = xprsCardLine(card.title, card.summary);
-    if (line.isEmpty || line.length > maxCardChars) return text;
-    // A blank line, written as the composer writes line breaks (XPRS.md 4.11).
-    final out = '$text\u2028\u2028$line';
-    return out.length > maxMessageChars ? text : out;
-  }
+  static String withCard(String text, LinkCard card) =>
+      xprsWithCard(text, xprsCardLine(card.title, card.summary));
 }
