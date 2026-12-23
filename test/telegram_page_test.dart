@@ -45,7 +45,7 @@ void main() {
 
   testWidgets('linked, Telegram switches off without logging out',
       (tester) async {
-    tester.view.physicalSize = const Size(900, 2000);
+    tester.view.physicalSize = const Size(900, 3600);
     addTearDown(tester.view.resetPhysicalSize);
     final tg = XprsTelegram.instance;
     tg.debugSession('{"dc":2}');
@@ -57,8 +57,12 @@ void main() {
     await tester.runAsync(bridges.ensureIdentities);
     await tester.pumpWidget(MaterialApp(home: BridgesPage(service: bridges)));
     await tester.pump();
-    expect(find.text('Off'), findsOneWidget);
-    expect(find.byType(Switch), findsOneWidget);
+    // Its own card: SSH and e-mail say on and off on this page too.
+    final card = find.widgetWithText(ListTile, 'Telegram');
+    expect(find.descendant(of: card, matching: find.text('Off')),
+        findsOneWidget);
+    expect(find.descendant(of: card, matching: find.byType(Switch)),
+        findsOneWidget);
     await tester.pumpWidget(
         MaterialApp(home: TelegramBridgePage(service: bridges)));
     await tester.pump();
