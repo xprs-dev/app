@@ -17,6 +17,7 @@ It fails on any of:
 
     perf: main isolate held N ms ...       N >= 100   (stall_watch.dart)
     perf: frame N ms ...                   N >= 250   (launcher_app.dart)
+    the remote API not answering within 10 s with a wapp open
     Choreographer: Skipped N frames        N >= 30    (logcat)
 
 and writes build/stall_gate.json: the device, what it ran, every finding,
@@ -67,6 +68,7 @@ def commits():
 class Phone:
     def __init__(self, serial, port):
         self.serial, self.port = serial, port
+        self.late = []
 
     def adb(self, *args, check=False):
         return subprocess.run(['adb', '-s', self.serial, *args],
@@ -79,6 +81,29 @@ class Phone:
             method='GET' if body is None else 'POST')
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read() or b'{}')
+
+    def ask(self, what, path, body=None, timeout=30):
+        """An API call that may be late: None, and a line in [late], when
+        the app did not answer in [timeout] seconds."""
+        t = time.time()
+        try:
+            return self.api(path, body, timeout)
+        except Exception as e:
+            self.late.append(f'no answer to {what} after '
+                             f'{time.time() - t:.0f} s ({type(e).__name__})')
+            return None
+
+    def launch(self, name):
+        """Opens a wapp. The API answers only when its page is left, so the
+        ask runs beside this script and its answer is not waited for."""
+        import threading
+
+        def go():
+            try:
+                self.api('/api/launch', {'wapp': name}, 300)
+            except Exception:
+                pass
+        threading.Thread(target=go, daemon=True).start()
 
     def log(self):
         d = self.api('/api/log?n=3000')
@@ -118,16 +143,13 @@ def run(args):
         return 2
     ran.append(f'start: API up after {time.time() - started:.0f} s')
     time.sleep(args.seconds)
-    names = [w['name'] for w in phone.api('/api/wapps').get('wapps', [])
+    names = [w['name'] for w in (phone.ask('the wapp list', '/api/wapps') or {}).get('wapps', [])
              if w.get('kind', 'app') == 'app']
     for name in names:
-        try:
-            ok = phone.api('/api/launch', {'wapp': name}).get('ok')
-        except Exception:
-            ok = False
-        if not ok:
-            continue
+        phone.launch(name)
         time.sleep(args.seconds)
+        # Still answering with that wapp open?
+        phone.ask(f'the status with {name} open', '/api/status', timeout=10)
         phone.adb('shell', 'input', 'keyevent', '4')
         time.sleep(1.5)
         ran.append(f'open {name}')
@@ -135,7 +157,7 @@ def run(args):
         # {"do": "launch"|"tap"|"text"|"key"|"wait", ...}; "say" names it.
         do = s.get('do')
         if do == 'launch':
-            phone.api('/api/launch', {'wapp': s['wapp']})
+            phone.launch(s['wapp'])
         elif do == 'tap':
             phone.adb('shell', 'input', 'tap', str(s['x']), str(s['y']))
         elif do == 'text':
@@ -146,8 +168,17 @@ def run(args):
         if s.get('say'):
             ran.append(s['say'])
     time.sleep(5)
-    found = []
-    for l in phone.log():
+    found = list(phone.late)
+    lines = []
+    for _ in range(3):
+        try:
+            lines = phone.log()
+            break
+        except Exception:
+            time.sleep(5)
+    else:
+        found.append('no answer to the log read, three times')
+    for l in lines:
         m = HELD.search(l)
         if m and int(m.group(1)) >= HOLD_MS:
             found.append(f'held {m.group(1)} ms {m.group(2).strip()[:140]}')
