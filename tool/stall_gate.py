@@ -98,12 +98,25 @@ class Phone:
         ask runs beside this script and its answer is not waited for."""
         import threading
 
-        def go():
+        self.left = threading.Event()
+
+        def go(left):
             try:
                 self.api('/api/launch', {'wapp': name}, 300)
             except Exception:
                 pass
-        threading.Thread(target=go, daemon=True).start()
+            left.set()
+        threading.Thread(target=go, args=(self.left,), daemon=True).start()
+
+    def leave(self, name):
+        """Back, until the page says it was left (a wapp may use the first
+        Back for a panel of its own). Three at most, then it is a finding:
+        a page left open keeps ticking under everything measured after."""
+        for _ in range(3):
+            self.adb('shell', 'input', 'keyevent', '4')
+            if self.left.wait(2.5):
+                return
+        self.late.append(f'the page of {name} did not close after Back three times')
 
     def log(self):
         d = self.api('/api/log?n=3000')
@@ -150,8 +163,7 @@ def run(args):
         time.sleep(args.seconds)
         # Still answering with that wapp open?
         phone.ask(f'the status with {name} open', '/api/status', timeout=10)
-        phone.adb('shell', 'input', 'keyevent', '4')
-        time.sleep(1.5)
+        phone.leave(name)
         ran.append(f'open {name}')
     for s in steps:
         # {"do": "launch"|"tap"|"text"|"key"|"wait", ...}; "say" names it.
