@@ -3022,4 +3022,31 @@ Three things to keep:
   collected, and no setting of ours changes that part.
 - **When a file grows, count its commits.** Bytes per commit times commits per
   hour is the growth; the rows were not the problem.
+- **A note is worth a commit only if somebody reads it.** The outbox noted every
+  copy handed to an archive; 4,215 of 4,289 notes were about station talk nobody
+  can open, and the clean-up dropped the lowest hashes, not the oldest, so they
+  were written again without end.
+- **A compaction runs on the thread that commits.** A store that can be large and
+  is written on the main isolate (`profile.zx`) opens with `autoCompact: false`.
 
+### 8.47 A core busy for hours: pictures compressed again at every compaction (2026-12-23)
+
+The owner's Hotwav had one Dart worker at 100% for 7 h 42 min, almost without
+system calls. `simpleperf` gave offsets into `libapp.so`. The released code was
+compiled again at its tag with the same Flutter and
+`--extra-gen-snapshot-options=--save-debugging-info=<file>`; the code section has
+the same size and layout, so `nm` on the unstripped result named them:
+`ContextMap`, `ZcmPredictor`, `OrderModel`, `Mixer`. That is zcm, zx's strongest
+compressor. No sealing, no retries.
+
+`ZxDbStoreOptions` alone means `compression: 'max'`; only `ZxSqlDb.open` without
+options, and `openStoreDb`, mean `'fast'`. The Telegram archive passed options
+(for its signer) and so coded every new picture and video with zcm at each
+compaction: 4 MB took 9.1 s and 39 s of CPU on n5, against 11 ms with `'fast'`,
+and got no smaller. A run cut short by Android starts again.
+
+> **Passing `ZxDbStoreOptions` means naming the compression.** Media is already
+> compressed; a store on a phone is `'fast'`.
+>
+> **Offsets are enough.** Build the tag again with the symbols saved before
+> guessing from strings and file sizes: three plausible suspects were wrong.
