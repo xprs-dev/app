@@ -101,6 +101,7 @@
   "profile.backup.grant_storage": "Grant storage access to keep a copy that survives uninstalling the app.",
   "profile.backup.saved_to": "Saved to:\n{path}",
   "profile.backup.passphrase.title": "Backup passphrase",
+  "profile.backup.passphrase.rule": "The passphrase needs 12 characters or more, with an uppercase letter, a number and a special character.",
   "profile.backup.passphrase.hint": "Passphrase (blank = none)",
   "profile.backup.passphrase.shared": "The backup is kept in shared storage, so it is always encrypted. Leave blank to keep no backup. If you forget the passphrase, the backup cannot be restored: there is no recovery.",
   "profile.backup.passphrase.optional": "Encrypt the backup with a passphrase. Leave blank for a plaintext backup. If you forget it, the backup cannot be restored — there is no recovery.",

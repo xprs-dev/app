@@ -3019,24 +3019,14 @@ watch's lines.
   `next_obj` to walk result rows, `when` (a date as a list shows it, with
   `hal_time_utc_offset`), `size_text`. Copy them before writing new ones.
 
-## A key kept locked for somebody else (`TerminalKeys`, `GuessGate`, core `services/terminal/`, 2026-12-22)
+## Drawing an identity (`XprsNewIdentity`, core `services/people/`, 2026-12-23)
 
-- **`TerminalKeys.sealWithPassword(nsec, password)`**: the phone half. Argon2id (the
-  profile parameters, `ProfileCrypto.deriveKekPw`) then AES-256-GCM; returns
-  `{salt, box}`. Reuse it for any secret a person hands a machine under a password.
-- **`enrol` / `unlock` / `close` / `forget`**: the archive half. An outer
-  GCM lock under `HKDF(pepper, "xprs-terminal-v1:" + callsign)`, the guess
-  count kept in the same entry, the opened scalar in memory only and
-  counted per session.
-- **`scalarFor(from)`**: plugs into the publisher beside
-  `XprsBots.scalarFor`; any later holder of keys for people (a bridge, a
-  family station) adds itself the same way, one `??` in
-  `XprsPublisher` (the fourth signer).
-- **`GuessGate`**: a pure rate rule (fast spacing, slow spacing, a lock for
-  hours, a count that restarts), JSON in and out, no clock of its own. Reuse
-  it for any guessable secret at any door.
-- **Argon2id runs through `offThread`** (`derive`, injectable): tests pass a
-  cheap stand-in; one test keeps the real round trip.
+The one way to get a key for a person: `make()` draws one whose callsign nobody
+in the directory holds (`verdict` says `taken` or `unknown` when none was free or
+the directory could not be asked), reserves it for 30 minutes, and `claim()`
+enters its signed `t:identity` in the directory. `make(first:)` starts with a
+preview already on screen. Used by the welcome page and the SSH door; bots should
+follow.
 
 ## The terminal pieces (core `services/terminal/`, `services/station/ssh/`, 2026-12-22)
 
@@ -3052,25 +3042,15 @@ watch's lines.
   `TermTree` branch, not a new shell.
 - **`DoorConnection` / `DoorListener`**: any TCP text door (a port, one pure
   connection per client, limits per address, a login deadline, an idle
-  deadline that counts typing only). `SshConnection` and `TelnetConnection`
-  are the two there are; a third is one class.
+  deadline that counts typing only). `SshConnection` is the one there is.
 - **`TextSession`**: a terminal whatever carried it; `TermLine.askSecret`
   asks for a password from inside a command, unseen and out of the history.
-- **`TerminalDoor`**: keys plus owner rule plus shell; `TerminalDoors.apply`
-  opens the doors on the chosen ports.
-- **`XprsTerminal`** (core `bridges/terminal/`): settings, page state and
-  acts, and both ends of enrolment. Handing an archive something secret of
-  one's own goes the same way: a visit, a session, a `POST` it takes only
-  from `rns:` peers.
+- **`TerminalDoor`**: who comes in (an nsec, or a newcomer) and the shell;
+  `TerminalDoors.apply` opens it on the chosen port.
+- **`TerminalKeys`**: the keys of the people logged in right now, in memory only.
+- **`XprsTerminal`** (core `bridges/terminal/`): settings, page state and acts.
 - **`SshServer.secretFile(path)`**: a 32-byte secret made on first use,
   owner-only before the secret is in it.
-- `TerminalRelay` and `TerminalFar` (`terminal_relay.dart`): a text session
-  carried between two stations over `POST /api/terminal`, both ways counted in
-  bytes so a call may be repeated. `TerminalGrant`: the signature of a person that
-  names a station, checked before anything secret goes there. Use the same
-  shape for anything else a server does for the archive of a person.
-- `XprsTerminal.sync`: something of the person kept in step with the archives they
-  NAMED (`_chosen`, without the adopted volunteers), driven by events.
 
 ## A file only one person can open (`core/tool/sealed_file.py`, 2026-12-22)
 
@@ -3097,3 +3077,28 @@ service knows the passphrase and which profiles were deleted for good.
 - A file the passphrase does not open is copied to
   `identity-backup-old-<hash>.json` first; `readBackup` looks there too.
 - Tests point it elsewhere with `debugDir` and `debugShared`.
+
+## A strong passphrase (`strongPassword`, core `util/`; `PassphraseField`, app `profile/`, 2026-12-23)
+
+The rule for a password that guards a private key somebody could guess at
+without limit (12 characters, uppercase, number, special), and the field that
+applies it. Asked when one is chosen, never when one is typed to open something.
+
+## A wapp as text (`WappText`, core `wapp/text/`, 2026-12-23)
+
+The screens of any wapp in a terminal: give it a `TextWapp` (screens, `send`,
+`onMessage`) and a `TermShell`. One wapp for phone and terminal; never write a
+second program for a feature a wapp has. `TextWappOffer` is how a host lists what
+it has.
+
+- **`apps/sdk/wapp_cli.h`**: the commands of a wapp in a terminal, with Tab, and
+  naming things by date and time (`cli_when`, `cli_moment_of`, `cli_day_start`).
+- **`XprsPerson`** (core `people/xprs_persons.dart`): somebody using this station
+  with their own key: `post`, `history`, `groups`, `hear`, `setProfile`, `mayRead`.
+- **`XprsSend.post(as: XprsAuthor)`**: say something as somebody else than the owner.
+- **`xprs_wapp_answers.dart`**: the answers to `hal_xprs_history`, `_groups`,
+  `_group_roster`, `_group_moderation`, with who is asking; the app and the server
+  both use them.
+- **`WasmHost`** (server `lib/wapps/`): a module with memory, inbox, events, fuel
+  and the common host calls; a bot and a person's wapp are two lists of calls on it.
+- **`TermShell.safe`**: any text somebody else wrote, before it is printed.

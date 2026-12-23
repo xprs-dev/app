@@ -101,6 +101,7 @@
   "profile.backup.grant_storage": "Erteile Speicherzugriff, um eine Kopie zu behalten, die eine Deinstallation der App übersteht.",
   "profile.backup.saved_to": "Gespeichert unter:\n{path}",
   "profile.backup.passphrase.title": "Passphrase der Sicherung",
+  "profile.backup.passphrase.rule": "Die Passphrase braucht mindestens 12 Zeichen, mit Großbuchstabe, Ziffer und Sonderzeichen.",
   "profile.backup.passphrase.hint": "Passphrase (leer = keine)",
   "profile.backup.passphrase.shared": "Die Sicherung liegt im geteilten Speicher und ist daher immer verschlüsselt. Leer lassen, um keine Sicherung zu behalten. Wenn du die Passphrase vergisst, lässt sich die Sicherung nicht wiederherstellen: es gibt keine Wiederherstellung.",
   "profile.backup.passphrase.optional": "Verschlüssele die Sicherung mit einer Passphrase. Leer lassen für eine Klartextsicherung. Wenn du sie vergisst, lässt sich die Sicherung nicht wiederherstellen — es gibt keine Wiederherstellung.",

@@ -17,10 +17,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:reticulum/reticulum.dart' as reticulum;
+import 'package:xprs_core/src/services/people/xprs_new_identity.dart';
 import 'package:xprs_core/src/services/xprs/xprs_callsign_free.dart';
 
 import 'iwi_profile.dart';
 import 'identity_backup.dart';
+import 'passphrase_field.dart';
 import 'callsign_picker.dart';
 import 'profile_service.dart';
 import 'station_avatar.dart';
@@ -74,8 +76,6 @@ class _WelcomePageState extends State<WelcomePage> {
 
   /// Random previews made again because hub1 said theirs was taken, for
   /// this one press: a few at most, then the first connection decides.
-  int _rerolls = 0;
-  static const int _maxRerolls = 5;
 
   @override
   void initState() {
@@ -89,19 +89,27 @@ class _WelcomePageState extends State<WelcomePage> {
   /// taken is made again; a key the person chose (a custom callsign, an
   /// imported nsec) is left as it is and the screen says why Continue waits.
   Future<void> _checkFree(IwiProfile p, {required bool reroll}) async {
-    final v = await XprsCallsignFree.check(p.wireCallsign, p.npub);
-    if (!mounted || !identical(_preview, p)) return;
-    if (v != XprsCallsignVerdict.taken) {
-      if (_takenCall == p.wireCallsign) setState(() => _takenCall = null);
+    if (!reroll) {
+      final v = await XprsNewIdentity.directory(p.wireCallsign, p.npub);
+      if (mounted && identical(_preview, p)) _verdict(p, v);
       return;
     }
-    if (reroll && _rerolls < _maxRerolls) {
-      _rerolls++;
-      final next = ProfileService.instance.generatePreview(
-        nickname: _nicknameController.text.trim(),
-      );
-      setState(() => _preview = next);
-      unawaited(_checkFree(next, reroll: true));
+    final k = await XprsNewIdentity.instance.make(
+        first: XprsIdentityKeys(
+            callsign: p.callsign, npub: p.npub, nsec: p.nsec));
+    if (!mounted || !identical(_preview, p)) return;
+    var shown = p;
+    if (k.nsec != p.nsec) {
+      shown = ProfileService.instance.buildFromNsec(k.nsec,
+          nickname: _nicknameController.text.trim());
+      setState(() => _preview = shown);
+    }
+    _verdict(shown, k.verdict);
+  }
+
+  void _verdict(IwiProfile p, XprsCallsignVerdict v) {
+    if (v != XprsCallsignVerdict.taken) {
+      if (_takenCall == p.wireCallsign) setState(() => _takenCall = null);
       return;
     }
     setState(() {
@@ -358,7 +366,6 @@ class _WelcomePageState extends State<WelcomePage> {
       _previous = _preview;
       _preview = next;
       _error = null;
-      _rerolls = 0;
     });
     unawaited(_checkFree(next, reroll: true));
   }
@@ -551,13 +558,9 @@ class _WelcomePageState extends State<WelcomePage> {
                 style: const TextStyle(fontSize: 12),
               ),
               const SizedBox(height: 8),
-              TextField(
+              PassphraseField(
                 controller: controller,
-                obscureText: true,
-                decoration: InputDecoration(
-                  hintText: tr('onboarding.backup.passphrase_hint'),
-                  border: const OutlineInputBorder(),
-                ),
+                hint: tr('onboarding.backup.passphrase_hint'),
               ),
             ],
           ],
@@ -567,9 +570,14 @@ class _WelcomePageState extends State<WelcomePage> {
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(tr('onboarding.backup.not_now')),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('onboarding.backup.allow')),
+          ValueListenableBuilder(
+            valueListenable: controller,
+            builder: (_, v, __) => FilledButton(
+              onPressed: !needPass || (v.text.isNotEmpty && passphraseTaken(v.text))
+                  ? () => Navigator.pop(ctx, true)
+                  : null,
+              child: Text(tr('onboarding.backup.allow')),
+            ),
           ),
         ],
       ),

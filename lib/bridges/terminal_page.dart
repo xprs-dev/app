@@ -1,34 +1,32 @@
 // Bridges > SSH (docs/plan-ssh.md). Two things, apart from each other:
 //
-//   Your account   the person (X1) logs in from any computer: one switch and
-//                  one password. Where the locked key goes is the core's
-//                  business (XprsTerminal.sync: the archives they named)
+//   Your account   how the person (X1) logs in from any computer: the command,
+//                  and that the password is their private key. Nothing to set up
 //   This device    the machine (X3) takes logins itself: one switch, the
 //                  rest under Advanced
 //
-// A screen only: what it shows is XprsTerminal.state() (core), and every
-// switch and field forwards one act. It redraws on its revision.
+// A screen only: what it shows is XprsTerminal.state() (core), and the switch
+// and the fields forward one act. It redraws on its revision.
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xprs_core/src/services/bridges/terminal/xprs_terminal.dart';
-import 'package:xprs_core/src/services/terminal/terminal_keys.dart';
+import 'package:xprs_core/src/profile/profile_service.dart';
 
 import '../services/i18n/core_i18n.dart';
 
-/// The command that reaches a door: what a person types on their computer.
-String sshCommand(String call, String host, int port) =>
-    'ssh ${port == 22 ? '' : '-p $port '}${call.toLowerCase()}@$host';
-String telnetCommand(String host, int port) => 'telnet $host $port';
-
 class TerminalBridgePage extends StatefulWidget {
-  const TerminalBridgePage({super.key, this.service, this.addresses});
+  const TerminalBridgePage(
+      {super.key, this.service, this.addresses, this.nsec});
   final XprsTerminal? service;
 
   /// Where this device is on the local network; injectable for tests.
   final Future<List<String>> Function()? addresses;
+
+  /// The key of the person; injectable for tests.
+  final String Function()? nsec;
 
   @override
   State<TerminalBridgePage> createState() => _TerminalBridgePageState();
@@ -37,26 +35,18 @@ class TerminalBridgePage extends StatefulWidget {
 class _TerminalBridgePageState extends State<TerminalBridgePage> {
   XprsTerminal get _t => widget.service ?? XprsTerminal.instance;
 
-  final _password = TextEditingController();
   final _sshPort = TextEditingController();
-  final _telnetPort = TextEditingController();
   final _allow = TextEditingController();
   List<String> _hosts = const [];
   int _busy = 0;
-
-  /// The password is being typed: switched on, or changed.
-  bool _typing = false, _shown = false;
-  String? _fault;
 
   @override
   void initState() {
     super.initState();
     final st = _t.state();
     _sshPort.text = '${(st['ssh'] as Map)['port']}';
-    _telnetPort.text = '${(st['telnet'] as Map)['port']}';
     _allow.text = (st['allow'] as List).join(', ');
     _t.revision.addListener(_redraw);
-    unawaited(_t.sync());
     (widget.addresses ?? XprsTerminal.localAddresses)().then((l) {
       if (mounted) setState(() => _hosts = l);
     });
@@ -65,7 +55,7 @@ class _TerminalBridgePageState extends State<TerminalBridgePage> {
   @override
   void dispose() {
     _t.revision.removeListener(_redraw);
-    for (final c in [_password, _sshPort, _telnetPort, _allow]) {
+    for (final c in [_sshPort, _allow]) {
       c.dispose();
     }
     super.dispose();
@@ -169,119 +159,33 @@ class _TerminalBridgePageState extends State<TerminalBridgePage> {
 
   // ---- the person ----
 
-  void _switchMe(bool on) {
-    if (on) return setState(() => _typing = true);
-    _stopTyping();
-    unawaited(_act({'action': 'terminal.me', 'on': false}));
+  void _copyKey(String nsec) {
+    Clipboard.setData(ClipboardData(text: nsec));
+    _say(tr('bridges.terminal.me.copied'));
   }
-
-  void _stopTyping() => setState(() {
-        _typing = _shown = false;
-        _fault = null;
-        _password.clear();
-      });
-
-  Future<void> _savePassword() async {
-    if (_busy > 0) return;
-    if (!TerminalKeys.passwordShaped(_password.text)) {
-      return setState(() => _fault = tr('bridges.terminal.password.help'));
-    }
-    final ok = await _act({
-      'action': 'terminal.me',
-      'on': true,
-      'password': _password.text,
-    });
-    if (ok && mounted) _stopTyping();
-  }
-
-  Widget _passwordForm() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          TextField(
-            controller: _password,
-            autofocus: true,
-            enabled: _busy == 0,
-            obscureText: !_shown,
-            keyboardType: TextInputType.visiblePassword,
-            autocorrect: false,
-            enableSuggestions: false,
-            inputFormatters: [
-              LengthLimitingTextInputFormatter(TerminalKeys.passwordMax)
-            ],
-            decoration: InputDecoration(
-              labelText: tr('bridges.terminal.password.new'),
-              helperText: tr('bridges.terminal.password.help'),
-              helperMaxLines: 3,
-              errorText: _fault,
-              errorMaxLines: 3,
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
-                icon: Icon(_shown ? Icons.visibility_off : Icons.visibility),
-                onPressed: () => setState(() => _shown = !_shown),
-              ),
-            ),
-            onChanged: (_) {
-              if (_fault != null) setState(() => _fault = null);
-            },
-            onSubmitted: (_) => _savePassword(),
-          ),
-          const SizedBox(height: 8),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            TextButton(
-                onPressed: _busy > 0 ? null : _stopTyping,
-                child: Text(tr('common.cancel'))),
-            const SizedBox(width: 8),
-            FilledButton(
-                onPressed: _busy > 0 ? null : _savePassword,
-                child: Text(tr('common.save'))),
-          ]),
-        ]),
-      );
 
   List<Widget> _account(Map st) {
-    final me = st['me'] as Map;
     final call = '${st['callsign']}';
-    final on = me['on'] == true;
-    final has = (me['archives'] as List).join(', ');
-    final waiting = (me['waiting'] as List).join(', ');
+    final nsec = (widget.nsec ??
+        () => ProfileService.instance.activeProfile?.nsec ?? '')();
     return [
       _header(Icons.person_outline, tr('bridges.terminal.me'), call),
-      SwitchListTile(
-        title: Text(tr('bridges.terminal.me.allow')),
-        subtitle: Text(tr('bridges.terminal.me.help', {'callsign': call})),
-        value: on || _typing,
-        onChanged: call.isEmpty || _busy > 0 ? null : _switchMe,
-      ),
-      if (_typing)
-        _passwordForm()
-      else if (on) ...[
-        if (me['ready'] == true) ...[
-          _command(tr('bridges.terminal.me.connect'),
-              [sshCommand(call, '${me['host']}', 22)]),
-          _note(tr('bridges.terminal.me.kept', {'archive': has}),
-              icon: Icons.lock_outline),
-        ] else if (me['working'] == true)
-          _note(tr('bridges.terminal.me.working'), icon: Icons.sync)
-        else if (waiting.isNotEmpty)
-          _note(tr('bridges.terminal.me.waiting', {'archive': waiting}),
-              icon: Icons.schedule)
-        else
-          _note(tr('bridges.terminal.me.refused'),
-              icon: Icons.error_outline, bad: true),
+      const SizedBox(height: 8),
+      _command(tr('bridges.terminal.me.connect'),
+          [XprsTerminal.sshCommand(call, '${st['host']}', 22)]),
+      _note(tr('bridges.terminal.me.key'), icon: Icons.key_outlined),
+      // A locked profile has no key to give.
+      if (nsec.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
           child: Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
-              onPressed:
-                  _busy > 0 ? null : () => setState(() => _typing = true),
-              child: Text(tr('bridges.terminal.password.change')),
+              onPressed: () => _copyKey(nsec),
+              child: Text(tr('bridges.terminal.me.copy')),
             ),
           ),
         ),
-      ] else if (has.isNotEmpty)
-        _note(tr('bridges.terminal.me.remove', {'archive': has}),
-            icon: Icons.schedule),
     ];
   }
 
@@ -315,9 +219,9 @@ class _TerminalBridgePageState extends State<TerminalBridgePage> {
   }
 
   List<Widget> _machine(Map st) {
-    final ssh = st['ssh'] as Map, telnet = st['telnet'] as Map;
+    final ssh = st['ssh'] as Map;
     final device = '${st['device']}', call = '${st['callsign']}';
-    final open = ssh['open'] as int, telnetOpen = telnet['open'] as int;
+    final open = ssh['open'] as int;
     String error(Map m) => m['on'] == true ? '${m['error'] ?? ''}' : '';
     return [
       _header(Icons.devices, tr('bridges.terminal.device'), device),
@@ -333,11 +237,9 @@ class _TerminalBridgePageState extends State<TerminalBridgePage> {
       if (error(ssh).isNotEmpty)
         _note('${tr('bridges.terminal.not_open')}: ${error(ssh)}',
             icon: Icons.error_outline, bad: true),
-      if (open > 0 && (st['me'] as Map)['on'] != true)
-        _note(tr('bridges.terminal.device.password'), icon: Icons.info_outline)
-      else if (open > 0 && _hosts.isNotEmpty)
+      if (open > 0 && _hosts.isNotEmpty)
         _command(tr('bridges.terminal.me.connect'),
-            [for (final h in _hosts) sshCommand(call, h, open)]),
+            [for (final h in _hosts) XprsTerminal.sshCommand(call, h, open)]),
       ExpansionTile(
         title: Text(tr('bridges.terminal.advanced')),
         shape: const Border(),
@@ -351,24 +253,6 @@ class _TerminalBridgePageState extends State<TerminalBridgePage> {
           if (open > 0 && '${ssh['fingerprint'] ?? ''}'.isNotEmpty)
             _command(tr('bridges.terminal.fingerprint'),
                 ['${ssh['fingerprint']}']),
-          SwitchListTile(
-            title: Text(tr('bridges.terminal.telnet.allow')),
-            subtitle: Text(tr('bridges.terminal.telnet.help')),
-            value: telnet['on'] == true,
-            onChanged: _busy > 0
-                ? null
-                : (v) => _act({'action': 'terminal.telnet', 'on': v}),
-          ),
-          if (telnet['on'] == true)
-            _field(_telnetPort, tr('bridges.terminal.telnet.port'),
-                keyboard: TextInputType.number,
-                act: (v) => {'action': 'terminal.telnet', 'port': v}),
-          if (error(telnet).isNotEmpty)
-            _note('${tr('bridges.terminal.not_open')}: ${error(telnet)}',
-                icon: Icons.error_outline, bad: true),
-          if (telnetOpen > 0 && _hosts.isNotEmpty)
-            _command(tr('bridges.terminal.me.connect'),
-                [for (final h in _hosts) telnetCommand(h, telnetOpen)]),
         ],
       ),
     ];
@@ -377,24 +261,10 @@ class _TerminalBridgePageState extends State<TerminalBridgePage> {
   @override
   Widget build(BuildContext context) {
     final st = _t.state();
-    final me = st['me'] as Map;
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('bridges.net.terminal')),
-        actions: [
-          if (me['ready'] == true)
-            PopupMenuButton<void>(
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  onTap: () => _act({'action': 'terminal.lift'},
-                      done: tr('bridges.terminal.lifted')),
-                  child: Text(tr('bridges.terminal.lift')),
-                ),
-              ],
-            ),
-        ],
-        // An archive may take a while to answer.
-        bottom: _busy > 0 || (me['working'] == true && me['on'] == true)
+        bottom: _busy > 0
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(4),
                 child: LinearProgressIndicator())

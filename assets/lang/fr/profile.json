@@ -101,6 +101,7 @@
   "profile.backup.grant_storage": "Accordez l'accès au stockage pour conserver une copie qui survit à la désinstallation de l'application.",
   "profile.backup.saved_to": "Enregistrée dans :\n{path}",
   "profile.backup.passphrase.title": "Phrase secrète de la sauvegarde",
+  "profile.backup.passphrase.rule": "La phrase secrète doit avoir 12 caractères ou plus, avec une majuscule, un chiffre et un caractère spécial.",
   "profile.backup.passphrase.hint": "Phrase secrète (vide = aucune)",
   "profile.backup.passphrase.shared": "La sauvegarde est conservée dans le stockage partagé, elle est donc toujours chiffrée. Laissez vide pour ne garder aucune sauvegarde. Si vous oubliez la phrase secrète, la sauvegarde ne peut pas être restaurée : il n'y a pas de récupération.",
   "profile.backup.passphrase.optional": "Chiffrez la sauvegarde avec une phrase secrète. Laissez vide pour une sauvegarde en clair. Si vous l'oubliez, la sauvegarde ne peut pas être restaurée — il n'y a pas de récupération.",

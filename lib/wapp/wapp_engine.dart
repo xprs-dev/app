@@ -102,7 +102,7 @@ import '../profile/profile_storage_encrypted.dart';
 import 'package:pointycastle/export.dart' as pc;
 import '../platform/fs.dart';
 import '../platform/platform.dart' as platform;
-import 'wapp_groups_order.dart';
+import 'package:xprs_core/src/services/xprs/xprs_wapp_answers.dart';
 
 /// State for a single hal_process_exec subprocess. Lives in
 /// [WappEngine._procs] keyed by handle. The wapp polls hal_process_poll
@@ -243,12 +243,6 @@ class WappLogEntry {
 
   String get levelName => const ['DEBUG', 'INFO', 'WARN', 'ERROR'][level.clamp(0, 3)];
 }
-
-/// Lightweight WASM engine that loads a module and provides the full XPRS HAL.
-/// Group callsign -> its announced name, latched. Process-wide rather than
-/// per-engine: the answer comes from the archive, is the same for every wapp,
-/// and re-deriving it per engine would pay the query once per open.
-final Map<String, ({String nick, int retryAtMs})> _groupNickCache = {};
 
 
 /// An identifier written back into a wapp's buffer, ALWAYS followed by a NUL.
@@ -703,26 +697,6 @@ class WappEngine {
       return null;
     }
   }
-
-  /// Archive rows as a wapp reads them: the stored wire replaced by the
-  /// packet the core parsed from it, in its JSON form (4.10).
-  // A row read back carries what the live event says of a packet carried
-  // in from another network (WappDelivery.carriedFields), so a wapp that
-  // refills a room from the archive draws it the same.
-  // One copy of each message first (xprsOneCopyEach): a copy damaged on the
-  // way, stored under the identifier its damage gave it, is never a second
-  // message in a room.
-  static List<Map<String, dynamic>> _packetRows(
-      Iterable<Map<String, dynamic>> rows) => [
-        for (final r in xprsOneCopyEach(rows.toList()))
-          if (XprsPacket.parse('${r['wire'] ?? ''}') case final p)
-            {
-              for (final e in r.entries)
-                if (e.key != 'wire') e.key: e.value,
-              if (p != null) ...WappDelivery.carriedFields(p),
-              'packet': p?.toJson() ?? const <String, String>{},
-            }
-      ];
 
   String _readStr(int ptr, int len) {
     final mem = _memory!.view;
@@ -4801,75 +4775,23 @@ class WappEngine {
     final halXprsHistory = WasmFunction(
       (int qPtr, int qLen, int outPtr, int outCap) {
         if (outCap <= 0) return 0;
-        int? sinceMs, untilMs;
-        String? only, from;
-        XprsKind? kind;
-        var badKind = false;
-        List<String>? types;
-        List<String>? to;
-        String? room;
-        String? id;
-        var limit = 200;
-        try {
-          final q = jsonDecode(_readStr(qPtr, qLen)) as Map<String, dynamic>;
-          // One packet by its section 5 identifier: the primary key, so a
-          // message's Info page reads its own row and nothing else.
-          final i = q['id'];
-          if (i is String && i.isNotEmpty) id = i;
-          sinceMs = xprsParseTs(q['since'] as String?);
-          untilMs = xprsParseTs(q['until'] as String?);
-          only = q['only'] as String?;
-          // Exactly one author, and every author of one kind: both on the
-          // (fromc, pts) index, so "what did this device say" and "which
-          // devices does the archive know" are not a scan of the spool.
-          from = q['from'] as String?;
-          final k = q['kind'];
-          if (k is String && k.isNotEmpty) {
-            kind = xprsKindFromWord(k);
-            badKind = kind == null;
-          }
-          final t = q['types'];
-          if (t is List) types = t.map((e) => e.toString()).toList();
-          // Destination list, "" meaning undirected — so a room asks for the
-          // rows it can render instead of sieving the newest N and losing the
-          // window to custody re-airs (see XprsArchive.query).
-          final d = q['to'];
-          if (d is List) to = d.map((e) => e.toString()).toList();
-          // One chat room (9.11.1), by the scope its author wrote: a room
-          // asks for its own conversation, so a busy Regional cannot fill
-          // the window and leave Local looking empty.
-          final sc = q['scope'];
-          if (sc is String && sc.isNotEmpty) room = sc;
-          limit = (q['limit'] as num?)?.toInt() ?? 200;
-        } catch (_) {}
+        final q = XprsHistoryAsk.parse(_readStr(qPtr, qLen));
         // A wapp reading one station's messages is the core's cue to fetch
         // what the archivers hold for it (12.6, XprsFetch): the wapp learns
         // nothing of where they were, and reads them from this same store
         // once they land. Throttled and skipped in earshot by the fetch.
-        final about = (from ?? only ?? '').trim();
+        final about = (q.from ?? q.only ?? '').trim();
         // A lookup by identifier is a question about one row already held,
         // never a cue to fetch anything.
         if (about.isNotEmpty &&
-            id == null &&
-            !badKind &&
-            (types == null || types.contains('message')) &&
+            q.id == null &&
+            !q.badKind &&
+            (q.types == null || q.types!.contains('message')) &&
             xprsAddressesStation(about)) {
           XprsFetch.instance.requestStation(about, reason: 'history');
         }
         final asked = Stopwatch()..start();
-        final bytes = utf8.encode(jsonEncode(badKind
-            ? const []
-            : _packetRows(XprsArchive.instance.query(
-                sinceMs: sinceMs,
-                untilMs: untilMs,
-                only: only,
-                types: types,
-                to: to,
-                from: from,
-                fromKind: kind,
-                room: room,
-                id: id,
-                limit: limit.clamp(1, 200)))));
+        final bytes = utf8.encode(jsonEncode(xprsWappRows(q.rows())));
         WappCost.add(_appId ?? '?', 'history', asked.elapsedMicroseconds);
         if (bytes.length > outCap) return -bytes.length;
         return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
@@ -4881,124 +4803,17 @@ class WappEngine {
     // each of them (section 26). A wapp cannot work this out for itself — the
     // answer is a replay of signed acts against a key map the host owns — and
     // it is not a transport decision, so it belongs here rather than in a wapp.
-    // A group's readable name travels in its own `t:identity` (`nick:`), so a
-    // MEMBER can know it.
-    //
-    // Latched, because the answer stops changing: an identity is re-announced
-    // every half hour and collapses to one row per callsign, so this is a
-    // question worth asking once. A miss is remembered too, with a retry
-    // window — otherwise a group whose announcement has not arrived is
-    // re-queried on every poll for the life of the process, which is the shape
-    // docs/performance.md 3.2 calls "work redone forever".
-    const nickRetryMs = 10 * 1000;
-    String groupNick(String call) {
-      // The chain's name is in memory and follows a rename; only the
-      // archive fallback is latched.
-      final named = wappGroupName(call,
-          chainNick: XprsGroups.instance.nickOf(call), identityWires: const []);
-      if (named.isNotEmpty) return named;
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final hit = _groupNickCache[call];
-      if (hit != null && (hit.nick.isNotEmpty || now < hit.retryAtMs)) {
-        return hit.nick;
-      }
-      // Indexed on (type, fromc), newest first, at most four rows (the
-      // archive keeps about that many per callsign).
-      final nick = wappGroupName(call, chainNick: '', identityWires: [
-        for (final r in XprsArchive.instance
-            .query(types: const ['identity'], from: call, limit: 4))
-          if (r['wire'] is String) r['wire'] as String,
-      ]);
-      _groupNickCache[call] =
-          (nick: nick, retryAtMs: now + nickRetryMs);
-      return nick;
-    }
     final halXprsGroups = WasmFunction(
       (int outPtr, int outCap) {
         if (outCap <= 0) return 0;
-        final me = MeshService.instance.tableCallsign.trim().toUpperCase();
-        final mine = {
-          for (final g in XprsGroups.instance.administered()) g.call: g.nick
-        };
-        // And the closed groups this station only READS (followed by name,
-        // 10.7.1): their rooms are named like any other.
-        // Folders (26.2): the group each one is listed under, decided once
-        // in the core so every wapp draws the same tree. A folder is listed
-        // from the moment its group lists it: its own founding may still be
-        // on its way (Embaixada drew 7 of 22, 2026-12-23).
-        final tree = XprsGroups.instance.parents();
-        final calls = <String>{
-          ...mine.keys,
-          ...XprsGroups.instance.known,
-          ...tree.keys,
-          for (final f in XprsArchive.instance.followedGroups)
-            if (f.startsWith('X5')) f,
-        };
-        final out = <Map<String, dynamic>>[];
-        final followed = XprsArchive.instance.followedGroups;
-        final ordered = wappGroupsOursFirst(calls,
-            admin: mine.containsKey,
-            ours: (c) {
-              final r = XprsGroups.instance.rosterOf(c);
-              return (r.roles[me] ?? XprsRole.none) != XprsRole.none ||
-                  r.offers.containsKey(me);
+        final rows = xprsWappGroups(
+            me: MeshService.instance.tableCallsign.trim().toUpperCase(),
+            mine: {
+              for (final g in XprsGroups.instance.administered()) g.call: g.nick
             },
-            followed: followed.contains,
-            parentOf: (c) => tree[c]);
-        for (final c in ordered) {
-          final r = XprsGroups.instance.rosterOf(c,
-              haveKey: XprsGroups.instance.keyResolver?.call(c) != null);
-          // The admin is the person the chain of handovers names now
-          // (XPRS.md 10.6); `mine` is that answer for this person.
-          final held = r.roles[me] ?? XprsRole.none;
-          final holds = held == XprsRole.member || held == XprsRole.mod;
-          // A member offered the moderator role stays a member while the
-          // offer waits (10.3); `offer` says what they are being asked.
-          final role = mine.containsKey(c)
-              ? XprsRole.admin
-              : r.offers.containsKey(me) && !holds
-                  ? XprsRole.invited
-                  : held;
-          out.add({
-            'call': c,
-            'nick': (mine[c]?.isNotEmpty ?? false) ? mine[c]! : groupNick(c),
-            'role': role.name,
-            'admin': mine.containsKey(c),
-            'members': r.roles.entries
-                .where((e) =>
-                    e.key != c &&
-                    (e.value == XprsRole.member ||
-                        e.value == XprsRole.mod ||
-                        e.value == XprsRole.admin))
-                .length,
-            'candidates': r.offers.length,
-            'verified': r.verified,
-            // 10.7.1: anyone reads a public group; a private one is sealed.
-            'public': XprsGroupRead.instance.isPublic(c),
-            // 10.4.2: closed to new posts (its admin and moderators still post).
-            if (r.closed) 'closed': true,
-            if (holds && r.offerRoles[me] == XprsRole.mod) 'offer': 'mod',
-            // Who runs it (10.6), and a handover waiting: to the admin, whom
-            // it names; to the one named, an offer to take it over.
-            if (r.admin.isNotEmpty) 'adminCall': r.admin,
-            if (r.handover != null && mine.containsKey(c))
-              'handover': r.handover!.to,
-            if (r.handover?.to == NostrCrypto.bareCallsign(me)) 'offer': 'admin',
-            if (tree[c] != null) 'parent': tree[c],
-            // The Telegram group it is, as its admin stated (6.3.3, 10.1).
-            'telegram': ?XprsPeople.instance
-                .valuesOf(c, XprsIdType.telegram)
-                .firstOrNull,
-          });
-        }
-        // What does not fit is left off the end (strangers' groups), not the
-        // whole answer: a negative length left the wapp with no groups at all.
-        var bytes = utf8.encode(jsonEncode(out));
-        while (bytes.length > outCap && out.length > 1) {
-          out.removeRange((out.length * 3) ~/ 4, out.length);
-          bytes = utf8.encode(jsonEncode(out));
-        }
-        if (bytes.length > outCap) return -bytes.length;
+            followed: XprsArchive.instance.followedGroups);
+        final bytes = xprsWappFit(rows, outCap);
+        if (bytes == null) return -utf8.encode(jsonEncode(rows)).length;
         return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
       },
       params: [ValueTy.i32, ValueTy.i32],
@@ -5016,57 +4831,9 @@ class WappEngine {
         if (outCap <= 0) return 0;
         final g = _readStr(gPtr, gLen).trim().replaceFirst('#', '').toUpperCase();
         if (g.isEmpty) return 0;
-        if (xprsIsOpenGroupName(g)) {
-          // An open group (XPRS.md 10.10.4) has no members, only the
-          // moderators its record names, each with who appointed them
-          // (`*` for a moderator of the public rooms): what a dismissal
-          // takes with it is read from `by`.
-          final rows = [
-            for (final e in XprsOpenGroupMods.instance.rosterOf(g).mods.entries)
-              {'call': e.key, 'role': 'mod', 'state': 'member', 'by': e.value},
-          ];
-          final b = utf8.encode(jsonEncode(rows));
-          if (b.length > outCap) return -b.length;
-          return _writeBytes(outPtr, outCap, Uint8List.fromList(b));
-        }
-        final me = MeshService.instance.tableCallsign.trim().toUpperCase();
-        final haveKey = XprsGroups.instance.keyResolver?.call(g) != null;
-        final r = XprsGroups.instance.rosterOf(g, haveKey: haveKey);
-        final out = <Map<String, String>>[];
-        for (final e in r.roles.entries) {
-          if (e.key == g) continue; // the group is its own admin (26.1)
-          if (e.value == XprsRole.member ||
-              e.value == XprsRole.mod ||
-              e.value == XprsRole.admin) {
-            out.add({
-              'call': e.key,
-              'role': e.value.name,
-              'state': 'member',
-              // Asked to moderate and not yet answered (10.3).
-              if (r.offerRoles[e.key] == XprsRole.mod) 'offer': 'mod',
-            });
-          }
-        }
-        // The admin is whoever the chain of handovers names now (10.6).
-        if (XprsGroups.instance.administers(g) && me.isNotEmpty) {
-          out.removeWhere((m) => m['call'] == me);
-          out.insert(0, {'call': me, 'role': 'admin', 'state': 'member'});
-        }
-        for (final k in r.offers.keys) {
-          if (!out.any((m) => m['call'] == k)) {
-            out.add({'call': k, 'role': 'invited', 'state': 'invited'});
-          }
-        }
-        // The name each person gave themselves (their verified t:identity),
-        // so the panel reads "Bea (X13SUZ)". One keyed read per callsign,
-        // cached after; a very large roster stays callsign-only.
-        if (out.length <= 300) {
-          for (final m in out) {
-            final n = XprsProfiles.instance.nickFor(m['call']!);
-            if (n != null && n.isNotEmpty) m['nick'] = n;
-          }
-        }
-        final bytes = utf8.encode(jsonEncode(out));
+        final bytes = utf8.encode(jsonEncode(xprsWappRoster(g,
+            me: MeshService.instance.tableCallsign.trim().toUpperCase(),
+            admin: XprsGroups.instance.administers(g))));
         if (bytes.length > outCap) return -bytes.length;
         return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
       },
@@ -5280,49 +5047,7 @@ class WappEngine {
         final g =
             _readStr(gPtr, gLen).trim().replaceFirst('#', '').toUpperCase();
         if (g.isEmpty) return 0;
-        if (xprsIsOpenGroupName(g)) {
-          // An open group (10.10.4): what its moderators removed, as the
-          // core's replay of its record has it. Removal only.
-          final ids = XprsOpenGroupMods.instance.rosterOf(g).removed.toList();
-          final from = ids.length > 150 ? ids.length - 150 : 0;
-          final rows = [
-            for (final t in ids.sublist(from))
-              {'id': '*$t', 'kind': 'remove', 'target': t, 'signer': '',
-               'srole': 'mod', 'ts': 0, 'text': ''},
-          ];
-          final b = utf8.encode(jsonEncode(rows));
-          if (b.length > outCap) return -b.length;
-          return _writeBytes(outPtr, outCap, Uint8List.fromList(b));
-        }
-        if (g == '*') {
-          // The public rooms (XPRS.md 10.10.3): what the listed moderators
-          // removed, newest last, as the core judged it. Removal only, so
-          // every row is one; the newest 150 fit the wapp's buffer.
-          final ids = XprsPublicModerators.instance.removed.toList();
-          final from = ids.length > 150 ? ids.length - 150 : 0;
-          final rows = [
-            for (final t in ids.sublist(from))
-              {'id': '*$t', 'kind': 'remove', 'target': t, 'signer': '',
-               'srole': 'mod', 'ts': 0, 'text': ''},
-          ];
-          final b = utf8.encode(jsonEncode(rows));
-          if (b.length > outCap) return -b.length;
-          return _writeBytes(outPtr, outCap, Uint8List.fromList(b));
-        }
-        final acts = XprsGroups.instance.moderationOf(g);
-        final out = <Map<String, Object>>[
-          for (final a in acts)
-            {
-              'id': a.id,
-              'kind': a.kind,
-              'target': a.target,
-              'signer': a.signer,
-              'srole': a.signerRole == XprsRole.admin ? 'admin' : 'mod',
-              'ts': a.tsMs ~/ 1000,
-              'text': a.text,
-            },
-        ];
-        final bytes = utf8.encode(jsonEncode(out));
+        final bytes = utf8.encode(jsonEncode(xprsWappModeration(g)));
         if (bytes.length > outCap) return -bytes.length;
         return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
       },

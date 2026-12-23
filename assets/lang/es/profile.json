@@ -101,6 +101,7 @@
   "profile.backup.grant_storage": "Concede acceso al almacenamiento para conservar una copia que sobreviva a la desinstalación de la aplicación.",
   "profile.backup.saved_to": "Guardada en:\n{path}",
   "profile.backup.passphrase.title": "Frase de paso de la copia",
+  "profile.backup.passphrase.rule": "La frase de contraseña necesita 12 caracteres o más, con una mayúscula, un número y un carácter especial.",
   "profile.backup.passphrase.hint": "Frase de paso (en blanco = ninguna)",
   "profile.backup.passphrase.shared": "La copia se guarda en almacenamiento compartido, así que siempre está cifrada. Déjala en blanco para no conservar copia. Si olvidas la frase de paso, la copia no puede restaurarse: no hay recuperación.",
   "profile.backup.passphrase.optional": "Cifra la copia con una frase de paso. Déjala en blanco para una copia en claro. Si la olvidas, la copia no puede restaurarse — no hay recuperación.",

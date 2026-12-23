@@ -102,8 +102,7 @@ class _BridgesPageState extends State<BridgesPage>
                             builder: (_) => const TerminalBridgePage())),
                   ),
                 ),
-                // Of the networks below, not of SSH, whose archive holds a
-                // locked copy of the key.
+                // Of the networks below, not of SSH, where the key is typed.
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 16, 4, 12),
                   child: Text(tr('bridges.intro'),
@@ -177,16 +176,9 @@ class _BridgesPageState extends State<BridgesPage>
         ].join(' · ')
       : tr('bridges.tg.not_linked');
 
-  String _terminalSummary(Map m) {
-    final me = (m['me'] as Map?) ?? const {};
-    if (me['on'] == true) {
-      return sshCommand('${m['callsign']}', '${me['host']}', 22);
-    }
-    final own = (m['ssh'] as Map?) ?? const {};
-    return own['on'] == true
-        ? tr('bridges.terminal.device')
-        : tr('bridges.terminal.off');
-  }
+  String _terminalSummary(Map m) => '${m['callsign'] ?? ''}'.isEmpty
+      ? tr('bridges.terminal.off')
+      : XprsTerminal.sshCommand('${m['callsign']}', '${m['host']}', 22);
 
   String _emailSummary(Map m) {
     if (m['enabled'] != true) return tr('bridges.email.off');

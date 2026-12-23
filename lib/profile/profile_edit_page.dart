@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 import 'callsign_input.dart';
 import 'iwi_profile.dart';
 import 'identity_backup.dart';
+import 'passphrase_field.dart';
 import 'other_identities_editor.dart';
 import 'profile_avatar.dart';
 import 'profile_crypto.dart';
@@ -172,14 +173,11 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               style: const TextStyle(fontSize: 12),
             ),
             const SizedBox(height: 12),
-            TextField(
+            PassphraseField(
               controller: controller,
               autofocus: true,
-              obscureText: true,
-              decoration: InputDecoration(
-                hintText: tr('profile.backup.passphrase.hint'),
-                border: const OutlineInputBorder(),
-              ),
+              hint: tr('profile.backup.passphrase.hint'),
+              before: prefs?.identityBackupPassphrase ?? '',
             ),
           ],
         ),
@@ -188,9 +186,15 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             onPressed: () => Navigator.pop(ctx),
             child: Text(tr('common.cancel')),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: Text(tr('common.save')),
+          ValueListenableBuilder(
+            valueListenable: controller,
+            builder: (_, v, __) => FilledButton(
+              onPressed: passphraseTaken(v.text,
+                      before: prefs?.identityBackupPassphrase ?? '')
+                  ? () => Navigator.pop(ctx, controller.text)
+                  : null,
+              child: Text(tr('common.save')),
+            ),
           ),
         ],
       ),
