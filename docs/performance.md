@@ -3073,3 +3073,6 @@ is at 100%". Since 1.17.29 it says which one, doing what, since when:
   compiles the tag again with its symbols (about ten minutes).
 
 The record holds no messages and no people, and is not sent anywhere.
+
+On Android the Dart heap has no name of its own and is counted as `unnamed`;
+`native` is the C library's heap. `cpu` is of one core: 100 is one core busy.
