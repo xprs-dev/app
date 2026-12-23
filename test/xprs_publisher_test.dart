@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xprs/services/xprs/xprs_parts.dart';
 import 'package:xprs/services/preferences_service.dart';
 
 import 'package:hex/hex.dart';
@@ -300,8 +301,25 @@ void _oversizeWires() {
         reason: 'the fixture has to be over the limit to test anything');
 
     await XprsPublisher.instance.publishWire(wire, verbatim: true);
-    // verbatim relays somebody else's packet; re-splitting it would recompose
-    // it under a new §5 identity, so it stays refused.
+    // verbatim relays somebody else's packet: in parts that rejoin into it,
+    // under the identity it had (xprsPartsOf). Refused until 2026-12-23, so
+    // long messages were relayed on no lane of single packets.
+    expect(ble.sent.length, greaterThan(1));
+    final table = XprsPartTable();
+    XprsReassembled? whole;
+    for (final w in ble.sent) {
+      final q = XprsPacket.parse(w)!;
+      expect(q.fits, isTrue);
+      whole = table.offer(q, clear: q['m'] ?? '') ?? whole;
+    }
+    expect(xprsIdentifier(whole!.packet),
+        xprsIdentifier(XprsPacket.parse(wire)!));
+    ble.sent.clear();
+    // One that cannot be cut without cutting a word is still refused: it
+    // would not rejoin into the same packet.
+    await XprsPublisher.instance.publishWire(
+        't:message f:X1TEST d:X1PEER ts:2026-09-02_12:00:00 m:${'a' * 400}',
+        verbatim: true);
     expect(ble.sent, isEmpty);
 
     await XprsPublisher.instance.publishWire(wire);
