@@ -52,6 +52,7 @@ import 'package:xprs_core/src/services/xprs/xprs_bot_groups.dart';
 import 'package:xprs_core/src/services/bridges/email/xprs_email_bridge.dart';
 import 'package:xprs_core/src/services/bridges/email/xprs_email_reader.dart';
 import 'package:xprs_core/src/services/bridges/email/xprs_email_sender.dart';
+import 'package:xprs_core/src/services/xprs/xprs_catchup.dart';
 import 'package:xprs_core/src/services/xprs/xprs_bots.dart';
 import 'package:xprs_core/src/services/receive/wapp_delivery.dart';
 import 'bot_runner.dart';
@@ -4155,6 +4156,8 @@ class WappEngine {
     // Mail arrives as ordinary messages (xprs.message, network "email");
     // this opens what they name. {"op":"state"} writes the bridge state
     // (address, enabled, receive, send, may_send, domain, gateway).
+    // {"op":"check"}: a person is looking, ask the gateway for new mail
+    // now (e-mail is asked for, never sent to us; architecture.md 4).
     // {"op":"open","file","gateway","size","auto"} and {"op":"attachment",
     // "file","sha256","name","gateway","size","type","view"} return 0 and
     // work in the core (auto: nobody asked, so only a small one and never
@@ -4183,6 +4186,9 @@ class WappEngine {
         switch (s('op')) {
           case 'state':
             answer = XprsEmailBridge.instance.state();
+          case 'check':
+            XprsCatchup.instance.askMail();
+            return 0;
           case 'open':
             reader.open(s('file'),
                 gateway: s('gateway'), size: n('size'), auto: req['auto'] == true);

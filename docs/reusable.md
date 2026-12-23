@@ -3018,6 +3018,10 @@ watch's lines.
 - Emails wapp (`apps/emails/main.c`): `db_query` with a growing buffer and
   `next_obj` to walk result rows, `when` (a date as a list shows it, with
   `hal_time_utc_offset`), `size_text`. Copy them before writing new ones.
+- `XprsCatchup.askMail` / `emailBox` (core `xprs/xprs_catchup.dart`): asks
+  the gateway for new e-mail now (`hal_email` `check` from a wapp). E-mail
+  is pulled, never pushed: `xprsIsEmailNotice` is the one test, and nothing
+  may carry, air or acknowledge such a packet (architecture.md 4).
 
 ## Drawing an identity (`XprsNewIdentity`, core `services/people/`, 2026-12-23)
 

@@ -117,6 +117,56 @@ void main() {
     prefs.xprsArchivers = const [];
   });
 
+  test('e-mail is asked of its gateway, from the newest notice held',
+      () async {
+    final c = XprsCatchup.instance;
+    c.emailBox = () => (gateway: 'X3GW', address: 'x1self@xprs.chat');
+    addTearDown(() => c.emailBox = null);
+    List<XprsPacket> asks() => [
+          for (final w in aired)
+            if (w.contains('only:x1self@xprs.chat')) XprsPacket.parse(w)!
+        ];
+    void answer(int code) => c.onResult(XprsPacket.parse(
+        't:result f:X3GW d:$_self r:${xprsIdentifier(asks().last)} code:$code')!);
+
+    await c.tick(_self);
+    expect(asks(), hasLength(1));
+    expect(asks().single['d'], 'X3GW');
+    expect(asks().single['f'], _self);
+    expect(asks().single['since'],
+        xprsNowTs(now - const Duration(days: 30).inMilliseconds));
+
+    // Three notices, relayed (`via:`), and the page is closed.
+    for (final h in [1, 3, 2]) {
+      c.noteHeard(XprsPacket.parse('t:message f:a@b.org d:$_self '
+          'ts:${xprsNowTs(now - h * 3600000)} m:x via:X3GW')!);
+    }
+    answer(200);
+    // Opened in a mail client: at once, not at the next period.
+    now += const Duration(seconds: 20).inMilliseconds;
+    final newest = now - 20000 - 3600000;
+    c.askMail();
+    await c.tick(_self);
+    expect(asks(), hasLength(2));
+    expect(asks().last['since'], xprsNowTs(newest));
+
+    // Opened again within seconds: not asked again.
+    now += 5000;
+    c.askMail();
+    await c.tick(_self);
+    expect(asks(), hasLength(2));
+  });
+
+  test('no e-mail, or this station is the gateway: nothing is asked', () async {
+    final c = XprsCatchup.instance;
+    addTearDown(() => c.emailBox = null);
+    for (final box in [null, (gateway: _self, address: 'x1self@xprs.chat')]) {
+      c.emailBox = () => box;
+      await c.tick(_self);
+    }
+    expect(aired.where((w) => w.contains('@')), isEmpty);
+  });
+
   test('a station whose beacon has not changed is not asked twice', () async {
     _beacon(now, count: 10);
     await XprsCatchup.instance.tick(_self);

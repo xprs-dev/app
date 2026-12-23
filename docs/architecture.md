@@ -438,6 +438,45 @@ Two lessons worth keeping:
   with `MAX(old, new)`, so no node could ever stop being counted. The count
   could not have fallen even after the rule was fixed.
 
+### E-mail is asked for, never sent out (2026-12-23)
+
+**The e-mail server sends nothing to any device.** It keeps the notice of
+each mail, the mail and its attachments. A device of the person asks what is
+new, and then decides what to download. This is the opposite of a chat
+message, on purpose:
+
+- One `X1` is on several devices. The server cannot know on which one the
+  person will read, so a push is a copy to each of them, each time: a
+  thousand mails would be two or three thousand deliveries nobody asked for.
+- Only the device knows whether it wants the mail now, later, or never, and
+  what its link costs.
+
+| Step | Who decides | How |
+|---|---|---|
+| 1. A mail comes in | the server | notice and files kept, nothing aired, nothing handed to another station |
+| 2. "Is there anything new?" | the device | `cmd:history only:x1abcd@xprs.chat kind:message since:<newest notice held>` to the gateway (`XprsCatchup`, `mailTarget`) |
+| 3. The notices | the server answers that ask, and only that | who wrote, subject, size, attachment names; served only to the signed ask of the person |
+| 4. The mail (`.eml`) | the device | `cmd:file`; up to 1 MB by itself, larger on a tap |
+| 5. Each attachment | the person | `cmd:file`, when they open it, or never |
+
+The device asks at start, when the internet comes up
+(`XprsEmailBridge`), when a mail client is opened (`hal_email` `check`), and
+at the followed pace between (2 minutes on screen, 15 with the screen off).
+
+What must not come back, each of these existed once:
+
+- custody, `deliverNow`, a minute sweep, a retry ladder or a forward to
+  other archives for an e-mail notice (`xprsIsEmailNotice` is refused by
+  `XprsMailbox.worthKeeping`, so no carrier takes one);
+- a receipt for a notice: nothing is waiting for it;
+- "it arrives late, so push it sooner". A mail that arrives late means the
+  device asked late or the ask was lost. Fix the ask.
+
+A notice is dated when the mail came in, not with the `Date:` of the mail:
+"since" has to mean "since I last asked", and a mail can spend an hour on its
+way to us. Mail going OUT is an ordinary message left with the gateway and
+keeps the rules of custody.
+
 ### The archive in the middle (2026-09-08)
 
 A message is not delivered by the sender trying harder. Two people who are

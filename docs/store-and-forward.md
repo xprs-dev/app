@@ -571,6 +571,9 @@ ESP32s, 2026-11-27). Do not change one without running the bench test below.
    minutes used to find the station silent about the letter left meanwhile.
    Phones deliver on hearing (12.8.1) and in the minute sweep
    (`XprsMailbox.sweepHeld`).
+   **E-mail is not part of this**: a gateway hands no e-mail notice to
+   anybody, the devices of the person ask it (architecture.md 4, "E-mail is
+   asked for, never sent out").
 4. **Shown once.** The recipient keys every copy by its identifier; repeats
    from several holders are counted (`heard`), never shown twice.
 5. **Receipts go back the same way, for three days.** A `t:receipt` is mail:

@@ -12,9 +12,10 @@ An e-mail server is a gateway from another network (XPRS.md 3.2, 9.11.5),
 exactly as a LoRa gateway is for Meshtastic. Mail to `<callsign>@xprs.chat`
 arrives at the gateway, which writes it as an ordinary XPRS message from the
 e-mail writer, unsigned, `via:` the gateway, sealed so only the recipient
-can read it, and hands it to the receive door like any mail. From there
-nothing is new: custody holds it, the forwarder takes it to the archives of
-the recipient, the devices of the person fetch it, receipts end custody.
+can read it, and keeps it. **It sends it to nobody.** The devices of the
+person ask the gateway what is new, get the notices, and decide what to
+download: the mail, and each attachment or none (owner, 2026-12-23;
+architecture.md 4, "E-mail is asked for, never sent out", which governs).
 
 ## 2. Decisions (owner, 2026-12-21)
 
@@ -40,6 +41,13 @@ the recipient, the devices of the person fetch it, receipts end custody.
    Larger ones, and attachments, wait for a tap; a picture in an open mail is
    shown in it. Nothing is fetched unasked where a shared radio is the only
    way (`MediaFetch.decide`).
+
+8. **The client pulls, the server never pushes** (owner, 2026-12-23). One
+   callsign may be on several devices, and the server cannot know which one
+   will read: pushing a thousand mails would be thousands of deliveries
+   nobody asked for. So no custody, no airing, no forwarding and no
+   receipts for mail that came in. The device asks, gets a notice of each
+   mail, and chooses: the `.eml` now, the attachments later or never.
 
 ## 3. The packets
 
