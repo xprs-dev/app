@@ -140,7 +140,12 @@ sends back the commands a phone screen sends (`rooms_open`, `rooms_send`).
 Conversations are folders, options are files, an action is `do <name>`, a prompt is
 asked on the line.
 
-**The commands are the wapp's own** (user, 2026-12-23): `say`, `like`, `reply` are
+**In a room you just write** (user, 2026-12-23): Enter says it, what others say
+appears by itself, `ls` lists the messages (`ls -100`, `ls *radio*`), the prompt is
+`Global chat> `. A line is a command when it begins with `/` (an unknown one is never
+posted) or is `ls`, `cd ..` or `like 13:23:59` in exactly that form.
+
+**The commands are the wapp's own** (user, 2026-12-23): `like`, `reply`, `edit` are
 declared by Chat (`screens/terminal.ui.json`), run by Chat (`chat/cli.c`) and
 completed with Tab by Chat, over the header every wapp can use
 (`apps/sdk/wapp_cli.h`, `apps/wapps.md` 6.1). A message is named by when it was
