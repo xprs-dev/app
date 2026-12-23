@@ -1,6 +1,8 @@
 # XPRS icons
 
-The god sign (star) alone. Ink #2A2620 · bone #E8E3D6 · dark #232A2E · sand #F4F1EA.
+Android (since 1.17.30, on trial): the mountains of the triad alone, `xprs-mountains.svg`,
+made by `tool/make_mountain_icons.py` (writes `android/app/src/main/res` and `icons/android`).
+iOS, Linux and web still use the god sign (star) alone. Ink #2A2620 · bone #E8E3D6 · dark #232A2E · sand #F4F1EA.
 Stroke thickens as the icon shrinks: 7.5% of the box at large sizes, 9% at 48dp, 11.5% at 32dp, 13% at 24dp, 15% at 18dp.
 
 ## android/
@@ -63,4 +65,4 @@ flutter_launcher_icons:
   adaptive_icon_monochrome: "icons/android/ic_launcher_monochrome_432.png"
 ```
 
-Source vectors: `xprs-star.svg`, `xprs-star-notification.svg`.
+Source vectors: `xprs-mountains.svg` (Android); `xprs-star.svg`, `xprs-star-notification.svg` (the others).
