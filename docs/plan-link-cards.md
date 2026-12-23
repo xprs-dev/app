@@ -48,6 +48,13 @@ title and summary line, and the preview picture is attached, unless the
 person attached a picture themselves (one file per message). The full-size
 download is deleted once the preview exists.
 
+## The terminal
+
+Words typed over SSH get the same card (`XprsPerson.compose`, core): the station
+asks its own `xprsLinkCardJson`, adds the same line and the same small picture, so
+phones and the web page show it as always. A terminal shows the line and the word
+`[picture]`.
+
 ## The web chat
 
 Shows the picture any message carries (its `file:`, from the station by
