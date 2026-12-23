@@ -867,6 +867,14 @@ void main() {
     expect(asks.first, contains('only:PICNIC'), reason: asks.join('\n'));
   });
 
+  // Embaixada names three archives and two are away: a new member waited six
+  // minutes for the one that answers (TANK2, 2026-12-23).
+  test('the archive that answered before is asked before the others', () {
+    PreferencesService.instanceSync!.setXprsCatchupNews('X3N5K5', 1);
+    expect(XprsCatchup.instance.likeliest(['X36XK2', 'X3J0YH', 'X3N5K5']),
+        ['X3N5K5', 'X36XK2', 'X3J0YH']);
+  });
+
   test("a group nobody is looking at gets its next page at the floor",
       () async {
     PreferencesService.instanceSync!.xprsNamedArchivers = const ['X3ARK'];

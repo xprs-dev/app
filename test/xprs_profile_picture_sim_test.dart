@@ -108,7 +108,7 @@ void main() {
   // admin, naming the admin's key in k:. The group has no mailbox and holds
   // no bytes, so a member asks the stations its roster lists, the admin who
   // made it first.
-  test('a group picture: signed by its admin, fetched from its members',
+  test('a group picture: signed by its admin, fetched from its archives or members',
       () async {
     final anna = TestPerson('X1ANNA'), other = _key();
     const ac = 'X1ANNA';
@@ -156,7 +156,8 @@ void main() {
     }
     expect(b.nickFor(gc), 'Gulf-net');
     expect(b.pictureFor(gc)?.token, token);
-    expect(askedOf, [ac], reason: 'asked of the member, never of the X5');
+    expect(askedOf, ['X3WTNS', ac],
+        reason: 'its archive first, then the member; never the X5');
     expect(held[MediaRef.parse(token)!.sha256], thumb);
 
     // A decoration signed by somebody who is not the admin is not the
