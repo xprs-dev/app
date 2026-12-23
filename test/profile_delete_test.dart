@@ -57,5 +57,19 @@ void main() {
         as Map<String, dynamic>;
     expect(saved['purge'], [c.id]);
     expect(jsonEncode(saved['profiles']), isNot(contains(c.npub)));
+
+    // The backup that survives a reinstall loses the deleted ones only.
+    final backup = File('${Platform.environment['HOME']}'
+        '/.config/xprs/identity-backup.json');
+    await service.backUpIdentities(); // the writes still queued, done
+    final x = service.generatePreview(nickname: 'not restored yet');
+    final held = jsonDecode(backup.readAsStringSync()) as Map<String, dynamic>;
+    (held['profiles'] as List).add(
+        {'callsign': x.callsign, 'npub': x.npub, 'nsec': x.nsec});
+    backup.writeAsStringSync(jsonEncode(held));
+    await service.backUpIdentities();
+    final after = jsonDecode(backup.readAsStringSync()) as Map<String, dynamic>;
+    expect([for (final p in after['profiles'] as List) p['npub']],
+        unorderedEquals([b.npub, x.npub]));
   }, skip: isolated ? false : 'set AURORA_TEST_HOME=1 with an isolated HOME');
 }

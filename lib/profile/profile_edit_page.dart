@@ -143,10 +143,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         return;
       }
     }
-    final pass =
-        PreferencesService.instanceSync?.identityBackupPassphrase ?? '';
-    await IdentityBackup.instance
-        .backupAll(ProfileService.instance.profiles, passphrase: pass);
+    await ProfileService.instance.backUpIdentities();
     await _refreshBackupStatus();
     if (!mounted) return;
     setState(() => _backupBusy = false);

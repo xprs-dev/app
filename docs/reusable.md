@@ -3046,3 +3046,15 @@ On Android 11 and 14 it checks the release key and the feed, installs the
 published files over the older releases, and updates through the Updates page
 with a real profile. `update_check_ui.py` taps by the words on the screen
 (`find`, `tap`, `swipe`): reuse it for any check of the app on an emulator.
+
+## The identity backup (`IdentityBackup`, `ProfileService.backUpIdentities`, core `profile/`, 2026-12-23)
+
+The file that survives a reinstall. To write it, call
+`ProfileService.instance.backUpIdentities()`, never `backupAll` directly: the
+service knows the passphrase and which profiles were deleted for good.
+
+- A write keeps every identity already in the file, on this device or not.
+  Only `deleteForever` takes one out (`forgotten` in `profiles.json`).
+- A file the passphrase does not open is copied to
+  `identity-backup-old-<hash>.json` first; `readBackup` looks there too.
+- Tests point it elsewhere with `debugDir` and `debugShared`.

@@ -522,7 +522,7 @@ class _WelcomePageState extends State<WelcomePage> {
   /// later, and the auto-backup just stays idle until then.
   Future<void> _ensureBackupAccess() async {
     final prefs = PreferencesService.instanceSync;
-    var pass = prefs?.identityBackupPassphrase ?? '';
+    final pass = prefs?.identityBackupPassphrase ?? '';
     // On Android the backup lives in shared storage and is written only
     // encrypted, so the nudge also asks for the passphrase.
     final needPass = IdentityBackup.instance.requiresPassphrase && pass.isEmpty;
@@ -530,10 +530,7 @@ class _WelcomePageState extends State<WelcomePage> {
         await AndroidPermissionsService.instance.hasAllFilesAccess();
     if (hasAccess && !needPass) {
       // Already granted (or desktop) — make sure the first backup is written.
-      await IdentityBackup.instance.backupAll(
-        ProfileService.instance.profiles,
-        passphrase: pass,
-      );
+      await ProfileService.instance.backUpIdentities();
       return;
     }
     if (!mounted) return;
@@ -583,16 +580,12 @@ class _WelcomePageState extends State<WelcomePage> {
     if (needPass) {
       if (entered.isEmpty) return;
       prefs?.identityBackupPassphrase = entered;
-      pass = entered;
     }
     if (!hasAccess &&
         !await AndroidPermissionsService.instance.requestAllFilesAccess()) {
       return;
     }
-    await IdentityBackup.instance.backupAll(
-      ProfileService.instance.profiles,
-      passphrase: pass,
-    );
+    await ProfileService.instance.backUpIdentities();
   }
 
   @override
