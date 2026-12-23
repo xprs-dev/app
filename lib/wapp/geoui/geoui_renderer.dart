@@ -20,6 +20,7 @@ import 'widgets/place_map_field.dart';
 import 'widgets/icon_field.dart';
 import 'widgets/media_view.dart' show MediaThumbnail, GalleryMediaTile;
 import '../../util/media_ref.dart' show MediaRef;
+import 'widgets/letter_field.dart';
 import 'widgets/log_view_field.dart';
 import 'widgets/stats_grid_field.dart';
 import 'widgets/popularity_chart_field.dart';
@@ -662,6 +663,7 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       'gallery' => _renderGalleryField(fieldName, label, tip, field),
       'secret' => _renderSecretField(fieldName, label, tip, field),
       'markdown' => _renderMarkdownField(field),
+      'letter' => _renderLetterField(fieldName, field),
       _ => _renderStringField(fieldName, label, tip, field),
     };
   }
@@ -748,6 +750,23 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       sections: sections,
       emptyText: _t(field.getString('empty')),
       rows: field.getString('layout') == 'rows',
+    );
+  }
+
+  /// `$type:"letter"`: a letter read as a page (letter_field.dart). `open`
+  /// names the command a tapped file sends, with `<field>_id`.
+  Widget _renderLetterField(String name, GeoUiBlock field) {
+    final v = widget.bindings.getValue(name);
+    if (v is! Map) return const SizedBox.shrink();
+    return LetterField(
+      value: v.map((k, e) => MapEntry('$k', e)),
+      iconFor: _iconFromName,
+      openCommand: field.getString('open') ?? '',
+      onCommand: (command, id) {
+        if (command.isEmpty) return;
+        widget.bindings.setValue('${name}_id', id);
+        widget.onAction?.call(command);
+      },
     );
   }
 

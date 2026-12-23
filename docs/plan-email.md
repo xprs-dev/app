@@ -35,6 +35,11 @@ the recipient, the devices of the person fetch it, receipts end custody.
 6. **Attachments apart**: each is its own sealed file, named in the mail,
    so a person reads the text first and fetches a file only when they want
    it, and a file sent again in a conversation is kept once.
+7. **A mail up to 1 MB is opened as it arrives** (owner, 2026-12-23), so the
+   list shows its first words and reading one never starts with a button.
+   Larger ones, and attachments, wait for a tap; a picture in an open mail is
+   shown in it. Nothing is fetched unasked where a shared radio is the only
+   way (`MediaFetch.decide`).
 
 ## 3. The packets
 
@@ -184,8 +189,15 @@ t:message f:X1ABCD d:alice@example.org ts:... relay:X3N5K5 file:<sha>.eml size:<
 
 ## 8. Next stages
 
-1. **Read** (app): Chat shows mail from an address, opens `x:` with the key
-   of `via:`, fetches the `.eml` and the attachments on request.
+1. **Read**: built. The Emails wapp says what is in a mail and the host's
+   `letter` field draws it (reusable.md): writer, words with the lines of
+   mail programs joined, pictures, quoted text folded, files. An answer
+   carries `In-Reply-To:` (the wapp hands the `message_id` as `r` of
+   `hal_xprs_post`), goes to `Reply-To:` when the mail has one, and has the
+   original below it. Still to come: web-formatted mail drawn as such (it is
+   shown as text), attachments of a forwarded mail, Cc and several
+   recipients, a warning for a writer who may not be who they say, mails of
+   one conversation together.
 2. **Send**: built 2026-12-22. `email_send: on` delivers over SMTP, with a
    queue on disk, straight to the mail server of the recipient or through
    `email_relay`. What it takes to be accepted, learned the same day:

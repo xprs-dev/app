@@ -4181,11 +4181,16 @@ class WappEngine {
     // Mail arrives as ordinary messages (xprs.message, network "email");
     // this opens what they name. {"op":"state"} writes the bridge state
     // (address, enabled, receive, send, may_send, domain, gateway).
-    // {"op":"open","file","gateway","size"} and {"op":"attachment","file",
-    // "sha256","name","gateway","size"} return 0 and work in the core;
+    // {"op":"open","file","gateway","size","auto"} and {"op":"attachment",
+    // "file","sha256","name","gateway","size","type","view"} return 0 and
+    // work in the core (auto: nobody asked, so only a small one and never
+    // over a shared radio; view false: only made readable, for a picture
+    // shown in its mail);
     // core.email says something moved, and {"op":"mail","file"} /
     // {"op":"attachment_state","file"} write where it stands (a ready mail
-    // carries subject, from, to, cc, date, text, html, attachments).
+    // carries subject, from, from_name, reply_to, message_id, to, cc, date,
+    // text, has_html, attachments). An answer names the message_id it
+    // answers in the "r" of hal_xprs_post.
     // Sending is hal_xprs_post to the address; {"op":"unsent"} writes, and
     // forgets, the mails that did not go: [{"id","why"}].
     final halEmail = WasmFunction(
@@ -4205,7 +4210,8 @@ class WappEngine {
           case 'state':
             answer = XprsEmailBridge.instance.state();
           case 'open':
-            reader.open(s('file'), gateway: s('gateway'), size: n('size'));
+            reader.open(s('file'),
+                gateway: s('gateway'), size: n('size'), auto: req['auto'] == true);
             return 0;
           case 'mail':
             answer = reader.mail(s('file'));
@@ -4215,7 +4221,9 @@ class WappEngine {
                 sha256: s('sha256'),
                 name: s('name'),
                 gateway: s('gateway'),
-                size: n('size'));
+                size: n('size'),
+                type: s('type'),
+                view: req['view'] != false);
             return 0;
           case 'attachment_state':
             answer = reader.attachment(s('file'));

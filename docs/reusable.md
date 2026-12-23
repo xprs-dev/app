@@ -523,6 +523,23 @@ Two GeoUI field types any wapp can use, set with `ui.field.set`:
   "subtitle"}]}`. A grid of pictures or a list of named files; every tile is
   a `MediaThumbnail`, so fetching, progress and the viewer are the shared ones.
 
+### A letter read as a page — `$type:"letter"`
+
+**Files:** `lib/wapp/geoui/widgets/letter_field.dart`,
+`lib/util/letter_text.dart`. First user: `apps/emails`.
+
+One field for something somebody wrote to somebody: subject, writer (picture,
+name, address), time, words, pictures in place, quoted letters folded, files,
+and the actions under it. The wapp sets one JSON value with `ui.field.set`
+(the keys are at the top of the file) and hears its own commands back; a
+tapped file sends the field's `open` command with `<field>_id`.
+
+`letterBlocks(text)` is the reading of plain mail text on its own: lines cut
+by a program joined (only where the next word would not have fitted), quotes
+apart with the line naming their writer, rows of signs as one rule. Linear,
+whatever a stranger sends. `LinkedText` is selectable plain text whose web
+addresses open.
+
 ### Settings save as they are typed — `"apply"` on a field
 
 **Files:** `lib/wapp/geoui/geoui_renderer.dart` (`_applyLater`, `_applyNow`),

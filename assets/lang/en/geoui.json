@@ -190,6 +190,8 @@
   "geoui.icon.choose_svg": "Choose SVG…",
   "geoui.icon.clear": "Clear",
   "geoui.people.empty": "Nobody here yet.",
+  "geoui.letter.quote.show": "Show quoted text",
+  "geoui.letter.quote.hide": "Hide quoted text",
   "geoui.details.empty": "Nothing to show.",
   "geoui.log.empty": "(no output)",
   "geoui.history.original": "Original",
