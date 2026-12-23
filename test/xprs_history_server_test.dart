@@ -508,6 +508,28 @@ void main() {
       });
     });
 
+    // A member who joined read TG1255716829 where others read a name
+    // (TANK2, 2026-12-23).
+    test("the names of another network's people come with their words", () {
+      a.admit(_p('t:identity f:TG512345678 nick:Pete ts:2026-08-01_10:00:00 via:X2KARMA'),
+          bearer: 'local', own: true, nowMs: 1000);
+      a.admit(_p('t:identity f:TG599999999 nick:Silent ts:2026-08-01_10:00:00 via:X2KARMA'),
+          bearer: 'local', own: true, nowMs: 1000);
+      a.admit(_p('t:message f:TG512345678 d:$g ts:2026-08-13_10:20:00 zmid:1-2 m:hello via:X2KARMA'),
+          bearer: 'local', own: true, nowMs: 1001);
+      a.flush(nowMs: 100000);
+      fakeAsync((async) {
+        aired.clear();
+        ask('t:command f:X1CAI d:X1SELF ts:2026-08-13_12:00:00 cmd:history '
+            'kind:message,identity only:$g until:2026-08-13_11:00:00');
+        async.elapse(const Duration(minutes: 1));
+        final wires = [for (final e in aired) e.$2];
+        expect(wires.where((w) => w.contains('nick:Pete')), hasLength(1),
+            reason: wires.join('\n'));
+        expect(wires.where((w) => w.contains('nick:Silent')), isEmpty);
+      });
+    });
+
     test('somebody outside the group does not', () {
       fakeAsync((async) {
         expect(replayed(async, 'X1EVE'), isEmpty);
