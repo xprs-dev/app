@@ -52,6 +52,13 @@ class StoredNotification {
   /// lines of a busy group are one thing to look at, not fifty.
   final int count;
 
+  /// A conversation's row that the bell list has shown since its newest
+  /// words arrived: the person was told, so it no longer counts on the bell
+  /// (2026-12-23). It is still unread ([seen] false, drawn bold) until the
+  /// conversation is opened, and the room keeps its own count. New words
+  /// make a new row state, not shown.
+  final bool shown;
+
   const StoredNotification({
     required this.id,
     required this.level,
@@ -64,9 +71,11 @@ class StoredNotification {
     this.seen,
     this.last,
     this.count = 1,
+    this.shown = false,
   });
 
-  StoredNotification copyWith({bool? seen, DateTime? timestamp, int? count}) =>
+  StoredNotification copyWith(
+          {bool? seen, DateTime? timestamp, int? count, bool? shown}) =>
       StoredNotification(
         id: id,
         level: level,
@@ -79,6 +88,7 @@ class StoredNotification {
         seen: seen ?? this.seen,
         last: last,
         count: count ?? this.count,
+        shown: shown ?? this.shown,
       );
 
   factory StoredNotification.fromJson(Map<String, dynamic> json) {
@@ -96,6 +106,7 @@ class StoredNotification {
       seen: json['seen'] as bool?,
       last: json['last']?.toString(),
       count: (json['count'] as num?)?.toInt() ?? 1,
+      shown: json['shown'] == true,
     );
   }
 
@@ -141,6 +152,7 @@ class StoredNotification {
     if (seen != null) 'seen': seen,
     if (last != null) 'last': last,
     if (count != 1) 'count': count,
+    if (shown) 'shown': true,
   };
 }
 
@@ -248,16 +260,19 @@ class NotificationStore {
     } catch (_) {}
   }
 
-  /// The list was looked at: what it showed whole is read. A conversation's
-  /// row shows only its newest words; it stays unread, and counted on the
-  /// bell, until the conversation itself is opened (by its row, by a card,
-  /// or in the wapp), which is the one thing that reads it everywhere.
+  /// The list was looked at: the bell has nothing left to say, so its
+  /// number goes (2026-12-23: a count that stayed after the list was seen
+  /// forced the person to open every conversation). What the list showed
+  /// whole is read. A conversation's row shows only its newest words: it is
+  /// [StoredNotification.shown], no longer counted, and stays unread (bold
+  /// here, and with its own count in the wapp) until the conversation itself
+  /// is opened.
   Future<void> markAllSeen() async {
-    await _markSeenWhere((n) => n.last == null);
+    await _markSeenWhere((n) => n.last == null,
+        shown: (n) => n.last != null);
     // Read in-app = read everywhere: drop the Android shade's event
     // notifications (and with them the launcher-icon dot). One lifecycle —
-    // the shade must never disagree with the notification center, so it is
-    // left alone while a conversation is still unread here.
+    // the shade must never disagree with the notification center.
     if (unreadCount.value == 0) {
       unawaited(platform.clearSystemNotifications());
     }
@@ -265,7 +280,10 @@ class NotificationStore {
 
   /// Flag every row matching [pick] as seen and persist. No-op when nothing
   /// changes, so a second call (page open then page close) costs nothing.
-  Future<void> _markSeenWhere(bool Function(StoredNotification) pick) async {
+  ///
+  /// [shown] picks the rows the list showed without reading them.
+  Future<void> _markSeenWhere(bool Function(StoredNotification) pick,
+      {bool Function(StoredNotification)? shown}) async {
     await _loading; // or the load lands afterwards with the unseen rows
     var changed = false;
     final next = <StoredNotification>[];
@@ -273,6 +291,12 @@ class NotificationStore {
       if (n.seen != true && pick(n)) {
         changed = true;
         next.add(n.copyWith(seen: true));
+      } else if (shown != null &&
+          !n.shown &&
+          !(n.seen ?? _legacySeen(n)) &&
+          shown(n)) {
+        changed = true;
+        next.add(n.copyWith(seen: false, shown: true));
       } else {
         next.add(n.seen == null ? n.copyWith(seen: _legacySeen(n)) : n);
       }
@@ -371,7 +395,7 @@ class NotificationStore {
 
   void _recomputeUnread() {
     unreadCount.value = items.value
-        .where((n) => !(n.seen ?? _legacySeen(n)))
+        .where((n) => !n.shown && !(n.seen ?? _legacySeen(n)))
         .length;
   }
 }

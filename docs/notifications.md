@@ -284,8 +284,11 @@ notification. You often don't need to raise error notifications by hand — fire
   `NotificationStore.instance.unreadCount`. Opens the notification center.
 - **Notification center** — `NotificationsPage`: full-screen list, grouped by day
   (Today / Yesterday / date), filter chips for `all` / `wapp` / `host` and one per level.
-  Opening it marks all seen — and so does closing it, because anything that
-  arrived while it was open was recorded unseen under the user's eyes. Marking
+  Opening it takes the bell's number away — and so does closing it, because
+  anything that arrived while it was open was recorded unseen under the
+  user's eyes. What names no conversation is read; a conversation's row is
+  `shown` (no longer counted, still bold, the room keeps its own count)
+  until the conversation is opened. Marking
   seen ALSO cancels the app's event notifications
   in the Android shade (`platform.clearSystemNotifications()` → `BgBridge`
   `notify_clear`), so the shade and the launcher-icon dot always agree with
@@ -322,7 +325,12 @@ in-app card and the Android shade together:
   said had misread the request). A conversation is read when it is opened:
   its unread goes to zero and `viewing` marks its notifications. A
   conversation never opened keeps its unread, its place in the launcher's
-  count and its row on the bell. `WappPage._leavePage`, first in `dispose`,
+  count and its row on the bell. The bell's NUMBER is another matter
+  (2026-12-23, the owner: "if there is a red showing 50, when I go back to
+  the main screen it should have gone"): it counts what the person has not
+  been told, and looking at the list tells them
+  (`StoredNotification.shown`, `NotificationStore.markAllSeen`). New words
+  in a shown conversation count again. `WappPage._leavePage`, first in `dispose`,
   marks only what names no conversation (`markSeen('wapp:<name>')`) and tells
   the wapp `{"type":"host.leave"}`; the chat ends the open room's late-word
   marks (apps/chat `room_page_left`) and states its count. Measured before

@@ -160,7 +160,8 @@ void main() {
       .firstWhere((r) => r.convo == convo)
       .seen;
 
-  test('looking at the bell list does not read a conversation', () async {
+  test('looking at the bell list clears the number and does not read a '
+      'conversation', () async {
     final store = NotificationStore.instance..init();
     await store.record(said('X1LIST', 'd1', 'hello'));
     await store.record(_n('mail:new1', source: 'wapp:mail'));
@@ -169,7 +170,16 @@ void main() {
         reason: 'the conversation is unread until it is opened');
     expect(store.items.value.firstWhere((r) => r.id == 'mail:new1').seen,
         isTrue);
-    expect(store.unreadCount.value, greaterThan(0));
+    // The person was told: nothing left to count, and the row says shown.
+    expect(store.items.value.firstWhere((r) => r.convo == 'X1LIST').shown,
+        isTrue);
+    expect(store.items.value.where((r) => !r.shown && r.seen == false),
+        isEmpty);
+    // New words in it count again, as one.
+    await store.record(said('X1LIST', 'd2', 'again'));
+    final again = store.items.value.firstWhere((r) => r.convo == 'X1LIST');
+    expect(again.shown, isFalse);
+    expect(again.seen, isFalse);
     NotificationService.instance.markSeen('wapp:chat', convo: 'X1LIST');
     await Future<void>.delayed(Duration.zero);
     expect(seenOf('X1LIST'), isTrue);

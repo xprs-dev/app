@@ -114,6 +114,36 @@ void main() {
     }
   });
 
+  group('a message in a conversation counts on the bell', () {
+    const table = <(String, bool)>[
+      ('nothing', true),
+      ('looks at the bell list', false),
+      ('opens that conversation', false),
+      ('opens another conversation', true),
+      ('taps it in the system shade or on its card', false),
+    ];
+    for (final (act, counts) in table) {
+      test('${counts ? 'still, when' : 'no longer, when'} the person $act',
+          () async {
+        final convo = 'X1CASE${_serial++}';
+        await _store.record(_said(convo, 'm1'));
+        await _acts[act]!(convo, 'm1');
+        final row = _store.items.value.firstWhere((r) => r.convo == convo);
+        expect(!row.shown && row.seen == false, counts);
+      });
+    }
+
+    test('again, when new words arrive after the list was looked at',
+        () async {
+      final convo = 'X1CASE${_serial++}';
+      await _store.record(_said(convo, 'm1'));
+      await _store.markAllSeen();
+      await _store.record(_said(convo, 'm2'));
+      final row = _store.items.value.firstWhere((r) => r.convo == convo);
+      expect(!row.shown && row.seen == false, isTrue);
+    });
+  });
+
   group('what names no conversation is read', () {
     test('when the bell list is looked at', () async {
       final tag = 'case:${_serial++}';
