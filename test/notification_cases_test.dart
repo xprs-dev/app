@@ -7,6 +7,8 @@
 /// (apps/chat/tests/native/test_room.c, the_table_of_who_may_ask_for_attention).
 library;
 
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +18,8 @@ import 'package:xprs/launcher/launcher.dart' show rootNavigatorKey;
 import 'package:xprs/services/deep_link_service.dart';
 import 'package:xprs/services/notification_service.dart';
 import 'package:xprs/services/notification_store.dart';
+import 'package:xprs_core/src/profile/storage_paths.dart'
+    show setStorageRootForTest;
 
 var _serial = 0;
 
@@ -71,9 +75,21 @@ final Map<String, _Act> _acts = {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() => _store
-    ..reset()
-    ..init());
+  // The bell keeps its rows on disk. A folder of this run's own: the shared
+  // one holds what other test files, and earlier runs, wrote (a row already
+  // read there, with the same name, came back read).
+  late Directory dir;
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('notif_cases');
+    setStorageRootForTest(dir.path);
+    _store
+      ..reset()
+      ..init();
+  });
+  tearDown(() {
+    _store.reset();
+    dir.deleteSync(recursive: true);
+  });
 
   group('a message in a conversation is read', () {
     const table = <(String, bool)>[
