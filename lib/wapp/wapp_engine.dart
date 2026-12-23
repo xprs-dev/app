@@ -4914,15 +4914,18 @@ class WappEngine {
         };
         // And the closed groups this station only READS (followed by name,
         // 10.7.1): their rooms are named like any other.
+        // Folders (26.2): the group each one is listed under, decided once
+        // in the core so every wapp draws the same tree. A folder is listed
+        // from the moment its group lists it: its own founding may still be
+        // on its way (Embaixada drew 7 of 22, 2026-12-23).
+        final tree = XprsGroups.instance.parents();
         final calls = <String>{
           ...mine.keys,
           ...XprsGroups.instance.known,
+          ...tree.keys,
           for (final f in XprsArchive.instance.followedGroups)
             if (f.startsWith('X5')) f,
         };
-        // Folders (26.2): the group each one is listed under, decided once
-        // in the core so every wapp draws the same tree.
-        final tree = XprsGroups.instance.parents();
         final out = <Map<String, dynamic>>[];
         final followed = XprsArchive.instance.followedGroups;
         final ordered = wappGroupsOursFirst(calls,

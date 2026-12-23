@@ -394,6 +394,60 @@ void main() {
       });
     });
 
+    // A phone let into Embaixada had all 22 listings at once and drew the
+    // folders one by one for minutes, as each one's own founding was fetched
+    // (TANK2, 2026-12-23).
+    test("a fresh look brings its folders' foundings and names", () {
+      final tmpK = Directory.systemTemp.createTempSync('xprskeys');
+      addTearDown(() {
+        XprsGroupKeys.instance.close();
+        tmpK.deleteSync(recursive: true);
+      });
+      XprsGroupKeys.instance.init('${tmpK.path}/k.zx');
+      final folder = TestGroup.found(adm,
+          nowMs: DateTime.parse('2026-08-02T00:00:00Z').millisecondsSinceEpoch);
+      final f = folder.call;
+      final listing = group.act('grant:$f role:sub', '2026-08-13_09:30:00');
+      expect(XprsGroups.instance.offer(listing), isTrue);
+      final ids = XprsGroups.instance.namedBy(f);
+      expect(ids, [xprsIdentifier(folder.founding)]);
+      void keep(String call, XprsPacket p, int ts) => XprsGroupKeys.instance
+          .putAct(call, xprsIdentifier(p), p.encode(), ts);
+      keep(g, listing, 2);
+      keep(f, folder.founding, 3);
+      List<String> pageOf(FakeAsync async, String kinds, String window) {
+        aired.clear();
+        ask('t:command f:X1CAI d:X1SELF ts:2026-08-13_12:00:00 cmd:history '
+            'kind:$kinds only:$g $window');
+        async.elapse(const Duration(minutes: 2));
+        return [
+          for (final e in aired)
+            if (!e.$1.startsWith('xprs-hist:c')) e.$2
+        ];
+      }
+
+      bool founds(String w) => w.startsWith(folder.founding.encode());
+      fakeAsync((async) {
+        final page = pageOf(
+            async, 'message,moderate,identity', 'since:2026-08-01_00:00:00');
+        expect(page.where(founds), hasLength(1), reason: page.join('\n'));
+        expect(page.indexWhere(founds),
+            greaterThan(page.indexWhere((w) => w.startsWith(listing.encode()))),
+            reason: 'after the act that lists it');
+        // Not asked for, or only the news: not sent.
+        expect(
+            pageOf(async, 'message,moderate', 'since:2026-08-01_00:00:00')
+                .where(founds),
+            isEmpty);
+        final now = DateTime.now().millisecondsSinceEpoch;
+        expect(
+            pageOf(async, 'message,moderate,identity',
+                    'since:${xprsNowTs(now - 3600000)}')
+                .where(founds),
+            isEmpty);
+      });
+    });
+
     // n5's archive held 16 of Embaixada's 23 folder acts, its record all of
     // them; pages were served from the archive alone (2026-12-22).
     test("a group's whole roster rides its first page, from its record",
