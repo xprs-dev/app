@@ -1,0 +1,6 @@
+Usage record: bytes through files and sockets, and how many threads came and went
+Android status line: the count is the last 24 hours, in the main page words
+Usage record: usage.jsonl and /api/usage; release_symbols.sh names hot code of a release
+What the program costs is on record: CPU per thread, the work in hand, memory, stores
+Notifications: chat on the bell, read is what was opened; chat pictures from the original
+...and 62 more changes.
