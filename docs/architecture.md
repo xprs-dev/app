@@ -1373,6 +1373,26 @@ knowing its service.
   30 s, at most 10 min), and every failure reaches the caller as a
   `widget.response` with an `error`.
 
+### On a server a module has its own process (2026-12-23)
+
+Wapps used in the terminal and bots are other people's programs. On 2026-12-23 a
+public message woke a bot inside the chat module's own host call; the WebAssembly
+runtime has one lock for all modules, and the whole server stood still for eleven
+minutes, mail and Reticulum included, until somebody noticed.
+
+- **No module runs in the server.** It runs in a process started for it
+  (`xprs-server module-host`); its host calls are asked over a pipe and it waits for
+  the answer. The server sends work and never waits, so nothing a module does can
+  hold it.
+- **Each is watched**: an answer owed for 20 s (a sign of life is asked every
+  minute), a process that ended, one that grew past its limit. It is ended, noted
+  and started again, later and later when it keeps failing; a person is back in the
+  room they were in.
+- **The server is watched too**, from a second isolate: 40 s without an answer and it
+  is ended, so that systemd starts it.
+- **Everything is on record** in `incidents.jsonl` with what was being done and the
+  last host call; the last five are repeated in the log at each start.
+
 ### Storage: zx stores (2026-11-09)
 
 Every database is a **zx store** (`*.zx`: zxdb, pure Dart, the same engine on
