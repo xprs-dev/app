@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:xprs_core/src/services/xprs/xprs_presence.dart' show xprsNetworkOf;
 
 import '../conversation_store.dart';
@@ -162,6 +163,12 @@ class RoomsField extends StatefulWidget {
   /// room draws no header row of its own under it.
   final bool hostHeader;
 
+  /// Read ahead of a tap (the wapp declares `"warm": true` on its rooms
+  /// group): called with a room whose row is on screen and whose messages
+  /// the store does not hold, one room per idle turn, each room once while
+  /// this list lives. Null: nothing is read before a room is opened.
+  final void Function(String id)? onWarm;
+
   const RoomsField({
     super.key,
     this.onTogglePrivacy,
@@ -196,6 +203,7 @@ class RoomsField extends StatefulWidget {
     this.onMarksSeen,
     this.onAround,
     this.onOlder,
+    this.onWarm,
     this.archivedCount = 0,
     this.archivedUnread = 0,
     this.onArchived,
@@ -213,6 +221,37 @@ class RoomsField extends StatefulWidget {
 }
 
 class _RoomsFieldState extends State<RoomsField> {
+  // ── reading ahead of a tap (performance.md 8.51) ──────────────────
+  // The rows on screen name their rooms as they are built ([_roomTile]);
+  // one room is asked for per idle turn of the scheduler (no frame due, no
+  // animation running), and only while the list is what is shown. No timer:
+  // a turn asks for the next one, and the chain ends with the queue.
+  static const int _warmMost = 24;
+  final Set<String> _warmSeen = {};
+  final List<String> _warmQueue = [];
+  bool _warmDue = false;
+
+  void _warmWant(String id) {
+    if (widget.onWarm == null || _warmSeen.length >= _warmMost) return;
+    if (!_warmSeen.add(id)) return;
+    _warmQueue.add(id);
+  }
+
+  void _warmKick() {
+    if (_warmDue || _warmQueue.isEmpty || widget.onWarm == null) return;
+    _warmDue = true;
+    SchedulerBinding.instance.scheduleTask<void>(() {
+      _warmDue = false;
+      // A room is open, or the list is gone: the next build of the list
+      // takes it up again.
+      if (!mounted || widget.openId != null || _warmQueue.isEmpty) return;
+      final id = _warmQueue.removeAt(0);
+      // Already held (it was opened, or its messages arrived): nothing to ask.
+      if (widget.store.items[id]?.messages.isEmpty ?? true) widget.onWarm!(id);
+      _warmKick();
+    }, Priority.idle);
+  }
+
   static const double _collapsed = 64;
   static const double _expanded = 248;
   static const double _threshold = 150;
@@ -247,6 +286,11 @@ class _RoomsFieldState extends State<RoomsField> {
     widget.store.openId = widget.openId;
     final open = widget.openId;
     if (open != null) widget.store.clearUnread(open);
+    // After this frame, when the list is what it drew: the rows it built
+    // have named their rooms by then.
+    if (open == null && widget.onWarm != null) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _warmKick());
+    }
     return LayoutBuilder(
       builder: (ctx, c) {
         if (!_userSized) {
@@ -479,6 +523,7 @@ class _RoomsFieldState extends State<RoomsField> {
       {bool general = false}) {
     final id = '${r['id'] ?? ''}';
     if (id.isEmpty) return const SizedBox.shrink();
+    if (widget.openId == null) _warmWant(id);
     final browse = _browse;
     final fullName = '${r['name'] ?? id}';
     // Inside a group a folder goes by its own name: the bar above already

@@ -590,6 +590,7 @@ The host never branches on a wapp's name (arch guard
 
 | Where | Declaration | Effect |
 |---|---|---|
+| rooms group (`$type:"rooms"`) | `"warm": true` | rooms whose rows are on screen are named to the wapp ahead of a tap (`<field>_warm`, one per idle turn, each once per visit); the wapp answers with their newest messages (performance.md 8.51) |
 | feed field (`$type:"chat"`, name `activity`) | `"reactions": "wapp"` | a like is sent to the wapp (`activity_like`), not as the host's NOSTR reaction |
 | | `"edit": true` | edit, withdraw and version history on own posts (XPRS.md 7.8) |
 | | `"votes": false`, `"repost": false` | no vote or repost buttons (a wire without those packets) |
@@ -3182,3 +3183,21 @@ done; `watch/standstill.dart` watches the server itself.
 - `tool/stall_gate.py`: `run` on a bench phone, `check` in `release.sh`;
   a device's own taps go in `tool/stall_gate/<device>.json`.
 
+
+### What one act cost a wapp
+
+**File:** `lib/wapp/wapp_cost.dart`
+
+`WappCost.total(appId, 'db')` gives (calls, microseconds) since the start,
+never reset: read it before and after an act and subtract. The room open
+line (`perf: room open`, performance.md 8.51) is made this way; use it for
+any other act that should name its own cost.
+
+### Work in the scheduler's idle turns
+
+**File:** `lib/wapp/geoui/widgets/rooms_field.dart` (`_warmKick`)
+
+`SchedulerBinding.instance.scheduleTask(fn, Priority.idle)` runs `fn` when
+no frame is due and no animation runs. One item per turn, the turn asks for
+the next, the chain ends with the queue: background reading for a screen
+with no timer. Take the same shape for any other read-ahead.

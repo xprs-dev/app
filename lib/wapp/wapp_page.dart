@@ -123,6 +123,7 @@ import 'wapp_open.dart';
 import 'wapp_graph_scene.dart';
 import 'wapp_icons.dart';
 import 'hal_permissions.dart';
+import 'wapp_cost.dart';
 import 'wapp_engine.dart';
 import 'wapp_secret_fields.dart';
 import '../services/mesh/mesh_service.dart';
@@ -4359,6 +4360,7 @@ class _WappPageState extends State<WappPage>
     _roomsRows = rooms;
     _roomsFieldName = field;
     void openRoom(String id) {
+      final tap = Stopwatch()..start();
       setState(() => _roomsOpenId = id);
       store.clearUnread(id);
       // Persist the cleared count NOW — the debounced save otherwise waits
@@ -4367,7 +4369,41 @@ class _WappPageState extends State<WappPage>
       _syncAppBadge();
       _fieldValues['${field}_convo'] = id;
       _convStore(field).relock(id); // reopened conversations start locked (9.2.1)
-      _sendCommand('${field}_open');
+      // What the wapp's answer cost, and the whole open up to the frame
+      // that drew it: said when it took 100 ms or more, so a slow room on
+      // somebody's phone names itself (performance.md 8.51).
+      // [first]: the tap to the first frame that drew the room (what the
+      // person waited for); null when the wapp is asked before that frame.
+      void tell([int? first]) {
+        final held = store.items[id]?.messages.length ?? 0;
+        final (n0, us0) = WappCost.total(_wappName, 'db');
+        final sw = Stopwatch()..start();
+        _sendCommand('${field}_open');
+        final wappMs = sw.elapsedMilliseconds;
+        final (n1, us1) = WappCost.total(_wappName, 'db');
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final ms = tap.elapsedMilliseconds;
+          if ((first ?? ms) < 100 && ms < 250) return;
+          LogService.instance.add('perf: room open ${first ?? ms}ms to the '
+              'frame, ${ms}ms with the wapp (wapp ${wappMs}ms, db '
+              '${(us1 - us0) ~/ 1000}ms in ${n1 - n0} statements, held '
+              '$held, drawn ${store.items[id]?.messages.length ?? 0})');
+        });
+      }
+
+      // The host holds this room's newest messages (read ahead while its
+      // row was on screen, or it was open before): the tap's own frame
+      // draws them, and the wapp is told right after it. A room it holds
+      // nothing of is asked for now, so its first frame is not an empty one.
+      if (store.items[id]?.messages.isNotEmpty ?? false) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _roomsOpenId != id) return;
+          _fieldValues['${field}_convo'] = id;
+          tell(tap.elapsedMilliseconds);
+        });
+      } else {
+        tell();
+      }
     }
 
     // Default the open room to the one the wapp marked selected, else the first.
@@ -4442,6 +4478,22 @@ class _WappPageState extends State<WappPage>
       store: store,
       openId: openId,
       onOpenRoom: openRoom,
+      // Read ahead of a tap, where the wapp asks for it: one room, no log
+      // line and no settings write (this is the host's own turn, not an act
+      // of the person).
+      onWarm: group.getBool('warm') == true
+          ? (id) {
+              _engine.sendMessage(jsonEncode({
+                'command': '${field}_warm',
+                'fields': {'${field}_warm': id},
+              }));
+              var pumps = 0;
+              do {
+                _engine.handleEvent();
+              } while (_engine.inboxLength > 0 && ++pumps < 32);
+              _drainOutbox();
+            }
+          : null,
       // A phone walks into a group: the bar above is the way back out.
       browseId: _roomsBrowseId,
       onBrowse: (id) => setState(() => _roomsBrowseId = id),

@@ -3141,3 +3141,59 @@ commits of the app, the core and reticulum-dart; `release.sh` asks
 word only). The phone should hold a profile of real size; one made for that
 is still owed.
 
+
+### 8.51 Opening a room read the whole room (2026-12-23)
+
+The owner waited half a second to two seconds for a chat to open. A phone
+with small rooms (TANK2) did not show it: 70 to 240 ms from the tap to the
+frame. The cost grew with what the room held, and each room is a zx file of
+its own with no size cap. Timed outside the app on room files of four sizes
+(`ORDER BY ts DESC, seq DESC LIMIT 50` with an index on `ts` alone, the
+hearts of every message, the receipts owed):
+
+| rows in the room | one open, before | after |
+|---|---|---|
+| 500 | 2 ms | under 1 ms |
+| 5,000 | 31 ms | under 1 ms |
+| 50,000 | 282 ms | under 1 ms |
+| 200,000 | 1,137 ms | under 1 ms |
+
+All of it on the isolate that draws, inside the tap.
+
+| what | the shape | now |
+|---|---|---|
+| the newest 50 | sorted by `(ts, seq)` with an index on `ts` only: zx read every row and sorted them in a temporary tree | index `messages_ts_seq(ts, seq)`; the old `messages_ts` is dropped, because while it exists the planner takes it for a `ts` range and sorts again |
+| their hearts | a join of `reactions` with a sub-select of the newest 50, planned as a scan | `mid IN (the fifty drawn)`, on the reactions key |
+| receipts owed (1:1) | `dir='in' AND read_sent=0 ORDER BY ts`: a scan | index `messages_owed(read_sent)`, named in the statement (`INDEXED BY`), no ORDER BY |
+| older pages, a jump up the history | keyset with OR: a scan of 0.5 to 60 ms | a `ts` range read a few rows wide, the ties stepped over in the wapp |
+| the newest date | `max(ts)`: a scan | `ORDER BY ts DESC LIMIT 1` |
+| the schema | eleven `CREATE ... IF NOT EXISTS` / `ALTER` per file per engine start | one read of `meta.schema`; the statements run once per file per schema number |
+| the launcher count (`unread_publish`) | one to three reads per unread room, at every open and every message kept (added 2026-12-22 with the mute rule) | one read of the unread rooms with their switch and parent; a parent is asked once per pass |
+
+An open is 9 to 14 statements now, whatever the room holds.
+
+And three changes in the host, none with a timer:
+
+- **The tap draws first.** A room whose newest messages the host holds is
+  drawn in the tap's own frame; the wapp is told right after that frame. A
+  room it holds nothing of is asked at once, as before, so no empty frame.
+- **Rooms on screen are read ahead** (`"warm": true` on the rooms group,
+  `rooms_warm` to the wapp): the newest 30 of each row the list has built,
+  one room per idle turn of the scheduler (`scheduleTask`, `Priority.idle`:
+  no frame due, no animation running), each room once per visit, 24 rooms at
+  most, only while the list is what is shown. The headless engine has no
+  list, so it never does this. Nothing is opened or marked read.
+- **A slow open names itself**: `perf: room open Nms to the frame, Nms
+  with the wapp (wapp Nms, db Nms in N statements, held N, drawn N)` when
+  the tap to the frame that drew the room took 100 ms or more, or the whole
+  open with the wapp's answer 250 ms.
+
+The test that holds it: Chat's native suite records every statement of an
+open, an older page and a jump, asks zx for the plan of each
+(`EXPLAIN QUERY PLAN`) and fails on a bare `SCAN messages` or a temporary
+tree; it also bounds the number of statements.
+
+> **A statement is judged by its plan on the biggest store, never by its
+> time on the bench.** `ORDER BY a, b` needs an index on `(a, b)`; an index
+> on `a` alone reads everything. An index the planner prefers wrongly is
+> removed, not worked around.

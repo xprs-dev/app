@@ -20,6 +20,14 @@ class WappCost {
   static final Map<String, int> _max = {};
   static bool _wired = false;
 
+  /// Calls and microseconds since the start, never reset: what one act cost
+  /// is the difference between two reads ([since]).
+  static final Map<String, (int, int)> _all = {};
+
+  /// [appId]'s [what] so far, as (calls, microseconds).
+  static (int, int) total(String appId, String what) =>
+      _all['${appId.split('.').last}.$what'] ?? (0, 0);
+
   /// [appId]'s [what] took [micros].
   static void add(String appId, String what, int micros) {
     if (!_wired) {
@@ -30,6 +38,8 @@ class WappCost {
     _us[k] = (_us[k] ?? 0) + micros;
     _n[k] = (_n[k] ?? 0) + 1;
     if (micros > (_max[k] ?? 0)) _max[k] = micros;
+    final (n, us) = _all[k] ?? (0, 0);
+    _all[k] = (n + 1, us + micros);
   }
 
   static Map<String, int> drain() {
