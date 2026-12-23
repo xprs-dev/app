@@ -508,6 +508,38 @@ void main() {
       });
     });
 
+    // Embaixada's 561 link cards were made in one morning (2026-12-23).
+    test('a fresh look brings a message and its correction together', () {
+      const at = '2026-08-13_10:21:00';
+      final old = _p('t:message f:TG512345678 d:$g ts:$at zmid:1-3 m:https://a.example/x via:X2KARMA');
+      a.admit(old, bearer: 'local', own: true, nowMs: 1000);
+      a.admit(_p('t:message f:TG512345678 d:$g ts:2026-08-13_10:58:00 zmid:1-4 m:later words via:X2KARMA'),
+          bearer: 'local', own: true, nowMs: 1001);
+      final fix = _p('t:message f:TG512345678 d:$g ts:2026-08-14_10:00:00 edit:${xprsIdentifier(old)} m:https://a.example/x card via:X2KARMA');
+      a.admit(fix, bearer: 'local', own: true, nowMs: 1002);
+      // Somebody else's correction of it is nobody's.
+      a.admit(_p('t:message f:TG599999999 d:$g ts:2026-08-14_11:00:00 edit:${xprsIdentifier(old)} m:not mine via:X2KARMA'),
+          bearer: 'local', own: true, nowMs: 1003);
+      a.flush(nowMs: 100000);
+      List<String> page(FakeAsync async, String window) {
+        aired.clear();
+        ask('t:command f:X1CAI d:X1SELF ts:2026-08-15_12:00:00 cmd:history '
+            'kind:message only:$g $window');
+        async.elapse(const Duration(minutes: 1));
+        return [for (final e in aired) if (!e.$1.startsWith('xprs-hist:c')) e.$2];
+      }
+
+      fakeAsync((async) {
+        // The page before the day of the correction has it all the same.
+        final p = page(async, 'until:2026-08-13_11:00:00');
+        final i = p.indexWhere((w) => w.startsWith(old.encode()));
+        expect(i, greaterThanOrEqualTo(0), reason: p.join('\n'));
+        expect(p[i + 1], startsWith(fix.encode()), reason: p.join('\n'));
+        expect(p.where((w) => w.contains('m:not mine')), isEmpty);
+        expect(p.where((w) => w.contains('m:later words')), hasLength(1));
+      });
+    });
+
     // A member who joined read TG1255716829 where others read a name
     // (TANK2, 2026-12-23).
     test("the names of another network's people come with their words", () {

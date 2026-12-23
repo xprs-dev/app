@@ -350,7 +350,10 @@ List<String> botUses(Uint8List wasm, String source) {
     if (source.contains('ask_ai(')) 'ai',
     // Reads the posts of the owner's groups (and may hide them where the
     // owner moderates): asked like the rest.
-    if (source.contains('watch_groups(') && imp.contains('event_subscribe'))
+    if ((source.contains('watch_groups(') ||
+            source.contains('bridge_groups(') ||
+            source.contains('watch_likes(')) &&
+        imp.contains('event_subscribe'))
       'groups',
   ];
 }
@@ -649,7 +652,7 @@ class BotRunner {
         // What reaches a script is its own packets (xprs.bot); the groups'
         // posts only when its owner said yes to "groups" (watch_groups).
         ..maySubscribe = (t) =>
-            t != 'xprs.message' ||
+            (t != 'xprs.message' && t != 'xprs.reaction') ||
             (_usesCache[call] ?? const <String>[]).contains('groups');
       await engine.load(Uint8List.fromList(wasm));
       final r = _running[call] = _Running(call, engine);
