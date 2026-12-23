@@ -195,6 +195,31 @@ t:message f:X1ABCD d:alice@example.org ts:... relay:X3N5K5 file:<sha>.eml size:<
 | holding the notice while the gateway is away | core `XprsMailbox` (an e-mail address is held for its gateway) | reachability flush |
 | fetching, opening, joining, writing out | core `station/email/email_listener_io.dart` (`takeOut`), workers for open and join | the notice arriving at the receive door |
 
+### What the writer is told (2026-12-23)
+
+A mail never leaves without its writer knowing where it stands. Send puts
+it in the Outbox, on its way; it moves to Sent only when the gateway says
+it is out, and the writer is told then.
+
+| it says | meaning | from |
+|---|---|---|
+| Sending | being written and sealed (the worker) | `XprsEmailSender.standing()` `writing` |
+| Sending: waiting for the e-mail server to collect it | handed over, the server is in reach | `waiting`, `near: true` |
+| Waiting: the e-mail server is not in reach | handed over, sent when the server is reached | `waiting`, `near: false` |
+| Message sent to ... (then in Sent) | the gateway's signed `s:ack` | `sent`, taken once |
+| Not sent: why (stays in the Outbox, opens to be sent again) | refused, too large, never collected in 3 days | `unsent` |
+
+The wapp asks `hal_email {"op":"sending"}` when `core.email` says something
+changed and when it is opened; it never asks on a clock. A mail on its way
+opens to be read, not written on.
+
+Nothing of sending runs on the isolate that draws except handing the words
+over and the store writes of the sealed pieces. The first hosted write of a
+run once read every piece of every stored file there (a `LIKE` over
+`media_part`): the Hotwav stopped answering on the first mail sent after a
+start. It is a key range now (reticulum-dart `MediaArchive.beginHosted`);
+performance.md 8.7 has the rule (a keyed lookup, never a scan).
+
 ## 8. Next stages
 
 1. **Read**: built. The Emails wapp says what is in a mail and the host's

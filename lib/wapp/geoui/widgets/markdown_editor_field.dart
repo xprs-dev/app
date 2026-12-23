@@ -493,7 +493,7 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
   }
 
   /// [compact]: icons only (a phone), the words stay as tooltips.
-  Widget _sourceSwitch(ColorScheme cs, {bool compact = false}) => Padding(
+  Widget _sourceSwitch(ColorScheme cs) => Padding(
     padding: const EdgeInsets.only(left: 6),
     child: SegmentedButton<bool>(
       showSelectedIcon: false,
@@ -508,13 +508,13 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
         ButtonSegment(
           value: false,
           icon: const Icon(Icons.text_format, size: 18),
-          label: compact ? null : Text(tr('geoui.editor.formatted')),
+          label: Text(tr('geoui.editor.formatted')),
           tooltip: tr('geoui.editor.formatted_tip'),
         ),
         ButtonSegment(
           value: true,
           icon: const Icon(Icons.code, size: 18),
-          label: compact ? null : Text(tr('geoui.editor.source')),
+          label: Text(tr('geoui.editor.source')),
           tooltip: tr('geoui.editor.source_tip'),
         ),
       ],
@@ -880,7 +880,23 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
           border: Border(bottom: BorderSide(color: cs.outlineVariant)),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: _column(Row(children: [const Spacer(), _sourceSwitch(cs)])),
+        child: _column(
+          LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                const Spacer(),
+                if (box.maxWidth >= 600)
+                  _sourceSwitch(cs)
+                else
+                  TextButton.icon(
+                    onPressed: () => _setSource(false),
+                    icon: const Icon(Icons.text_format, size: 18),
+                    label: Text(tr('geoui.editor.formatted_tip')),
+                  ),
+              ],
+            ),
+          ),
+        ),
       );
     }
     final on = _sel != null;
@@ -1005,6 +1021,66 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
       btn(Icons.undo, tr('geoui.editor.undo'), _editor.history.isEmpty ? null : () => _editor.undo()),
       btn(Icons.redo, tr('geoui.editor.redo'), _editor.future.isEmpty ? null : () => _editor.redo()),
     ];
+    // The text style as one icon (a phone has no room for its name).
+    final styleIcon = PopupMenuButton<_Block>(
+      enabled: on,
+      tooltip: tr('geoui.editor.text_style'),
+      onSelected: (b) => _setBlock(b == block ? _Block.paragraph : b),
+      itemBuilder: (_) => [
+        for (final e in styleNames.entries)
+          CheckedPopupMenuItem(value: e.key, checked: e.key == block, child: Text(e.value)),
+      ],
+      child: SizedBox(
+        width: 38,
+        height: 38,
+        child: Icon(
+          Icons.text_fields,
+          size: 20,
+          color: on ? cs.onSurfaceVariant : cs.onSurfaceVariant.withAlpha(96),
+        ),
+      ),
+    );
+    // What is seldom used on a phone, kept one tap away.
+    PopupMenuItem<VoidCallback> item(IconData icon, String label, VoidCallback? tap, {bool active = false}) =>
+        PopupMenuItem<VoidCallback>(
+          value: tap,
+          enabled: tap != null,
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: active ? cs.primary : cs.onSurfaceVariant),
+              const SizedBox(width: 14),
+              Text(label),
+            ],
+          ),
+        );
+    final more = PopupMenuButton<VoidCallback>(
+      tooltip: tr('geoui.editor.more'),
+      onSelected: (tap) => tap(),
+      itemBuilder: (_) => [
+        item(
+          Icons.format_strikethrough,
+          tr('geoui.editor.strikethrough'),
+          on ? () => _toggle(strikethroughAttribution) : null,
+          active: _has(strikethroughAttribution),
+        ),
+        item(Icons.code, tr('geoui.editor.code'), on ? () => _toggle(codeAttribution) : null,
+            active: _has(codeAttribution)),
+        item(
+          Icons.format_list_numbered,
+          tr('geoui.editor.numbers'),
+          on ? () => _setBlock(_Block.numbers) : null,
+          active: block == _Block.numbers,
+        ),
+        item(Icons.horizontal_rule, tr('geoui.editor.divider'), on ? _rule : null),
+        item(Icons.redo, tr('geoui.editor.redo'), _editor.future.isEmpty ? null : () => _editor.redo()),
+        if (widget.source) item(Icons.data_object, tr('geoui.editor.source_tip'), () => _setSource(true)),
+      ],
+      child: SizedBox(
+        width: 38,
+        height: 38,
+        child: Icon(Icons.more_horiz, size: 20, color: cs.onSurfaceVariant),
+      ),
+    );
     return Container(
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
@@ -1022,18 +1098,28 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
                 if (widget.source) _sourceSwitch(cs),
               ]);
             }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(children: [
-                  style, const Spacer(), ...history,
-                  if (widget.source) _sourceSwitch(cs, compact: true),
-                ]),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  children: [...marks, const SizedBox(width: 4), ...blocks],
+            // A phone: one row. What is used while writing a letter stays
+            // in sight; the rest is one tap away under More. Three rows of
+            // buttons took a fifth of the screen from the text.
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: box.maxWidth),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    styleIcon,
+                    marks[0],
+                    marks[1],
+                    marks[4],
+                    blocks[0],
+                    blocks[2],
+                    if (widget.pickImage != null) blocks.last,
+                    history[0],
+                    more,
+                  ],
                 ),
-              ],
+              ),
             );
           },
         ),

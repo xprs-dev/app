@@ -607,6 +607,7 @@ The host never branches on a wapp's name (arch guard
 | panel (`ui.screen.open`) | `ui.nav {back:true,title}` sent while it is open | the panel's one arrow and system back send `nav_back` (up a folder) instead of closing; the title follows. Cleared when the panel closes or another opens. Never add an "Up" action beside it |
 | rooms field | (nothing to declare) | the host sends `rooms_left` with `rooms_convo` when the open room is closed (back on a phone, the room removed), as it sends `rooms_open` when one opens: a wapp keeps "the room on screen" right without guessing |
 | screen | `"tail": false` | the screen keeps its place instead of following new output |
+| string field | `"line": true` | above the text of a writing screen: one line with its name in front and a rule under it, no box (a letter's From, To, Subject) |
 | string field | `"input": "email"` / `"url"` | an address typed exactly: the phone keyboard for it, no autocorrect (`_renderStringField`) |
 | manifest | `"font": "inter"` | the whole page in a typeface the app ships (Inter, SIL OFL, `assets/fonts/inter`), set on the theme's text styles and the default style (`wappFont`, `_inFont`): Emails reads like a mail service |
 | people row | `"unread": true\|false` | mail rows: sender semibold while unread and regular once read, the subject a step lighter, the first words grey, time at the end of the title line |
@@ -2592,7 +2593,12 @@ declares this field; do not build another editor or another reader.
   title travels as the first `# ` line). `apply` names an action sent once
   typing pauses (keep a draft). A screen whose top level holds one is a
   writing screen: the editor fills the height, the actions after it are the
-  bottom bar.
+  bottom bar. On a phone the toolbar is ONE row (text style, bold, italic,
+  link, bullets, quote, picture, undo); strikethrough, code, numbered list,
+  divider, redo and the Markdown view are under More at its end. Never a
+  second row: three rows took a fifth of the screen from the text
+  (2026-12-23). A string field above the text with `"line": true` is drawn
+  as one line of a letter's head ("To  name@..."), no box.
 - **Reading** with `"readonly": true` is `MarkdownArticle`: `XprsMdText`
   (the one 4.11 reader) with `imageFor`, which draws `![words](<ref>)` as the
   picture (`XprsMdPicture`: from the media archive, else the fetching

@@ -3076,3 +3076,23 @@ The record holds no messages and no people, and is not sent anywhere.
 
 On Android the Dart heap has no name of its own and is counted as `unnamed`;
 `native` is the C library's heap. `cpu` is of one core: 100 is one core busy.
+
+### 8.49 The first mail of a run read every stored file (2026-12-23)
+
+Sending a two-line e-mail held the main isolate for 0.77 s on TANK2 and made
+the owner's Hotwav stop answering, once per run: the first hosted write of a
+run sweeps the pieces of an upload a crash cut off, and the sweep was
+`DELETE FROM media_part WHERE sha256 LIKE 'up:%'`. `LIKE` reads every row,
+and a row of `media_part` is a 256 KiB piece of somebody's picture: 1.2 s and
+500 MB for a 200 MB store on n5, on the isolate that asked. The worker that
+writes and seals the mail was innocent; the cost was in the three lines that
+keep its result.
+
+- **A key range, never LIKE, on a table of blobs**: `sha256 >= 'up:' AND
+  sha256 < 'up;'` takes 4 ms on the same store (8.7: keyed lookup, never a
+  scan).
+- **"The first time in a run" is a case of its own.** The second send was
+  fast, so a test that sends twice and times the second sees nothing. The
+  stall watch named the hold in one send after a fresh start.
+- **The biggest legitimate input is the owner's store** (8.32): TANK2 holds
+  a few test pictures, the Hotwav years of media.

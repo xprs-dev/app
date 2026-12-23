@@ -311,6 +311,7 @@
   "geoui.editor.picture": "Bild",
   "geoui.editor.undo": "Rückgängig",
   "geoui.editor.redo": "Wiederholen",
+  "geoui.editor.more": "Mehr",
   "geoui.editor.too_long.one": "{n} Zeichen zu lang",
   "geoui.editor.too_long.other": "{n} Zeichen zu lang",
   "geoui.editor.left.one": "Noch {n} Zeichen",

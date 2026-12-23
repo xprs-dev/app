@@ -657,7 +657,10 @@ class FunctionalityRegistry {
           'gateway, size) return 0 and are done by the core, which says '
           'core.email when they move; mail (file) and attachment_state '
           '(file) write {state, mail|path}. Sending is hal_xprs_post to the '
-          'address. Needs the email.read permission.',
+          'address; sending writes where the mails handed over stand '
+          '{writing, waiting, near, sent} (core.email says it changed) and '
+          'unsent the ones that will not go, each with why. Needs the '
+          'email.read permission.',
           [
             ParamDef('req', 'string', 'the JSON request'),
             ParamDef('out', 'buffer', 'the answer'),

@@ -4207,6 +4207,14 @@ class WappEngine {
             return 0;
           case 'attachment_state':
             answer = reader.attachment(s('file'));
+          case 'sending':
+            // Where the mails handed over stand; the ones the server said
+            // are out are forgotten once they were written, not before.
+            final st = utf8.encode(jsonEncode(XprsEmailSender.instance.standing()));
+            if (st.length > outCap) return -st.length;
+            final put = _writeBytes(outPtr, outCap, Uint8List.fromList(st));
+            if (put > 0) XprsEmailSender.instance.clearSent();
+            return put;
           case 'unsent':
             // Forgotten once they were written, not before.
             final gone = utf8.encode(jsonEncode(XprsEmailSender.instance.unsent));

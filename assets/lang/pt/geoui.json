@@ -311,6 +311,7 @@
   "geoui.editor.picture": "Imagem",
   "geoui.editor.undo": "Desfazer",
   "geoui.editor.redo": "Refazer",
+  "geoui.editor.more": "Mais",
   "geoui.editor.too_long.one": "{n} carácter a mais",
   "geoui.editor.too_long.other": "{n} caracteres a mais",
   "geoui.editor.left.one": "Resta {n} carácter",

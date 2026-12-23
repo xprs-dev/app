@@ -287,10 +287,20 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final b in before)
-          hide(Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: _renderBlock(b),
-          )),
+          hide(_hidden(b.name ?? '')
+              ? const SizedBox.shrink()
+              : b.getBool('line') == true
+              ? Container(
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _renderBlock(b),
+                )
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  child: _renderBlock(b),
+                )),
         Expanded(child: editor),
         for (final b in rest)
           hide(Padding(
@@ -610,7 +620,7 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
   Widget _renderField(GeoUiBlock field) {
     if (_hidden(field.name ?? '')) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.only(bottom: field.getBool('line') == true ? 0 : 12),
       child: _renderFieldWidget(field),
     );
   }
@@ -1776,6 +1786,9 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     // wapp clears the field when it has taken it.
     final submit = field.getString('submit');
     final sends = submit != null && submit.isNotEmpty && !multiline;
+    // `"line": true`: drawn as one line of a letter's head ("To  name@..."),
+    // for the fields above the text of a writing screen.
+    final line = field.getBool('line') == true && !multiline;
     final val = widget.bindings.getValue(name)?.toString() ?? '';
     // `"input": "email"` or `"url"`: an address, typed exactly. The phone
     // keyboard for it (with @, offering the phone's own addresses), and no
@@ -1797,7 +1810,30 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
         : null;
     final box = TextField(
       focusNode: focus,
-      decoration: InputDecoration(
+      decoration: line
+          ? InputDecoration(
+              // A line of a letter's head: its name, then what is written,
+              // no box (a boxed field is twice the height).
+              prefixIcon: label.isEmpty
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: Text(
+                        label,
+                        style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+              prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+              hintText: hint,
+              isDense: true,
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            )
+          : InputDecoration(
         // An empty label would hide the hint until the field is focused.
         labelText: label.isEmpty ? null : label,
         helperText: tip,

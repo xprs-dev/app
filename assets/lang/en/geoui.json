@@ -311,6 +311,7 @@
   "geoui.editor.picture": "Picture",
   "geoui.editor.undo": "Undo",
   "geoui.editor.redo": "Redo",
+  "geoui.editor.more": "More",
   "geoui.editor.too_long.one": "{n} character too long",
   "geoui.editor.too_long.other": "{n} characters too long",
   "geoui.editor.left.one": "{n} character left",
