@@ -32,6 +32,7 @@ import 'mesh/mesh_courier.dart';
 import 'mesh/mesh_custody.dart';
 import 'xprs/xprs_fetch.dart';
 import 'package:hex/hex.dart';
+import 'package:xprs_core/src/platform/usage_record.dart';
 import 'package:xprs_core/src/services/xprs/xprs_file_catalog.dart';
 import 'package:xprs_core/src/services/xprs/xprs_fw_folder.dart'
     show kXprsFirmwarePublisher, kXprsFirmwarePublisherKey;
@@ -216,6 +217,11 @@ class RemoteApiService {
       if (req.method == 'GET' && (path == '/api/log' || path == '/api/logs')) {
         final n = int.tryParse(req.uri.queryParameters['n'] ?? '') ?? 200;
         return _json(res, {'lines': LogService.instance.tail(n)});
+      }
+      // What the program cost, minute by minute (performance.md 8.48).
+      if (req.method == 'GET' && path == '/api/usage') {
+        final n = int.tryParse(req.uri.queryParameters['n'] ?? '') ?? 120;
+        return _json(res, UsageRecord.instance.json(n: n));
       }
       // --- dev/bench: drive the 1:1 GATT lane from the desk ---------------
       // These exist so the phone can be exercised as a station-facing GATT

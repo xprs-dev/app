@@ -3050,3 +3050,26 @@ and got no smaller. A run cut short by Android starts again.
 >
 > **Offsets are enough.** Build the tag again with the symbols saved before
 > guessing from strings and file sizes: three plausible suspects were wrong.
+
+### 8.48 What it cost, minute by minute, on the device (2026-12-23)
+
+The two entries above took a day, because the phone could only say "a DartWorker
+is at 100%". Since 1.17.29 it says which one, doing what, since when:
+
+- `UsageRecord` (core `platform/usage_record_io.dart`) writes one row a minute to
+  `usage/usage.jsonl` (and `.1`, 1 MiB each, about three days) and
+  `GET /api/usage?n=`: CPU of the process and of its four busiest threads, work in
+  hand and finished, private memory, swap, disk traffic, battery, tier, holds.
+- Every half hour, when memory grew by 100 MB, or when a thread stayed above 70%
+  for 3 minutes, a second row says what the memory is (`dart`, `native`, `java`,
+  `graphics`, ...) and how large the twelve largest stores are and how much they
+  grew. With a busy thread, the last `perf:` lines go with it, and the log says
+  `perf: thread DartWorker/123 busy for 3 min; in hand: tg-archive drain 184s`.
+- `WorkInHand` is where the names come from. **Whoever hands work to another
+  isolate says so**: `StoreWorker`, the archive writer, `offThread` (the function's
+  name, or `debugLabel`), collection jobs. A new worker does the same.
+- A busy thread with `nothing said` is code nobody announced: take `simpleperf`
+  offsets and name them with `tool/release_symbols.sh <tag> <offset>...`, which
+  compiles the tag again with its symbols (about ten minutes).
+
+The record holds no messages and no people, and is not sent anywhere.

@@ -29,6 +29,7 @@ import 'services/permission_gate.dart';
 import 'services/preferences_service.dart';
 import 'services/blossom_server.dart';
 import 'services/log_service.dart';
+import 'package:xprs_core/src/platform/usage_record.dart';
 import 'package:xprs_core/src/platform/stall_watch.dart';
 import 'services/remote_api_service.dart';
 import 'services/deep_link_service.dart';
@@ -522,6 +523,9 @@ Future<void> _boot() async {
   // is what tells us — with evidence, not guesswork — which workloads are
   // worth moving into a worker isolate, and proves the move afterwards.
   TaskMonitorService.instance.startCpuSummary();
+  // The same minute, kept on the device: which thread, doing what, how much
+  // memory, at which battery level (docs/performance.md 8.48).
+  unawaited(UsageRecord.instance.init('${xprsBaseDir()}/usage', xprsBaseDir()));
 
   // Power governor: pause non-critical background tasks on low battery, resume
   // when power recovers (complements the task monitor's CPU-budget governor).

@@ -3142,3 +3142,11 @@ it has.
 - **`WasmHost`** (server `lib/wapps/`): a module with memory, inbox, events, fuel
   and the common host calls; a bot and a person's wapp are two lists of calls on it.
 - **`TermShell.safe`**: any text somebody else wrote, before it is printed.
+
+## What the program costs: UsageRecord and WorkInHand
+
+Core `platform/work_in_hand.dart`: `WorkInHand.run('name', () => future)` (or
+`begin`/`end`) around anything handed to another isolate. `UsageRecord` writes it
+with CPU per thread, memory and store sizes once a minute (`usage/usage.jsonl`,
+`GET /api/usage`). `tool/release_symbols.sh <tag> <offset>...` names functions of a
+release from `simpleperf` offsets. See performance.md 8.48.
