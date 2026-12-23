@@ -334,7 +334,7 @@ class BgService : Service() {
             }
         }
         // A tap opens the app on its main screen. The stations the text
-        // counts ("Active as X1ABCD · 3 reachable") are a button of their own,
+        // counts ("Active as X1ABCD · 157 in 24 h") are a button of their own,
         // which opens the Mesh wapp that lists them: Android cannot make part
         // of a notification's text tappable, so the count after the dot is
         // drawn as the button. Both are xprs://open links, as event
@@ -396,7 +396,7 @@ class BgService : Service() {
         private var screenReceiverOn = false
 
         /** Called from the bg_service channel when the notification text
-         *  changes: "Active as X1ABCD · 3 reachable". */
+         *  changes: "Active as X1ABCD · 157 in 24 h". */
         fun setText(t: String, progress: Int = -1) {
             if (t.isEmpty()) return
             live?.let { s -> s.handler.post { s.showText(t, progress) } }

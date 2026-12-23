@@ -133,9 +133,20 @@ class AndroidForegroundService implements KeepAlive {
       return call.isEmpty ? 'Internet without internet' : 'Active as $call';
     }
     if (call.isEmpty) return tr('wapp_host.service.label');
-    final n = XprsActivity.now().dayCount;
-    final active = tr('wapp_host.service.active', {'callsign': call});
-    return n == 0 ? active : '$active · ${trn('wapp_host.service.reachable', n)}';
+    return labelFor(call, XprsActivity.now().dayCount);
+  }
+
+  /// The status line for [callsign] with [day] stations active in the last
+  /// 24 hours. The count is said in the main page's own words for the same
+  /// number ("157 in 24 h"): it was labelled "reachable", which the main page
+  /// uses for another, smaller number, and the two disagreed side by side.
+  /// The part after the dot is what the native side draws as the button
+  /// that opens Mesh (BgService.buildNotification).
+  static String labelFor(String callsign, int day) {
+    final active = tr('wapp_host.service.active', {'callsign': callsign});
+    return day == 0
+        ? active
+        : '$active · ${tr('launcher.status.active_day', {'n': day})}';
   }
 
   /// The text the notification shows now, so a tick only crosses the
