@@ -2999,3 +2999,27 @@ was handed anything is ordinary code. What catches them now:
 > room that shows nothing for two minutes has nothing heavy on the main
 > isolate at all: it is waiting for the network in a place that should
 > never have waited. The test for it is a fake network that never answers.
+
+### 8.46 A store that never compacted, and a compaction that took 600 MB (2026-12-23)
+
+The home server was killed by its 1 GB limit, seconds after "XPRS archive:
+compacted", and the owner's phone had one core busy with `xprs_outbox.zx` at 3.2
+GB. Three faults, each found by measuring a copy of the files
+(`stats()` gives size, size after the last compaction, and commits):
+
+| fault | measured | now |
+|---|---|---|
+| zx looked whether to compact only after an SQL statement. A store written through its KV API (`KvWriteBehind`: outbox, file rules) was never looked at | 85,544 commits, 1.6 GB, for under 1 MB of data | every commit counts, whoever made it (`_Open._committed`); the look follows in a turn of its own |
+| merging and rewriting the archive used zx's desktop defaults: 128 MiB of changed pages (four times that once decoded), 32 MiB for each index, a worker for each core | +609 MB for 10 s | `openStoreDb` gives every store 8 MiB, 4 MiB and one worker: +253 MB, the same time |
+| every question from another station sent the waiting rows to be written at once | a commit a second, 270 KB each: 500 MB an hour for 5,000 rows, so the file doubled and was rewritten every two hours | at least 5 s between two such batches (`XprsArchive.handGapMs`), the first at once |
+
+Three things to keep:
+
+- **A limit in raw bytes is not a limit in memory.** A page being changed is
+  about four times its size on the heap.
+- **Look at the heap before setting limits.** The snapshot after the merge showed
+  39 MB in use while the process held 240: the rest was buffers not yet
+  collected, and no setting of ours changes that part.
+- **When a file grows, count its commits.** Bytes per commit times commits per
+  hour is the growth; the rows were not the problem.
+
