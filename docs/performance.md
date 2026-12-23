@@ -3188,6 +3188,20 @@ And three changes in the host, none with a timer:
   the tap to the frame that drew the room took 100 ms or more, or the whole
   open with the wapp's answer 250 ms.
 
+**And an empty room asked the archive from the beginning, at every start**
+(found by the stall gate on TANK2 the same evening: `perf: archive query
+took 383ms (rows=0 limit=60 ... since=false ... room=local)`, 806 ms on a
+cold start). Chat refills Local, Regional and Global from the device's own
+archive at start (`xroom_backfill`); the room is not a key of the archive
+(the scope is tested on each row's wire), so with no date the core read
+every message sent to nobody, looking for sixty of a room that has none. A
+room with messages asked from its newest; an empty one had no date at all.
+It asks from a date now: thirty days back the first time, afterwards from
+its last answered ask less a week (a message left with a station arrives
+days late under its own date), kept per room in the wapp's key-value store
+(`xfill.<room>`), and never from a date ahead of the clock. This bounds the
+read; the cure is the room as a key of the archive (a core change, owed).
+
 The test that holds it: Chat's native suite records every statement of an
 open, an older page and a jump, asks zx for the plan of each
 (`EXPLAIN QUERY PLAN`) and fails on a bare `SCAN messages` or a temporary
