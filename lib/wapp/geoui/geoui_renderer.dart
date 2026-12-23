@@ -1816,8 +1816,9 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
               // no box (a boxed field is twice the height).
               prefixIcon: label.isEmpty
                   ? null
-                  : Padding(
-                      padding: const EdgeInsets.only(right: 12),
+                  : SizedBox(
+                      // One width, so what is written starts in one column.
+                      width: 72,
                       child: Text(
                         label,
                         style: Theme.of(context).textTheme.bodyMedium!.copyWith(

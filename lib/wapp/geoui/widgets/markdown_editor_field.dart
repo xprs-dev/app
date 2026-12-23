@@ -910,6 +910,10 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
         foregroundColor: active ? cs.onSecondaryContainer : cs.onSurfaceVariant,
         minimumSize: const Size(38, 38),
         fixedSize: const Size(38, 38),
+        // 38 wide as drawn: the default 48 touch box pushed the last
+        // buttons of a phone's one row off the screen.
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       onPressed: on || tap == null ? tap : null,
@@ -1049,7 +1053,7 @@ class _MarkdownEditorFieldState extends State<MarkdownEditorField> {
             children: [
               Icon(icon, size: 20, color: active ? cs.primary : cs.onSurfaceVariant),
               const SizedBox(width: 14),
-              Text(label),
+              Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
             ],
           ),
         );
