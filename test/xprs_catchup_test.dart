@@ -157,6 +157,37 @@ void main() {
     expect(asks(), hasLength(2));
   });
 
+  test('other asks of the same station do not hold e-mail back', () async {
+    final c = XprsCatchup.instance;
+    c.emailBox = () => (gateway: _station, address: 'x1self@xprs.chat');
+    addTearDown(() => c.emailBox = null);
+    void answer() => c.onResult(XprsPacket.parse('t:result f:$_station d:$_self '
+        'r:${xprsIdentifier(XprsPacket.parse(aired.last)!)} code:404')!);
+    bool isMail(String w) => w.contains('only:x1self@xprs.chat');
+
+    await c.tick(_self);
+    expect(isMail(aired.last), isTrue);
+    answer();
+    // Its conversation, a moment before mail is due again.
+    now += const Duration(minutes: 14, seconds: 50).inMilliseconds;
+    _beacon(now, count: 10);
+    c.pokeFor(_station);
+    await c.tick(_self);
+    expect(isMail(aired.last), isFalse, reason: 'the fixture: another ask');
+    answer();
+    now += const Duration(seconds: 15).inMilliseconds;
+    await c.tick(_self);
+    expect(isMail(aired.last), isTrue);
+  });
+
+  test('somebody of another network is not asked for history', () async {
+    XprsMonitor.instance.offer(
+        XprsPacket.parse('t:message f:TG1732480042 m:hello')!,
+        bearer: 'ble', selfCallsign: _self, rssi: -50, nowMs: now);
+    await XprsCatchup.instance.tick(_self);
+    expect(aired.where((w) => w.contains('d:TG')), isEmpty);
+  });
+
   test('no e-mail, or this station is the gateway: nothing is asked', () async {
     final c = XprsCatchup.instance;
     addTearDown(() => c.emailBox = null);
