@@ -3257,3 +3257,36 @@ start also ran two schema probes, a `CREATE TABLE IF NOT EXISTS` and
 > pass compares many rows with what somebody else says, keep the compared
 > values beside the pass and ask the store only for what differs. Count it
 > in a test (`wst_db_calls`, apps `mesh/tests/native/test_mesh.c`).
+
+### 8.53 Chat: every group looked after at every groups change (2026-12-24)
+
+The owner reported about 30 s to open a bridged Telegram group of 21 folders
+(Embaixada). `tool/bench_main_isolate.py` on TANK2, a member of the same
+group, while seven of its folders were opened in turn:
+
+| TANK2, 3 min, same steps | holds of 100 ms or more | longest | busy per minute | Chat statements in the busiest minute | Chat event time in it |
+|---|---|---|---|---|---|
+| Chat 0.10.107 | 47 | 622 ms (`CoreState._flushNow`) | 38, 46, 26% | 78,947 | 18.2 s |
+| Chat 0.10.108 | 6 | 154 ms (a frame, opening a room) | 23, 24, 20% | 3,841 | 1.9 s |
+
+`core.groups` is announced with the whole list at every change to any group:
+an identity heard again, a witness counted, a member let in. Chat's
+`xgroups_refresh` answered each announcement by ensuring, titling and
+bumping the room of every group it is in, nine statements a group, changed
+or not: 198 for 22 groups, several times a second while the group's traffic
+came in, in the page's engine and the background one.
+
+- Chat keeps, per group, one number for what the core said of it and the
+  title its room got (`g_gsig`, memory only). A group said the same way
+  again costs nothing; a renamed folder costs its own room (14 statements).
+- The limit is a test: `a_groups_change_looks_after_only_the_groups_that_changed`
+  (apps `chat/tests/native/test_room.c`).
+
+Found on the same phone and in the same rig: a folder room made while
+another room was open announced every old message kept of it as new
+(`group_refill` rows are "said before" now, whichever room is on screen).
+
+> **A topic that carries "something changed" is answered per thing that
+> changed.** The announcement has no detail, so the listener keeps what it
+> last acted on and compares; work per item on every announcement is a
+> multiplication waiting for a bigger list.
