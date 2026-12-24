@@ -1,0 +1,6 @@
+Chat 0.10.106 bundled: own words, history and link cards in bridged Telegram groups
+Chat 0.10.106: a group post honours own, history and replaces
+A bridged group on a phone logged in to Telegram: own words are own, replays are history, the gateway copy wins
+wapp.open also opens a page of the host (host:position); Mesh 1.11.21 bundled
+Mesh 1.11.21: the range as stated, a row to the location settings, redrawn when the place changes
+...and 6 more changes.
