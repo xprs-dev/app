@@ -81,7 +81,30 @@ echo ">> v${VERSION}: ${KIND}"
 # and F-Droid asked for the ABI digit in the lowest position. The base keeps
 # those codes above the ones already released under the older scheme (up to
 # 4000370), which Android would otherwise refuse as a downgrade.
+#
+# The count is only right in a checkout that holds the whole history. v1.17.30
+# was cut from one holding the last 100 commits: its code came out as 400099,
+# below the 401630 of v1.17.29, and Android refused it over every earlier
+# release as a downgrade. So a shallow checkout stops here, and so does a
+# code that is not above the one of the last tag.
+if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
+  echo "error: this checkout is shallow, so the build number would be wrong." >&2
+  echo "       Run: git fetch --unshallow origin" >&2
+  exit 1
+fi
 CODE=$(( $(git rev-list --count HEAD) + 400000 ))
+# The highest code any release carried, not the last tag's: a tag cut wrong
+# (v1.17.30) must not lower the bar for the next one.
+top_code=0
+for t in $(git tag --list 'v*' --sort=-creatordate | head -40); do
+  c=$(git show "$t:pubspec.yaml" 2>/dev/null | sed -n 's/^version:.*+\([0-9]*\).*/\1/p')
+  [[ -n "$c" && "$c" -gt "$top_code" ]] && top_code=$c
+done
+if [[ "$CODE" -le "$top_code" ]]; then
+  echo "error: build number $CODE is not above $top_code, the highest released;" >&2
+  echo "       Android would refuse the update as a downgrade." >&2
+  exit 1
+fi
 
 # The sibling repositories the release is built from, pinned by commit in the
 # release itself. release.yml and F-Droid both check these out, so the two
