@@ -103,6 +103,47 @@ void main() {
     expect(toggled, ['#LOCAL']);
   });
 
+  // "Mark all as read" on a row's menu hands back the room and the folders
+  // below it: the wapp clears their counts without any of them being opened.
+  testWidgets('a row offers to mark all as read, with its folders',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final store = ConversationStore()
+      ..upsert({'id': '#X5FAMY', 'title': 'Family', 'unread': 2})
+      ..upsert({'id': '#X5TRVL', 'title': 'Travel', 'unread': 3})
+      ..upsert({'id': '#LOCAL', 'title': 'Local chat'});
+    final read = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: RoomsField(
+          rooms: const [
+            {'id': '#X5FAMY', 'name': 'Family'},
+            {'id': '#X5TRVL', 'name': 'Travel', 'parent': '#X5FAMY', 'depth': 1},
+            {'id': '#LOCAL', 'name': 'Local chat'},
+          ],
+          store: store,
+          openId: null,
+          onOpenRoom: (_) {},
+          onSend: (_, _, _) {},
+          onNewRoom: (_) {},
+          onMembers: () {},
+          onToggleNotify: (_) {},
+          onMarkRead: (id, folders) => read.add('$id+${folders.join(',')}'),
+        ),
+      ),
+    ));
+    await tester.pump();
+    await openRowMenu(tester, 'Family');
+    await tester.pumpAndSettle();
+    expect(find.text('Mark all as read'), findsOneWidget);
+    expect(find.text('Mute notifications'), findsOneWidget);
+    await tester.tap(find.text('Mark all as read'));
+    await tester.pumpAndSettle();
+    expect(read, ['#X5FAMY+#X5TRVL']);
+  });
+
   testWidgets('a long press on a row opens no menu', (tester) async {
     await pumpRooms(tester, globalMuted: true);
     await tester.longPress(find.text('Global chat').first);

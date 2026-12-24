@@ -129,6 +129,7 @@
   "geoui.rooms.archived": "Archivées",
   "geoui.rooms.archive": "Archiver la discussion",
   "geoui.rooms.mute": "Couper les notifications",
+  "geoui.rooms.mark_read": "Tout marquer comme lu",
   "geoui.rooms.new_folder": "Nouveau dossier",
   "geoui.rooms.general": "Général",
   "geoui.rooms.closed_note": "Fermé : seuls les admins et modérateurs publient ici",

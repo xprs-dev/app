@@ -4513,6 +4513,15 @@ class _WappPageState extends State<WappPage>
         _fieldValues['${field}_convo'] = id;
         _sendCommand('${field}_share');
       },
+      // "Mark all as read": the wapp zeroes the counts and restates the
+      // rows; what the bell and the shade hold about these rooms is seen.
+      onMarkRead: (id, folders) {
+        _fieldValues['${field}_convo'] = id;
+        _sendCommand('${field}_markread');
+        for (final c in [id, ...folders]) {
+          NotificationService.instance.markSeen('wapp:$_wappName', convo: c);
+        }
+      },
       onArchive: (id) {
         if (_roomsOpenId == id) setState(() => _roomsOpenId = null);
         _fieldValues['${field}_convo'] = id;

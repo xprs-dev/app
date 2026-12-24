@@ -149,6 +149,11 @@ class RoomsField extends StatefulWidget {
   /// entry, the row's bell and the header's bell draw.
   final void Function(String id)? onToggleNotify;
 
+  /// "Mark all as read" on a row's menu: the conversation and the folders
+  /// below it ([folders], their ids) read as seen without being opened. The
+  /// wapp owns the counts and restates each row.
+  final void Function(String id, List<String> folders)? onMarkRead;
+
   /// A phone's navigation INTO a group (the narrow layout only). The list
   /// shows the groups and conversations, and nothing below them; a group
   /// that has folders opens on [browseId], its own list: the group's
@@ -211,6 +216,7 @@ class RoomsField extends StatefulWidget {
     this.onShare,
     this.onDelete,
     this.onToggleNotify,
+    this.onMarkRead,
     this.browseId,
     this.onBrowse,
     this.hostHeader = false,
@@ -664,6 +670,7 @@ class _RoomsFieldState extends State<RoomsField> {
     final hasMenu = widget.onArchive != null ||
         widget.onDelete != null ||
         widget.onToggleNotify != null ||
+        widget.onMarkRead != null ||
         (!browse && _nests(id));
     final tile = InkWell(
       // Right-click on a desktop: the same menu as the three dots, which
@@ -953,6 +960,18 @@ class _RoomsFieldState extends State<RoomsField> {
           ),
         ]),
       ),
+    if (widget.onMarkRead != null)
+      PopupMenuItem(
+        value: 'read',
+        child: Row(children: [
+          const Icon(Icons.done_all, size: 20, color: ChatPalette.secondary),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(tr('geoui.rooms.mark_read'),
+                style: const TextStyle(color: ChatPalette.text)),
+          ),
+        ]),
+      ),
     if (widget.onToggleNotify != null)
       PopupMenuItem(
         value: 'notify',
@@ -1019,6 +1038,11 @@ class _RoomsFieldState extends State<RoomsField> {
   Future<void> _rowAction(String action, String id, String name) async {
     if (action == 'notify') {
       widget.onToggleNotify?.call(id);
+      return;
+    }
+    if (action == 'read') {
+      widget.onMarkRead?.call(
+          id, [for (final r in _below(id)) '${r['id'] ?? ''}']);
       return;
     }
     if (action == 'folder') {

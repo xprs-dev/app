@@ -1658,6 +1658,16 @@ count and the row; ask it, never the column. A muted row's count is drawn
 with `ChatPalette.quietBadge`. Any other wapp gets the same switch by
 stating the flag and answering the command.
 
+### "Mark all as read" on a row's menu
+
+`RoomsField(onMarkRead:)` adds the entry and hands back the room and the ids
+of the folders below it. The page sends `<field>_markread` with
+`<field>_convo`, and marks what the bell and the shade hold about those rooms
+as seen (`NotificationService.markSeen(source, convo:)`). The wapp owns the
+counts: Chat's `room_mark_read` (room.c) zeroes the room and what belongs to
+it (folders, a room folded into it), reading only rooms that hold unread, and
+restates each row. A wapp that ignores the command loses nothing.
+
 ### A conversation on the bell: one row — `StoredNotification.rowIdOf`
 
 A notification that names a conversation (`convo`) is kept on the bell under

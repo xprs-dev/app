@@ -129,6 +129,7 @@
   "geoui.rooms.archived": "Archived",
   "geoui.rooms.archive": "Archive chat",
   "geoui.rooms.mute": "Mute notifications",
+  "geoui.rooms.mark_read": "Mark all as read",
   "geoui.rooms.new_folder": "New folder",
   "geoui.rooms.general": "General",
   "geoui.rooms.closed_note": "Closed: only admins and moderators post here",

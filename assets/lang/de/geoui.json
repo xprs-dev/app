@@ -129,6 +129,7 @@
   "geoui.rooms.archived": "Archiviert",
   "geoui.rooms.archive": "Chat archivieren",
   "geoui.rooms.mute": "Benachrichtigungen stummschalten",
+  "geoui.rooms.mark_read": "Alles als gelesen markieren",
   "geoui.rooms.new_folder": "Neuer Ordner",
   "geoui.rooms.general": "Allgemein",
   "geoui.rooms.closed_note": "Geschlossen: Hier schreiben nur Admins und Moderatoren",
