@@ -9609,6 +9609,14 @@ class _WappPageState extends State<WappPage>
       // thread opened this way survives the next launch.
       _fieldValues['rooms_convo'] = convo;
       _sendCommand('rooms_open');
+      // The wapp refused it (ui.convo.remove: nothing a conversation can
+      // be with, as a damaged link names): the list stays, not an empty
+      // pane. Its answer may also come after this turn; the remove handler
+      // closes the pane then.
+      if (!store.items.containsKey(convo)) {
+        if (_roomsOpenId == convo) setState(() => _roomsOpenId = null);
+        return;
+      }
       // Hand over the human name too, or the thread shows "LXMF 85cdc031"
       // one tap after the profile said X16JK8.
       if (name.isNotEmpty) {
