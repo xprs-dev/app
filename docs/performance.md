@@ -3224,3 +3224,36 @@ tree; it also bounds the number of statements.
 > time on the bench.** `ORDER BY a, b` needs an index on `(a, b)`; an index
 > on `a` alone reads everything. An index the planner prefers wrongly is
 > removed, not worked around.
+
+### 8.52 Mesh: a statement per station at every pass (2026-12-24)
+
+The stall gate failed on one thing, opening Mesh on TANK2: `module_init`
+472 to 1,139 ms, then the thread that draws held 200 to 800 ms every five
+seconds for as long as the page stayed open (`perf: main isolate held ... by
+timer from _WappPageState._loadWapp`). `perf: wapps` named it:
+`mesh.dbN=4861 mesh.dbMs=1528` in one minute, `mesh.tickMax=244`.
+
+The wapps' shared station store (`apps/sdk/wapp_stations.c`, Mesh and
+Check-in) compared what the core says with its table a row at a time:
+`wst_heard` for everybody in earshot (up to 600) and `wst_active_sync` for
+everybody active today (up to 5,000) each read the station's row to learn
+that nothing had changed, and wrote each change in a commit of its own. Each
+start also ran two schema probes, a `CREATE TABLE IF NOT EXISTS` and
+`UPDATE places SET last = act`, a rewrite of every row.
+
+| | before | after |
+|---|---|---|
+| a pass over 400 active stations with nothing new | 400 statements | 0 |
+| a start with 400 stations kept, and its first pass | over 400, and every row rewritten | 37 |
+
+- The values the passes compare (reach, heard time, activity time, whether
+  the row exists) are kept in memory by callsign: read once in pages of 200
+  by key, kept in step by the one reader and the one writer of a row,
+  dropped when the forget DELETE runs.
+- A start on a table already in today's shape is one read.
+- What a pass changes is one commit (`wst_batch`).
+
+> **A row read to learn that nothing changed is still a statement.** When a
+> pass compares many rows with what somebody else says, keep the compared
+> values beside the pass and ask the store only for what differs. Count it
+> in a test (`wst_db_calls`, apps `mesh/tests/native/test_mesh.c`).
