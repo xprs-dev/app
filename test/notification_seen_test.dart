@@ -5,6 +5,7 @@
 /// raised at all.
 library;
 
+import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -127,9 +128,22 @@ void main() {
       store.reset();
       store.init();
       NotificationService.instance.markSeenById('$_run-c1');
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-      final row = store.items.value.firstWhere((r) => r.id == '$_run-c1');
-      expect(row.seen, isTrue);
+      // The load and the mark end when the store says so, not after a fixed
+      // wait: a slow disk on CI took longer than 200 ms and the row was not
+      // there yet.
+      bool read() => store.items.value
+          .any((r) => r.id == '$_run-c1' && r.seen == true);
+      if (!read()) {
+        final done = Completer<void>();
+        void heard() {
+          if (read() && !done.isCompleted) done.complete();
+        }
+
+        store.items.addListener(heard);
+        await done.future.timeout(const Duration(seconds: 20), onTimeout: () {});
+        store.items.removeListener(heard);
+      }
+      expect(read(), isTrue);
     });
 
     test('a restart remembers which rows were read, and only those',
