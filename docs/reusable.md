@@ -3141,6 +3141,10 @@ it has.
 - **Folders of a wapp's own** (`"folders": true`, `cli.ls`, 2026-12-24): anything a
   person can go through step by step (stations by distance, one station, those it
   hears). `apps/mesh/cli.c` is the example, apps/wapps.md 6.1 the rules.
+- **Acts from every folder** (`"anywhere": true`, 2026-12-24): `message CALLSIGN hello`, `post`,
+  `open` and `node` work wherever the person is and leave them there; `help` lists them in
+  every wapp. A command without `room` works everywhere already; the key is for those worth
+  telling. `short` gives a second word (`msg`).
 - **`stationReadGuest`** (core `station/station_guest.dart`): what somebody who does not
   own the station may read of the stations it knows. A new reader for guests goes there,
   never to `StationBrowse` directly.
