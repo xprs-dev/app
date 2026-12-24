@@ -3138,6 +3138,12 @@ The screens of any wapp in a terminal: give it a `TextWapp` (screens, `send`,
 second program for a feature a wapp has. `TextWappOffer` is how a host lists what
 it has.
 
+- **Folders of a wapp's own** (`"folders": true`, `cli.ls`, 2026-12-24): anything a
+  person can go through step by step (stations by distance, one station, those it
+  hears). `apps/mesh/cli.c` is the example, apps/wapps.md 6.1 the rules.
+- **`stationReadGuest`** (core `station/station_guest.dart`): what somebody who does not
+  own the station may read of the stations it knows. A new reader for guests goes there,
+  never to `StationBrowse` directly.
 - **`apps/sdk/wapp_cli.h`**: the commands of a wapp in a terminal, with Tab, and
   naming things by date and time (`cli_when`, `cli_moment_of`, `cli_day_start`).
 - **`XprsPerson`** (core `people/xprs_persons.dart`): somebody using this station
