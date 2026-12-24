@@ -2939,8 +2939,10 @@ class _WappPageState extends State<WappPage>
           // opened wapp gets the view as `view.open` like any other.
           final folder = '${data['wapp'] ?? ''}';
           final view = '${data['view'] ?? ''}';
+          // A page of the host's is opened the same way (`host:position`,
+          // where the place this station shares is set): one door for both.
           if (folder.isNotEmpty && mounted) {
-            unawaited(openWappByFolder(folder,
+            unawaited(openNotificationTarget(folder,
                 view: view.isEmpty ? null : view,
                 navigator: Navigator.maybeOf(context)));
           }
