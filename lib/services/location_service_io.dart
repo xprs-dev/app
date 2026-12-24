@@ -172,15 +172,19 @@ class LocationService {
   }
 
   /// One fix for somebody else's question, typically a station of ours asking
-  /// where we both are (XPRS.md 8, `q:pos`). NEVER prompts: it runs headless,
-  /// in a pocket, and a permission dialog nobody is looking at is a dialog
-  /// that stays up. A fix the OS already holds and is younger than [maxAge]
-  /// costs nothing and is used as it is; otherwise one medium-accuracy fix,
-  /// given [timeLimit], and no stream is left running (performance.md 4.2).
-  /// Null when location is off, not granted, or nothing came in time.
-  Future<({double lat, double lon, double acc})?> fixForPeer({
+  /// where we both are (XPRS.md 8, `q:pos`), and for the place this station
+  /// says it is. NEVER prompts: it runs headless, in a pocket, and a
+  /// permission dialog nobody is looking at is a dialog that stays up. A fix
+  /// the OS already holds and is younger than [maxAge] costs nothing and is
+  /// used as it is; otherwise one medium-accuracy fix, given [timeLimit], and
+  /// no stream is left running (performance.md 4.2). When that one does not
+  /// come (indoors, no sky) and [olderOk], the newest fix the OS holds is
+  /// given whatever its age: `ageMs` says how old. Null when location is off,
+  /// not granted, or there is nothing to give.
+  Future<({double lat, double lon, double acc, int ageMs})?> fixForPeer({
     Duration maxAge = const Duration(minutes: 5),
     Duration timeLimit = const Duration(seconds: 20),
+    bool olderOk = false,
   }) async {
     if (_noGps) return null;
     try {
@@ -190,15 +194,27 @@ class LocationService {
           perm == LocationPermission.deniedForever) {
         return null;
       }
-      Position? p = await Geolocator.getLastKnownPosition();
+      final held = await Geolocator.getLastKnownPosition();
+      var p = held;
       if (p == null || DateTime.now().difference(p.timestamp) > maxAge) {
-        p = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.medium,
-          timeLimit: timeLimit,
-        );
+        try {
+          p = await Geolocator.getCurrentPosition(
+            desiredAccuracy: LocationAccuracy.medium,
+            timeLimit: timeLimit,
+          );
+        } catch (e) {
+          if (!olderOk || held == null) rethrow;
+          p = held;
+        }
       }
       _set(p);
-      return (lat: p.latitude, lon: p.longitude, acc: p.accuracy);
+      final age = DateTime.now().difference(p.timestamp).inMilliseconds;
+      return (
+        lat: p.latitude,
+        lon: p.longitude,
+        acc: p.accuracy,
+        ageMs: age < 0 ? 0 : age,
+      );
     } catch (e) {
       debugPrint('LocationService.fixForPeer: $e');
       return null;

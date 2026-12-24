@@ -1,7 +1,7 @@
 # Why this package is vendored
 
 Fork of `geolocator_android 4.6.2` (pub.dev), with Google Play Services removed.
-The Dart side is upstream. The Android side has three changes, marked
+The Dart side is upstream. The Android side has four changes, marked
 `PATCHED (xprs)` where they are edits:
 
 1. `android/build.gradle` no longer depends on
@@ -10,6 +10,11 @@ The Dart side is upstream. The Android side has three changes, marked
    deleted.
 3. `GeolocationManager.createLocationClient` always returns the platform
    `LocationManagerClient`, and the `GoogleApiAvailability` probe is gone.
+
+4. `LocationManagerClient.startPositionUpdates` also listens to the network
+   provider when the request went to GPS and does not ask for high accuracy
+   (before Android 12 there is no platform fused provider, and GPS alone
+   gives nothing indoors).
 
 ## Why
 
@@ -36,5 +41,5 @@ unaffected.
 
 ## Upgrading
 
-Copy the new upstream `android/` and `lib/`, then re-apply the three changes
+Copy the new upstream `android/` and `lib/`, then re-apply the four changes
 above. `grep -rn gms android/` must print nothing.

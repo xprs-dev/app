@@ -194,6 +194,26 @@ class LocationManagerClient implements LocationClient, LocationListenerCompat {
         locationRequest,
         this,
         Looper.getMainLooper());
+
+    // PATCHED (xprs): before Android 12 there is no fused provider and the
+    // request above went to GPS alone, which gives nothing indoors. A request
+    // that does not ask for high accuracy also listens to the network
+    // provider; the better of the two is kept (isBetterLocation) and
+    // removeUpdates(this) ends both.
+    if (quality != LocationRequestCompat.QUALITY_HIGH_ACCURACY
+        && LocationManager.GPS_PROVIDER.equals(this.currentLocationProvider)
+        && this.locationManager.getProviders(true).contains(LocationManager.NETWORK_PROVIDER)) {
+      try {
+        LocationManagerCompat.requestLocationUpdates(
+            this.locationManager,
+            LocationManager.NETWORK_PROVIDER,
+            locationRequest,
+            this,
+            Looper.getMainLooper());
+      } catch (Exception ignored) {
+        // The GPS request stands.
+      }
+    }
   }
 
   @SuppressLint("MissingPermission")

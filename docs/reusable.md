@@ -2443,6 +2443,23 @@ screen starts without it rather than waiting. Never `currentPosition()` for
 this: it has no time limit, and a GPS that cannot see the sky keeps the
 screen on the world map. `fixForPeer` is the headless one (never prompts).
 
+`fixForPeer(olderOk: true)` (2026-12-24) is what the shared position asks
+(`CoreHost.locationFix`): when no fresh fix comes within the time limit, the
+newest one the OS holds, with `ageMs` saying how old. Take it wherever a
+place a few hours old beats none; never for an answer about now (`q:pos`
+keeps the default).
+
+## This device on a wapp's own map (2026-12-24)
+
+`hal_station_read {"get":"host"}` carries `place`, `place_pos`, `place_half`,
+`place_acc`, `place_ts` (core `XprsSharedPosition.shownToOwner()`): where
+the device says it is, as everyone reads it, or why it is nowhere (`off`,
+`none`). The station table (`wapp_stations`) never holds the own callsign,
+so a map that should show its owner draws that marker itself: Mesh's
+`draw_me` and its "host:place" row (apps `mesh/browse.c`). A button that
+sends the person to the switch is a screen action with
+`"open": "host:position"`.
+
 ## Scripted bots, title-bar icons, score cards (2026-11-29)
 
 - `BotRunner` (`lib/wapp/bot_runner.dart`): one headless engine per module,

@@ -4021,6 +4021,8 @@ class WappEngine {
               'station': st,
               'serving': StationHost.instance.serving,
               'share': StationShare.instance.state,
+              // Where it says it is, as its owner's screen shows it.
+              ...XprsSharedPosition.instance.shownToOwner(),
               'moderators': [
                 for (final e in roster.roles.entries)
                   if (e.value == XprsRole.mod && e.key != st) {'call': e.key, 'state': 'mod'},

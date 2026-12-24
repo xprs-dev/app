@@ -21,9 +21,10 @@ class LocationService {
       null;
 
   /// No device GPS on web: never a fix for a peer.
-  Future<({double lat, double lon, double acc})?> fixForPeer({
+  Future<({double lat, double lon, double acc, int ageMs})?> fixForPeer({
     Duration maxAge = const Duration(minutes: 5),
     Duration timeLimit = const Duration(seconds: 20),
+    bool olderOk = false,
   }) async =>
       null;
 }
