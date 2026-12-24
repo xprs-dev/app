@@ -1,0 +1,4 @@
+release.sh stops on a shallow checkout and on a build number not above the highest released
+Chat 0.10.104, Mesh 1.11.19 and Status 0.5.22 bundled
+Terminal: message CALLSIGN from every folder, stays there (Chat 0.10.104); stations on Bluetooth and the local network in one folder, nearby (Mesh 1.11.19); Status 0.5.22
+Terminal: acts that work from every folder are listed in each, a command may have a short word, and one that only opens is not held to the pace
