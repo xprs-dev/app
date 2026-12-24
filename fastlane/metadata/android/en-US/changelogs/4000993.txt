@@ -1,0 +1,5 @@
+Mesh 1.11.18 and Check-in 0.12.12 bundled: opening Mesh no longer holds the thread that draws
+Mesh 1.11.18, Check-in 0.12.12: a pass over the stations that changes nothing asks the store nothing
+Mesh 1.11.17 bundled
+Mesh 1.11.17 in the terminal: stations by distance as folders, one with its details, on to those it hears
+...and 37 more changes.
