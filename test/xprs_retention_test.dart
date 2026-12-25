@@ -98,6 +98,18 @@ void main() {
     expect(admitted, ['message']);
   });
 
+  // TANK2, 2026-12-25: its archive had 34 statuses, the phone none of them.
+  // One was shown only when the Status page was open as it was heard.
+  test("and so is a stranger's status, which is read later (16)", () async {
+    await PreferencesService.instanceSync!.setXprsCatchup(true);
+    XprsIngest.reloadPolicy();
+    heard('t:status f:X3R8XX ts:2026-08-22_06:00:00 m:new here');
+    expect(admitted, ['status']);
+    admitted.clear();
+    heard('t:status f:X3R8XX d:X5AAAA ts:2026-08-22_06:01:00 m:to a group');
+    expect(admitted, isEmpty, reason: 'a group timeline is not the room');
+  });
+
   test('a public archiver keeps it', () async {
     await PreferencesService.instanceSync!.setXprsPublicArchiver(true);
     XprsIngest.reloadPolicy();

@@ -614,6 +614,105 @@ void main() {
         lessThanOrEqualTo(const Duration(days: 31).inMilliseconds));
   });
 
+  // ── Statuses (16), 2026-12-25 ───────────────────────────────────────────
+  //
+  // The ask named messages alone, so a phone's Status feed held what was said
+  // while it listened and nothing else.
+  void answer(XprsPacket ask, int code, {String extra = ''}) =>
+      XprsCatchup.instance.onResult(XprsPacket.parse(
+          't:result f:${ask['d']} d:$_self ts:x '
+          'r:${xprsIdentifier(ask)} code:$code$extra')!);
+  List<XprsPacket> statusAsks() => [
+        for (final w in aired)
+          if (XprsPacket.parse(w)!['kind'] == 'status') XprsPacket.parse(w)!
+      ];
+
+  test('statuses are asked for with the conversation, and count as its page',
+      () async {
+    _beacon(now, count: 3);
+    await XprsCatchup.instance.tick(_self);
+    final ask = XprsPacket.parse(aired.single)!;
+    expect(ask['kind']!.split(','), containsAll(['message', 'status']));
+    // A 206 with no until: continues from the oldest row, a status here.
+    final old = now - 1800000;
+    XprsCatchup.instance.noteHeard(XprsPacket.parse(
+        't:status f:X1ABC ts:${xprsNowTs(old)} m:new here')!);
+    answer(ask, 206);
+    now += 5000;
+    await XprsCatchup.instance.tick(_self);
+    final next = XprsPacket.parse(aired.last)!;
+    expect(xprsParseTs(next['until']), (old ~/ 1000) * 1000 + 1000);
+  });
+
+  test('an always-on archive is asked once for a month of statuses', () async {
+    final prefs = PreferencesService.instanceSync!;
+    prefs.xprsCatchupMarks = const {};
+    prefs.xprsNamedArchivers = const ['X3SUPR'];
+    addTearDown(() => prefs.xprsNamedArchivers = const []);
+    final c = XprsCatchup.instance;
+    await c.tick(_self);
+    final talk = [for (final w in aired) XprsPacket.parse(w)!].firstWhere(
+        (p) => p['d'] == 'X3SUPR' && p['kind']!.startsWith('message'));
+    expect(statusAsks(), isEmpty, reason: 'the conversation goes first');
+    answer(talk, 200);
+    final mark = prefs.xprsCatchupMarks['X3SUPR'];
+
+    Future<void> sweepUntil(int asks) async {
+      for (var i = 0; i < 20 && statusAsks().length < asks; i++) {
+        now += 45000;
+        await c.tick(_self);
+      }
+    }
+
+    await sweepUntil(1);
+    final first = statusAsks().single;
+    expect(now - xprsParseTs(first['since'])!,
+        greaterThan(const Duration(days: 29).inMilliseconds));
+    // More held than one page: continued from where the archive stopped.
+    final stop = now - const Duration(days: 9).inMilliseconds;
+    answer(first, 206, extra: ' until:${xprsNowTs(stop)}');
+    await sweepUntil(2);
+    final second = statusAsks().last;
+    expect(second['since'], first['since']);
+    expect(xprsParseTs(second['until']), (stop ~/ 1000) * 1000 + 1000);
+    expect(prefs.xprsCatchupMarks['X3SUPR'], mark,
+        reason: 'the look back moves no conversation mark');
+    answer(second, 200);
+    expect(prefs.xprsCatchupMarks.keys, contains('status@X3SUPR'));
+    expect(prefs.xprsCatchupMarks['X3SUPR'], mark);
+
+    // Answered for the conversation again: never asked a second time.
+    for (var i = 0; i < 40; i++) {
+      now += 60000;
+      await c.tick(_self);
+      final p = XprsPacket.parse(aired.last)!;
+      if (p['cmd'] == 'history') answer(p, 200);
+    }
+    expect(statusAsks(), hasLength(2));
+  });
+
+  test('an archive that goes silent does not hold the look back', () async {
+    final prefs = PreferencesService.instanceSync!;
+    prefs.xprsCatchupMarks = const {}; // the test before asked it
+    prefs.xprsNamedArchivers = const ['X3SUPR'];
+    addTearDown(() => prefs.xprsNamedArchivers = const []);
+    final c = XprsCatchup.instance;
+    await c.tick(_self);
+    answer(
+        [for (final w in aired) XprsPacket.parse(w)!].firstWhere(
+            (p) => p['d'] == 'X3SUPR' && p['kind']!.startsWith('message')),
+        200);
+    now += 5000; // the next sweep
+    await c.tick(_self);
+    expect(statusAsks(), hasLength(1));
+    for (var i = 0; i < 8; i++) {
+      now += 45000;
+      await c.tick(_self);
+    }
+    expect(statusAsks(), hasLength(1), reason: 'not repeated into silence');
+    expect(prefs.xprsCatchupMarks.keys, isNot(contains('status@X3SUPR')));
+  });
+
   test('the backfill is reported so a quiet first run is readable', () async {
     freshInstall();
     XprsCatchup.instance.messagesHeldOverride = () => 0;
