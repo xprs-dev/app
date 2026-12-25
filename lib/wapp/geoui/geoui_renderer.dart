@@ -22,6 +22,7 @@ import 'widgets/media_view.dart' show MediaThumbnail, GalleryMediaTile;
 import '../../util/media_ref.dart' show MediaRef;
 import 'widgets/letter_field.dart';
 import 'widgets/log_view_field.dart';
+import 'widgets/scene_field.dart';
 import 'widgets/stats_grid_field.dart';
 import 'widgets/popularity_chart_field.dart';
 import 'widgets/chat_view_field.dart';
@@ -62,6 +63,9 @@ class GeoUiScreenRenderer extends StatefulWidget {
   /// `file:<ref>` token, or null. A `$type:"markdown"` field's Picture button.
   final Future<String?> Function()? pickImage;
 
+  /// Reads an SVG of the wapp by its path, for a `$type:"scene"` field.
+  final Future<String?> Function(String path)? loadAsset;
+
   const GeoUiScreenRenderer({
     super.key,
     required this.screen,
@@ -70,6 +74,7 @@ class GeoUiScreenRenderer extends StatefulWidget {
     this.i18n,
     this.resolveImage,
     this.pickImage,
+    this.loadAsset,
   });
 
   @override
@@ -147,6 +152,12 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
         c.getBool('readonly') != true &&
         !_hidden(c.name ?? ''));
     if (writeAt >= 0) return _writingScreen(children, writeAt);
+    // A page that is played fills the screen the same way (scene_field.dart).
+    for (final c in children) {
+      if (c.keyword == 'field' && c.type == 'scene' && !_hidden(c.name ?? '')) {
+        return _sceneScreen(c.name ?? '');
+      }
+    }
     final rendered = <Widget>[];
     var picAt = -1;
     var i = 0;
@@ -250,6 +261,19 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       );
     });
   }
+
+  /// `$type:"scene"`: tapped things go back as `<field>_tap` with
+  /// `<field>_id`, and `<field>_n` from a number picker.
+  Widget _sceneScreen(String name) => SceneField(
+        value: _jsonValue(name),
+        iconFor: _iconFromName,
+        loadAsset: widget.loadAsset,
+        onTap: (id, n) {
+          widget.bindings.setValue('${name}_id', id);
+          widget.bindings.setValue('${name}_n', n == null ? '' : '$n');
+          widget.onAction?.call('${name}_tap');
+        },
+      );
 
   /// The writing screen's text has the caret ([_writingScreen]).
   bool _writingFocused = false;
