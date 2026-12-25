@@ -663,6 +663,7 @@ class BleService {
       // advertising carries only the connectionless broadcast (APRS + RNS).
       Ble5Bus.instance
         ..onAdvertFailed = _onAdvertRefused
+        ..onAdvertStarted = _onAdvertStarted
         ..onAdapterRestarted = _onAdapterRestarted
         ..onGattConnected = _onNgConnected
         ..onGattDisconnected = _onNgDisconnected
@@ -784,6 +785,20 @@ class BleService {
     }
   }
 
+  /// The advertising set runs: what refused it before was the moment (a stack
+  /// coming back from a crash), not the chip. One refusal used to leave the
+  /// phone listening only, its beacon off, until the app was started again
+  /// (TANK2, 2026-12-25).
+  void _onAdvertStarted() {
+    if (!_legacyFallback) return;
+    _legacyFallback = false;
+    _advertLegacy = false;
+    LogService.instance.add('BLE5: the controller advertises again');
+    MeshService.instance
+      ..setCanAdvertise(true)
+      ..reannounce();
+  }
+
   /// The Bluetooth stack was replaced underneath us (a crash-restart, or off
   /// and on). Native has rebuilt the advertising set and the scan; what is
   /// left to do is say so, and put this station's beacon back on the air now
@@ -794,6 +809,8 @@ class BleService {
     LogService.instance.add(
         'BLE5: Bluetooth stack restarted (#$restarts) — advertising set and '
         'scan rebuilt');
+    // A new stack is asked anew, whatever the last one refused.
+    _onAdvertStarted();
     MeshService.instance.reannounce();
   }
 
