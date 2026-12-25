@@ -672,3 +672,22 @@ offered it again.
   arrives after the session is gone; it is swallowed.
 - These frames are 4 to 8 bytes, so they are read by exact length: a parcel
   that happens to open with the same two bytes must stay a parcel.
+
+### 9.10 After Bluetooth restarts, everything is built again (2026-12-25)
+
+Bluetooth restarts under a running app: the switch, airplane mode, or a crash
+of the chip (TANK2: 41 in four days, an HCI timeout, under every build). Of the
+five things this app keeps on the radio, `Ble5.kt` rebuilt two, the advertising
+set and the extended scan. The GATT server, the connectable presence advert
+and the legacy discovery scan kept their old handles, every start is a no-op
+while its handle is set, and `/api/status` called all three up. Phones already
+known went on being dialled, so it looked healthy; a person who had been away
+for more than 2.5 minutes was never found again, and nobody could dial in,
+until the app was restarted.
+
+- **When the adapter goes off, let go of every handle** (`dropEndpoint`), the
+  links too, and tell Dart they are down. When it is on, build again what was
+  wanted.
+- **A flag that says "up" is cleared by the event that ends it.** Compare with
+  `adb shell dumpsys bluetooth_manager` (the Server list), not with ourselves.
+- **Read `adapterRestarts` before judging a failed Bluetooth test.**

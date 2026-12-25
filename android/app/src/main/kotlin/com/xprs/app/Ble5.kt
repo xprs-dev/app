@@ -301,6 +301,9 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
 
     // ── GATT server (native) ────────────────────────────────────────────────
     private var gattServer: BluetoothGattServer? = null
+    // The endpoint (server, presence advert, discovery scan) was asked for,
+    // so it is built again when Bluetooth comes back.
+    private var wantServer = false
     private var serverNotifyChar: BluetoothGattCharacteristic? = null
     private var serverCentral: BluetoothDevice? = null
     private var legacyAdvertiser: BluetoothLeAdvertiser? = null
@@ -684,6 +687,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
                 }
                 dropDeadSet("adapter off")
                 if (scanCallback != null) stopScan(stopWatchdog = false)
+                dropEndpoint()
             }
             BluetoothAdapter.STATE_ON -> {
                 val n = adapterRestarts.incrementAndGet()
@@ -697,6 +701,10 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
                     rotateTick()
                     ensureAdvWindow()
                 }
+                // Again here, in case the "off" of a crash never reached us:
+                // whatever we still hold belongs to the stack that is gone.
+                dropEndpoint()
+                if (wantServer) startServer(serverCallsign)
                 emitGatt(mapOf("event" to "adapterRestarted", "restarts" to n))
             }
         }
@@ -1460,6 +1468,10 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
     private fun startServer(callsign: String): Boolean {
         if (disposed) return false
         serverCallsign = if (callsign.isEmpty()) "AURORA" else callsign
+        wantServer = true
+        // Built when the adapter is on (onAdapterState); before that every
+        // handle would belong to nothing and still look alive.
+        if (adapter?.state != BluetoothAdapter.STATE_ON) return false
         val mgr = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
             ?: return false
         if (gattServer == null) {
@@ -1499,6 +1511,11 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
     }
 
     private fun stopServer() {
+        wantServer = false
+        closeServer()
+    }
+
+    private fun closeServer() {
         stopLegacyAdvert()
         stopLegacyScan()
         try { gattServer?.close() } catch (_: Exception) {}
@@ -1507,6 +1524,29 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         serverCentral = null
         notifyQueue.clear()
         notifyBusy = false
+    }
+
+    /**
+     * Worker thread. Bluetooth went away under us: let go of the server, the
+     * presence advert, the discovery scan and both links, and tell Dart the
+     * links are down.
+     *
+     * They used to be kept. Every start is a no-op while its handle is set,
+     * so after a restart of the stack (a crash of the chip as much as the
+     * switch) nobody could dial this phone and it found nobody new, while
+     * radioStatus() reported all three as up, until the app was restarted
+     * (docs/ble5.md 9.10).
+     */
+    private fun dropEndpoint() {
+        val central = serverCentral
+        closeServer()
+        if (central != null) {
+            emitGatt(mapOf("event" to "server_disconnected", "address" to central.address))
+        }
+        if (gatt != null) {
+            gattDisconnect()
+            clientMtu = 23
+        }
     }
 
     // Foreign-central defense: our FFE0 service UUID attracts probes from
@@ -1709,11 +1749,13 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
             .build()
         val cb = object : AdvertiseCallback() {
             override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
+                if (legacyAdvCb !== this) return // a verdict on one we let go
                 legacyAdvOnAir = true
                 legacyAdvLastError = null
             }
 
             override fun onStartFailure(errorCode: Int) {
+                if (legacyAdvCb !== this) return
                 legacyAdvOnAir = false
                 legacyAdvLastError = errorCode
                 legacyAdvFailures.incrementAndGet()
@@ -1759,6 +1801,16 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
             .setScanMode(scanMode) // the tier's dial, same as the extended scan
             .build()
         val cb = object : ScanCallback() {
+            // Refused: let go of it, so the next arm (30 s, from Dart) tries
+            // again and radioStatus() does not call it running.
+            override fun onScanFailed(errorCode: Int) {
+                val me = this
+                android.util.Log.w(TAG, "legacy scan refused: $errorCode")
+                bg.post {
+                    if (legacyScanCb === me) { legacyScanCb = null; legacyScanner = null }
+                }
+            }
+
             override fun onScanResult(callbackType: Int, result: ScanResult?) {
                 if (disposed) return
                 scanResults.incrementAndGet()          // see the extended scan
