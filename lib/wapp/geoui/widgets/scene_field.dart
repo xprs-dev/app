@@ -22,7 +22,8 @@
  *   head     title                                       a heading
  *   chips    items [{label, value}]                      a few short facts
  *   meters   items [{label, value, max, color}]          health bars
- *   pic      pic, height, color                          an SVG of the wapp (see
+ *   pic      pic, height, color, wide                    an SVG of the wapp, from
+ *                                                        side to side when wide (see
  *            [_tinted] for the colour)
  *   draw     text                                        a drawing in letters
  *   text     text, tone (good | bad | quiet | big)       words
@@ -240,6 +241,13 @@ class _SceneFieldState extends State<SceneField>
         'head' => _head('${b['title'] ?? ''}'),
         'chips' => _chips(_list(b['items'])),
         'meters' => _meters(_list(b['items'])),
+        'pic' when b['wide'] == true => ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: AspectRatio(
+              aspectRatio: 1.6,
+              child: _pic('${b['pic'] ?? ''}', fit: BoxFit.cover),
+            ),
+          ),
         'pic' => _panel(SizedBox(
             height: _int(b['height'], 160).toDouble(),
             child: _tinted('${b['pic'] ?? ''}', _color(b['color']) ?? _accent),

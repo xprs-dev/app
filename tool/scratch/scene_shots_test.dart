@@ -63,6 +63,10 @@ void main() {
         await tester.pump(Duration(milliseconds: name.endsWith('race') ? 250 : 800));
       }
       expect(tester.takeException(), isNull);
+      // A photograph inside an SVG is decoded in real time, not in the time of the test.
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await tester.pumpAndSettle();
       await expectLater(find.byType(MaterialApp),
           matchesGoldenFile('${dir.path}/$name.png'));
       await tester.pump(const Duration(seconds: 10));
