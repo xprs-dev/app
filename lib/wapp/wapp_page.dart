@@ -90,6 +90,7 @@ import '../services/media_disk_cache.dart';
 import '../services/event_bus.dart';
 import '../services/i18n/core_i18n.dart';
 import '../services/log_service.dart';
+import '../services/live_radio.dart';
 import '../services/notification_service.dart';
 import '../services/location_service.dart';
 import '../services/preferences_service.dart';
@@ -1219,6 +1220,15 @@ class _WappPageState extends State<WappPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
+    if (_live) {
+      final who = 'page:$_wappName';
+      if (state == AppLifecycleState.resumed) {
+        LiveRadio.instance.hold(who);
+      } else if (state == AppLifecycleState.paused ||
+          state == AppLifecycleState.hidden) {
+        LiveRadio.instance.release(who);
+      }
+    }
     if (state == AppLifecycleState.resumed) {
       // Back in the foreground: this page owns the engine again — drop the
       // background one, and refresh so anything it received while we were away
@@ -1861,6 +1871,10 @@ class _WappPageState extends State<WappPage>
             _fieldValues[name] = '${data['value'] ?? ''}';
             changed = true;
           }
+        } else if (type == 'page.live') {
+          // The wapp has an exchange with the people around on this page
+          // (live_radio.dart). Held while the page is in front, not longer.
+          _setLive(data['on'] == true);
         } else if (type == 'ui.attr') {
           // e.g. catalog layout list/grid toggle.
           if ((data['target'] as String? ?? '') == 'catalog' &&
@@ -5355,8 +5369,17 @@ class _WappPageState extends State<WappPage>
     if (mounted) setState(() {});
   }
 
+  /// `page.live`: what the wapp asked for, held only while in front.
+  bool _live = false;
+  void _setLive(bool on) {
+    _live = on;
+    final who = 'page:$_wappName';
+    on ? LiveRadio.instance.hold(who) : LiveRadio.instance.release(who);
+  }
+
   @override
   void dispose() {
+    if (_live) _setLive(false);
     _leavePage();
     PeopleBook.instance.revision.removeListener(_peopleChanged);
     for (final stop in List.of(_pendingOpens)) {

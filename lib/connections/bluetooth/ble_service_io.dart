@@ -29,6 +29,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding, WidgetsBindingObserver, AppLifecycleState;
 
 import '../../profile/profile_service.dart';
+import '../../services/live_radio.dart';
 import '../../services/android_permissions_service.dart';
 import '../../services/log_service.dart';
 import '../../services/i18n/core_i18n.dart';
@@ -1284,6 +1285,7 @@ class BleService {
   // scan starts per thirty seconds.
   static const int _scanModeLowPower = 0;
   static const int _scanModeBalanced = 1;
+  static const int _scanModeLowLatency = 2;
   static const int _presenceModeLowLatency = 2;
   int _appliedScanMode = _scanModeBalanced;
   int _appliedPresenceMode = _presenceModeLowLatency;
@@ -1294,6 +1296,13 @@ class BleService {
     _scanTierArmed = true;
     PowerState.instance.tier.addListener(_applyScanTier);
     PowerState.instance.alone.addListener(_applyScanTier);
+    LiveRadio.instance.on.addListener(_applyLive);
+    if (LiveRadio.instance.on.value) unawaited(Ble5Bus.instance.setLive(true));
+    _applyScanTier();
+  }
+
+  void _applyLive() {
+    unawaited(Ble5Bus.instance.setLive(LiveRadio.instance.on.value));
     _applyScanTier();
   }
 
@@ -1304,7 +1313,13 @@ class BleService {
     // An empty room is cheap whatever the tier: nobody is there to be slow
     // for. The first frame heard promotes it again on the next tick.
     final alone = ps.alone.value && !gattLinkUp;
-    final want = saving || alone ? _scanModeLowPower : _scanModeBalanced;
+    // An exchange people sit in front of (live_radio.dart) outranks both.
+    final live = LiveRadio.instance.on.value;
+    final want = live
+        ? _scanModeLowLatency
+        : saving || alone
+            ? _scanModeLowPower
+            : _scanModeBalanced;
     // The connectable presence advert follows the same reading. It stays
     // connectable in every mode; LOW_POWER is about one advert a second
     // instead of ten, which only makes an empty room slower to notice us.
@@ -1319,11 +1334,15 @@ class BleService {
     }
     if (want == _appliedScanMode) return;
     _appliedScanMode = want;
-    final why = alone ? 'alone' : 'tier ${ps.tier.value.name}';
-    debugPrint('BLE5: scan mode -> ${want == _scanModeLowPower ? 'low-power' : 'balanced'} ($why)');
+    final why = live
+        ? 'live'
+        : alone
+            ? 'alone'
+            : 'tier ${ps.tier.value.name}';
+    final name = const ['low-power', 'balanced', 'low-latency'][want];
+    debugPrint('BLE5: scan mode -> $name ($why)');
     LogService.instance.add(
-      'BLE5: scan mode ${want == _scanModeLowPower ? 'low-power' : 'balanced'} '
-      '($why)',
+      'BLE5: scan mode $name ($why)',
     );
     unawaited(Ble5Bus.instance.setScanMode(want));
   }

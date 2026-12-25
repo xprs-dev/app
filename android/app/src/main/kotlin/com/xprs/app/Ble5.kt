@@ -119,7 +119,12 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
     // [prio] frames are TRAFFIC — a link handshake, a message — and they are
     // aired ahead of the presence adverts. Presence can wait a rotation;
     // a handshake that waits is a handshake that times out.
-    private class Frame(var mfg: ByteArray, var expiresAt: Long, var prio: Boolean = false)
+    private class Frame(
+        var mfg: ByteArray,
+        var expiresAt: Long,
+        var prio: Boolean = false,
+        val bornAt: Long = 0L,
+    )
 
     private val adapter: BluetoothAdapter? =
         (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
@@ -421,6 +426,11 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
                         .coerceIn(AdvertiseSettings.ADVERTISE_MODE_LOW_POWER, AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
                     onWorker(result) { setPresenceMode(m) }
                 }
+                // Somebody plays live on the screen (lib/services/live_radio.dart).
+                "setLive" -> {
+                    val on = call.argument<Boolean>("on") == true
+                    onWorker(result) { setLive(on) }
+                }
                 "stopScan" -> onWorker(result) { stopScan(); true }
                 else -> result.notImplemented()
             }
@@ -537,7 +547,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         }
         advAttempts.incrementAndGet()
         val now = System.currentTimeMillis()
-        frames[key] = Frame(mfg, now + ttlMs, prio)
+        frames[key] = Frame(mfg, now + ttlMs, prio, now)
         ensureRotating()
         ensureAdvWindow()
         // R4: air THIS frame, not whatever the cursor happened to point at.
@@ -610,6 +620,23 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
             openAdvWindow()
             bg.postDelayed(this, ADV_PERIOD_MS)
         }
+    }
+
+    /** A live exchange is on the screen: LiveFrames.kt says what changes. */
+    private var live = false
+
+    private fun setLive(on: Boolean): Boolean {
+        live = on
+        if (on) reopenWhileFresh()
+        return live
+    }
+
+    /** The window closed. In a live exchange it opens again while a packet is
+     *  young; the packets' age ends it, so it cannot stay open. */
+    private fun reopenWhileFresh() {
+        if (disposed || advWindowOpen || advertisingSet == null) return
+        val born = frames.values.filter { it.prio }.map { it.bornAt }
+        if (LiveFrames.again(born, System.currentTimeMillis(), live)) openAdvWindow()
     }
 
     /** Air the beacon for [ADV_WINDOW_MS], then fall silent and listen. */
@@ -732,7 +759,10 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         // rotate. (With no set the tick must go on: airData is what creates
         // one, and a window cannot open on a set that does not exist.)
         if (!advWindowOpen && advertisingSet != null) return
-        val prioKeys = frames.filterValues { it.prio }.keys.toList()
+        val prioKeys = LiveFrames.turns(
+            frames.filterValues { it.prio }.keys.toList(),
+            { frames[it]?.bornAt ?: 0L }, now, live,
+        )
         val presenceKeys = frames.filterValues { !it.prio }.keys.toList()
         val key = cursor.next(prioKeys, presenceKeys) ?: return
         val frame = frames[key] ?: return
@@ -810,6 +840,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
                 // The controller stops on its own when the window's duration
                 // expires — this is the radio going back to listening.
                 advWindowOpen = enable && status == ADVERTISE_SUCCESS
+                if (!enable) bg.post { reopenWhileFresh() }
             }
 
             override fun onAdvertisingSetStarted(set: AdvertisingSet?, txPower: Int, status: Int) {
@@ -1125,6 +1156,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         "rxDedup" to rxDedup.get(),
         "scanning" to (scanCallback != null),
         "scanMode" to scanMode,
+        "live" to live,
         // The verdict this file used to withhold: the scan is WANTED and is
         // not running because the controller keeps refusing it.
         "scanDead" to (wantScan && scanCallback == null && scanFailures >= 2),
