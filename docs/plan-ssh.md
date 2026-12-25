@@ -16,13 +16,17 @@ to type that line.
   own, nothing to set up in the app, and no copy of anybody's key on any
   machine (user, 2026-12-23).
 
-  For two days an archive kept the key locked under a password. Whoever got hold
-  of that copy could guess at leisure, and a key cannot be changed. Every part of
-  it is gone, and a station deletes what it still had (`TerminalDoors`).
+  For two days an archive kept the key locked under a password that the phone
+  set. That is gone, and a station deletes what it still had (`TerminalDoors`).
+- **A password of your own, if you want one** (user, 2026-12-25). Pasting the
+  nsec at each login is a lot of effort. Somebody who is logged in types
+  `password set`, and this station then keeps their key, locked under that
+  password. Section A2 says how. The nsec still logs in, always.
 - **Without a callsign you are new, and get an identity.** `ssh xprs.chat` draws
   one, shows its key once, says how to come back, and lets you in as that.
-- **The key is in memory only**, while a session of that person is open: in no
-  store, no log and no other station. The server service keeps its memory off the
+- **The key in the clear is in memory only**, while a session of that person is
+  open: in no store, no log and no other station. What a station keeps for a
+  password (A2) is locked. The server service keeps its memory off the
   disk (`MemorySwapMax=0`, `LimitCORE=0`).
 - **Our own SSH server, in the core.** No OpenSSH and no system accounts: the core
   answers every step (D2).
@@ -44,10 +48,57 @@ to type that line.
   longer label, an issued callsign), else the callsign the key derives is taken.
 - **A callsign is short, so a key can be searched for that derives somebody
   else's.** One whose callsign the directory gives to another key is refused.
-- Anything that is no nsec is refused after 2 s, with one line that says what the
-  password is. There is nothing to guess: a key has 256 bits.
+- Anything that is no nsec is tried as a password they chose here (A2). What
+  opens nothing is refused after 2 s, with one line that says what to type. A key
+  has 256 bits and cannot be guessed; guesses at a password are counted (A2).
 - The key goes when the line does: logout, a dropped connection, or 30 minutes
   with nothing typed.
+
+## A2. A password of your own
+
+| Typed | What happens |
+|---|---|
+| `password set` | asks for the password twice, hidden, and locks the key under it |
+| `password` | says whether there is one |
+| `password remove` | deletes the locked key; the nsec is needed again |
+| `ssh x1abcd@xprs.chat`, then the password | opens the key for that session |
+
+**The rule.** 8 to 64 characters that every keyboard has, with an uppercase
+letter, a number and a special character. Refused as well: the words everybody
+tries (`Password1!`), the callsign inside it, fewer than five different
+characters.
+
+**How the key is locked** (core `TerminalPasswords`):
+
+1. The password is repeated a random number of times, so that the text is 50
+   to 100 characters long. How many times is written nowhere.
+2. That text seals the key as NIP-49 does: scrypt (2^16, 64 MB) and
+   XChaCha20-Poly1305 (reticulum-dart `Nip49`).
+3. The sealed key is locked again (AES-256-GCM) under a secret of the station,
+   `terminal/passwords.pepper`, that is in no store. The store alone,
+   `terminal/passwords.zx`, opens nothing.
+
+At login the station tries each possible number of repeats: one to six slow
+keys, about two seconds. Whoever holds both files has to do the same for every
+password they guess.
+
+**Guessing at the door** (`GuessGate`): five tries two seconds apart, then one a
+minute, and after twenty wrong in a row every password for that callsign is
+refused for six hours. Ten wrong passwords from one address in an hour stop
+that address for the hour. The count is kept with the locked key, so a restart
+forgets nothing. The nsec logs in whatever the count says: nobody is locked
+out of their own account by somebody else guessing.
+
+**Nothing says who has a password.** A wrong password and a callsign that never
+set one get the same words after the same work.
+
+**Kept on this station only.** Never served, aired or handed to another station.
+One password is for one station; at another one the nsec logs in and a password
+can be set there.
+
+**What it does not change.** The station sees the password and the key in memory
+at login, as it sees the nsec today. The password protects what lies on its
+disk, not against the station itself.
 
 ## B. A new identity
 
@@ -89,6 +140,7 @@ Bridges, SSH, the first entry:
 |---|---|
 | SSH server, listener, limits | core, `services/station/ssh/`, `services/terminal/` |
 | Keys of open sessions, the fourth signer of the publisher | core, `TerminalKeys` |
+| A password of their own: the rule, the locked key, the count of guesses (keys and a store, architecture.md 3 rule 2) | core, `TerminalPasswords`; the container in reticulum-dart, `Nip49` |
 | Drawing an identity | core, `XprsNewIdentity` |
 | The door and the shell | core, `TerminalDoor`, `TermShell`, `XprsHome` |
 | A wapp's screens as text | core, `lib/src/services/wapps/text/` |
