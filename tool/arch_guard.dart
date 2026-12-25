@@ -343,6 +343,17 @@ const pollRules = <Rule>[
     message: _pollFix,
   ),
   Rule(
+    id: 'reticulum-is-the-internet-path',
+    why: 'Reticulum on Bluetooth took more than half of the turns on the one '
+        'advert this phone has (175 of 313 frames, 2026-12-25), and private '
+        'messages waited behind it and never left. The radios carry XPRS '
+        'packets as they are; Reticulum is for the internet '
+        '(docs/architecture.md 4).',
+    appliesTo: ['lib/**'],
+    pattern: r'RnsBleInterface\(|RnsBleRadio\b|Ble5Subtype\.rns(?:Chunk)?\b',
+    message: 'Send the XPRS packet itself on this radio (XprsPublisher).',
+  ),
+  Rule(
     id: 'no-sleep-loop-poll',
     why: 'A loop that sleeps and looks again is a Timer.periodic written by '
         'hand, and the poll rules never see it: mesh_custody waited for a '

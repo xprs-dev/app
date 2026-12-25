@@ -78,6 +78,10 @@ void main() {
         "final n = db.select('SELECT 1 FROM t').length;",
       ),
       'no-whole-file-read': ('lib/services/x.dart', 'final b = f.readAsBytesSync();'),
+      'reticulum-is-the-internet-path': (
+        'lib/services/x.dart',
+        'final i = RnsBleInterface(radio: r, onPacket: f);',
+      ),
       'no-sub-minute-poll': (
         'lib/services/x.dart',
         'Timer.periodic(const Duration(seconds: 5), (_) => tick());',
