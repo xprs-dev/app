@@ -3,6 +3,8 @@
  * (battery_plus), the app lifecycle (foreground/background), and the native
  * service that retunes its heartbeat from the tier.
  */
+import 'dart:async';
+
 import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart';
@@ -15,6 +17,16 @@ class BatteryPlusSource implements BatterySource {
   BatteryPlusSource();
   final Battery _b = Battery();
 
+  /// The bench's charger (test builds only, branch battery-bench): non-null
+  /// makes the app believe it is unplugged, as nothing outside it can.
+  static int? pretendLevel;
+  static final StreamController<BatteryCondition> _pretended =
+      StreamController<BatteryCondition>.broadcast();
+  static void pretend(int? level) {
+    pretendLevel = level;
+    _pretended.add(BatteryCondition.unknown);
+  }
+
   static BatteryCondition _map(BatteryState s) => switch (s) {
         BatteryState.charging => BatteryCondition.charging,
         BatteryState.connectedNotCharging => BatteryCondition.connectedNotCharging,
@@ -24,11 +36,16 @@ class BatteryPlusSource implements BatterySource {
       };
 
   @override
-  Future<int> level() => _b.batteryLevel;
+  Future<int> level() async => pretendLevel ?? await _b.batteryLevel;
   @override
-  Future<BatteryCondition> condition() async => _map(await _b.batteryState);
+  Future<BatteryCondition> condition() async => pretendLevel != null
+      ? BatteryCondition.discharging
+      : _map(await _b.batteryState);
   @override
-  Stream<BatteryCondition> get changes => _b.onBatteryStateChanged.map(_map);
+  Stream<BatteryCondition> get changes {
+    _b.onBatteryStateChanged.map(_map).listen(_pretended.add);
+    return _pretended.stream;
+  }
 }
 
 const MethodChannel _bgChannel = MethodChannel('com.xprs.app/bg_service');
