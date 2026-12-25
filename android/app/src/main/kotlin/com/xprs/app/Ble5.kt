@@ -782,6 +782,11 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         // keeps its place for the next window.
         if (advertisingSet != null &&
             now - advWindowAskedAt > ADV_WINDOW_MS - ROTATE_MS / 2) return
+        if (advertisingSet == null) {
+            // Only starts the set; nobody's turn is spent on it.
+            frames.values.firstOrNull()?.let { airData(it.mfg) }
+            return
+        }
         val key = turns.next() ?: return
         val frame = frames[key] ?: return
         airData(frame.mfg)
@@ -831,7 +836,16 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         // will air it, but it is not on the air yet and we do not pretend it is.
         if (starting) return false
         starting = true
-        lastHex = mfg.joinToString("") { "%02x".format(it) }
+        // Started with next to nothing, never with the frame: a set whose first
+        // data was a long packet was refused with DATA_TOO_LARGE after the
+        // Bluetooth stack came back from a crash (TANK2, 2026-12-25), though
+        // the same bytes are taken once it runs. What is due is shown the
+        // moment the set answers.
+        lastHex = null
+        val first = AdvertiseData.Builder()
+            .addManufacturerData(COMPANY_ID, byteArrayOf(MARKER, 0))
+            .setIncludeDeviceName(false)
+            .build()
         val params = AdvertisingSetParameters.Builder()
             .setLegacyMode(false)
             // NON-connectable: this extended set carries ONLY the connectionless
@@ -843,10 +857,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
             // (status 147). Non-connectable also frees more advert payload room.
             .setConnectable(false)
             .setScannable(false)
-            // Every 100 ms while the window is open. At 250 a phone listening
-            // in low power (140 ms of every 1.4 s) was between two adverts
-            // as often as not when it looked.
-            .setInterval(AdvertisingSetParameters.INTERVAL_LOW)
+            .setInterval(AdvertisingSetParameters.INTERVAL_MEDIUM)
             .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH)
             .setPrimaryPhy(BluetoothDevice.PHY_LE_1M)
             // Keep the AUX payload on 1M so every scanner (incl. BlueZ/Linux)
@@ -892,13 +903,21 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
                     // rate is measured across a change (docs/ble5.md section 6).
                     try { set.enableAdvertising(true, ADV_WINDOW_UNITS, 0) } catch (_: Exception) {}
                     advWindowOpen = true
+                    advWindowAskedAt = System.currentTimeMillis()
+                    advEnabledSeenAt = advWindowAskedAt
                     ensureAdvWindow()
+                    if (rotating) {
+                        bg.removeCallbacks(rotateRunnable)
+                        bg.post(rotateRunnable)
+                    }
+                    emitGatt(mapOf("event" to "advertStarted"))
                 } else {
                     lastHex = null
                     advOnAir = false
                     advFailures.incrementAndGet()
                     advLastError = "startAdvertisingSet status=$status"
-                    android.util.Log.e(TAG, "advertising set start failed status=$status")
+                    android.util.Log.e(TAG, "advertising set start failed status=$status " +
+                        "(frame ${mfg.size}B, limit ${maxDataLen()}B)")
                     // Tell Dart, so it can log it and fall back to the legacy
                     // advert instead of believing it is on air.
                     emitGatt(mapOf("event" to "advertFailed", "status" to status))
@@ -907,11 +926,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         }
         advertiseCallback = cb
         return try {
-            // The start call carries this blob as the set's INITIAL data, so a
-            // start that is accepted airs exactly these bytes. Counted here and
-            // not before the call, so a throw does not book an airing.
-            advertiser.startAdvertisingSet(params, data, null, null, null, cb)
-            noteAired(sub)
+            advertiser.startAdvertisingSet(params, first, null, null, null, cb)
             true
         } catch (e: Exception) {
             starting = false
