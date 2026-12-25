@@ -71,11 +71,20 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         private const val SCAN_EVENT_CACHE_MAX = 512
         // How long each active frame stays on air before the rotation advances.
         // Long enough for a peer's duty-cycled scan to catch it, short enough to
-        // cycle a few frames within a message's TTL.
-        private const val ROTATE_MS = 1200L
+        // cycle a few frames within a message's TTL. One whole cycle of a phone
+        // that listens in low power (140 ms in every 1.4 s), and a bit.
+        private const val ROTATE_MS = 1600L
         // The rotation's cadence while the transmit window is closed: only
         // frame expiry needs the clock then.
         private const val ROTATE_IDLE_MS = 5_000L
+
+        // The most the window is held open for mail in a minute, beyond the
+        // window every registration opens: a private message of a dozen
+        // parts. The rest waits for the minute to pass; its repeats too.
+        private const val MAIL_AIR_MS = 25_000L
+
+        // How long a frame lives that made room for a newer one of its name.
+        private const val ASIDE_MS = 60_000L
 
         // One presence frame (beacon / announce) for every this-many traffic
         // slots. 4 keeps a handshake brisk while guaranteeing presence roughly
@@ -116,10 +125,10 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
 
     private val appContext: Context = context.applicationContext
 
-    // [prio] frames are TRAFFIC — a link handshake, a message — and they are
-    // aired ahead of the presence adverts. Presence can wait a rotation;
+    // Who airs before whom is FrameTurns.kt: mail, then traffic (a link
+    // handshake, a relayed packet), and the presence adverts their share. Presence can wait a rotation;
     // a handshake that waits is a handshake that times out.
-    private class Frame(var mfg: ByteArray, var expiresAt: Long, var prio: Boolean = false)
+    private class Frame(var mfg: ByteArray, var expiresAt: Long)
 
     private val adapter: BluetoothAdapter? =
         (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
@@ -195,10 +204,12 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
     // a stable round-robin). All access is on the WORKER thread — every entry
     // point that touches this map is dispatched there.
     private val frames = LinkedHashMap<String, Frame>()
-    // Which frame airs next. One cursor per list, and RotationCursor.kt has
+    // Which frame airs next: FrameTurns.kt. One cursor per list, and RotationCursor.kt has
     // the bench measurement explaining why that sentence had to be written
     // down: with a single shared cursor this station's own beacon never aired.
-    private val cursor = RotationCursor(PRESENCE_EVERY)
+    private val turns = FrameTurns(PRESENCE_EVERY)
+    private val mailAir = AirBudget(MAIL_AIR_MS)
+    private var asides = 0
 
     // WHAT ACTUALLY REACHED THE CONTROLLER, by subtype.
     //
@@ -394,9 +405,13 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
                     if (key == null || subtype == null || data == null) {
                         result.error("ARG", "key/subtype/data required", null)
                     } else {
-                        val prio = call.argument<Boolean>("prio") ?: false
+                        val rank = when {
+                            call.argument<Boolean>("mail") == true -> FrameTurns.MAIL
+                            call.argument<Boolean>("prio") == true -> FrameTurns.TRAFFIC
+                            else -> FrameTurns.PRESENCE
+                        }
                         onWorker(result) {
-                            advertiseFrame(key, subtype, data, ttlMs.toLong(), prio)
+                            advertiseFrame(key, subtype, data, ttlMs.toLong(), rank)
                         }
                     }
                 }
@@ -521,7 +536,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         subtype: Int,
         payload: ByteArray,
         ttlMs: Long,
-        prio: Boolean = false,
+        rank: Int,
     ): Boolean {
         if (disposed || !isSupported()) return false
         val mfg = ByteArray(payload.size + 2)
@@ -537,32 +552,48 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         }
         advAttempts.incrementAndGet()
         val now = System.currentTimeMillis()
-        frames[key] = Frame(mfg, now + ttlMs, prio)
+        // The same bytes again: a longer life, and a new turn only when it is
+        // said again on purpose (mail) -- a beacon refresh is not news.
+        val old = frames[key]
+        val same = old != null && old.mfg.contentEquals(mfg)
+        if (old != null && !same && rank == FrameTurns.MAIL && turns.isFresh(key)) {
+            // Not shown yet, and its name is wanted for a newer packet (two
+            // likes to one person within a second): both are to be heard.
+            val aside = "$key~${++asides}"
+            turns.rename(key, aside)
+            frames[aside] = Frame(old.mfg, now + ASIDE_MS)
+        }
+        frames[key] = Frame(mfg, now + ttlMs)
+        if (!same || rank == FrameTurns.MAIL) turns.offer(key, rank)
         ensureRotating()
         ensureAdvWindow()
-        // R4: air THIS frame, not whatever the cursor happened to point at.
-        //
-        // This used to call rotateTick(), under the comment "air immediately so
-        // a just-sent message doesn't wait a full rotation" -- but rotateTick
-        // airs keys[cursor], which is somebody else's frame. The just-registered
-        // packet then waited for its turn after all, and with the cursor bug
-        // above its turn never came.
-        //
-        // Rotation still owns the cursor: this is one extra airing, and the next
-        // tick continues where it was.
-        val aired = airData(mfg)
+        // No set yet: this frame starts it, and is on the air with it.
+        if (advertisingSet == null) {
+            if (starting) return adapter?.state == BluetoothAdapter.STATE_ON
+            rotateTick()
+            return starting || advertisingSet != null
+        }
+        if (adapter?.state != BluetoothAdapter.STATE_ON) {
+            dropDeadSet("adapter not on")
+            return false
+        }
         // Traffic just asked to go out: open the window now rather than at
-        // the top of the next period. Still bounded, so the duty holds. A
-        // PRESENCE refresh does not: the beacon re-registers every 30 s, and
-        // reopening for it made the duty 5 s in 30 instead of the 5 s in 60
-        // this file specifies.
-        if (prio && !advWindowOpen) openAdvWindow()
-        return aired
+        // the top of the next period, showing this frame from its first
+        // moment. Still bounded, so the duty holds. A PRESENCE refresh does
+        // not: the beacon re-registers every 30 s, and reopening for it made
+        // the duty 5 s in 30 instead of the 5 s in 60 this file specifies.
+        //
+        // With the window open, somebody else's turn is running and this one
+        // comes in its order. It used to be shown at once, over whatever was
+        // there: that is how the parts of a letter wiped each other out.
+        if (rank != FrameTurns.PRESENCE && !advWindowOpen) openAdvWindow()
+        return true
     }
 
     private fun removeFrame(key: String) {
         if (disposed) return
         frames.remove(key)
+        turns.drop(key)
         if (frames.isEmpty()) stopAdvertise()
     }
 
@@ -621,7 +652,9 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         // back to speed for the window.
         if (rotating) {
             bg.removeCallbacks(rotateRunnable)
-            bg.postDelayed(rotateRunnable, ROTATE_MS)
+            // The first turn starts with the window: what is shown from its
+            // first moment is the next in line, not what was left there.
+            bg.post(rotateRunnable)
         }
         try {
             // Duration is enforced by the controller: it stops on its own, so a
@@ -634,6 +667,15 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         // answers is a binder to a process that is no longer there.
         bg.removeCallbacks(advWindowCheck)
         bg.postDelayed(advWindowCheck, ADV_ANSWER_MS)
+    }
+
+    /** The window closed with mail still unshown: once more, within bounds. */
+    private val keepOpenForMail = Runnable {
+        if (disposed || advWindowOpen || turns.mailWaiting == 0) return@Runnable
+        val now = System.currentTimeMillis()
+        if (mailAir.left(now) < ADV_WINDOW_MS) return@Runnable
+        mailAir.spend(now, ADV_WINDOW_MS)
+        openAdvWindow()
     }
 
     private val advWindowCheck = Runnable {
@@ -708,7 +750,11 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         val now = System.currentTimeMillis()
         val it = frames.entries.iterator()
         while (it.hasNext()) {
-            if (it.next().value.expiresAt <= now) it.remove()
+            val e = it.next()
+            if (e.value.expiresAt <= now) {
+                turns.drop(e.key)
+                it.remove()
+            }
         }
         if (frames.isEmpty()) {
             stopAdvertise()
@@ -732,9 +778,11 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         // rotate. (With no set the tick must go on: airData is what creates
         // one, and a window cannot open on a set that does not exist.)
         if (!advWindowOpen && advertisingSet != null) return
-        val prioKeys = frames.filterValues { it.prio }.keys.toList()
-        val presenceKeys = frames.filterValues { !it.prio }.keys.toList()
-        val key = cursor.next(prioKeys, presenceKeys) ?: return
+        // A turn that the window's end would cut short is no turn: the frame
+        // keeps its place for the next window.
+        if (advertisingSet != null &&
+            now - advWindowAskedAt > ADV_WINDOW_MS - ROTATE_MS / 2) return
+        val key = turns.next() ?: return
         val frame = frames[key] ?: return
         airData(frame.mfg)
     }
@@ -795,7 +843,10 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
             // (status 147). Non-connectable also frees more advert payload room.
             .setConnectable(false)
             .setScannable(false)
-            .setInterval(AdvertisingSetParameters.INTERVAL_MEDIUM)
+            // Every 100 ms while the window is open. At 250 a phone listening
+            // in low power (140 ms of every 1.4 s) was between two adverts
+            // as often as not when it looked.
+            .setInterval(AdvertisingSetParameters.INTERVAL_LOW)
             .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH)
             .setPrimaryPhy(BluetoothDevice.PHY_LE_1M)
             // Keep the AUX payload on 1M so every scanner (incl. BlueZ/Linux)
@@ -810,6 +861,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
                 // The controller stops on its own when the window's duration
                 // expires — this is the radio going back to listening.
                 advWindowOpen = enable && status == ADVERTISE_SUCCESS
+                if (!advWindowOpen) bg.post(keepOpenForMail)
             }
 
             override fun onAdvertisingSetStarted(set: AdvertisingSet?, txPower: Int, status: Int) {
@@ -879,7 +931,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         advWindowScheduled = false
         frames.clear()
         rotating = false
-        cursor.reset()
+        turns.clear()
         lastHex = null
         starting = false
         val advertiser = adapter?.bluetoothLeAdvertiser

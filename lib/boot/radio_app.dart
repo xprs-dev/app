@@ -38,10 +38,12 @@ class AppAdvertRadio implements AdvertRadio {
   }
   @override
   Future<bool> advertiseFrame(String key, int subtype, Uint8List data,
-      {Duration ttl = const Duration(seconds: 35), bool prio = false}) async {
+      {Duration ttl = const Duration(seconds: 35),
+      bool prio = false,
+      bool mail = false}) async {
     if (!CoreHost.radioAllowed()) return false;
     return Ble5Bus.instance
-        .advertiseFrame(key, subtype, data, ttl: ttl, prio: prio);
+        .advertiseFrame(key, subtype, data, ttl: ttl, prio: prio, mail: mail);
   }
   @override
   void enqueueAdvert(Object owner, Uint8List payload,
