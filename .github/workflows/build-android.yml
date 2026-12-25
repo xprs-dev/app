@@ -80,6 +80,9 @@ jobs:
       - run: flutter build apk --release --split-per-abi --target-platform android-arm64
         if: ${{ inputs.build_number != '' }}
 
+      - name: JVM tests of the radio
+        run: cd android && ./gradlew :app:testReleaseUnitTest -q
+
       - name: Rename artifact
         run: |
           mkdir -p dist
