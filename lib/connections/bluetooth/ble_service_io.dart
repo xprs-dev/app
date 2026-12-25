@@ -1413,6 +1413,10 @@ class BleService {
     await _applyScan();
   }
 
+  /// Bench only (branch battery-bench).
+  static bool benchNoPluginScan = false;
+  Future<void> benchApplyScan() => _applyScan();
+
   Future<void> _applyScan() async {
     final c = _central;
     if (c == null) return;
@@ -1428,7 +1432,7 @@ class BleService {
         (_gattActivityMs == 0 ||
             DateTime.now().millisecondsSinceEpoch - _gattActivityMs <=
                 _gattIdleMs);
-    final want =
+    final want = !benchNoPluginScan &&
         _scanRefs > 0 && !_gattLinkUp && !_ngClientUp && !serverBusy;
     try {
       if (want && !_scanning && c.state == BluetoothLowEnergyState.poweredOn) {
