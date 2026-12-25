@@ -36,6 +36,9 @@ class _FakeBearer implements XprsBearer {
   final List<String> sent = [];
   final List<String> slots = [];
   final List<int> atS = [];
+
+  /// Runs while a wire is going out, before the send answers.
+  Future<void> Function(String wire)? during;
   @override
   Future<bool> get active async => true;
   @override
@@ -44,6 +47,7 @@ class _FakeBearer implements XprsBearer {
     sent.add(wire);
     slots.add('$slot:$part');
     atS.add(_clock.nowMs ~/ 1000);
+    await during?.call(wire);
     return answer;
   }
 }
@@ -151,6 +155,37 @@ void main() {
           reason: 'per record, not per destination: a second message to the '
               'same station must not be evicted by the first one\'s repeat');
       expect(XprsOutbox.instance.stateOf(id), TxState.sent);
+    });
+
+    // The copy for an archive goes out while the parts do. The send path read
+    // "the last wire sent" back from the publisher after its wait, got the
+    // copy, and parked and repeated that instead: one part of the message was
+    // never kept, so an absent person never got it whole (2026-12-25).
+    test('another wire going out meanwhile takes no part\'s place', () async {
+      final parts =
+          _build(_direct, List.generate(90, (i) => 'w$i').join(' '));
+      expect(parts.length, greaterThan(1),
+          reason: 'the fixture has to split to test anything');
+      final id = xprsIdentifier(parts.first);
+      final copy = parts.first.encode();
+      ble.during = (wire) async {
+        if (wire == copy) return;
+        await XprsPublisher.instance
+            .publishWire(copy, slot: 'archive-copy', verbatim: true);
+      };
+
+      await XprsSend.instance.airDirect(parts, dest: 'X1ARKL', id: id);
+      await _settle();
+
+      final bySlot = <String, List<String>>{};
+      for (var i = 0; i < ble.sent.length; i++) {
+        (bySlot[ble.slots[i]] ??= []).add(ble.sent[i]);
+      }
+      for (var i = 0; i < parts.length; i++) {
+        expect(bySlot['message:$id:${i + 1}:1'],
+            List.filled(3, parts[i].encode()),
+            reason: 'part ${i + 1}: aired and repeated as itself');
+      }
     });
 
     test('stops the moment its receipt arrives (§13.7)', () async {

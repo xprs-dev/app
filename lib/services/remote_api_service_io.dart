@@ -1675,8 +1675,9 @@ class RemoteApiService {
           }
           final reports = <Map<String, String>>[];
           for (final part in built.packets) {
-            reports.add(await XprsPublisher.instance.publishWire(part.encode()));
-            final signed = XprsPublisher.instance.lastWire ?? part.encode();
+            var signed = part.encode();
+            reports.add(await XprsPublisher.instance
+                .publishWire(signed, onWire: (w) => signed = w));
             MeshCustodyDelegate.onAirFrame(
                 Uint8List.fromList(utf8.encode(signed)),
                 outbound: true);
@@ -1710,13 +1711,14 @@ class RemoteApiService {
         // Through the publisher: every bearer this station has, not a radio
         // this endpoint happens to name (12.0). The publisher also signs and
         // files the wire in our own spool (12.5).
-        final report = await XprsPublisher.instance.publishWire(p.encode());
+        var signed = p.encode();
+        final report = await XprsPublisher.instance
+            .publishWire(signed, onWire: (w) => signed = w);
         // Mail is not fire-and-forget: park our own copy for custody
         // (12.7) and let the forwarder move it toward where the recipient
         // actually is (12.8.1) -- the airing above was an attempt, the
         // receipt is what ends the obligation.
         if (dest.isNotEmpty) {
-          final signed = XprsPublisher.instance.lastWire ?? p.encode();
           MeshCustodyDelegate.onAirFrame(
               Uint8List.fromList(utf8.encode(signed)),
               outbound: true);
