@@ -3290,3 +3290,21 @@ another room was open announced every old message kept of it as new
 > changed.** The announcement has no detail, so the listener keeps what it
 > last acted on and compares; work per item on every announcement is a
 > multiplication waiting for a bigger list.
+
+### 8.54 The question a partner archive asks, walked at every ask (2026-12-26)
+
+Two archives that hold the same person's mail ask each other for it with
+their ordinary catch-up (XPRS.md 12.9.9), and the answer adds what that
+person said or was sent: `XprsArchive.query(about:)`. As `fromc IN (...) OR
+toc IN (...)` it used no index and walked every message of the window: 505 to
+563 ms for one row on TANK2, on the isolate that draws. It had been rare,
+because the catch-up itself was starved by the groups (`docs/archiver.md`,
+"How a station asks"); with that fixed the question came up to once a minute.
+
+For up to 60 pairs of person and type it is now an index range each
+(`idx_pk_ft`, `idx_pk_tt`), merged newest first; for more it stays one walk.
+`core/test/xprs_archive_about_test.dart` holds both to the same rows.
+
+> **Unblocking a queue raises the rate of everything behind it.** After a
+> fix that makes something run again, read the `perf:` lines of the device
+> before calling it done: the next slow thing was hidden by the first.
