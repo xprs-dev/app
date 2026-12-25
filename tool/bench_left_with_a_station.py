@@ -137,9 +137,18 @@ class Phone:
     def send(self, to, text):
         r = self.api('POST', '/api/xprs/send',
                      {'type': 'message', 'd': to, 'm': text})
-        if not r.get('ok'):
-            raise RuntimeError(f'{self}: send refused: {r}')
-        return r['wire']
+        if not r.get('ok') or r.get('held'):
+            raise RuntimeError(f'{self}: send refused or held: {r}')
+        # The app answers a sealed message with its identifier, not with the
+        # packet (ef786bc5): the packet that went out is in the log.
+        head = f't:message f:{self.call} d:{to} ts:'
+        for _ in range(10):
+            sent = [l for l in self.lines(400)
+                    if 'publishWire <- ' + head in l]
+            if sent:
+                return sent[-1].split('publishWire <- ', 1)[1]
+            time.sleep(1)
+        raise RuntimeError(f'{self}: {r.get("id")} sent, its packet not in the log')
 
     def rows(self, mid, writer):
         """The recipient's archive rows for the message: the one copy Chat
@@ -192,13 +201,15 @@ class Board:
     BT_ONLY = ('espnow_on', 'wifi_on')
 
     def bluetooth_only(self):
-        out = self.console([f'cfg get {k}' for k in self.BT_ONLY], BOOT_S)
+        keys = self.BT_ONLY + ('ble_on',)      # away() changes ble_on
+        out = self.console([f'cfg get {k}' for k in keys], BOOT_S)
         self.was = {}
-        for k in self.BT_ONLY:
-            m = re.findall(rf'{k}=(\S+)', out)
-            # A missed read is left alone at the end. Guessing '1' switched
-            # ESP-NOW on for a C3 that runs with it off by default (no PSRAM),
-            # and that starved its heap.
+        for k in keys:
+            # Nothing after the '=' is the factory default, put back with
+            # `cfg del`. A missed read (None) is left alone at the end:
+            # guessing '1' switched ESP-NOW on for a C3 that runs with it off
+            # by default (no PSRAM), and that starved its heap.
+            m = re.findall(rf'{k}=(\S*)[ \t]*\r?\n', out)
             self.was[k] = m[-1] if m else None
         self.console([f'cfg set {k} 0' for k in self.BT_ONLY], BOOT_S)
         log(f'{self}: ESP-NOW and Wi-Fi off (were {self.was})')
@@ -207,7 +218,8 @@ class Board:
         was = {k: v for k, v in getattr(self, 'was', {}).items()
                if v is not None}
         if was:
-            self.console([f'cfg set {k} {v}' for k, v in was.items()], BOOT_S)
+            self.console([f'cfg set {k} {v}' if v else f'cfg del {k}'
+                          for k, v in was.items()], BOOT_S)
             self.console([], 4)    # restart into them
             log(f'{self}: {was} put back')
 
@@ -265,6 +277,8 @@ def scenario(name, writer, recipient, middle, others):
         got = [l for l in out.splitlines()
                if f't:message f:{writer.call} d:{recipient.call} ts:{ts}' in l
                and 'xprs: ble ' in l]
+        for l in got[:5]:
+            log(f'heard by {recipient.call}: {l.strip()[:300]}')
         res['delivered'] = bool(got)
         res['via'] = (re.search(r'via:(\S+)', got[0]).group(1)
                       if got and 'via:' in got[0] else '')
@@ -321,20 +335,27 @@ def main():
     a = ap.parse_args()
     phones = [Phone(p, 3470 + i) for i, p in enumerate(a.phone)]
     boards = [Board(b) for b in a.board]
-    for d in phones + boards:
-        d.bluetooth_only()
     results = []
-    if len(phones) >= 2 and boards:
-        results.append(scenario('phone-phone/board', phones[0], phones[1],
-                                boards[0], boards[1:]))
-    if phones and len(boards) >= 2:
-        results.append(scenario('phone-board/board', phones[0], boards[1],
-                                boards[0], phones[1:]))
-    if len(phones) >= 2 and boards:
-        results.append(scenario('phone-board/phone', phones[0], boards[0],
-                                phones[1], boards[1:]))
-    for d in phones + boards:
-        d.restore()
+    try:
+        for d in phones + boards:
+            d.bluetooth_only()
+        if len(phones) >= 2 and boards:
+            results.append(scenario('phone-phone/board', phones[0], phones[1],
+                                    boards[0], boards[1:]))
+        if phones and len(boards) >= 2:
+            results.append(scenario('phone-board/board', phones[0], boards[1],
+                                    boards[0], phones[1:]))
+        if len(phones) >= 2 and boards:
+            results.append(scenario('phone-board/phone', phones[0], boards[0],
+                                    phones[1], boards[1:]))
+    finally:
+        # Also when a scenario stopped half way: a device that cannot be put
+        # back does not keep the others from it.
+        for d in phones + boards:
+            try:
+                d.restore()
+            except Exception as e:
+                log(f'{d}: NOT put back: {e}')
     print(json.dumps(results, indent=1))
     sys.exit(0 if results and all(r['pass'] for r in results) else 1)
 
