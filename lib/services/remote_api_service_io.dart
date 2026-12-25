@@ -33,6 +33,7 @@ import 'mesh/mesh_custody.dart';
 import 'xprs/xprs_fetch.dart';
 import 'package:hex/hex.dart';
 import 'package:xprs_core/src/platform/usage_record.dart';
+import '../boot/power_app.dart' show BatteryPlusSource;
 import 'package:xprs_core/src/services/xprs/xprs_file_catalog.dart';
 import 'package:xprs_core/src/services/xprs/xprs_fw_folder.dart'
     show kXprsFirmwarePublisher, kXprsFirmwarePublisherKey;
@@ -217,6 +218,14 @@ class RemoteApiService {
       if (req.method == 'GET' && (path == '/api/log' || path == '/api/logs')) {
         final n = int.tryParse(req.uri.queryParameters['n'] ?? '') ?? 200;
         return _json(res, {'lines': LogService.instance.tail(n)});
+      }
+      // Test builds only: ?level=80 pretends the charger is out, ?level=no
+      // gives the real battery back; without it, the power state.
+      if (path == '/api/power') {
+        final l = req.uri.queryParameters['level'];
+        if (l != null) BatteryPlusSource.pretend(int.tryParse(l));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        return _json(res, PowerState.instance.status);
       }
       // What the program cost, minute by minute (performance.md 8.48).
       if (req.method == 'GET' && path == '/api/usage') {
