@@ -291,6 +291,14 @@ the hard way (2026-08-26), and the answer is short:
 | **Reticulum datagram** | one connectionless packet to one destination, no link — the packet-lane file (XPRS.md §7.7.6) and anything else sent many times and verified whole | 383 B plaintext, 250 B XPRS wire; forwarded by every transport node on the path |
 | **Reticulum station lane** | one raw XPRS wire in one packet to an ESP32 station's `xprs/wapp` destination, and its answers to ours: the only addressed form a station speaks (it has no LXMF) | 250 B wire; `RnsService.wireToStation`, counted in `/api/rns/status` `stationLane` |
 
+**Reticulum never goes out on Bluetooth or LoRa** (the owner, 2026-12-25). This
+table said so from the start, and the core built a Reticulum interface over
+the advert channel all the same: announces, path requests and link handshakes
+took 175 of the 313 turns a phone had on its one advert, and the parts of a
+private message waited behind them and were never sent. The interface is
+gone (guard rule `reticulum-is-the-internet-path`); a node with no hub is up
+with no interface (`mode: local`), and what is near is reached by XPRS.
+
 **BLE5 carries XPRS. Reticulum is the internet path.** Pushing a Reticulum
 resource through the advert channel does not work and cannot be made to work: a
 resource is sized to a link MTU and the advert channel carries 250-byte packets

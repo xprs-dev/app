@@ -27,7 +27,6 @@ import 'package:xprs_core/src/services/xprs/xprs_presence.dart' show xprsNetwork
 import 'package:xprs_core/src/services/xprs/xprs_profiles.dart';
 import '../wapp/android_foreground_service.dart';
 import '../wapp/geoui/widgets/media_view.dart' show sharedMediaArchive;
-import '../connections/bluetooth/ble_rns_radio.dart';
 import '../services/files/file_hash.dart';
 import '../services/files/open_path.dart';
 import '../services/flash/flash_service.dart';
@@ -121,16 +120,13 @@ void wireCoreHost() {
   CoreHost.pushPowerTier = pushPowerTierToNative;
   observeLifecycleForPower();
   // Bluetooth only once the person allowed it (PermissionState); a grant
-  // later in the run brings the radio and Reticulum's BLE side up at once.
+  // later in the run brings the radio up at once.
   CoreHost.radioAllowed = () => PermissionState.instance.bluetooth.value;
   PermissionState.instance.bluetooth.addListener(() {
     if (!PermissionState.instance.bluetooth.value) return;
     unawaited(BleService.instance.radioGranted());
-    unawaited(RnsService.instance.radioGranted());
   });
   CoreHost.radio = const AppAdvertRadio();
-  CoreHost.newBle5RnsRadio = Ble5ChunkedRnsRadio.new;
-  CoreHost.newGattRnsRadio = BleServiceRnsRadio.new;
   CoreHost.openFile = openFileWithSystem;
   CoreHost.openFolder = openFolderOnDisk;
   // A collection's files are hashed by Android, in the phone's crypto
