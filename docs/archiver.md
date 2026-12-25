@@ -294,6 +294,14 @@ minutes: 628 uploads in six days, on mobile data.)
     minutes for an ordinary archive and 15 seconds for an always-on one.
 - **`429` is the archive's authority** over the caller's pace. **One
   unanswered ask per archive**, and jitter every interval.
+- **The one ask slot is shared by turns.** One ask is out at a time, so after
+  a fetch of something followed (a group, a station, a kind) the conversation
+  poll goes next, and after a conversation ask they do (12.10.1, "the poll
+  comes first"). At start, and while somebody waits for a group they opened,
+  the group goes first, and the conversation still gets one ask a minute.
+  With the groups always first, a member of groups that many silent stations
+  are said to hold asked for no public room in two days (TANK2, 2026-12-25).
+  `/api/status` `mesh.catchup.askedAgoMs` empty for minutes is that fault.
 - **The poll** covers the archives heard nearby *plus* the ones chosen and the
   always-on ones, never with `scope:local` toward the internet. Each ask is
   bounded to 7 days.
