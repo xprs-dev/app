@@ -224,6 +224,16 @@ class RemoteApiService {
       if (path == '/api/power') {
         final l = req.uri.queryParameters['level'];
         if (l != null) BatteryPlusSource.pretend(int.tryParse(l));
+        final hub = req.uri.queryParameters['hub'];
+        if (hub != null) {
+          RnsSession.benchNoHub = hub == 'off';
+          if (hub == 'off') RnsSession.instance.benchDrop();
+        }
+        final scan = req.uri.queryParameters['scan'];
+        if (scan != null) {
+          BleService.benchNoPluginScan = scan == 'off';
+          await BleService.instance.benchApplyScan();
+        }
         await Future<void>.delayed(const Duration(milliseconds: 300));
         return _json(res, PowerState.instance.status);
       }
