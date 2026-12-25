@@ -32,8 +32,6 @@ import 'package:xprs_core/src/platform/core_host.dart';
 import 'package:xprs_core/src/services/reticulum/hub_redial.dart';
 import 'rns_session.dart';
 
-// "No hub and no Bluetooth" is said once per refusal, not on every tick.
-
 /// Start the Reticulum node if it isn't already running, connecting to the
 /// configured public testnet bootstrap as a TCP client. Safe to call repeatedly.
 bool _webRefusalLogged = false;

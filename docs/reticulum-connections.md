@@ -160,7 +160,7 @@ unconditional floor at the 500-byte protocol MTU. On any medium narrower than
 that it threw the answer away: both ends offered their real figure and the
 negotiation raised the link straight back to 500.
 
-`RnsBleInterface.hardwareMtu` exists precisely so a narrow medium can tell the
+`RnsBleInterface.hardwareMtu` (the interface is gone since 2026-12-25) existed precisely so a narrow medium could tell the
 truth, and its own comment says why — *"a medium that promises 500 while its
 controller allows ~296 makes the stack build packets the radio then refuses"*.
 The floor made that report unreachable, so every resource part was built at 500,

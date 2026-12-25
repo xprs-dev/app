@@ -39,9 +39,6 @@ class BleService {
 
   bool get gattLinkUp => false;
 
-  void sendOverGatt(Uint8List payload) {}
-
-  void Function(Uint8List frame)? onGattRnsFrame;
   Map<String, int> meshDialable() => const {};
   Map<String, String> meshUndialable() => const {};
   Map<String, dynamic> custodyStatus() => const {};

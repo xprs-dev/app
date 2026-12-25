@@ -16,7 +16,6 @@ import 'package:xprs_core/src/services/notifications/notification.dart';
 
 import '../services/android_permissions_service.dart';
 import '../services/permission_state.dart';
-import '../services/reticulum/rns_service.dart';
 import '../connections/bluetooth/ble_service.dart';
 import '../services/hero/launcher_visibility.dart';
 import '../services/notification_service.dart';

@@ -69,8 +69,7 @@ All frames are carried in manufacturer data under company id `0xFFFF`, marker
 
 | Subtype | Name | Contents |
 |---|---|---|
-| `0x55` | `rns` | one Reticulum packet |
-| `0x56` | `rnsChunk` | a fragment of a Reticulum packet exceeding one advertisement |
+| `0x55`, `0x56` | `rns`, `rnsChunk` | **no longer aired or read** (2026-12-25): a Reticulum packet, whole or in fragments. Phones up to 1.17.32 still send them. Reticulum is the internet path only ([architecture.md](architecture.md) 4) |
 | `0x41` | `aprs` | the compact direct or group text frame, and carried XPRS mail |
 | `0x47` | `presence` | **declared and never transmitted.** Nothing airs this subtype and nothing handles it; the real presence beacon is the legacy connectable advertisement below |
 | `0x4D` | `mesh` | **no longer aired.** The route beacon's distance-vector costs and have-bloom are exchanged in full over an MSP session instead, where they are acknowledged. Still read, so an un-updated peer is understood. Its callsign field was nine bytes and is now fifteen ([callsign.md](callsign.md)), which matters only on the read side |
@@ -655,3 +654,21 @@ not dialable the gate simply says no and nothing changes: no suppression, the
 old broadcast path, unchanged timing. Confirmed after a Bluetooth toggle left
 C61 unable to see TANK2's connectable advert — the DM parked for custody with no
 suppression line, exactly as before this feature existed.
+
+### 9.9 A goodbye the session never heard (2026-12-25)
+
+MSP ends a visit with BYE and a file with FILE_DONE, FILE_OK or FILE_FAIL.
+The session has always handled all four, and its tests feed it directly. In
+the app a frame first passes `MeshSessionManager.onFrame`, which keeps only
+what `mspDecode` can read, and `mspDecode` had no case for these four: they
+went to the parcel queue as a broken parcel. Every visit ended as "closed
+abruptly", the scheduler backed off from a peer that had been polite, and a
+finished file was only checked and kept on the NEXT visit, when the sender
+offered it again.
+
+- **A frame type exists when `mspDecode` reads it.** A new one gets its case
+  there and a test through `MeshSessionManager.onFrame`, the door the app uses.
+- **Only a HELLO opens a session.** Both sides say goodbye, so one often
+  arrives after the session is gone; it is swallowed.
+- These frames are 4 to 8 bytes, so they are read by exact length: a parcel
+  that happens to open with the same two bytes must stay a parcel.

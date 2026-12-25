@@ -6,15 +6,15 @@ ways depending on payload size, and a **size router** picks between them:
 
 - **small payloads (chat, positions, control)** → **connectionless broadcast**:
   one advertisement per message, heard by everyone in range, no pairing;
-- **large payloads (files)** → a **GATT Reticulum link**: a point‑to‑point
-  connection that carries an encrypted [Reticulum](../../reticulum-dart/doc/reticulum.md) Resource.
+- **large payloads (files)** → a **GATT link** with MSP: a point‑to‑point
+  connection ([ble5.md](ble5.md) 9.1).
 
 This split is deliberate: APRS‑style chat wants cheap one‑to‑many broadcast that
 also reaches an ESP32 node, while a file needs a reliable byte pipe. The two
 share the same radio.
 
 Code: the APRS wapp's `ble.c` / `main.c` (compact APRS frames), the native BLE5
-layer (`Ble5.kt` on Android), and `rns_ble_interface.dart` (Reticulum over BLE).
+layer (`Ble5.kt` on Android).
 
 ---
 
@@ -23,11 +23,9 @@ layer (`Ble5.kt` on Android), and `rns_ble_interface.dart` (Reticulum over BLE).
 | Payload | Transport | Why |
 |---------|-----------|-----|
 | ≤ ~300 B | **Connectionless broadcast** (advert chunks `0x50`/`0x51`) | one‑to‑many, no pairing, reaches ESP32 nodes |
-| > ~300 B | **GATT unicast link** | reliable, ordered, carries a Reticulum Resource |
+| > ~300 B | **GATT unicast link** | reliable, ordered |
 
-Reticulum's BLE interface (`rns_ble_interface.dart`) broadcasts any RNS packet
-that fits the connectionless cap and falls back to the GATT path for larger
-ones, so the same router serves both the APRS chat and the RNS overlay.
+Reticulum does not run over Bluetooth ([architecture.md](architecture.md) 4).
 
 ## 2. Compact APRS frame (broadcast path)
 
@@ -79,14 +77,10 @@ the configured station position), the node periodically broadcasts a compact
 position frame (`to = "!"`), so nearby stations and ESP32 nodes can place it on
 their map.
 
-## 5. Reticulum over BLE (file path)
+## 5. Files over Bluetooth
 
-For files (and any RNS packet over the broadcast cap), the GATT path carries a
-normal **Reticulum link**: the BLE interface is just another `RnsInterface`, so
-the link handshake, encryption and Resource transfer described in
-[reticulum.md](../../reticulum-dart/doc/reticulum.md) §6–7 run unchanged over Bluetooth. This is how two
-phones, or a phone and the ESP32 dongle, move a file off‑grid: discovery by hash
-([dht.md](../../reticulum-dart/doc/dht.md)) if reachable, otherwise a direct link to a known holder.
+File bytes go over a GATT link with MSP, opened and closed by two XPRS packets
+([ble5.md](ble5.md) 9.1).
 
 ## 6. The ESP32 node
 

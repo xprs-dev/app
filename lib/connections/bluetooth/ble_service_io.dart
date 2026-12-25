@@ -221,15 +221,7 @@ class BleService {
     _queue.incomingMessages.listen((m) {
       _gattActivityMs = DateTime.now().millisecondsSinceEpoch;
       _dbg('GATT message received ${m.payload.length}B from ${m.sourceDeviceId}');
-      // An RNS packet that came over the link goes to RNS, not to the wapp
-      // stream. Nothing used to do this: everything arriving on GATT was handed
-      // to the wapp engine, so a Reticulum packet sent point-to-point was
-      // received by nobody and the sender's message simply vanished.
-      final rns = _stripRnsTag(m.payload);
-      if (rns != null) {
-        onGattRnsFrame?.call(rns);
-        return;
-      }
+      if (_isRnsTagged(m.payload)) return;
       // A reassembled parcel is a received packet like any other. It used to
       // go to the wapp stream and NOWHERE else -- never to the funnel, never
       // to custody -- so a message that arrived over the parcel lane was
@@ -1467,7 +1459,7 @@ class BleService {
   /// `aprs`, which meant every caller aired under a byte that says "compact
   /// APRS frame" whatever it was actually sending. That has now cost the same
   /// bug twice: Reticulum packets were aired under it and "received by
-  /// nobody" (see [sendOverGatt]), and the custody re-air put XPRS wires on
+  /// nobody", and the custody re-air put XPRS wires on
   /// it, where a station's `on_ble` drops them on its first line because the
   /// subtype is not `0x58`. A default is what let both happen quietly, so
   /// there is no default.
@@ -1558,40 +1550,17 @@ class BleService {
   String? _ngClientPeer;
   String? _ngServerCentral;
 
-  /// Marks a GATT payload as a Reticulum packet rather than a wapp parcel.
-  /// Two bytes: unlikely as a parcel prefix, and cheap on a link this narrow.
+  /// How phones up to 1.17.32 mark a Reticulum packet on a GATT link. We send
+  /// none and drop theirs: Reticulum is the internet path only.
   static const List<int> _rnsGattTag = [0xA7, 0x52];
 
-  /// Handler for Reticulum packets that arrive over the GATT link. Set by the
-  /// RNS radio; without it those packets are dropped rather than misdelivered.
-  void Function(Uint8List frame)? onGattRnsFrame;
-
-  Uint8List? _stripRnsTag(Uint8List data) {
-    if (data.length <= _rnsGattTag.length) return null;
-    for (var i = 0; i < _rnsGattTag.length; i++) {
-      if (data[i] != _rnsGattTag[i]) return null;
-    }
-    return Uint8List.sublistView(data, _rnsGattTag.length);
-  }
-
-  /// Send [payload] over the GATT link, or queue it until one exists.
-  ///
-  /// This is the entry point for anything that is NOT an APRS advert — the RNS
-  /// radio in particular. Routing RNS through [enqueueAdvert] aired it under the
-  /// APRS subtype, which the peer's RNS handler never reads, so every packet
-  /// that took that path was received by nobody.
-  void sendOverGatt(Uint8List payload) {
-    if (!CoreHost.radioAllowed()) return;
-    _ensure();
-    final tagged = Uint8List(_rnsGattTag.length + payload.length)
-      ..setAll(0, _rnsGattTag)
-      ..setAll(_rnsGattTag.length, payload);
-    _gattSend(tagged);
-  }
+  static bool _isRnsTagged(Uint8List d) =>
+      d.length > _rnsGattTag.length &&
+      d[0] == _rnsGattTag[0] &&
+      d[1] == _rnsGattTag[1];
 
   /// True when a GATT link is up in either role — we dialled a peer, or a peer
-  /// dialled us. The RNS radio asks before deciding whether an over-cap packet
-  /// can rely on the point-to-point route alone.
+  /// dialled us.
   bool get gattLinkUp => _connectedPeers().isNotEmpty;
 
   /// Send a large payload point-to-point over GATT. If a link is up, enqueue it

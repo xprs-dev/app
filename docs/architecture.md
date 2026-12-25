@@ -155,7 +155,6 @@ none of it (a test, the server):
 | `mediaArchive` | the shared media store | none |
 | `battery`, `pushPowerTier` | battery_plus; the tier to the native service | on mains |
 | `radio` | Ble5Bus + BleService (`AdvertRadio`) | no radio |
-| `newBle5RnsRadio`, `newGattRnsRadio` | the BLE radios Reticulum runs over | none |
 | `openFile`, `openFolder` | the system viewer, the file manager | nothing |
 | `locationFix` | the GPS fix for a peer who asks | none |
 | `usbSerial` | Android's USB host (`UsbSerialHost`) | none (Linux opens ttys itself) |
@@ -294,8 +293,7 @@ the hard way (2026-08-26), and the answer is short:
 **Reticulum never goes out on Bluetooth or LoRa** (the owner, 2026-12-25). This
 table said so from the start, and the core built a Reticulum interface over
 the advert channel all the same: announces, path requests and link handshakes
-took 175 of the 313 turns a phone had on its one advert, and the parts of a
-private message waited behind them and were never sent. The interface is
+took 175 of the 313 turns a phone had on its one advert. The interface is
 gone (guard rule `reticulum-is-the-internet-path`); a node with no hub is up
 with no interface (`mode: local`), and what is near is reached by XPRS.
 
