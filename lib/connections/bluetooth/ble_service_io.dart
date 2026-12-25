@@ -757,46 +757,30 @@ class BleService {
 
   int _advertRefusals = 0;
   String? _advertLastError;
-  bool _legacyFallback = false;
+  bool _advertRefusedNow = false;
 
   void _onAdvertRefused(int status) {
     _advertRefusals++;
     _advertLastError = 'startAdvertisingSet status=$status';
-    LogService.instance.add(
-        'BLE5: controller refused the advert (status=$status) — '
-        'falling back to the legacy advert');
-    // BLE5 extended advertising is refused outright on some chips/ROMs. The
-    // legacy chunked broadcast still works there (it drives its own rotation),
-    // so route new ADVERTS down that path.
+    _advertRefusedNow = true;
+    // A refusal is about this moment (a stack coming back from a crash), not
+    // about the chip: a chip without extended advertising says so in
+    // supported(). The native side starts the set again, later and later.
     //
-    // What must NOT happen — and did — is clearing [_ble5] wholesale. That flag
-    // also selects the GATT client: with it false the code dials through the
-    // bluetooth_low_energy plugin instead of the native stack, and THAT is what
-    // raised a system pairing dialog on both phones. The advert path and the
-    // point-to-point path are separate decisions; a controller that refuses an
-    // oversized advert is still perfectly able to carry a plain, pairing-free
-    // GATT link.
-    if (!_legacyFallback) {
-      _legacyFallback = true;
-      _advertLegacy = true;
-      // The mesh beacons on the same refused set — tell it, so it stops
-      // counting refused beacons as sent and reports itself scan-only.
-      MeshService.instance.setCanAdvertise(false);
-    }
+    // It used to switch the phone to the classic (31-byte) adverts and tell
+    // the mesh it cannot transmit, until the app was started again. No XPRS
+    // packet fits a classic advert, and the chunk dialect that split them is
+    // retired, so one refusal made a BLE5 phone silent (TANK2, 2026-12-25).
+    LogService.instance.add(
+        'BLE5: the advertising set was refused (status=$status), trying again');
   }
 
-  /// The advertising set runs: what refused it before was the moment (a stack
-  /// coming back from a crash), not the chip. One refusal used to leave the
-  /// phone listening only, its beacon off, until the app was started again
-  /// (TANK2, 2026-12-25).
+  /// The advertising set runs. After a refusal the beacon goes out now.
   void _onAdvertStarted() {
-    if (!_legacyFallback) return;
-    _legacyFallback = false;
-    _advertLegacy = false;
-    LogService.instance.add('BLE5: the controller advertises again');
-    MeshService.instance
-      ..setCanAdvertise(true)
-      ..reannounce();
+    if (!_advertRefusedNow) return;
+    _advertRefusedNow = false;
+    LogService.instance.add('BLE5: the advertising set runs again');
+    MeshService.instance.reannounce();
   }
 
   /// The Bluetooth stack was replaced underneath us (a crash-restart, or off
@@ -809,19 +793,10 @@ class BleService {
     LogService.instance.add(
         'BLE5: Bluetooth stack restarted (#$restarts) — advertising set and '
         'scan rebuilt');
-    // A new stack is asked anew, whatever the last one refused.
-    _onAdvertStarted();
     MeshService.instance.reannounce();
   }
 
   int _adapterRestarts = 0;
-
-  /// Adverts have fallen back to the legacy 31-byte path. Separate from
-  /// [_ble5], which governs the GATT stack — see [_onAdvertRefused].
-  bool _advertLegacy = false;
-
-  /// Extended adverts are usable: BLE5 is up AND nothing has refused one.
-  bool get _ble5Adverts => _ble5 && !_advertLegacy;
 
   /// Everything the radio can tell us about being heard and hearing, straight
   /// from the native side (attempts, refusals, scan results, on-air state).
@@ -829,7 +804,6 @@ class BleService {
     final native = await Ble5Bus.instance.radioStatus();
     return {
       ...native,
-      'legacyFallback': _legacyFallback,
       'advertRefusals': _advertRefusals,
       if (_advertLastError != null) 'advertLastError': _advertLastError,
       'locationServicesOn':
@@ -1499,7 +1473,7 @@ class BleService {
     // The BLE5 cap is THIS controller's real advert ceiling (many chips carry
     // only ~247 B, far under the 450 B spec-side default) — an over-cap frame
     // is rejected by the stack, not truncated, so it must go GATT instead.
-    final smallCap = _ble5Adverts ? Ble5Bus.instance.maxPayload : kBleBcastMax;
+    final smallCap = _ble5 ? Ble5Bus.instance.maxPayload : kBleBcastMax;
     // Mesh custody tap on our own outbound 1:1s: parked in-transit so the
     // GATT plane also owes delivery. BEFORE the size router — encrypted 1:1s
     // exceed the advert cap and never reach the broadcast path at all.
@@ -1515,7 +1489,7 @@ class BleService {
     // BLE5 path (preferred): a whole APRS message fits ONE extended advert, so
     // register it as a single frame on the shared bus (no chunking, no NACK).
     // Keyed by payload hash so the wapp's periodic re-advertise refreshes it.
-    if (_ble5Adverts) {
+    if (_ble5) {
       final key = '${subtype.toRadixString(16)}:${_hashHex(payload)}';
       final keys = _ble5Keys.putIfAbsent(owner, () => <String>{});
       final fresh = keys.add(key);
@@ -1676,12 +1650,11 @@ class BleService {
         'idleMs': _gattActivityMs == 0
             ? null
             : DateTime.now().millisecondsSinceEpoch - _gattActivityMs,
-        'legacyFallback': _legacyFallback,
         'advertRefusals': _advertRefusals,
         if (_advertLastError != null) 'advertLastError': _advertLastError,
         // What the radio can actually carry, one request away instead of a
         // stack dump away. The whole BLE story turned on this number.
-        'maxPayload': _ble5Adverts ? Ble5Bus.instance.maxPayload : kBleBcastMax,
+        'maxPayload': _ble5 ? Ble5Bus.instance.maxPayload : kBleBcastMax,
         // Reception, from the radio itself. rxNoSink > 0 means adverts arrived
         // and Dart was not listening; scanning=false with wantScan=true means
         // the native scan is refusing to register. Without these two the only
@@ -1691,7 +1664,6 @@ class BleService {
         'wantScan': Ble5Bus.instance.wantScan,
         'busScanning': Ble5Bus.instance.scanning,
         'msSinceLastFrame': Ble5Bus.instance.msSinceLastFrame,
-        'advertLegacy': _advertLegacy,
         'adapterRestartsSeen': _adapterRestarts,
         'advertFailures': Ble5Bus.instance.advertFailures,
         if (Ble5Bus.instance.advertLastError != null)

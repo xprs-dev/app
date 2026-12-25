@@ -40,7 +40,23 @@ address, and that address churn is what filled peers' address books with several
 addresses for one device — and got the same address attributed to two different
 callsigns seconds apart. One set, one address, a window that opens and closes.
 
-Within the window, frames still share the set in rotation at `ROTATE_MS = 1200`.
+Within the window, frames share the set in turns of `ROTATE_MS = 1600`, and
+`FrameTurns.kt` says whose turn it is (2026-12-25): a frame that was never on
+the air has one whole turn, in the order it came; what a person said and its
+receipt (`mail`) before other traffic, traffic before presence, presence at
+least one turn in four; and the window is opened again while mail waits, at
+most 25 s more in a minute. Before, a new frame was shown at once over
+whatever was there, so the parts of a private message, registered within
+milliseconds, each cut off the one before.
+
+**This is BLE5 extended advertising, never the classic kind.** A classic
+advert holds 31 bytes and no XPRS packet. The only classic adverts here are
+the connectable presence advert and the scan for it (section 2), which exist
+so that a peer can dial. A refused start of the extended set is tried again
+(5 s, doubling, at most 5 minutes); it never moves the traffic to classic
+adverts. It did until 2026-12-25, and one refusal after a crash of Android's
+Bluetooth left a phone silent until the app was started again.
+
 Consequences:
 
 - With N frames registered, each is on air approximately 1/N of the window — so
@@ -69,8 +85,7 @@ All frames are carried in manufacturer data under company id `0xFFFF`, marker
 
 | Subtype | Name | Contents |
 |---|---|---|
-| `0x55` | `rns` | one Reticulum packet |
-| `0x56` | `rnsChunk` | a fragment of a Reticulum packet exceeding one advertisement |
+| `0x55`, `0x56` | `rns`, `rnsChunk` | **no longer aired or read (2026-12-25).** Reticulum is the internet path (section 9.1); it had an interface over this channel all the same, and took turns from messages |
 | `0x41` | `aprs` | the compact direct or group text frame, and carried XPRS mail |
 | `0x47` | `presence` | **declared and never transmitted.** Nothing airs this subtype and nothing handles it; the real presence beacon is the legacy connectable advertisement below |
 | `0x4D` | `mesh` | **no longer aired.** The route beacon's distance-vector costs and have-bloom are exchanged in full over an MSP session instead, where they are acknowledged. Still read, so an un-updated peer is understood. Its callsign field was nine bytes and is now fifteen ([callsign.md](callsign.md)), which matters only on the read side |
@@ -326,6 +341,16 @@ address instead of requiring fresh discovery.
 **`hal_log` from a foreground page engine does not reach LogService.** Use the
 wapp's own log panel, or the host's `wapp <name>: cmd` lines, rather than adding
 `hal_log` and reading `/api/log`.
+
+**Know what your listener can hear before counting what was lost.** The
+Bluetooth of the n5 server reports extended adverts of up to 228 bytes of
+advertising data (222 of XPRS packet) and nothing of a longer one. An XPRS
+packet may have 250. On 2026-12-25 parts of 231 bytes were counted as "never
+sent" for an afternoon. The boards read up to 248 bytes (`stationParseMax`)
+and pass what they hear to the LAN: with the phone's Wi-Fi off, the live
+server's journal is the listener for full-size packets. And a message to a
+phone nearby takes the direct link (section 9.8): a listener that cannot be
+dialled measures only the broadcast copy.
 
 ## 6. Observation
 

@@ -211,6 +211,11 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
     private val mailAir = AirBudget(MAIL_AIR_MS)
     private var asides = 0
 
+    // A refused start of the advertising set: how many in a row, and when the
+    // next may be tried. A new stack (adapter on) starts from none.
+    private var setRefusals = 0
+    private var nextSetTryAt = 0L
+
     // WHAT ACTUALLY REACHED THE CONTROLLER, by subtype.
     //
     // `advertiseFrame` returns true once a frame is in the map, and every
@@ -729,6 +734,8 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
             }
             BluetoothAdapter.STATE_ON -> {
                 val n = adapterRestarts.incrementAndGet()
+                setRefusals = 0
+                nextSetTryAt = 0L
                 android.util.Log.w(TAG, "adapter on (#$n) — rebuilding the advertising set and the scan")
                 if (wantScan && scanCallback == null) {
                     nextScanRetryAt = 0L
@@ -835,6 +842,8 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         // A start is already in flight; this frame is in the map and rotation
         // will air it, but it is not on the air yet and we do not pretend it is.
         if (starting) return false
+        val startAt = System.currentTimeMillis()
+        if (startAt < nextSetTryAt) return false // refused a moment ago
         starting = true
         // Started with next to nothing, never with the frame: a set whose first
         // data was a long packet was refused with DATA_TOO_LARGE after the
@@ -887,6 +896,8 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
                     advertisingSet = set
                     advOnAir = true
                     advLastError = null
+                    setRefusals = 0
+                    nextSetTryAt = 0L
                     // The set comes up advertising, and the window governs it.
                     //
                     // The radio is half duplex: time spent talking is time deaf.
@@ -916,10 +927,14 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
                     advOnAir = false
                     advFailures.incrementAndGet()
                     advLastError = "startAdvertisingSet status=$status"
+                    // 5 s, 10, 20 ... at most 5 minutes; the rotation, which runs
+                    // anyway while there is something to say, is the clock.
+                    nextSetTryAt = System.currentTimeMillis() +
+                        minOf(5_000L shl minOf(setRefusals, 6), 300_000L)
+                    setRefusals += 1
                     android.util.Log.e(TAG, "advertising set start failed status=$status " +
                         "(frame ${mfg.size}B, limit ${maxDataLen()}B)")
-                    // Tell Dart, so it can log it and fall back to the legacy
-                    // advert instead of believing it is on air.
+                    // Tell Dart, so it does not believe it is on air.
                     emitGatt(mapOf("event" to "advertFailed", "status" to status))
                 }
             }
