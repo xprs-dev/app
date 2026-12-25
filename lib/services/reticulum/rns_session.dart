@@ -38,6 +38,10 @@ class RnsSession {
 
   DateTime? _holdUntil;
   final Map<String, DateTime> _reasons = {};
+
+  /// Bench only (branch battery-bench): no session opens a hub.
+  static bool benchNoHub = false;
+  void benchDrop() => _release('bench');
   Timer? _timer;
   bool _tickArmed = false;
   bool _bringingUp = false;
@@ -54,6 +58,7 @@ class RnsSession {
   /// Hold a hub up for [hold] because of [reason]. Idempotent; extends.
   Future<void> request(String reason, {Duration hold = defaultHold}) async {
     _watchProfile();
+    if (benchNoHub) return;
     if (PowerState.instance.profile.value == PowerProfile.station) return;
     final until = DateTime.now().add(hold);
     if (_holdUntil == null || until.isAfter(_holdUntil!)) _holdUntil = until;
