@@ -742,6 +742,26 @@ void main() {
     expect(statusAsks(), hasLength(2));
   });
 
+  test('the statuses do not wait for a long backlog of talk', () async {
+    final prefs = PreferencesService.instanceSync!;
+    prefs.xprsCatchupMarks = const {};
+    prefs.xprsNamedArchivers = const ['X3SUPR'];
+    addTearDown(() => prefs.xprsNamedArchivers = const []);
+    await XprsCatchup.instance.tick(_self);
+    final talk = [for (final w in aired) XprsPacket.parse(w)!].firstWhere(
+        (p) => p['d'] == 'X3SUPR' && p['kind']!.startsWith('message'));
+    answer(talk, 206, extra: ' until:${xprsNowTs(now - 600000)}');
+    now += 5000;
+    await XprsCatchup.instance.tick(_self);
+    answer(statusAsks().single, 200);
+    now += 5000;
+    await XprsCatchup.instance.tick(_self);
+    final next = XprsPacket.parse(aired.last)!;
+    expect(next['kind'], startsWith('message'));
+    expect(xprsParseTs(next['until']), (now - 610000) ~/ 1000 * 1000 + 1000,
+        reason: 'then the backlog goes on where it stopped');
+  });
+
   test('an archive that goes silent does not hold the look back', () async {
     final prefs = PreferencesService.instanceSync!;
     prefs.xprsCatchupMarks = const {}; // the test before asked it
