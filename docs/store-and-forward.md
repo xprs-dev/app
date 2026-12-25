@@ -612,6 +612,13 @@ ESP32s, 2026-11-27). Do not change one without running the bench test below.
    not one message. What custody hands over is read on the store's own
    isolate (`MeshStore.pendingForOffThread`, `peersWithPending`), and a
    session never offers one copy twice (`MeshSession._sentKeys`).
+10. **Every part is kept as itself (2026-12-25).** A long message is several
+    wires, and the sender's archives get their copies while the parts are
+    still going out. The send path read "the last wire sent" back from the
+    publisher after its wait and got such a copy, so it parked and repeated
+    one part twice and another never: the person who was away got a message
+    that could not be put together. The wire of a call is told by that call
+    (`publishWire(onWire:)`); nothing shared is read after a wait.
 
 **The bench test** is `tool/bench_left_with_a_station.py`: it puts every
 phone and board on Bluetooth only and runs phone → phone with a board in the
