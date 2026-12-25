@@ -33,7 +33,6 @@ import 'package:xprs_core/src/services/reticulum/hub_redial.dart';
 import 'rns_session.dart';
 
 // "No hub and no Bluetooth" is said once per refusal, not on every tick.
-bool _noRadioLogged = false;
 
 /// Start the Reticulum node if it isn't already running, connecting to the
 /// configured public testnet bootstrap as a TCP client. Safe to call repeatedly.
@@ -156,44 +155,16 @@ Future<void> ensureRnsAutostart() async {
       }
     }
     if (!rns.isUp) {
-      if (!station) {
-        LogService.instance.add(
-            'RNS autostart: normal profile (on battery) — Bluetooth and LAN only, no hubs');
-      }
-      // No hub reachable — that is not the same as no network. A phone with
-      // nothing but Bluetooth is the case this whole stack exists for, and it
-      // used to end here: no node meant no transport, so its BLE interface was
-      // never built and it could not exchange a single packet with the device
-      // sitting next to it. Come up as a local node over BLE instead, and let
-      // the periodic tick attach hub uplinks if the internet ever returns.
-      // Bluetooth refused: there is nothing local to come up on. Say it
-      // once; the next tick tries the hubs again, and a grant brings the
-      // node up over BLE on the tick after it.
-      if (!CoreHost.radioAllowed()) {
-        if (!_noRadioLogged) {
-          _noRadioLogged = true;
-          LogService.instance.add(
-              'RNS autostart: no hub reachable and Bluetooth not granted — '
-              'retrying the hubs on the next tick');
-        }
-        return;
-      }
-      _noRadioLogged = false;
-      try {
-        final ok = await rns.start(mode: 'ble5', announceName: name);
-        if (ok || rns.isUp) {
-          LogService.instance.add(
-              'RNS autostart: no bootstrap reachable — up on Bluetooth only');
-          await CoreHost.keepAlive.hold('mesh');
-          return;
-        }
-      } catch (e) {
-        // No BLE5 on this device (desktop, older phone): nothing to fall back
-        // to, and the next tick retries the hubs anyway.
-        LogService.instance.add('RNS autostart: Bluetooth-only start failed ($e)');
-      }
-      LogService.instance.add(
-          'RNS autostart: no bootstrap reachable yet (local folders still work)');
+      // On battery, or no hub reachable: the node is up all the same, with no
+      // interface, for what is on this device; a hub is added by a session
+      // (on battery) or by the periodic tick. What is near is reached by XPRS
+      // itself, on Bluetooth and the LAN: Reticulum is the internet path only
+      // (architecture.md 4).
+      final ok = await rns.start(mode: 'local', announceName: name);
+      LogService.instance.add('RNS autostart: '
+          '${station ? 'no hub reachable' : 'on battery'} — '
+          '${ok ? 'up without a hub' : 'not started'}');
+      if (ok) await CoreHost.keepAlive.hold('mesh');
       return;
     }
   }
