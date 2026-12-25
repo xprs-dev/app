@@ -777,15 +777,15 @@ class BleService {
   }
 
   /// The Bluetooth stack was replaced underneath us (a crash-restart, or off
-  /// and on). Native has rebuilt the advertising set and the scan; what is
+  /// and on). Native has rebuilt what it had on the radio; what is
   /// left to do is say so, and put this station's beacon back on the air now
   /// rather than at the next 30 s tick — a neighbour that lost us for a night
   /// should not wait another half minute.
   void _onAdapterRestarted(int restarts) {
     _adapterRestarts = restarts;
     LogService.instance.add(
-        'BLE5: Bluetooth stack restarted (#$restarts) — advertising set and '
-        'scan rebuilt');
+        'BLE5: Bluetooth stack restarted (#$restarts) — adverts, scans '
+        'and the GATT server rebuilt');
     MeshService.instance.reannounce();
   }
 
