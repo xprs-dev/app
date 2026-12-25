@@ -103,6 +103,23 @@ void main() {
     XprsMonitor.instance.debugReset();
   });
 
+  /// A sweep a period later: the conversation has its turn first (12.10.1),
+  /// is answered, and the sweep after it is the followed fetch's.
+  Future<void> sweepTwice() async {
+    final c = XprsCatchup.instance;
+    final before = aired.length;
+    await c.tick(_self);
+    for (final w in aired.skip(before).toList()) {
+      final p = XprsPacket.parse(w)!;
+      if ((p['kind'] ?? '').startsWith('message,')) {
+        c.onResult(XprsPacket.parse('t:result f:${p['d']} d:$_self ts:x '
+            'r:${xprsIdentifier(p)} code:404')!);
+      }
+    }
+    now += const Duration(minutes: 11).inMilliseconds; // past its floor
+    await c.tick(_self);
+  }
+
   test('xprsArchivers unifies the push list and the mailbox-hold list', () {
     final prefs = PreferencesService.instanceSync!;
     prefs.xprsNamedArchivers = const ['X3RLY7', 'X32DVA'];
@@ -239,6 +256,40 @@ void main() {
         reason: 'the conversation is what the poll is for');
     expect(aired.where((w) => w.contains('kind:identity since:')), isEmpty,
         reason: 'one ask out at a time: the names wait their turn');
+  });
+
+  // TANK2, 2026-12-25: a member of groups that many stations were said to
+  // hold asked one after the other for them, forty seconds each, and nobody
+  // for a public room in two days.
+  test('groups nobody answers for do not starve the conversation', () async {
+    PreferencesService.instanceSync!
+      ..xprsNamedArchivers = const ['X3ARK', 'X3AAA', 'X3BBB', 'X3CCC']
+      ..xprsCatchupMarks = {};
+    XprsArchive.instance.followedGroups = {'PICNIC', 'LISBOA', 'SAGRES'};
+    addTearDown(() {
+      XprsArchive.instance.followedGroups = const {};
+      PreferencesService.instanceSync!.xprsNamedArchivers = const [];
+    });
+    bool talk(String w) => w.contains('kind:message,moderate,status');
+    bool group(String w) => RegExp('only:(PICNIC|LISBOA|SAGRES)').hasMatch(w);
+    for (var i = 0; i < 60; i++) {
+      await XprsCatchup.instance.tick(_self);
+      now += 5000;
+    }
+    expect(aired.where(talk).length, greaterThanOrEqualTo(2));
+    expect(aired.where(group).length, greaterThanOrEqualTo(2),
+        reason: 'and the groups are asked for too');
+
+    // A group just opened goes first, and still leaves one ask a minute.
+    aired.clear();
+    now += const Duration(minutes: 20).inMilliseconds;
+    XprsCatchup.instance.askNow('PICNIC');
+    for (var i = 0; i < 60; i++) {
+      await XprsCatchup.instance.tick(_self);
+      now += 5000;
+    }
+    expect(aired.where(group), isNotEmpty);
+    expect(aired.where(talk), isNotEmpty);
   });
 
   // A station that answered a stranger from its own words only now serves
@@ -788,7 +839,7 @@ void main() {
           'code:200')!);
       now += XprsCatchup.followEveryHidden.inMilliseconds +
           const Duration(minutes: 1).inMilliseconds;
-      await XprsCatchup.instance.tick(_self);
+      await sweepTwice();
       final next = fetches().last;
       final since = RegExp(r'since:(\S+)').firstMatch(next)!.group(1)!;
       expect(xprsParseTs(since), asked ~/ 1000 * 1000);
@@ -946,7 +997,7 @@ void main() {
         'code:206 until:$until')!);
     // Past the archive's floor: a continuation is an ordinary ask.
     now += const Duration(minutes: 11).inMilliseconds;
-    await XprsCatchup.instance.tick(_self);
+    await sweepTwice();
     final next = XprsPacket.parse(
         aired.where((w) => w.contains('only:PICNIC')).last)!;
     expect(next['d'], 'X3ARK');
@@ -1380,7 +1431,7 @@ void main() {
           'code:200')!);
       now += XprsCatchup.followEveryHidden.inMilliseconds +
           const Duration(minutes: 1).inMilliseconds;
-      await XprsCatchup.instance.tick(_self);
+      await sweepTwice();
       expect(fetches(), hasLength(2), reason: 'answered, and a period later');
     });
 
@@ -1394,7 +1445,7 @@ void main() {
           't:result f:$archiver d:$_self ts:x r:${xprsIdentifier(ask)} '
           'code:206')!);
       now += const Duration(minutes: 11).inMilliseconds; // the archiver's floor
-      await XprsCatchup.instance.tick(_self);
+      await sweepTwice();
       final next = fetches().last;
       expect(fetches(), hasLength(2));
       expect(
