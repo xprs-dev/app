@@ -41,6 +41,10 @@ class RnsSession {
   Timer? _timer;
   bool _tickArmed = false;
   bool _bringingUp = false;
+  DateTime? _failedAt;
+
+  /// How long no hub is dialled after none answered.
+  static const Duration retryAfter = Duration(minutes: 1);
   bool _profileWatched = false;
   int sessions = 0;
 
@@ -55,7 +59,12 @@ class RnsSession {
     if (_holdUntil == null || until.isAfter(_holdUntil!)) _holdUntil = until;
     _reasons[reason] = until;
     _arm();
-    if (RnsService.instance.connectedHubs.isEmpty) await _bringUp(reason);
+    if (RnsService.instance.connectedHubs.isNotEmpty) return;
+    // No hub answered a moment ago: every message asked again at once, and a
+    // phone with no network dialled thirty times in seven minutes.
+    final failed = _failedAt;
+    if (failed != null && DateTime.now().difference(failed) < retryAfter) return;
+    await _bringUp(reason);
   }
 
   Future<void> _bringUp(String reason) async {
@@ -64,6 +73,7 @@ class RnsSession {
     try {
       LogService.instance.add('RNS session: up for $reason');
       final ok = await connectAnyHub();
+      _failedAt = ok ? null : DateTime.now();
       if (ok) {
         sessions++;
         // Deposits composed while there was no socket and no hub.
