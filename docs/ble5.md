@@ -707,6 +707,11 @@ other dial with it. Messages took 135 s.
 - **A link is gone when the system says so**: `ACTION_ACL_DISCONNECTED`, passed
   on as `linkGone` (`Ble5Bus.onGattLinkGone`), with one 6 s deadline. Our own
   GATT callbacks, client and server, come earlier and are not that moment.
+- **The receiver is registered `RECEIVER_EXPORTED`.** The Bluetooth service
+  (uid 1002) sends that broadcast, not the system server, and a
+  `RECEIVER_NOT_EXPORTED` receiver is passed over without a word: build 401745
+  ran into the 6 s deadline at 122 of 133 dials. It is a protected broadcast,
+  so no other app can send it.
 - **Nothing is dialled in between** (`MeshTransportHooks.linkClosing`), and that
   is no failure: no backoff. Whoever asked meanwhile is served by the event
   (`MeshTransferScheduler.linkFree`), not by the next tick.
