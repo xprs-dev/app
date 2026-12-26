@@ -477,7 +477,39 @@ What must not come back, each of these existed once:
 A notice is dated when the mail came in, not with the `Date:` of the mail:
 "since" has to mean "since I last asked", and a mail can spend an hour on its
 way to us. Mail going OUT is an ordinary message left with the gateway and
-keeps the rules of custody.
+keeps the rules of custody. The gateway keeps its sealed notice and files too, so
+a mail sent from one place is found from another (2026-12-26).
+
+### Whoever is logged in on a station uses their own archives (2026-12-26)
+
+An `X1` is an identity. It signs, and it names in its `t:mailbox hold:` the
+archives (`X3`) that keep its words and its mail. It sends nothing and keeps
+nothing: a station does. On the person's own device that station is the device.
+Somebody who logs in elsewhere, in the terminal of a server or on its page, sits
+at a station that may be none of theirs, and two questions decide every feature
+there:
+
+| Question | Answer | Where |
+|---|---|---|
+| Where is what they want to read? | in the archives they declared, and e-mail at the gateway of their address; this station is one more place, never the only one | `XprsPersonArchives` |
+| Who keeps what they just did? | every archive they declared; for a private message also one archive the other person declared | `XprsPersonCopies`, at the visitor door (`WebChatApi.onSaid`) |
+
+- **The station visits the archive as the person**: its own link, and the
+  person's proof in the session, as a browser gives it. An ask signed as the
+  `X1` (`cmd:history f:X1`) is answered to the address of the `X1`, which is
+  the phone in their pocket.
+- **Every signed packet taken from a visitor is copied**: messages, likes,
+  statuses, corrections, group acts, names. Not what its scope keeps off the
+  internet (XPRS.md 9.11). A copy whose archive is away waits on disk.
+- **What this station does not know about a person is asked before it is
+  used.** One statement holds name, picture and line: written from what one
+  station had heard, a new name would have taken the picture away.
+- **An identity made on a station names that station as its archive**, or it
+  would have none.
+
+The fault this describes: the terminal read only its own archive and handed
+copies to nobody, so a person saw no mail of theirs on a second server, and
+what they wrote there was missing on their phone.
 
 ### The archive in the middle (2026-09-08)
 

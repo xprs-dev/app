@@ -296,7 +296,7 @@ for that person (`XprsPerson`):
   handed to the station's visitor door (`/api/xprs/send`, in the process), which
   checks it like any visitor's;
 - they read the rooms this station shows visitors, open and public groups, groups
-  they are in, and their own mail;
+  they are in, and their own mail, wherever it is kept (D5);
 - **the database of the wapp is in memory** and goes at logout: it holds private
   words that were opened. Their mail is read back from the sealed copies at the
   next login;
@@ -310,6 +310,44 @@ for that person (`XprsPerson`):
 
 Not in a terminal yet: founding, joining and running groups, private groups (their
 reading key is kept on the member's device), files, hidden text.
+
+## D5. E-mail, and the archives of the person (2026-12-26)
+
+**Their archives come first.** At login the station looks up what they declared
+(hub1 first), visits each of those archives as them, and adds what it finds to
+what it holds itself. Nobody waits: the shell is there at once, and a line says how
+many messages came from which archive. While they are here the archives are asked again
+every 2 minutes, the pace of a phone somebody is looking at, and when the inbox is opened.
+What they say, like, correct or set goes to
+the same archives (architecture.md, "Whoever is logged in on a station uses their
+own archives").
+
+**The Emails wapp** is the one of the app, with its own commands (`emails/terminal.h`):
+
+| Typed in `/emails` | What it does |
+|---|---|
+| `ls`, `ls inbox` | folders with what is unread; the mails of one |
+| `read`, `read 13:23:59` | the next one not read; that one |
+| `reply`, `write name@example.org`, `forward 13:23:59 name@example.org` | asks for the subject, takes the text line by line (a dot ends it), shows it, sends after `y` |
+| `send 13:23:59` | sends a draft, or one that did not go |
+| `attachment 1` | shows a text file; others open in the app |
+| `delete`, `move`, `spam`, `unread`, `folder`, `find`, `check`, `address` | |
+
+- Markdown is shown as written, and sent as written: whoever reads the mail in the
+  app or a mail program sees it formatted.
+- A mail that is left halfway stays in Drafts until the logout.
+- Text that is not sealed yet is in memory only (`/dev/shm` while it is written).
+  Once sealed, a mail goes out whether or not the person stays.
+- Between logins the station keeps which mails were read, moved or deleted, by
+  identifier, locked with the person's key (`PersonKv`): no subject, no address.
+- One message a minute, and the limits of the e-mail server, as for everybody.
+- The address and the way out are those of the first archive they declared that is an
+  e-mail server (`email` in its `/api/services`), else of this station or its default.
+- An identity made in the terminal writes only inside the domain for its first 3 days
+  (user, 2026-12-26): whoever makes identities to mail strangers is not let out.
+
+Not there yet: attaching and downloading files, and the same folders and read marks
+on the phone.
 
 ## E. Order of work
 

@@ -3240,3 +3240,19 @@ any other act that should name its own cost.
 no frame is due and no animation runs. One item per turn, the turn asks for
 the next, the chain ends with the queue: background reading for a screen
 with no timer. Take the same shape for any other read-ahead.
+
+## People logged in on a station: `XprsPersonArchives`, `XprsPersonCopies` (core, 2026-12-26)
+
+Somebody uses a station that is not their device (terminal, page).
+
+- `XprsPersonCopies.instance.said(wires)`: a signed packet of a person, or its parts,
+  handed to every archive they declared (and to one archive of the recipient). Copies for
+  an archive that is away wait on disk; `flush()` is called when a way is there. The
+  visitor door calls it for everything it takes, so a new kind of packet needs nothing.
+- `XprsPersonArchives(call, visitor)`: `known()` looks up what they declared, `read(...)`
+  brings their mail both ways from each archive, `file(...)` a private file as them.
+- `StationVisits.toAs(archive, who)`: a visit with the proof of somebody else than the
+  owner of this station, over the same link.
+- `XprsEmailAccount`, `XprsEmailReader.of`, `XprsEmailSender.sendAs`: e-mail for such a
+  person.
+- `PersonKv` (server): what a wapp keeps for a person, locked with their key.

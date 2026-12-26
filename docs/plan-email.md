@@ -220,6 +220,21 @@ run once read every piece of every stored file there (a `LIKE` over
 start. It is a key range now (reticulum-dart `MediaArchive.beginHosted`);
 performance.md 8.7 has the rule (a keyed lookup, never a scan).
 
+### Sent mail (2026-12-26)
+
+The gateway keeps the notice of a mail that went out beside those that came in: it is
+sealed, signed by the writer and served to nobody else (`/api/xprs/mail` with
+`both=1`, for a session that proved the callsign). The writer opens it, and the mail it
+names, with their key and the key of the gateway, the same pair as for mail that came
+in. The terminal shows it in Sent. The phone does not ask for it yet.
+
+### Whose e-mail
+
+`XprsEmailAccount` is the e-mail of one person: key, address, gateway. The person of a
+device has one (`XprsEmailBridge`), and so has everybody logged in on a station
+(`accountOf`). `XprsEmailReader.of` and `XprsEmailSender.sendAs` work for such an
+account; what is opened for one person is never kept where another could ask for it.
+
 ## 8. Next stages
 
 1. **Read**: built. The Emails wapp says what is in a mail and the host's

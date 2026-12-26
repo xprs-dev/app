@@ -4796,14 +4796,8 @@ class WappEngine {
         // what the archivers hold for it (12.6, XprsFetch): the wapp learns
         // nothing of where they were, and reads them from this same store
         // once they land. Throttled and skipped in earshot by the fetch.
-        final about = (q.from ?? q.only ?? '').trim();
-        // A lookup by identifier is a question about one row already held,
-        // never a cue to fetch anything.
-        if (about.isNotEmpty &&
-            q.id == null &&
-            !q.badKind &&
-            (q.types == null || q.types!.contains('message')) &&
-            xprsAddressesStation(about)) {
+        final about = q.about;
+        if (about.isNotEmpty) {
           XprsFetch.instance.requestStation(about, reason: 'history');
         }
         final asked = Stopwatch()..start();
