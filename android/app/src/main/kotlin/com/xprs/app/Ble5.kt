@@ -68,6 +68,8 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         private const val MARKER = 0x3E.toByte()
         private const val TAG = "Ble5"
         private const val SCAN_EVENT_MIN_MS = 750L
+        // The longest a link we let go of is waited for; measured 1 to 4 s.
+        private const val LINK_CLOSE_MAX_MS = 6000L
         private const val SCAN_EVENT_CACHE_MAX = 512
         // How long each active frame stays on air before the rotation advances.
         // Long enough for a peer's duty-cycled scan to catch it, short enough to
@@ -259,6 +261,18 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
     @Volatile private var advEnabledSeenAt = 0L
     private val adapterReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
+                val dev = if (Build.VERSION.SDK_INT >= 33) {
+                    intent.getParcelableExtra(
+                        BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                }
+                val address = dev?.address ?: return
+                bg.post { onRadioLinkDown(address) }
+                return
+            }
             if (intent?.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
             val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
             bg.post { onAdapterState(state) }
@@ -339,6 +353,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
     init {
         try {
             val filter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
+            filter.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             if (Build.VERSION.SDK_INT >= 33) {
                 appContext.registerReceiver(adapterReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
@@ -1191,7 +1206,6 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
                 android.util.Log.w(TAG, "GATT setup stalled 12s — tearing down for retry")
                 gattDisconnect()
                 clientMtu = 23
-                emitGatt(mapOf("event" to "disconnected"))
             }
         }, 12000)
     }
@@ -1199,6 +1213,13 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
     private fun gattConnect(address: String, auto: Boolean = false) {
         if (disposed) return
         if (gatt != null) return // one link at a time
+        if (closingAddr != null) {
+            // It would join the link that is going down and die with it. Dart
+            // waits for linkGone; a caller that did not is told it failed.
+            android.util.Log.w(TAG, "gattConnect: the last link is still closing")
+            emitGatt(mapOf("event" to "disconnected"))
+            return
+        }
         val dev: BluetoothDevice = try {
             adapter?.getRemoteDevice(address) ?: return
         } catch (e: Exception) {
@@ -1294,13 +1315,49 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         // Always tell Dart: its link state can desync from the native handle
         // (seen live: clientLinkUp true for 23 min with gatt==null, so every
         // idle-drop call here silently no-opped and the mesh stayed wedged).
-        if (!wasDisposed) emitGatt(mapOf("event" to "disconnected"))
+        if (wasDisposed) return
+        emitGatt(mapOf("event" to "disconnected"))
+        if (closingAddr != null) return // the one before is still going down
+        val address = linkAddr
+        linkAddr = null
+        if (address == null) {
+            linkGone()
+            return
+        }
+        closingAddr = address
+        val gen = ++closingGen
+        bg.postDelayed({
+            if (closingAddr != null && closingGen == gen) {
+                android.util.Log.w(TAG, "no word of the link going down in 6 s — going on")
+                linkGone()
+            }
+        }, LINK_CLOSE_MAX_MS)
+    }
+
+    // Letting go of a link is not the end of it. close() takes back our
+    // callback, and the radio link stays up for one to four seconds more; only
+    // the system's ACL broadcast says when it is down (docs/ble5.md 9.11).
+    @Volatile private var linkAddr: String? = null // our client link, on the air
+    private var closingAddr: String? = null // let go of, still on the air
+    private var closingGen = 0
+
+    /** Worker thread. The radio link to [address] is off the air. */
+    private fun onRadioLinkDown(address: String) {
+        if (disposed) return
+        if (address == linkAddr) linkAddr = null
+        if (address == closingAddr) linkGone()
+    }
+
+    private fun linkGone() {
+        closingAddr = null
+        emitGatt(mapOf("event" to "linkGone"))
     }
 
     private val gattCb = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             if (disposed) return
             if (newState == BluetoothProfile.STATE_CONNECTED) {
+                linkAddr = g.device?.address
                 armSetupWatchdog()
                 // Bulk-transfer throughput: shortest connection interval the
                 // stack grants, and 2M PHY where both radios support it (the
@@ -1320,6 +1377,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 try { g.close() } catch (_: Exception) {}
                 if (gatt === g) { gatt = null; writeChar = null }
+                linkAddr = null
                 writeQueue.clear(); writeBusy = false
                 clientMtu = 23
                 emitGatt(mapOf("event" to "disconnected"))
@@ -1340,7 +1398,7 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
             val fff2 = svc?.getCharacteristic(FFF2_UUID)
             if (fff1 == null || fff2 == null) {
                 android.util.Log.e(TAG, "peer missing FFE0/FFF1/FFF2")
-                gattDisconnect(); emitGatt(mapOf("event" to "disconnected")); return
+                gattDisconnect(); return
             }
             // CHANNEL ORIENTATION BY PROPERTY, NOT BY UUID. Two worlds exist:
             // this app's own server declares FFF1=write / FFF2=notify, while
@@ -1547,6 +1605,8 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
             gattDisconnect()
             clientMtu = 23
         }
+        // The stack that would have said so is gone, and its links with it.
+        if (closingAddr != null) linkGone()
     }
 
     // Foreign-central defense: our FFE0 service UUID attracts probes from

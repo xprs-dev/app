@@ -249,6 +249,7 @@ whoever knows it; it does not ask again on a clock. The sources that exist:
 | NOSTR state changed (a post, a reaction) | `RnsService.instance.addNostrListener` |
 | a profile changed | `RnsService.instance.addProfileListener` |
 | a dialled Bluetooth session came up or closed | `MeshSession.settled` |
+| a Bluetooth link we dropped is off the air | `Ble5Bus.onGattLinkGone`, then `MeshTransferScheduler.linkFree` |
 | the Activity archive changed (in a wapp page) | `_activityRev` (a `ValueNotifier`) |
 | the launcher is on screen | `LauncherVisibility.instance.visible` |
 
