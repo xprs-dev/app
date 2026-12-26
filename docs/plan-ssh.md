@@ -243,14 +243,23 @@ on the crypto the core already carries for Reticulum:
 
 A Linux-like shell (`TermShell`, `TermLine`): folders, `ls -l`, patterns, Tab,
 history. Folder names are taken in any case and as far as they are typed
-(`cd global`). Names with spaces are shown in quotes, and Tab writes them so:
-`cd glo` becomes `cd 'Global chat'/`. What is in it (`XprsHome`):
+(`cd glo`). Names with spaces are shown in quotes, and Tab writes them so. The rooms
+by range are called `global`, `regional` and `local` here, easy to type (user,
+2026-12-26). What is in it (`XprsHome`):
 
 - **one folder per wapp**, the same `.wapp` the app installs. The host names none:
-  a server offers the packages in its `wapps` folder (`ServerWapps`, read at each
-  login, so adding or removing a file adds or removes a wapp without a restart)
-  and those built into the program, today Chat;
-- **`/settings`**: `set name Anna`, `set about ...`, `cat key`.
+  a server offers the packages in its `wapps` folder (`ServerWapps`) and no others.
+  They are loaded and unloaded while it runs (user, 2026-12-26): an owner of the
+  station with `set /settings/wapps/games off`, its administrator with `xprs-server
+  wapps unload games` or `wapps load FILE.wapp`. Unloaded is a file named
+  `.wapp.off`. The program brings a few along and puts them there once
+  (`supply`): one that was deleted stays away, one that is off stays off;
+- **`/settings`**: `set name NewName`, `set about ...`, `cat key`, and `cat nsec` for
+  the private key, to save it. A look at the folder does not show it.
+
+**A wapp's command works in its own folder, nowhere else** (user, 2026-12-26). Typed
+somewhere else, the person is told which folder it works in and nothing is done. No
+command for the whole terminal is added without the user agreeing to it first.
 
 **`ls` says what each thing is**, one a line: name, type, value. Blue goes in, green
 does something (an action of the wapp, run by its name), white can be changed with
@@ -267,7 +276,7 @@ asked on the line.
 
 **In a room you just write** (user, 2026-12-23): Enter says it, what others say
 appears by itself, `ls` lists the messages (`ls -100`, `ls *radio*`), the prompt is
-`Global chat> `. A line is a command when it begins with `/` (an unknown one is never
+`global> `. A line is a command when it begins with `/` (an unknown one is never
 posted) or is `ls`, `cd ..` or `like 13:23:59` in exactly that form.
 
 **The commands are the wapp's own** (user, 2026-12-23): `like`, `reply`, `edit` are
