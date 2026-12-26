@@ -264,11 +264,12 @@ class BleService {
     };
     hooks.dropClientLink = () {
       if (_ble5) {
-        unawaited(Ble5Bus.instance.gattDisconnect());
+        _dropNgLink();
       } else {
         unawaited(_gatt?.disconnect() ?? Future.value());
       }
     };
+    hooks.linkClosing = () => _ngClosing;
     hooks.dial = meshDial;
     hooks.dialable = meshDialable;
     // A firmware update from this phone waits for the station link it dialled.
@@ -457,6 +458,37 @@ class BleService {
   /// to come down first (the radio holds one client link).
   String? _dialAfterDrop;
 
+  /// Let go of the client link. It stays on the air for some seconds more, and
+  /// nothing is dialled until [_onNgLinkGone] (docs/ble5.md 9.11).
+  void _dropNgLink() {
+    _ngClosingSince = DateTime.now();
+    unawaited(Ble5Bus.instance.gattDisconnect());
+  }
+
+  DateTime? _ngClosingSince;
+
+  /// Native always answers a drop, after 6 s at most. Past 10 s the answer was
+  /// lost (the event channel was being rewired) and is not waited for.
+  bool get _ngClosing {
+    final t = _ngClosingSince;
+    return t != null &&
+        DateTime.now().difference(t) < const Duration(seconds: 10);
+  }
+
+  /// The link we dropped is off the air: whoever waited for the radio goes now.
+  void _onNgLinkGone() {
+    _ngClosingSince = null;
+    final next = _dialAfterDrop;
+    _dialAfterDrop = null;
+    if (next != null) {
+      GattPeer.callsign = next;
+      if (meshDial(next)) return;
+      GattPeer.callsign = '';
+    }
+    MeshTransferScheduler.instance.linkFree();
+    _maybeAutoPair();
+  }
+
   bool meshDial(String callsign) {
     final cs = callsign.toUpperCase();
     // A firmware push to a station in reach while the client link serves
@@ -467,7 +499,11 @@ class BleService {
         cs == GattPeer.callsign.toUpperCase()) {
       _dbg('mesh dial: $cs for a station link -- the link to $_ngClientPeer gives way');
       _dialAfterDrop = cs;
-      unawaited(Ble5Bus.instance.gattDisconnect());
+      _dropNgLink();
+      return true;
+    }
+    if (_ble5 && _ngClosing && cs == GattPeer.callsign.toUpperCase()) {
+      _dialAfterDrop = cs; // the same wait, the link already let go of
       return true;
     }
     final p = _meshPeers[cs];
@@ -482,6 +518,8 @@ class BleService {
       no = 'not a BLE5 device';
     } else if (_ngClientUp || _ngServerCentral != null) {
       no = 'radio busy (${_ngClientUp ? "client link up" : "serving a central"})';
+    } else if (_ngClosing) {
+      no = 'the last link is still closing';
     } else if (p == null) {
       no = 'never seen';
     } else if (now - p.ms > _meshPeerFreshMs) {
@@ -658,6 +696,7 @@ class BleService {
         ..onAdapterRestarted = _onAdapterRestarted
         ..onGattConnected = _onNgConnected
         ..onGattDisconnected = _onNgDisconnected
+        ..onGattLinkGone = _onNgLinkGone
         ..onGattData = _onNgClientData
         ..onGattDiscovered = _onNgDiscovered
         ..onGattServerData = _onNgServerData
@@ -851,12 +890,6 @@ class BleService {
     MeshSessionManager.instance.onLinkDown(serverSide: false);
     if (_ngServerCentral == null) _resumeBle5Scan();
     _applyScan();
-    final next = _dialAfterDrop;
-    _dialAfterDrop = null;
-    if (next != null) {
-      GattPeer.callsign = next;
-      if (!meshDial(next)) GattPeer.callsign = '';
-    }
   }
 
   void _onNgClientData(Uint8List data) {
@@ -1027,7 +1060,7 @@ class BleService {
       // (from the native legacy discovery scan). The SENDER (side with data)
       // dials; the receiver stays a passive native server. Plain characteristics
       // = no pairing. Already serving a central → don't also dial (tie-breaker).
-      if (_ngClientUp || _ngServerCentral != null) return;
+      if (_ngClientUp || _ngClosing || _ngServerCentral != null) return;
       if (!fresh || _lastPeerAddr.isEmpty) {
         // Say why the link did not form. A payload waiting for a peer that is
         // never dialled is indistinguishable from one that was sent, and that
@@ -1076,7 +1109,7 @@ class BleService {
       if (idle > _gattIdleMs) {
         _dbg('GATT idle ${idle ~/ 1000}s — disconnecting to resume broadcast');
         if (_ngClientUp) {
-          unawaited(Ble5Bus.instance.gattDisconnect());
+          _dropNgLink();
         } else {
           unawaited(_gatt!.disconnect());
         }

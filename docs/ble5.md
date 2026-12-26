@@ -691,3 +691,24 @@ until the app was restarted.
 - **A flag that says "up" is cleared by the event that ends it.** Compare with
   `adb shell dumpsys bluetooth_manager` (the Server list), not with ourselves.
 - **Read `adapterRestarts` before judging a failed Bluetooth test.**
+
+### 9.11 A dial into a link that is still closing (2026-12-26)
+
+Once the goodbye was understood (9.9), a message written just after a visit
+was dialled for at once: 124 of 140 dials went out within 4 s of a close,
+against 3 of 29 before. Most worked. Some joined the old link: Android says
+"disconnected" as soon as we let go, but the radio link stays up for one to
+four seconds more, and a new `connectGatt` to the same address is handed that
+link and dies with it. The dial then ended before the HELLO, and
+`MeshSessionManager` told the scheduler only about sessions with a name, so
+the scheduler went on waiting for the 110 s it gives a connect, and every
+other dial with it. Messages took 135 s.
+
+- **A link is gone when the system says so**: `ACTION_ACL_DISCONNECTED`, passed
+  on as `linkGone` (`Ble5Bus.onGattLinkGone`), with one 6 s deadline. Our own
+  GATT callbacks, client and server, come earlier and are not that moment.
+- **Nothing is dialled in between** (`MeshTransportHooks.linkClosing`), and that
+  is no failure: no backoff. Whoever asked meanwhile is served by the event
+  (`MeshTransferScheduler.linkFree`), not by the next tick.
+- **Every dial that ends says so.** No name on the session, or no session at
+  all, is a failed dial at once (`dialFailed`), with the usual 15 s backoff.
