@@ -3308,3 +3308,24 @@ For up to 60 pairs of person and type it is now an index range each
 > **Unblocking a queue raises the rate of everything behind it.** After a
 > fix that makes something run again, read the `perf:` lines of the device
 > before calling it done: the next slow thing was hidden by the first.
+
+### 8.55 Four things found while looking for a kill (2026-12-26)
+
+The server on n5 was killed for memory at 00:14:10, having grown to its 1 GB
+within seconds. The cause was not found; reading every silence of three days
+in its log found these instead.
+
+| What | Before | Cause and fix |
+|---|---|---|
+| Archive asked for five or more ids at once (`id IN (...)`) | 5 to 9 s, the main isolate busy | zx counted each value of a list as a tenth of the table, so five looked dearer than reading all 1.7 million rows. A list on a unique key is as many rows as it is long (zx `_matchIndex`, `test/in_list_plan_test.dart`) |
+| A stranger's text of megabytes, read as a packet | 26 s for 1 MB, never done for 2.3 MB | `XprsPacket.parse` tested what follows every ` via:` and ` sig:` to the end. The trailer is found once, from the end; and a door that takes a packet refuses more than `XprsPacket.maxReadBytes` (8 KB), over a Reticulum link as over HTTP |
+| A store of 147 KB on 468 MB of disk | 44,169 commits kept | zx looked at the size every 32 commits of one run, and this store makes fewer. The first commit after opening looks too |
+| A station with maps of its own asked others for one | 12 to 19 s after each start | its folders were listed after the hubs answered. `XprsSharedFolder.list()` needs no network and comes first |
+
+> **A limit on one door is no limit.** TCP and HTTP had refused long texts for
+> weeks; the same words came in by a link. When a door gets a limit, look for
+> the other doors to the same function, and make the function itself bear
+> what a stranger can send.
+
+> **A file kept in order "every N writes" is not kept in order when a run
+> makes fewer than N.** Count from the file, or look once at the start.
