@@ -582,7 +582,12 @@ ESP32s, 2026-11-27). Do not change one without running the bench test below.
    once (`XprsMailbox.handOverOnce`, the board's `acked_note` after airing it):
    nothing acknowledges a receipt, and a holder otherwise repeated it at every
    sighting. A receipt older than three days is dropped, not sent
-   (`XprsMailbox.receiptMaxAge`, the board's `RCPT_MAX_AGE_S`).
+   (`XprsMailbox.receiptMaxAge`, the board's `RCPT_MAX_AGE_S`). On battery a
+   receipt opens no internet hub (core `XprsHubAsk`, performance.md 8.56): it
+   is left with an archive of its writer over the socket that is open anyway,
+   and that archive hands it on; with no such socket it waits in the kept
+   queue of the LXMF lane for the next connection. Bluetooth and the LAN
+   carry it at once, as before.
 6. **The recipient does not repeat what reached it.** `MeshService._relayable`
    refuses a packet addressed to us: mail at the end of its road.
 7. **Bounded, per sender.** Somebody else's mail is limited per sender and

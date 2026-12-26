@@ -3329,3 +3329,26 @@ in its log found these instead.
 
 > **A file kept in order "every N writes" is not kept in order when a run
 > makes fewer than N.** Count from the file, or look once at the start.
+
+### 8.56 A receipt held an internet hub open for five minutes (2026-12-26)
+
+TANK2, told it is on battery, screen off, five minutes each: 23% of one core
+and 1,155 Wi-Fi packets a minute with the hub closed, 57% and 6,765 with it
+open. And it was open all the time: the phone's receipts for what it was sent
+each opened it for five minutes (8.23 counted a receipt as mail worth a hub),
+also when the writer was on the same LAN. `XprsHubAsk` (core) decides now:
+
+| Our own packet, on battery | Hub |
+|---|---|
+| a receipt | never. Left with an archive of ours over the open socket (`XprsMailbox.depositCopies`), else in the kept LXMF queue |
+| a message to somebody heard on Bluetooth or the LAN | only when no receipt of theirs came in 30 s |
+| any other message | at once, as before |
+
+One bot made it worse. A bot's list of messages it was handed lived in memory,
+so after each restart of its station the copies still held elsewhere were
+answered again: one question got four answers on four days, each a set of
+eight parts to confirm. The list is in the bot's archive now (`heard`,
+`XprsBots.readHeard`), and such a copy gets the receipt that ends it.
+
+> **An answer to a machine is not worth what a message is worth.** Before a
+> packet may switch something on, ask who is waiting for it, and until when.
