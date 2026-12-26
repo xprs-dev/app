@@ -92,7 +92,9 @@ if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
   echo "       Run: git fetch --unshallow origin" >&2
   exit 1
 fi
-CODE=$(( $(git rev-list --count HEAD) + 400000 ))
+# Raised by 100 on 2026-12-26: test builds up to 401749 are on a bench phone, and
+# Android would refuse a release below them.
+CODE=$(( $(git rev-list --count HEAD) + 400100 ))
 # The highest code any release carried, not the last tag's: a tag cut wrong
 # (v1.17.30) must not lower the bar for the next one.
 top_code=0
