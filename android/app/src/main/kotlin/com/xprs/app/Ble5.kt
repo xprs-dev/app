@@ -354,8 +354,12 @@ class Ble5(context: Context, messenger: BinaryMessenger) {
         try {
             val filter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
             filter.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            // EXPORTED, because the link event is sent by the Bluetooth service
+            // (uid 1002), not by the system server: NOT_EXPORTED never gets it
+            // (docs/ble5.md 9.11). Both actions are protected broadcasts, so no
+            // other app can send them.
             if (Build.VERSION.SDK_INT >= 33) {
-                appContext.registerReceiver(adapterReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                appContext.registerReceiver(adapterReceiver, filter, Context.RECEIVER_EXPORTED)
             } else {
                 @Suppress("UnspecifiedRegisterReceiverFlag")
                 appContext.registerReceiver(adapterReceiver, filter)
