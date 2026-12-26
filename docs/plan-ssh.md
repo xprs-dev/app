@@ -14,7 +14,7 @@ to type that line.
 - **You log in with your private key.** `ssh x1abcd@xprs.chat`, and the password
   is the nsec. The same key signs, as on the phone. There is no password of its
   own, nothing to set up in the app, and no copy of anybody's key on any
-  machine (user, 2026-12-23).
+  machine (user, 2026-12-23; the two passwords below came later).
 
   For two days an archive kept the key locked under a password that the phone
   set. That is gone, and a station deletes what it still had (`TerminalDoors`).
@@ -22,6 +22,10 @@ to type that line.
   nsec at each login is a lot of effort. Somebody who is logged in types
   `password set`, and this station then keeps their key, locked under that
   password. Section A2 says how. The nsec still logs in, always.
+- **The same password from the app** (user, 2026-12-25). The person sets it on
+  their phone, and a server where they never were lets them in with it. The
+  locked key is an XPRS file, kept by archives like any other, that only the
+  servers the person allows can begin to open. Section A3.
 - **Without a callsign you are new, and get an identity.** `ssh xprs.chat` draws
   one, shows its key once, says how to come back, and lets you in as that.
 - **The key in the clear is in memory only**, while a session of that person is
@@ -64,22 +68,24 @@ to type that line.
 | `ssh x1abcd@xprs.chat`, then the password | opens the key for that session |
 
 **The rule.** 8 to 64 characters that every keyboard has, with an uppercase
-letter, a number and a special character. Refused as well: the words everybody
+letter, a number and a special character; or four different words or more, 20
+characters in all, which need none of these. Refused as well: the words everybody
 tries (`Password1!`), the callsign inside it, fewer than five different
 characters.
 
 **How the key is locked** (core `TerminalPasswords`):
 
-1. The password is repeated a random number of times, so that the text is 50
-   to 100 characters long. How many times is written nowhere.
+1. The password is repeated a random number of times, so that the text is longer
+   than 50 characters: the fewest times that reach it, or up to five more. How
+   many times is written nowhere.
 2. That text seals the key as NIP-49 does: scrypt (2^16, 64 MB) and
    XChaCha20-Poly1305 (reticulum-dart `Nip49`).
 3. The sealed key is locked again (AES-256-GCM) under a secret of the station,
    `terminal/passwords.pepper`, that is in no store. The store alone,
    `terminal/passwords.zx`, opens nothing.
 
-At login the station tries each possible number of repeats: one to six slow
-keys, about two seconds. Whoever holds both files has to do the same for every
+At login the station tries each possible number of repeats: six slow keys, about
+two seconds. Whoever holds both files has to do the same for every
 password they guess.
 
 **Guessing at the door** (`GuessGate`): five tries two seconds apart, then one a
@@ -93,12 +99,67 @@ out of their own account by somebody else guessing.
 set one get the same words after the same work.
 
 **Kept on this station only.** Never served, aired or handed to another station.
-One password is for one station; at another one the nsec logs in and a password
-can be set there.
+A password set at a terminal is for that station; one set in the app is for the
+stations chosen there (A3). Whichever was set later counts.
 
 **What it does not change.** The station sees the password and the key in memory
 at login, as it sees the nsec today. The password protects what lies on its
 disk, not against the station itself.
+
+## A3. The password set in the app
+
+    phone    locks the key under the password (A2, steps 1 and 2)
+             puts it in a box for each station allowed, publishes the file
+    archives keep the file and its description, as of any file
+    server   somebody logs in as X1ABCD: finds the newest file, opens its own
+             box, keeps what is in it as its own password entry (A2, step 3)
+
+**The file** (core `LoginFile`): `login.json`, described by a signed
+`t:file tag:login name:login.json` without `d:`. No new word on the wire: it is
+found with `cmd:history kind:file only:<callsign>` and fetched with `cmd:file`
+(`XprsFileCatalog`).
+
+**Two locks.** Anybody can have a copy of a public file, for ever, and a private
+key cannot be changed. So the password is not all that protects it: the locked key
+lies in one box for each station, sealed with AES-256-GCM under a key that only
+that station and the person can compute (ECDH of the two keys, HKDF). Who is
+neither cannot try a single password. A new password does not call old copies
+back, but they stay in their boxes.
+
+**Which stations.** xprs.chat (`X3N5K5`) by default, and up to seven more by their
+callsign. The person opens their own boxes, so a station is added or taken away
+without the password. One that was taken away sees the newer file without a box
+and forgets the key. *Remove* publishes a file with no box at all.
+
+**The password.** The app proposes five words drawn from 2048 simple English ones
+(55 bits), and refuses its own rule only below 12 characters. An estimate for
+somebody who holds the key of the station and the file, with a hundred strong
+graphics cards (7126 scrypt a second each at 2^14, a published hashcat figure;
+a quarter of that at 2^16; six repeats to try): a password people think of
+(about 28 bits) falls within an hour or two, five random words hold for
+thousands of years.
+
+**Finding it** (core `TerminalLogins`):
+
+- A description that passes by (deposited, handed on, heard) is fetched then,
+  while the phone is most likely there. The phone also hands it to each allowed
+  station directly.
+- At a login the archives are asked, beside the first try of the password: at most
+  once in ten minutes for a callsign, or after one minute when they had nothing.
+  After a wrong password the station waits for that search, 15 seconds at most,
+  and tries again when it brought something newer. A callsign with a password and
+  one without go the same way, so the time a refusal takes tells nothing.
+- The phone says it again with its daily decoration, and as soon as the internet is
+  back when it was away.
+
+**What a stranger can send** is bounded: 8 KB a file, eight stations, a cost of
+2^14 to 2^16 only (a key that asks for 2^20 would take a gigabyte of the server),
+a date ahead of the clock counts as now, and a file whose key is not the one
+that signed its description is dropped.
+
+**What stays.** An allowed station sees the key while the person is logged in, as
+with the nsec. Whoever takes over such a station has its key, and then only the
+password protects the file.
 
 ## B. A new identity
 
@@ -129,8 +190,9 @@ owner and the callsigns they list, with their own key.
 
 Bridges, SSH, the first entry:
 
-- **Your account** (X1): the command to type, that the password is the private
-  key, and a button that copies it. No switch and no field.
+- **Your account** (X1): the command to type; the password (set, change, remove)
+  and the stations it works at; that the private key works too, and a button
+  that copies it.
 - **This device** (X3): one switch, off by default; port, other callsigns and the
   host key under Advanced.
 
@@ -141,6 +203,8 @@ Bridges, SSH, the first entry:
 | SSH server, listener, limits | core, `services/station/ssh/`, `services/terminal/` |
 | Keys of open sessions, the fourth signer of the publisher | core, `TerminalKeys` |
 | A password of their own: the rule, the locked key, the count of guesses (keys and a store, architecture.md 3 rule 2) | core, `TerminalPasswords`; the container in reticulum-dart, `Nip49` |
+| The file of a password set in the app, and publishing it | core, `LoginFile`, `LoginWords`, `XprsLogin` |
+| Finding such a file at a login | core, `TerminalLogins` |
 | Drawing an identity | core, `XprsNewIdentity` |
 | The door and the shell | core, `TerminalDoor`, `TermShell`, `XprsHome` |
 | A wapp's screens as text | core, `lib/src/services/wapps/text/` |

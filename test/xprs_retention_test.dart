@@ -98,7 +98,7 @@ void main() {
     expect(admitted, ['message']);
   });
 
-  // TANK2, 2026-12-25: its archive had 34 statuses, the phone none of them.
+  // TANK2, 2026-12-25: its archive had 34 statuses, the phone lacked 33.
   // One was shown only when the Status page was open as it was heard.
   test("and so is a stranger's status, which is read later (16)", () async {
     await PreferencesService.instanceSync!.setXprsCatchup(true);

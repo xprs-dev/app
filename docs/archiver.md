@@ -308,7 +308,7 @@ minutes: 628 uploads in six days, on mobile data.)
 - **What the poll names:** `kind:message,moderate,status`, and `mailbox,file`
   between archives. Statuses (16) are kept, asked for and served as the rooms
   are (`XprsIngest._isRoomTalk`, `XprsHistoryServer.roomTalk`). Until
-  2026-12-25 they were in none of the three: TANK2 held 0 of the 34 its
+  2026-12-25 they were in none of the three: TANK2 lacked 33 of the 34 its
   archive had, and the Status feed showed only what was said while its page
   was open. **A new kind of publication that a screen shows is added to all
   three.**
