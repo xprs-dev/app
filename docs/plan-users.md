@@ -40,8 +40,8 @@ else unless its owner shared it by hand, so it was gone with the phone. Now
 
 | piece | does |
 |---|---|
-| `StationRoomKeep` (core) | the hosting station hands the list of a person's public rooms to every archive the person declared: when it changed, else once a week; an archive that is away is tried again, less and less often |
-| `WebChatApi._keepRooms` | the archive's side: the person's signed `t:mailbox` must name both stations, and the room's founding must name its host |
+| `StationRoomKeep` (core) | the hosting station hands the list of the public rooms of a person to every archive the person declared: when it changed, else once a week; an archive that is away is tried again, less and less often |
+| `WebChatApi._keepRooms` | the side of the archive: the signed `t:mailbox` of the person must name both stations, and the room's founding must name its host |
 | `_keepers`, `mirrorPairs`, `roomServable` | all of them ask each other for what was said (`XprsGroupMirror`), not only the host |
 | `onRoomSaid` | what is said at one is handed to one other at once |
 
@@ -50,7 +50,7 @@ A room made in the app gets this with the first release that carries this core.
 
 A list of archives longer than one packet is said in several of the same `ts:`
 (`XprsMailbox.pieces`, read as one by `holdersFor`). Before, a list of more than about fifteen was
-not declared at all, a person's devices cut each other's lists at eight, and the record of a
+not declared at all, the devices of a person cut the lists of each other at eight, and the record of a
 group went to the first three.
 
 ## Where it lives
