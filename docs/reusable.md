@@ -2658,7 +2658,9 @@ them:
 - **In**: build `t:message f:<chat> d:<us> ts: zmid: m: via:<our X3>`,
   unsigned (XPRS.md 9.11.5), and hand it to
   `PacketGateway.receiveInternet(..., bearer: '<network>')`. Text to `m:` and
-  back with `XprsLxmfBridge.wordsOf` / `textOf` (7.6 "Lines").
+  back with `XprsLxmfBridge.wordsOf` / `textOf` (7.6 "Lines"), which are
+  `xprsWireLines` / `xprsTypedLines` (core `xprs_file_lift.dart`). What goes
+  through `XprsSend.post` is converted there; a newline never goes in `m:`.
 - **Out**: `XprsSend.foreignSend['<network>'] = (to, text, replyTo, id) =>`
   in `message()`; the copy is filed as ours and the tick is
   `XprsOutbox.noteReceipt(id, state: 'ack')` once the network has it.

@@ -1632,7 +1632,7 @@ class RemoteApiService {
           final built = xprsBuildWithFile(
             head: head,
             lift: lift,
-            text: lift.found ? lift.text : text,
+            text: lift.text,
             // Nothing is left to seal once the words are gone: a file with no
             // caption is a plain packet whose one statement is its reference.
             private: !lift.found || lift.text.isNotEmpty,

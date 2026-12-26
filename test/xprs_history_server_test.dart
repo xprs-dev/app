@@ -214,10 +214,12 @@ void main() {
         bearer: 'lan', nowMs: 1004);
     a.admit(_p('t:status f:X1BEA ts:2026-08-13_10:05:00 m:new here'),
         bearer: 'lan', nowMs: 1005);
+    a.admit(_p('t:reaction f:X1BEA ts:2026-08-13_10:06:00 add:like r:7969a7'),
+        bearer: 'lan', nowMs: 1006);
     a.flush(nowMs: 100000);
     fakeAsync((async) {
       ask('t:command f:X1TANK d:X1SELF ts:2026-08-13_12:00:00 cmd:history '
-          'kind:message,moderate,status since:2026-08-13_09:00:00 '
+          'kind:message,moderate,status,reaction since:2026-08-13_09:00:00 '
           'until:2026-08-13_11:00:00');
       async.elapse(const Duration(seconds: 30));
       final wires = [
@@ -229,6 +231,8 @@ void main() {
       expect(wires.where((w) => w.contains('m:mine')), hasLength(1));
       expect(wires.where((w) => w.contains('m:new here')), hasLength(1),
           reason: 'a status is read later by whoever was away (16)');
+      expect(wires.where((w) => w.contains('add:like r:7969a7')), hasLength(1),
+          reason: 'and so is a like of it (7.5)');
       expect(wires.where((w) => w.contains('m:just us')), isEmpty,
           reason: 'mail is held for its addressee, never offered (12.1)');
       expect(wires.where((w) => w.contains('m:family')), isEmpty,

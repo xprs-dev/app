@@ -270,7 +270,7 @@ void main() {
       XprsArchive.instance.followedGroups = const {};
       PreferencesService.instanceSync!.xprsNamedArchivers = const [];
     });
-    bool talk(String w) => w.contains('kind:message,moderate,status');
+    bool talk(String w) => w.contains('kind:message,moderate,status,reaction');
     bool group(String w) => RegExp('only:(PICNIC|LISBOA|SAGRES)').hasMatch(w);
     for (var i = 0; i < 60; i++) {
       await XprsCatchup.instance.tick(_self);
@@ -675,15 +675,16 @@ void main() {
           'r:${xprsIdentifier(ask)} code:$code$extra')!);
   List<XprsPacket> statusAsks() => [
         for (final w in aired)
-          if (XprsPacket.parse(w)!['kind'] == 'status') XprsPacket.parse(w)!
+          if (XprsPacket.parse(w)!['kind'] == 'status,reaction')
+            XprsPacket.parse(w)!
       ];
 
-  test('statuses are asked for with the conversation, and count as its page',
+  test('statuses and likes are asked for with the conversation, and count',
       () async {
     _beacon(now, count: 3);
     await XprsCatchup.instance.tick(_self);
     final ask = XprsPacket.parse(aired.single)!;
-    expect(ask['kind']!.split(','), containsAll(['message', 'status']));
+    expect(ask['kind']!.split(','), containsAll(['message', 'status', 'reaction']));
     // A 206 with no until: continues from the oldest row, a status here.
     final old = now - 1800000;
     XprsCatchup.instance.noteHeard(XprsPacket.parse(
@@ -693,11 +694,21 @@ void main() {
     await XprsCatchup.instance.tick(_self);
     final next = XprsPacket.parse(aired.last)!;
     expect(xprsParseTs(next['until']), (old ~/ 1000) * 1000 + 1000);
+    // And a like is the oldest row of the next page.
+    XprsCatchup.instance.noteHeard(XprsPacket.parse(
+        't:reaction f:X1ABC ts:${xprsNowTs(old - 60000)} add:like r:7969a7')!);
+    answer(next, 206);
+    now += 5000;
+    await XprsCatchup.instance.tick(_self);
+    expect(xprsParseTs(XprsPacket.parse(aired.last)!['until']),
+        ((old - 60000) ~/ 1000) * 1000 + 1000);
   });
 
-  test('an always-on archive is asked once for a month of statuses', () async {
+  test('an always-on archive is asked once for a month of statuses and likes',
+      () async {
     final prefs = PreferencesService.instanceSync!;
-    prefs.xprsCatchupMarks = const {};
+    // Asked before likes were part of it (1.17.33): asked once more.
+    prefs.xprsCatchupMarks = const {'status@X3SUPR': 1};
     prefs.xprsNamedArchivers = const ['X3SUPR'];
     addTearDown(() => prefs.xprsNamedArchivers = const []);
     final c = XprsCatchup.instance;
@@ -729,7 +740,7 @@ void main() {
     expect(prefs.xprsCatchupMarks['X3SUPR'], mark,
         reason: 'the look back moves no conversation mark');
     answer(second, 200);
-    expect(prefs.xprsCatchupMarks.keys, contains('status@X3SUPR'));
+    expect(prefs.xprsCatchupMarks.keys, contains('posts@X3SUPR'));
     expect(prefs.xprsCatchupMarks['X3SUPR'], mark);
 
     // Answered for the conversation again: never asked a second time.
@@ -781,7 +792,7 @@ void main() {
       await c.tick(_self);
     }
     expect(statusAsks(), hasLength(1), reason: 'not repeated into silence');
-    expect(prefs.xprsCatchupMarks.keys, isNot(contains('status@X3SUPR')));
+    expect(prefs.xprsCatchupMarks.keys, isNot(contains('posts@X3SUPR')));
   });
 
   test('the backfill is reported so a quiet first run is readable', () async {

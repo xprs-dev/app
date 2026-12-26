@@ -305,18 +305,19 @@ minutes: 628 uploads in six days, on mobile data.)
 - **The poll** covers the archives heard nearby *plus* the ones chosen and the
   always-on ones, never with `scope:local` toward the internet. Each ask is
   bounded to 7 days.
-- **What the poll names:** `kind:message,moderate,status`, and `mailbox,file`
-  between archives. Statuses (16) are kept, asked for and served as the rooms
+- **What the poll names:** `kind:message,moderate,status,reaction`, and
+  `mailbox,file` between archives. Statuses (16) and likes (7.5) are kept, asked for and served as the rooms
   are (`XprsIngest._isRoomTalk`, `XprsHistoryServer.roomTalk`). Until
   2026-12-25 they were in none of the three: TANK2 lacked 33 of the 34 its
   archive had, and the Status feed showed only what was said while its page
-  was open. **A new kind of publication that a screen shows is added to all
+  was open. Likes were kept and served but not asked for until a day later,
+  so one given while a phone was away never reached it. **A new kind of publication that a screen shows is added to all
   three.**
 - **Deliberate fetches** reach further, each run once per archive with its own
   mark:
-  - the statuses of the last 30 days, once from each of three always-on
-    archives (`status@<archive>`, at most 25 pages), for marks set before
-    statuses were asked for;
+  - the statuses and likes of the last 30 days, once from each of three
+    always-on archives (`posts@<archive>`, at most 25 pages), for marks set
+    before they were asked for;
   - the first-run backfill: 30 days or 1000 messages;
   - the names fetch: a year of identities;
   - a person opening one callsign's or one group's history.
