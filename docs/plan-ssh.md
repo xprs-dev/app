@@ -479,7 +479,15 @@ operating system.
   leaves in order, so the terminal reads keys its own way again.
 - **Waits are events:** the shell being open and the end of the connection
   are futures of the client; the size of the terminal comes with the signal
-  that says it changed. No clock.
+  that says it changed.
+- **The person is told what is going on (2026-12-28).** While the station has
+  the word (connecting, a password being checked) one line counts the
+  seconds; a one-shot second, armed only during such a wait. A station silent
+  for 60 s after that is given up with the reason and the other way to try.
+  Ctrl-C leaves at any moment, and a station that closes while somebody types
+  is heard at once: the question is not awaited by the packets that follow.
+- **Login time.** A connection has three minutes to log in (`DoorSeats`):
+  fetching a password from another program on a phone takes more than one.
 
 **Over Reticulum (step 3).** The same SSH connection, its bytes on the channel
 of a Reticulum link instead of a socket: login, station key, limits and later
@@ -502,6 +510,12 @@ streams exist once.
   passwords and new identities. Somebody trying passwords over Reticulum can
   so delay the password logins of others there; a login with the key never
   waits.
+- **The way back.** A hub sends a quiet client (a browser, this program) only
+  what belongs to its links, by a table of where each link came from. It kept
+  the last 512 noted, and on n5 a login that waited 6 s for its password check
+  was pushed out by the links passing by, so the answer went nowhere. It now
+  keeps 4,096 in the order of last use, either way (`RnsTransport`,
+  `link_way_back_test.dart`).
 - **The end.** A link without any packet for five minutes is closed with its
   session (the client says it is there every two minutes).
 - `XPRS_HUB=wss://example.org/rns` names another hub for callsigns.
