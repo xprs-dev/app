@@ -77,7 +77,7 @@ jobs:
       - run: flutter pub get
       - run: flutter build apk --release
         if: ${{ inputs.build_number == '' }}
-      - run: flutter build apk --profile --split-per-abi --target-platform android-arm64 --split-debug-info=dist/dbg
+      - run: flutter build apk --profile --split-per-abi --target-platform android-arm64
         if: ${{ inputs.build_number != '' }}
 
       - name: Rename artifact
