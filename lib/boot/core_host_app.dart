@@ -18,7 +18,6 @@ import '../services/android_permissions_service.dart';
 import '../services/permission_state.dart';
 import '../services/reticulum/rns_service.dart';
 import '../connections/bluetooth/ble_service.dart';
-import '../services/hero/launcher_visibility.dart';
 import '../services/notification_service.dart';
 import '../profile/station_avatar.dart' show stationPictureOf;
 import 'package:xprs_core/src/services/people/people_book.dart';
@@ -76,7 +75,7 @@ void wireCoreHost() {
       : HeartbeatKeepAlive(
           every: const Duration(seconds: 2),
           holds: AndroidForegroundService.instance);
-  CoreHost.anyoneLooking = () => LauncherVisibility.instance.visible.value;
+  CoreHost.anyoneLooking = appInFront;
   CoreHost.followsBeta = () => UpdateService.instance.followsBeta;
   CoreHost.mediaArchive = sharedMediaArchive;
   // A phone on battery holds no public hub; the core asks for one when a

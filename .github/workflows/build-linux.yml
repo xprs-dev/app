@@ -78,6 +78,15 @@ jobs:
       - run: flutter pub get
       - run: flutter build linux --release
 
+      # The terminal program beside the window program (docs/plan-ssh.md F);
+      # with no display, an answer proves the launcher handed the words over.
+      - name: Build the terminal program into the bundle
+        shell: bash
+        run: |
+          DART=dart tool/build_cli.sh build/linux/${{ matrix.arch }}/release/bundle
+          env -u DISPLAY -u WAYLAND_DISPLAY \
+            build/linux/${{ matrix.arch }}/release/bundle/xprs --version | grep -q '^xprs '
+
       - name: Package portable bundle
         run: |
           mkdir -p dist
