@@ -161,5 +161,6 @@
   "wapp_host.terminal.offline": "{station} no está accesible ahora",
   "wapp_host.terminal.ended": "La sesión ha terminado",
   "wapp_host.terminal.again": "Reintentar",
-  "wapp_host.terminal.type": "Escriba aquí"
+  "wapp_host.terminal.type": "Escriba aquí",
+  "wapp_host.terminal.sent": "Un mensaje suyo se envió a {to}"
 }

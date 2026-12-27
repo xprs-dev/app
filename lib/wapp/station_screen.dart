@@ -15,7 +15,8 @@ import 'package:xprs_core/src/services/terminal/term_screen.dart';
 class StationScreen extends ChangeNotifier {
   StationScreen(String wappTitle, {StationTextClient Function(StationScreen)? client}) {
     _client = client?.call(this) ??
-        StationTextClient(StationTextClient.folderOf(wappTitle), onOut: wrote, onState: stateIs);
+        StationTextClient(StationTextClient.folderOf(wappTitle),
+            onOut: wrote, onState: stateIs, onSaid: saidTo);
   }
 
   late final StationTextClient _client;
@@ -25,6 +26,16 @@ class StationScreen extends ChangeNotifier {
   String state = 'closed';
   String why = '';
   bool _gone = false;
+
+  /// Who the last message sent in the name of the person went to (a letter
+  /// of a game: the device signs and sends it); empty when none was.
+  String lastSaidTo = '';
+
+  void saidTo(String to) {
+    if (_gone) return;
+    lastSaidTo = to;
+    notifyListeners();
+  }
 
   /// The station everybody plays on, to say where the screen is.
   String get station => StationTextClient.mainStation();

@@ -155,7 +155,7 @@ class _TerminalFieldState extends State<TerminalField> {
       final size = (room / 80 / perSize).clamp(13.0, 16.0);
       final base = _style(size);
       final cols = (room / (size * perSize)).floor().clamp(20, 200);
-      const keysHeight = 44.0 + 10;
+      final keysHeight = 44.0 + 10 + (link.lastSaidTo.isEmpty ? 0 : 20);
       final media = MediaQuery.of(context);
       final below = media.size.height - media.viewInsets.bottom - media.padding.bottom;
       final high = box.maxHeight.isFinite
@@ -248,7 +248,19 @@ class _TerminalFieldState extends State<TerminalField> {
           Container(
             color: const Color(0xFF171C22),
             padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
-            child: SizedBox(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (link.lastSaidTo.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4, left: 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(tr('wapp_host.terminal.sent', {'to': link.lastSaidTo}),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xFF9FB3C8), fontSize: 12)),
+                  ),
+                ),
+              SizedBox(
               height: 44,
               child: Focus(
                 onKeyEvent: _key,
@@ -294,6 +306,7 @@ class _TerminalFieldState extends State<TerminalField> {
                 ),
               ),
             ),
+            ]),
           ),
         ]),
       );
