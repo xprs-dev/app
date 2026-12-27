@@ -370,7 +370,7 @@ operating system.
 |---|---|
 | `xprs x1watt@xprs.chat` | the account X1WATT at that station |
 | `xprs x1watt` | the same at the meeting point, `xprs.chat` |
-| `xprs xprs.chat` | no callsign: a newcomer (B) |
+| `xprs xprs.chat` | the identity in use on this computer; with none, or after a no, a newcomer (B) |
 | `xprs x1watt@host -p 2222`, `host:2222` | another port |
 
 **Decisions (user, 2026-12-27):**
@@ -395,7 +395,7 @@ operating system.
 | The SSH packet under AES-GCM, key derivation: shared by both halves | core, `SshPackets`, `SshKeys` (`station/ssh/ssh_packets.dart`) |
 | The client half: key exchange, login, one session channel | core, `SshClient` (`ssh_client.dart`), pure: bytes in through `feed`, out through `send` |
 | Its socket | core, `SshClientIo` |
-| What was typed, and the stations whose key was accepted | core, `XprsTarget`, `XprsCommandLine`, `KnownStations` (`terminal/client/xprs_command.dart`) |
+| What was typed, the stations whose key was accepted, the identities of this computer | core, `XprsTarget`, `XprsCommandLine`, `KnownStations`, `LocalIdentities` (`terminal/client/xprs_command.dart`) |
 | The keyboard, the screen, the questions | core, `XprsCommand` (`xprs_command_io.dart`) |
 | The program | app, `bin/xprs_cli.dart`, built by `tool/build_cli.sh` into the desktop bundle as `lib/xprs-cli` |
 | `xprs` in a terminal reaching it | app, `linux/runner/main.cc`: a launch with any word that is not a link is handed over before the window starts |
@@ -404,6 +404,27 @@ operating system.
   meant?") and kept in `known_stations` in the data folder of the desktop
   program; a key that changed is refused and nothing is sent.
 - **Nothing typed at the password question is shown, kept or logged.**
+- **The identity of this computer (step 2).** The station signs what a person
+  writes with their key, held in memory while they are connected (A), so a
+  login that only proved the key would give a session that cannot write. The
+  program therefore reads the key of the profile of the desktop program
+  (`profiles.json`, `keycache-<profile>.json` in the data folder) and sends it
+  as the login, exactly as when the nsec is typed; every station takes it
+  today. Rules:
+  - a callsign named picks the profile of that name; none named picks the
+    profile in use in the desktop program;
+  - the first time at each station it asks ("Log in as X1WATT with the
+    identity kept on this computer? Its private key is sent to ..."); the yes
+    is kept beside the key of the station in `known_stations`, as the callsign
+    only. A no logs in as before (password question, or a newcomer). A station
+    whose key changed is asked about again;
+  - the key is read after the station proved its own key
+    (`SshClientAsk.login`), is never shown and never written by this program;
+  - a profile locked with a password of its own has no key file: the login is
+    asked as with `ssh`;
+  - `xprs new@xprs.chat` is a newcomer whatever this computer holds.
+  A login in which the key never leaves the computer needs the station to ask
+  the computer for each signature over the connection: not built.
 - **The keyboard is read in one place** for the whole run; questions and the
   session take the keys in turn. Ctrl-C, Ctrl-Z and Ctrl-\ go to the station
   as keys. Enter then `~.` closes a connection that hangs. A hang-up or a kill
@@ -416,6 +437,8 @@ operating system.
 `ssh_client_test.dart` (our client against our server: password, newcomer,
 refusals, a station key refused, 3 MB across the window, new keys exchanged in
 the middle), `xprs_command_test.dart`; the server tests with OpenSSH still pass
-on the shared packet code. **Not yet:** the identity from this computer, the
+on the shared packet code. **Done (step 2):** the login with the identity of
+this computer, checked against the live station with the kept test person
+(asked once, then nothing asked; a no gives the newcomer page). **Not yet:** the
 way over Reticulum, streams, Windows (a window program has no console there:
 a console program beside it), macOS (no build of the app exists).
