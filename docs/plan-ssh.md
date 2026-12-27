@@ -357,3 +357,65 @@ on the phone.
 4. Next: more wapps, each by the host calls it needs; the same terminal on a
    desktop and on the server itself, without SSH; a phone's own wapps through its
    own engine (today its door shows only the settings).
+
+## F. The `xprs` command (2026-12-27)
+
+`xprs x1watt@xprs.chat` is `ssh x1watt@xprs.chat` in a program of our own: the
+same door, the same port, the same screens. It exists so that a session can
+later carry more than a terminal (a file, music played on the speakers of the
+person), which `ssh` cannot do. Everything is pure Dart, no library of the
+operating system.
+
+| Typed | What happens |
+|---|---|
+| `xprs x1watt@xprs.chat` | the account X1WATT at that station |
+| `xprs x1watt` | the same at the meeting point, `xprs.chat` |
+| `xprs xprs.chat` | no callsign: a newcomer (B) |
+| `xprs x1watt@host -p 2222`, `host:2222` | another port |
+
+**Decisions (user, 2026-12-27):**
+
+- It stays an SSH connection to the same address as `ssh`: `xprs.chat` is the
+  meeting point for both. Streams (music, files) ride the same connection as
+  further channels beside the terminal.
+- Login: an identity kept on this computer first (the profile of the desktop
+  program), nothing typed; with none, and a callsign named, exactly as `ssh`:
+  the nsec, or the password set for SSH (A2).
+- `xprs x1watt` without a station is to go over Reticulum to the meeting
+  point, with SSH as the other way; either can stand in for the other.
+- Music comes from the archives of the person, or from what was downloaded or
+  added on the computer; a wapp does that, and it is not started yet.
+- Order: Linux first; the terminal over SSH, then over Reticulum, then a
+  stream with a file, then music, then Windows and macOS.
+
+**Where each piece goes (architecture.md 3):**
+
+| Piece | Where |
+|---|---|
+| The SSH packet under AES-GCM, key derivation: shared by both halves | core, `SshPackets`, `SshKeys` (`station/ssh/ssh_packets.dart`) |
+| The client half: key exchange, login, one session channel | core, `SshClient` (`ssh_client.dart`), pure: bytes in through `feed`, out through `send` |
+| Its socket | core, `SshClientIo` |
+| What was typed, and the stations whose key was accepted | core, `XprsTarget`, `XprsCommandLine`, `KnownStations` (`terminal/client/xprs_command.dart`) |
+| The keyboard, the screen, the questions | core, `XprsCommand` (`xprs_command_io.dart`) |
+| The program | app, `bin/xprs_cli.dart`, built by `tool/build_cli.sh` into the desktop bundle as `lib/xprs-cli` |
+| `xprs` in a terminal reaching it | app, `linux/runner/main.cc`: a launch with any word that is not a link is handed over before the window starts |
+
+- **The key of the station** is asked about once ("Is this the station you
+  meant?") and kept in `known_stations` in the data folder of the desktop
+  program; a key that changed is refused and nothing is sent.
+- **Nothing typed at the password question is shown, kept or logged.**
+- **The keyboard is read in one place** for the whole run; questions and the
+  session take the keys in turn. Ctrl-C, Ctrl-Z and Ctrl-\ go to the station
+  as keys. Enter then `~.` closes a connection that hangs. A hang-up or a kill
+  leaves in order, so the terminal reads keys its own way again.
+- **Waits are events:** the shell being open and the end of the connection
+  are futures of the client; the size of the terminal comes with the signal
+  that says it changed. No clock.
+
+**Done (step 1):** the terminal over SSH on Linux. Tests: core
+`ssh_client_test.dart` (our client against our server: password, newcomer,
+refusals, a station key refused, 3 MB across the window, new keys exchanged in
+the middle), `xprs_command_test.dart`; the server tests with OpenSSH still pass
+on the shared packet code. **Not yet:** the identity from this computer, the
+way over Reticulum, streams, Windows (a window program has no console there:
+a console program beside it), macOS (no build of the app exists).

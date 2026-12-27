@@ -3256,3 +3256,13 @@ Somebody uses a station that is not their device (terminal, page).
 - `XprsEmailAccount`, `XprsEmailReader.of`, `XprsEmailSender.sendAs`: e-mail for such a
   person.
 - `PersonKv` (server): what a wapp keeps for a person, locked with their key.
+
+## The terminal program in the desktop bundle (2026-12-27)
+
+`bin/xprs_cli.dart` is the `xprs` command for a terminal (docs/plan-ssh.md F):
+plain Dart over `XprsCommand` of the core, no Flutter. `tool/build_cli.sh
+<bundle>` compiles it into a desktop bundle as `lib/xprs-cli`, and
+`linux/runner/main.cc` hands a launch with any word that is not a link to it
+before the window starts, so one `xprs` serves both. Another console tool
+of the app goes the same way: a program in `bin/`, logic in the core, built
+into the bundle by a script the release workflow calls.
