@@ -3329,3 +3329,20 @@ in its log found these instead.
 
 > **A file kept in order "every N writes" is not kept in order when a run
 > makes fewer than N.** Count from the file, or look once at the start.
+
+### 8.57 Nobody looking, with somebody reading (2026-12-27)
+
+A mail reached an open Emails page after five to fifteen minutes. The mail ask
+has a pace of 2 minutes while somebody looks and 15 while nobody does, and the
+app answered `CoreHost.anyoneLooking` with `LauncherVisibility`: true only while
+the start screen is the top page. Inside any wapp the whole catch-up (mail,
+rooms, groups) ran at the pace of a dark screen. The answer is now the
+lifecycle (`appInFront`). `LauncherVisibility` stays what it is for: timers that
+draw the start screen.
+
+On battery this has a price while a wapp is open: a phone with no socket to an
+archive asks for a hub once a minute (8.54, somebody is looking). With the
+screen off, and after a start with no screen, nothing changes.
+
+> **A seam is wired to what its words ask, not to the nearest boolean.** The
+> core asks "is anybody looking at a screen"; the launcher answered "at me".
