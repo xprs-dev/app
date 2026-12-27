@@ -10,7 +10,8 @@ import 'package:flutter/services.dart';
 
 const MethodChannel _ch = MethodChannel('com.xprs.app/files');
 
-/// The SHA-256 (hex) of each file at [paths], null for one not read.
+/// The SHA-256 (hex) of each file at [paths], null for one not read; a large
+/// file's with its piece list behind it (core `TorrentLists.join`).
 Future<List<String?>> hashFilesOnPlatform(List<String> paths) async {
   final r = await _ch.invokeListMethod<String?>('sha256', {'paths': paths});
   if (r == null || r.length != paths.length) {

@@ -33,6 +33,7 @@ import 'package:xprs_core/src/services/station/station_host.dart';
 import 'package:xprs_core/src/services/collections/collection_follow_io.dart';
 import 'package:xprs_core/src/services/collections/collection_index_io.dart';
 import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
+import 'package:xprs_core/src/services/collections/torrent_downloads_io.dart';
 import 'web_chat_api.dart';
 import 'package:xprs_core/src/services/station/rns_gateway_io.dart';
 import 'package:xprs_core/src/services/station/station_web_server_io.dart';
@@ -297,6 +298,20 @@ class ShareAppService {
     // The collections this person follows (asked when there is a reason),
     // then the ones made or kept here, served from this device.
     XprsCollectionFollows.instance.self = StationHost.instance.selfCall;
+    // Where downloaded torrent files go: a folder the person finds with any
+    // file manager, or the app's own while it may not write there.
+    if (Platform.isAndroid) {
+      if (await CoreHost.hasAllFilesAccess()) {
+        TorrentDownloads.instance.root =
+            () => '/storage/emulated/0/XPRS/Torrents';
+      }
+    } else {
+      final home = Platform.environment['HOME'] ??
+          Platform.environment['USERPROFILE'];
+      if (home != null) {
+        TorrentDownloads.instance.root = () => '$home/XPRS/Torrents';
+      }
+    }
     unawaited(XprsCollectionFollows.instance
         .start()
         .then((_) => XprsCollectionShelf.instance.start())
