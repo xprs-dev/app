@@ -3369,3 +3369,30 @@ screen off, and after a start with no screen, nothing changes.
 
 > **A seam is wired to what its words ask, not to the nearest boolean.** The
 > core asks "is anybody looking at a screen"; the launcher answered "at me".
+
+### 8.58 A quarter of the CPU was encryption nobody needed (2026-12-27)
+
+TANK2, told it is on battery, hub closed, screen off: a third of a core, and a
+quarter of that was curve arithmetic. A counter in `RnsCrypto` that keeps the
+caller of each key operation said where from, over ten minutes: 1,584 key
+pairs, 1,170 key exchanges, 832 signatures.
+
+| Who asked for it | What it was | Now |
+|---|---|---|
+| the shared file directory (DHT), a third | 253 links from other nodes, each a full handshake before the first byte is read; 473 links of our own to publish and look up | on battery this node takes no part (`DhtNode.takesPart`): a caller is refused before the handshake, a record of ours stays here and goes out when the charger is in, a lookup with nobody looking asks only the holders the archives named (`asksAround`) |
+| the LXMF retry ladder, a fifth | a small message to somebody on the LAN goes as one packet; the recipient proves it with a signature, as Reticulum does, and we did not listen, so it went seven times | `LxmfRouter.onProved` ends the ladder; a caller with another lane to try waits for the proof (`proofWithin`) |
+| the first sends | each packet for one station left twice, as LXMF and as a wapp datagram, because over a hub one of them often fails | with no hub in the path one copy, sent again until it is proved |
+| mail held for others | letters of two weeks ago, again every ten minutes | five tries, then every two hours; at once when the reader was away and is back (`XprsMonitor.onBack`) |
+
+Two callers must still get in while the directory rests, on the same address as
+its links: who was told by a probe that we have their answer, and who was told
+`202` for a file and comes for its piece list. A link request does not say who
+it is from, so `FileTransferNode.expectCallers` opens the door for a while.
+`/api/rns/status`: `dhtResting`, `datagrams.proved`, `datagrams.retriesProved`.
+
+> **"Nothing acknowledges this" is worth checking against the receiver.** Our
+> own receiver had sent the proof since it learned to talk to other LXMF
+> programs; the sender still said there was none, and paid seven times.
+
+> **Refuse before the handshake, not after.** `keepsForOthers` refused to store
+> a record, on a link that had already cost its keys.

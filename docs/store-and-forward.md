@@ -618,6 +618,14 @@ ESP32s, 2026-11-27). Do not change one without running the bench test below.
    isolate (`MeshStore.pendingForOffThread`, `peersWithPending`), and a
    session never offers one copy twice (`MeshSession._sentKeys`).
 
+10. **Somebody back is served at once; somebody deaf is not shouted at
+   (2026-12-27).** Mail of others handed over five times without a receipt
+   waits two hours before the next try (`MeshStore.releaseBackoffS`; ours
+   stays at ten minutes). `XprsMonitor.onBack` ends that wait: the reader was
+   not heard for ten minutes on any lane and is heard again, or opens a
+   socket, and everything held for them is handed over as if for the first
+   time (`MeshStore.releaseAfresh`; performance.md 8.58).
+
 **The bench test** is `tool/bench_left_with_a_station.py`: it puts every
 phone and board on Bluetooth only and runs phone → phone with a board in the
 middle, phone → board with a board in the middle, and phone → board with a
