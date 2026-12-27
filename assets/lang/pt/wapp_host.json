@@ -162,6 +162,6 @@
   "wapp_host.terminal.ended": "A sessão terminou",
   "wapp_host.terminal.again": "Tentar de novo",
   "wapp_host.terminal.type": "Escreva aqui",
-  "wapp_host.terminal.backspace": "Apagar",
-  "wapp_host.terminal.enter": "Enter"
+  "wapp_host.terminal.sent": "Uma mensagem sua foi enviada a {to}",
+  "wapp_host.terminal.sent_waits": "A sua mensagem para {to} fica aqui até a chave de {to} ser encontrada"
 }

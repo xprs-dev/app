@@ -7,6 +7,7 @@
 import 'dart:async';
 
 import 'package:xprs_core/src/services/collections/collection_follow_io.dart';
+import 'package:reticulum/reticulum.dart' show PieceOrder;
 import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
 
 /// What a request asks: [value] to write back (a list, a map, an answer), or
@@ -65,6 +66,42 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
       return (code: 0, value: shelf.stats());
     case 'open':
       shelf.open(tag, s('id'), s('path'), generation: int.tryParse(s('generation')) ?? 0);
+      return queued;
+    // A file of a followed torrent, a folder of it ('path') or all of it
+    // (no path), fetched from whoever has it; `order`: any | sequential,
+    // `now`: before the others.
+    case 'download':
+      if (s('id').isEmpty) break;
+      shelf.download(tag, s('id'), s('path'),
+          order: s('order'), now: s('now') == 'true');
+      return queued;
+    // What is being fetched and what was, of one torrent ('id') or all.
+    case 'downloads':
+      return (
+        code: 0,
+        value: [
+          for (final d in shelf.downloads.all)
+            if (s('id').isEmpty || d.x6 == s('id')) d.view()
+        ]
+      );
+    // One of them by its hash ('sha').
+    case 'download_pause':
+      shelf.downloads.pause(s('sha'));
+      return queued;
+    case 'download_resume':
+      shelf.downloads.resume(s('sha'));
+      return queued;
+    case 'download_remove':
+      unawaited(shelf.downloads
+          .remove(s('sha'), deleteFile: s('file') == 'true')
+          .then((_) => shelf.note(tag, null)));
+      return queued;
+    case 'download_order':
+      shelf.downloads.setOrder(
+          s('sha'),
+          s('order') == 'sequential'
+              ? PieceOrder.sequential
+              : PieceOrder.any);
       return queued;
     case 'follow':
       // An X6 needs no holder: the core asks the archivers where it is.
