@@ -31,9 +31,13 @@ class StationScreen extends ChangeNotifier {
   /// of a game: the device signs and sends it); empty when none was.
   String lastSaidTo = '';
 
-  void saidTo(String to) {
-    if (_gone) return;
+  /// It is not out yet: it waits on this device for the key of that person.
+  bool lastSaidWaits = false;
+
+  void saidTo(String to, String how) {
+    if (_gone || how.isEmpty) return;
     lastSaidTo = to;
+    lastSaidWaits = how == 'h';
     notifyListeners();
   }
 

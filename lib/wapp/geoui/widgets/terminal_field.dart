@@ -254,7 +254,8 @@ class _TerminalFieldState extends State<TerminalField> {
                   padding: const EdgeInsets.only(bottom: 4, left: 4),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(tr('wapp_host.terminal.sent', {'to': link.lastSaidTo}),
+                    child: Text(tr(link.lastSaidWaits ? 'wapp_host.terminal.sent_waits' : 'wapp_host.terminal.sent',
+                        {'to': link.lastSaidTo}),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Color(0xFF9FB3C8), fontSize: 12)),

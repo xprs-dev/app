@@ -69,7 +69,8 @@ void main() {
     expect(typed, ['1', 's', '\x7f', '\r']);
     expect(t.widget<TextField>(find.byType(TextField)).controller!.text, '\u200b');
     // A letter the device sent for the game is named on the screen.
-    link.saidTo('X1OTHER');
+    link.saidTo('X1OTHER', 'h');
+    expect(link.lastSaidWaits, isTrue);
     await t.pump();
     expect(find.textContaining('X1OTHER'), findsOneWidget);
     // No row of keys: the keyboard has the digits.

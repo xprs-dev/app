@@ -162,5 +162,6 @@
   "wapp_host.terminal.ended": "Die Sitzung ist beendet",
   "wapp_host.terminal.again": "Erneut versuchen",
   "wapp_host.terminal.type": "Hier tippen",
-  "wapp_host.terminal.sent": "Eine Nachricht von Ihnen ging an {to}"
+  "wapp_host.terminal.sent": "Eine Nachricht von Ihnen ging an {to}",
+  "wapp_host.terminal.sent_waits": "Ihre Nachricht an {to} bleibt hier, bis der Schlüssel von {to} gefunden ist"
 }
