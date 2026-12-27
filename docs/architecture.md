@@ -110,6 +110,7 @@ Measured layout and rationale: [performance.md](performance.md).
 | main / UI | widgets, `setState`, wapp page engines, MethodChannel calls | crypto over large buffers, store scans, file hashing, blocking I/O, unbounded loops |
 | rns-crypto | Reticulum sign, verify, encrypt | UI, platform channels |
 | rns-transport | packet routing, links, resources | UI, platform channels |
+| rns-files | file links and their encryption, pieces, hashes, serving; starts `rns-direct` for direct lanes | UI, platform channels, deciding what may be served |
 | wapp background engines | `module_tick` for background wapps | anything requiring a UI |
 
 Two rules are absolute.
@@ -289,6 +290,7 @@ the hard way (2026-08-26), and the answer is short:
 | **GATT + MSP** | file bytes and parked mail | ~10 kB/s, offset resume, sha-verified |
 | **Reticulum** | the internet path: LXMF, folders, DHT | not a radio lane |
 | **Reticulum datagram** | one connectionless packet to one destination, no link — the packet-lane file (XPRS.md §7.7.6) and anything else sent many times and verified whole | 383 B plaintext, 250 B XPRS wire; forwarded by every transport node on the path |
+| **Direct lane** (WebRTC, 2026-12-27) | whatever Reticulum carries between two devices that met through a hub, files first; the hub only introduces them | 16 KiB packets; own isolate; the hub again when it closes; off with Settings > Network > Direct connections |
 | **Reticulum station lane** | one raw XPRS wire in one packet to an ESP32 station's `xprs/wapp` destination, and its answers to ours: the only addressed form a station speaks (it has no LXMF) | 250 B wire; `RnsService.wireToStation`, counted in `/api/rns/status` `stationLane` |
 
 **BLE5 carries XPRS. Reticulum is the internet path.** Pushing a Reticulum
@@ -1555,6 +1557,7 @@ Rules enforced:
 | `no-content-in-log` | a person's words (`contentString`, `.content`) written to the log ring `/api/log` serves |
 | `no-native-import-outside-io-file` | an unconditional `dart:io`, `dart:ffi` or `dart:isolate` import outside a `*_io.dart` file, in `lib/` and in the reticulum-dart sibling: the web build compiles `lib/` to WebAssembly (and a JavaScript fallback), where FFI is a compile error and the rest throw at runtime ([web.md](web.md)) |
 | `no-sqlite` | an import of `package:sqlite3`, `sqlcipher_flutter_libs`, `sqlite3_flutter_libs` or `encrypted_archive`, here (`lib/`, `test/`, `tool/`, `integration_test/`), in the core and in reticulum-dart: every database is a zx store, opened through the core's `storage/store_db.dart` (`openStoreDb`; reticulum-dart's `openDb`) |
+| `file-bytes-off-main` | the classes that hash, seal and open the bytes of a file, or run a direct lane (`RnsResourceSender`, `RnsResourceReceiver`, `FileServeSession`, `PieceFetchSession`, `RTCPeerConnection`), outside the file plane: they run on the `rns-files` isolate ([performance.md](performance.md) 8.58) |
 | `telegram-client-off-main` | the Telegram client's types (`TgClient`, `TgAccount`, `TgAuth`, `PeerCache`) outside `telegram_engine.dart`, and that file imported anywhere but its worker entry: the client runs on the `tg-link` worker, the bridge talks to it through `TelegramLink` ([performance.md](performance.md) 8.45) |
 | `no-zx-internals` | an import of `package:zx/src/...`: zx is used through `package:zx/zxdb.dart`, and the stores through the opener, which applies the profile's secret |
 

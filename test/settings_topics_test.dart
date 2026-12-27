@@ -75,7 +75,10 @@ void main() {
       if (t == 'Network') {
         // Hosting lives on the Archiver page, not here.
         expect(find.text('Host files for others'), findsNothing);
-        expect(find.byType(SwitchListTile), findsNothing);
+        // The one switch here: files between two devices without the hub.
+        expect(find.byType(SwitchListTile), findsOneWidget);
+        expect(find.widgetWithText(SwitchListTile, 'Direct connections'),
+            findsOneWidget);
       }
       if (t == 'Location & privacy') {
         // Everything about where this station is, in one place.

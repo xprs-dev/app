@@ -783,3 +783,38 @@ Hence the size-aware deadline in 16.3.
   2026-08-30, until its holder republishes — still takes the whole-file path.
 - **The `resolveAndFetch` whole-file stall** (16.4) is unfixed.
 
+## 17. Without the hub in the middle: direct lanes (2026-12-27)
+
+A download between two devices behind home routers went byte for byte through
+a public hub. Now the hub introduces them and steps aside:
+
+1. The downloader opens its file link through the hub, as before, and pieces
+   start to come.
+2. For a file of 1 MiB or more, on a path of more than one hop, it offers a
+   direct lane over that link: `0x08` + a signal of at most 431 bytes. The
+   holder answers `0x88` + its own (empty: no). An older holder answers
+   nothing, and nothing changes.
+3. Both sides open a WebRTC data channel (ICE, DTLS, SCTP, all Dart, in the
+   isolate `rns-direct`; file bytes themselves in `rns-files`, performance.md
+   8.58). It is one more Reticulum interface, of the rank of
+   a Wi-Fi Direct pipe (4), and the holder announces its files destination
+   on it.
+4. That announce makes the lane the path. Links already open to this holder
+   finish the piece they are on and open again over the lane. Pieces go from
+   the network to the disk as they always did; nothing collects in memory.
+5. The lane closes after two minutes without traffic, or when a link on it
+   goes silent; the path is forgotten and the hub is used again. A holder
+   that could not be reached is offered a lane again after ten minutes.
+
+What crosses the lane is what its two ends say themselves; announces of
+others and path questions are dropped (`directLaneCarries`). It is trusted no
+more than a hub: Reticulum encrypts and signs end to end.
+
+Which address a router shows to the outside a device asks our own hub (STUN,
+UDP 3478, `stun_server_io.dart` in the core, started by the server). No
+company's server is asked. The two devices learn each other's IP address,
+which is why there is a switch: Settings > Network > Direct connections.
+
+Not covered: two devices behind routers that give every destination another
+port (some mobile networks). They stay on the hub; there is no relay (TURN),
+because that is what the hub already is.

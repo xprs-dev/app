@@ -680,6 +680,26 @@ class _IwiSettingsPageState extends State<IwiSettingsPage> {
           onTap: _editMainStation,
         ),
       ),
+      const SizedBox(height: 12),
+      Card(
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: cs.outlineVariant.withAlpha(80)),
+        ),
+        color: cs.surfaceContainerLow,
+        child: SwitchListTile(
+          secondary: const Icon(Icons.swap_horiz),
+          title: Text(tr('settings.direct.title')),
+          subtitle: Text(
+            tr('settings.direct.help'),
+            style: TextStyle(color: cs.onSurfaceVariant),
+          ),
+          value: _prefs?.directLanes ?? true,
+          onChanged: (v) =>
+              setState(() => RnsService.instance.setDirectLanes(v)),
+        ),
+      ),
       const SizedBox(height: 24),
       ];
 

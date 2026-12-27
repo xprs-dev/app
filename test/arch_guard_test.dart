@@ -47,6 +47,10 @@ void main() {
         'lib/services/x.dart',
         'BackgroundIsolateBinaryMessenger.ensureInitialized(t);',
       ),
+      'file-bytes-off-main': (
+        'lib/services/x.dart',
+        'final rx = RnsResourceReceiver(link);',
+      ),
       'telegram-client-off-main': (
         'lib/services/bridges/telegram/xprs_telegram.dart',
         'final a = TgAccount(c, state: saved);',

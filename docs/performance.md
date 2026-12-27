@@ -21,6 +21,8 @@ isolate**. It doesn't any more:
 | `main` | UI, wapp engines, LXMF/files/relay subsystems, all the zx stores except the NOSTR feed | Flutter |
 | `rns-transport` | RnsTransport: announce validation, dedup, path table, transit forwarding, rebroadcast, passive governor | `RnsTransportClient.spawn` (`rns_transport_engine.dart`) |
 | `rns-crypto` | Every hot Curve25519 op (verify / sign / derive / ECDH / keygen), keypair cache, bounded queue | `_CryptoWorker` (`rns_crypto.dart`) — one per isolate that uses RnsCrypto, so there are normally two |
+| `rns-files` | File links: their encryption, pieces and hashes, serving, whole-file fetches (§8.58) | `FilePlane.spawn` (`file_plane_io.dart`) |
+| `rns-direct` | Direct lanes (WebRTC: DTLS and SCTP in Dart); started with the first lane, ended a minute after the last | `DirectLanes` (`direct_lanes_io.dart`), by `rns-files` |
 | `nostr-engine` | Public-relay firehose: WS receive, decode, verify, `nostr_feed.zx`, like/reply tallies | `NostrClient.spawn` (`nostr_engine.dart`) |
 | `i2p` (opt-in) | The I2P node | `i2p_worker.dart` |
 
@@ -793,6 +795,10 @@ does its work in `module_tick`, and reacts to host events by subscribing to
 - Plugin-bound? → stays on main, bridge bytes to a worker if processing is heavy.
 - Pure heavy CPU? → long-lived worker + bounded queue (never `Isolate.run` per item),
   and add a `perf:` counter for it the same day.
+- Uses a library, or a class of reticulum-dart, on bytes of a file or a stream?
+  → those run on their CALLER's isolate unless they say otherwise (§8.43,
+  §8.58). Name the isolate before the first line, and read `perf: main isolate
+  busy` during the busiest minute of the feature before calling it done.
 - Must survive screen-off? → `BackgroundService` (rides `tickNow` off the native
   heartbeat) or hold the existing foreground service; never a bare `Timer.periodic`.
 - Recurring? → subclass `BackgroundService` for TaskMonitor + governor, don't hand-roll.
@@ -3346,3 +3352,54 @@ screen off, and after a start with no screen, nothing changes.
 
 > **A seam is wired to what its words ask, not to the nearest boolean.** The
 > core asks "is anybody looking at a screen"; the launcher answered "at me".
+
+### 8.58 A download worked on the isolate that draws (2026-12-28)
+
+The torrents of 2026-12-27 were finished and tested by what arrived: right
+bytes, resumed after a kill, two sources at once. The main isolate was busy 55
+to 60% of the time during a download on TANK2, it was written down as
+"improve later", and the next feature (direct lanes) was built on the same
+path. The owner had to say it: the app is slow again, for the reason this
+file is about.
+
+`perf: main isolate busy` during a 200 MB download over a hub, on a desktop,
+named the shape: 12.6 s a minute in 81 callbacks, so about 150 ms each, one
+per piece of a MiB. In `RnsResourceReceiver`, called from the socket's own
+callback: AES-CBC, an HMAC and three SHA-256 over the piece, and each hash
+over `[...data, ...random]`, a list of eight bytes per byte made to be hashed
+once. The sender did the same in the other direction.
+
+Link code is a library class, pure Dart, without an isolate, so it ran where
+its caller was: §8.43's lesson, two weeks old, for the same kind of work.
+
+| what | was | now |
+|---|---|---|
+| file links, their encryption, piece hashes, serving, whole-file fetches | main isolate | `rns-files` isolate (reticulum-dart `file_plane.dart`); it sends to and learns paths from `rns-transport` directly (`RnsTransportClient.attach`) |
+| `FileTransferNode` on the host | did the work | decides and hands over: a packet of a file link goes to the plane, a finished and checked piece comes back (`TransferableTypedData`, not copied twice) |
+| what we serve | read, sealed and hashed on main | main says whether it may be served and reads it (quota and stores are there), the plane seals it |
+| direct lanes | wired on main first | `rns-direct`, talking to `rns-files`; main never sees a packet of one |
+| hashing a piece | `[...a, ...b]` | `RnsCrypto.fullHashOf([a, b])`, nothing built |
+| HDLC framing of a hub's stream | a call per byte | runs between special bytes copied whole |
+
+Same two desktops, same hub, 200 MB:
+
+| | main isolate, downloader | main isolate, sharer | speed |
+|---|---|---|---|
+| before | 27%, 81 holds of ~150 ms a minute | 26% | 1.4 MB/s |
+| now | 6% | 3% | 2.0 MB/s |
+
+`perf: rns-files busy= in= pieces= served=` once a minute shows the work
+where it is now. The guard refuses the classes that carry file bytes
+(`file-bytes-off-main`) outside the plane.
+
+What is left on main during a download: the hub's TCP socket and its framing.
+It belongs in `rns-transport` ("Stage B" in `rns_transport_engine.dart`).
+
+> **A feature is not done when its result is right. It is done when its
+> busiest minute has been read.** Run the feature at its heaviest and look at
+> `perf: main isolate busy` and `held` before the report, not after a
+> complaint; a number over 10% that the feature caused is a defect of the
+> feature, with the same rank as a wrong byte.
+>
+> **Do not build on a path known to be on the wrong isolate.** "Improve
+> later" for a cost on the main isolate means every next feature adds to it.
