@@ -48,6 +48,12 @@ class _LifecycleToPower with WidgetsBindingObserver {
 
 final _lifecycle = _LifecycleToPower();
 
+/// Somebody has the app in front of them, whatever page is open. Not
+/// LauncherVisibility, which is about the start screen alone: with that, the
+/// mail of a person reading in a wapp was asked for every 15 minutes, not
+/// every 2.
+bool appInFront() => PowerState.instance.foreground;
+
 /// Start feeding the lifecycle; idempotent enough for one call at boot.
 void observeLifecycleForPower() {
   try {
