@@ -506,6 +506,9 @@ there:
 - **Every signed packet taken from a visitor is copied**: messages, likes,
   statuses, corrections, group acts, names. Not what its scope keeps off the
   internet (XPRS.md 9.11). A copy whose archive is away waits on disk.
+- **What an archive gives them is filed here too**, as it was signed
+  (2026-12-27): messages are small and the next login reads the disk. Never
+  files, and never the talk of a room its station shows to members only.
 - **What this station does not know about a person is asked before it is
   used.** One statement holds name, picture and line: written from what one
   station had heard, a new name would have taken the picture away.
