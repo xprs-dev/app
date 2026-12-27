@@ -255,7 +255,10 @@ by range are called `global`, `regional` and `local` here, easy to type (user,
   `.wapp.off`. The program brings a few along and puts them there once
   (`supply`): one that was deleted stays away, one that is off stays off;
 - **`/settings`**: `set name NewName`, `set about ...`, `cat key`, and `cat nsec` for
-  the private key, to save it. A look at the folder does not show it.
+  the private key, to save it. A look at the folder does not show it. `password` says
+  whether one is set. A new person finds both in the first menu, and who leaves the
+  first visit without having looked at the key or set a password is told once (user,
+  2026-12-27): many try it out once, like the account and want to keep it.
 
 **A wapp's command works in its own folder, nowhere else** (user, 2026-12-26). Typed
 somewhere else, the person is told which folder it works in and nothing is done. No
@@ -298,8 +301,8 @@ for that person (`XprsPerson`):
 - they read the rooms this station shows visitors, open and public groups, groups
   they are in, and their own mail, wherever it is kept (D5);
 - **the database of the wapp is in memory** and goes at logout: it holds private
-  words that were opened. Their mail is read back from the sealed copies at the
-  next login;
+  words that were opened. Their mail is read back from the copies on the disk of the
+  station (D5) at the next login, and a conversation when they go into it;
 - it does not subscribe to `xprs.message`: mail for the owner of the station would
   count as delivered when only a stranger is listening;
 - words from others are printed without control characters (`TermShell.safe`).
@@ -348,6 +351,45 @@ own archives").
 
 Not there yet: attaching and downloading files, and the same folders and read marks
 on the phone.
+
+**Their messages are copied to the disk here** (user, 2026-12-27): there is room for
+millions. What an archive gives a person is filed in the archive of this station
+exactly as it was signed, sealed or in the open (`XprsPersonArchives.keep`), so the next
+login reads the disk and asks each archive only for what came since. The first time
+the whole mail is copied, page by page, behind the login. What somebody reads in
+`/users` is copied the same way. Two things never are: files and other binary data, which
+would fill the disk, and what is said in a room that its own station shows only to its
+members, because here others would see it. Opened private words are in memory only.
+
+## D6. Notifications (2026-12-27)
+
+The bell of the app, for a terminal. Asked for by the user: a summary at the login of
+up to 10 lines, and a folder where `ls` shows what happened.
+
+| Where | What |
+|---|---|
+| end of the login | `New since your last visit`, at most 10 lines, one line each; with nothing new the last three things |
+| `/notifications` | `ls` the newest 20 (`ls -50`, `ls *anna*`), new ones with `*`; `cat 3` one of them whole and the folder to go on in |
+| `/chat` | `2 new` beside who wrote while the person was away, until the conversation is opened |
+
+What is in it: private messages, e-mail, likes, answers, mentions (`@CALLSIGN`), and in
+the games who passed them on a board. What a game writes to another player is a private
+message already. Several messages of one person are one line, and so are the likes of one post.
+
+- **Noted as it is heard** (`XprsNotices`, core `services/people/`): one keyed lookup for a
+  packet that points at another one, and only for callsigns that use this terminal. A
+  login searches nothing. The signature is checked; a like taken back, or words
+  withdrawn, go. The newest 60 of 30 days are kept.
+- **What was seen** is kept by identifier, locked with the key of the person. New is what
+  was not shown before, not what is younger than the last visit: a message that reached
+  its archive days late is new when it comes. What did not fit in the 10 lines stays new.
+- **Context is said**: in the global chat, in a group, in a post; `cat` says when a private
+  message was signed but not sealed. A closed group is named, never quoted.
+- Measured on 320,000 packets: login 134 ms, a thousand packets heard 130 ms
+  (`tool/scratch/notices_time.dart`).
+
+Not there yet: likes and answers to public posts that reached neither this station nor an
+archive of the person, and what was read on the phone still counts as new here.
 
 ## E. Order of work
 
