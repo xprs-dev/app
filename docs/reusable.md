@@ -3267,6 +3267,13 @@ before the window starts, so one `xprs` serves both. Another console tool
 of the app goes the same way: a program in `bin/`, logic in the core, built
 into the bundle by a script the release workflow calls.
 
+`tool/build_termux.sh` builds the same program as a package for Termux
+(Android, ARM 64): compiled for Android and put beside the small Dart runtime
+Termux builds, both pinned to one Dart version. Its last step runs in a
+Termux image (`TERMUX_RUN`), no phone needed. The package and its installer
+are in the website repository, `termux/`. Another console tool for Termux
+goes the same way.
+
 ## A terminal on a wapp page: `$type:"terminal"` (2026-12-27)
 
 `lib/wapp/geoui/widgets/terminal_field.dart` `TerminalField` draws a core

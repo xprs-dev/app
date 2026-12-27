@@ -445,6 +445,7 @@ operating system.
 | What was typed, the stations whose key was accepted, the identities of this computer | core, `XprsTarget`, `XprsCommandLine`, `KnownStations`, `LocalIdentities` (`terminal/client/xprs_command.dart`) |
 | The keyboard, the screen, the questions | core, `XprsCommand` (`xprs_command_io.dart`) |
 | The program | app, `bin/xprs_cli.dart`, built by `tool/build_cli.sh` into the desktop bundle as `lib/xprs-cli` |
+| In Termux on Android | app, `tool/build_termux.sh`; installed with `curl -fsSL https://xprs.dev/termux/install.sh \| sh` (website repository, `termux/`) |
 | `xprs` in a terminal reaching it | app, `linux/runner/main.cc`: a launch with any word that is not a link is handed over before the window starts |
 
 - **The key of the station** is asked about once ("Is this the station you
