@@ -144,7 +144,7 @@ none of it (a test, the server):
 | seam | the app's answer | default |
 |---|---|---|
 | `keepAlive` | Android foreground service: `hold`/`release`, native tick (`ticks`); desktop and server: `HeartbeatKeepAlive`, a 2 s Dart tick | none, never ticks. Heartbeat-only work (the catch-up poll) arms on `ticks`, never on the OS name |
-| `anyoneLooking` | `LauncherVisibility` | no |
+| `anyoneLooking` | the app is resumed (`appInFront`), whatever page is open | no |
 | `hasView` | `PlatformDispatcher.views` | no |
 | `notify` | `NotificationService.show` | dropped |
 | `openPreferences` | shared_preferences | in memory |
@@ -478,7 +478,12 @@ A notice is dated when the mail came in, not with the `Date:` of the mail:
 "since" has to mean "since I last asked", and a mail can spend an hour on its
 way to us. Mail going OUT is an ordinary message left with the gateway and
 keeps the rules of custody. The gateway keeps its sealed notice and files too, so
-a mail sent from one place is found from another (2026-12-26).
+a mail sent from one place is found from another (2026-12-26). The ask of step 2
+brings both: what came in, and the letters the person wrote elsewhere, which a
+device files under Sent without a notification (`XprsOwnDevices.letter`,
+`MeshCourier.deliverOwnLetter`). The address at the other end of a letter is as
+private as that of a notice: both are served to the signed ask of the person and
+to nobody else (`XprsHistoryServer._isEmailRow`, 2026-12-27).
 
 ### Whoever is logged in on a station uses their own archives (2026-12-26)
 
