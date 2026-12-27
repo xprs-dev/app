@@ -3266,3 +3266,15 @@ plain Dart over `XprsCommand` of the core, no Flutter. `tool/build_cli.sh
 before the window starts, so one `xprs` serves both. Another console tool
 of the app goes the same way: a program in `bin/`, logic in the core, built
 into the bundle by a script the release workflow calls.
+
+## A terminal on a wapp page: `$type:"terminal"` (2026-12-27)
+
+`lib/wapp/geoui/widgets/terminal_field.dart` `TerminalField` draws a core
+`TermScreen` in a fixed-width font with the key row (digits, Enter,
+backspace, a box that hands every key over as typed). It is fed by a
+`StationScreen` (`lib/wapp/station_screen.dart`, a `ChangeNotifier` over the
+core's `StationTextClient`), which the page makes per `terminal` field and
+disposes with itself. Another source of terminal text (a local shell, a
+board's console) gives the widget its own `StationScreen`-shaped holder; the
+widget decides nothing about where text comes from. Games is the first wapp
+with it, and is seeded by default (`_kDefaultSeedNames`).

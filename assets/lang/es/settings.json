@@ -107,5 +107,10 @@
   "settings.device.change.saved": "Esta estación es ahora {callsign}",
   "settings.device.change.restart": "Sal de XPRS y vuelve a abrirlo para que todas las conexiones usen el indicativo nuevo.",
   "settings.device.change.later": "Más tarde",
-  "settings.device.change.failed": "No se pudo cambiar el indicativo."
+  "settings.device.change.failed": "No se pudo cambiar el indicativo.",
+  "settings.main_station": "Estación principal",
+  "settings.main_station.help": "Los juegos compartidos con todos se juegan en {station}.",
+  "settings.main_station.callsign": "Indicativo de la estación",
+  "settings.main_station.default": "Déjelo vacío para usar {station}, la estación de xprs.chat.",
+  "settings.main_station.invalid": "Indique el indicativo de una estación, por ejemplo X3N5K5."
 }

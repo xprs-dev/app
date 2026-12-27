@@ -22,6 +22,8 @@ import 'widgets/media_view.dart' show MediaThumbnail, GalleryMediaTile;
 import '../../util/media_ref.dart' show MediaRef;
 import 'widgets/letter_field.dart';
 import 'widgets/log_view_field.dart';
+import 'widgets/terminal_field.dart';
+import '../station_screen.dart';
 import 'widgets/stats_grid_field.dart';
 import 'widgets/popularity_chart_field.dart';
 import 'widgets/chat_view_field.dart';
@@ -659,6 +661,7 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       'enum' => _renderEnumField(fieldName, label, tip, field),
       'code' => _renderCodeField(fieldName, label, tip, field),
       'log' => _renderLogField(fieldName, label, tip, field),
+      'terminal' => _renderTerminalField(fieldName),
       'chat' => _renderChatField(fieldName, label, tip, field),
       'people' => _renderPeopleField(fieldName, label, tip, field),
       'icon' => _renderIconField(fieldName, label, tip, field),
@@ -1444,6 +1447,14 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
         if (apply != null && apply.isNotEmpty) _applyLater(name, apply);
       },
     );
+  }
+
+  /// `$type:"terminal"`: the text screen of the wapp played on the main
+  /// station (terminal_field.dart). The page holds the screen; nothing is
+  /// drawn before it made one.
+  Widget _renderTerminalField(String name) {
+    final v = widget.bindings.getValue(name);
+    return v is StationScreen ? TerminalField(link: v) : const SizedBox.shrink();
   }
 
   Widget _renderLogField(

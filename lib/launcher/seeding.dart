@@ -28,6 +28,10 @@ const _kDefaultSeedNames = {
   // E-mail with the person's XPRS address (Settings, Bridges, E-mail):
   // mail arrives as messages the core opens; it has no clock.
   'emails',
+  // Text games played on the main station, with everybody: the same text
+  // and keys as a terminal there (`$type:"terminal"`). No clock; it visits
+  // the station only while its page is open.
+  'games',
 };
 
 /// One-time migration for a wapp FOLDER rename ([oldName] -> [newName]).

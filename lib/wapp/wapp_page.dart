@@ -33,6 +33,7 @@ import 'native/wasm_video_session.dart';
 import 'file_folder_picker.dart';
 import 'package:xprs_core/src/services/station/station_share.dart';
 import 'station_rooms.dart';
+import 'station_screen.dart';
 import 'geoui/geoui_ast.dart';
 import 'geoui/geoui_parser.dart';
 import 'geoui/geoui_renderer.dart';
@@ -1038,6 +1039,10 @@ class _WappPageState extends State<WappPage>
         final type = block.type ?? 'string';
         if (type == 'log') {
           _fieldValues[name] = <String>[];
+        } else if (type == 'terminal') {
+          // The text screen of this wapp on the main station; closed with
+          // the page.
+          _fieldValues[name] = StationScreen(widget.title);
         } else if (type == 'chat') {
           _fieldValues[name] = <Map<String, dynamic>>[];
         } else {
@@ -5358,6 +5363,9 @@ class _WappPageState extends State<WappPage>
   @override
   void dispose() {
     _leavePage();
+    for (final v in _fieldValues.values) {
+      if (v is StationScreen) v.dispose();
+    }
     PeopleBook.instance.revision.removeListener(_peopleChanged);
     for (final stop in List.of(_pendingOpens)) {
       stop();
