@@ -369,7 +369,8 @@ operating system.
 | Typed | What happens |
 |---|---|
 | `xprs x1watt@xprs.chat` | the account X1WATT at that station |
-| `xprs x1watt` | the same at the meeting point, `xprs.chat` |
+| `xprs x1watt` | the same at the meeting point, `xprs.chat`, over Reticulum |
+| `xprs x1watt@x3abcd` | a station by its callsign, wherever it is, over Reticulum |
 | `xprs xprs.chat` | the identity in use on this computer; with none, or after a no, a newcomer (B) |
 | `xprs x1watt@host -p 2222`, `host:2222` | another port |
 
@@ -394,7 +395,11 @@ operating system.
 |---|---|
 | The SSH packet under AES-GCM, key derivation: shared by both halves | core, `SshPackets`, `SshKeys` (`station/ssh/ssh_packets.dart`) |
 | The client half: key exchange, login, one session channel | core, `SshClient` (`ssh_client.dart`), pure: bytes in through `feed`, out through `send` |
-| Its socket | core, `SshClientIo` |
+| Its socket, and any other line that carries it | core, `SshClientIo`, `SshLine` |
+| The way over Reticulum: into the network at a hub, a link to the station, its channel | core, `XprsRnsLine` (`terminal/client/xprs_rns_line_io.dart`) |
+| The door over Reticulum | core, `TerminalRns` (`terminal/terminal_rns.dart`), opened by `TerminalDoors` with the port |
+| Limits and deadlines of every way in | core, `DoorSeats` (`terminal/door_connection.dart`) |
+| Bytes in order over a link | reticulum-dart, `RnsChannel` (RNS Channel and Buffer) |
 | What was typed, the stations whose key was accepted, the identities of this computer | core, `XprsTarget`, `XprsCommandLine`, `KnownStations`, `LocalIdentities` (`terminal/client/xprs_command.dart`) |
 | The keyboard, the screen, the questions | core, `XprsCommand` (`xprs_command_io.dart`) |
 | The program | app, `bin/xprs_cli.dart`, built by `tool/build_cli.sh` into the desktop bundle as `lib/xprs-cli` |
@@ -433,12 +438,40 @@ operating system.
   are futures of the client; the size of the terminal comes with the signal
   that says it changed. No clock.
 
+**Over Reticulum (step 3).** The same SSH connection, its bytes on the channel
+of a Reticulum link instead of a socket: login, station key, limits and later
+streams exist once.
+
+- **In.** The program is a leaf node of its own: it connects to the `/rns` of a
+  hub (the way browsers take, port 443) and opens a link to the station's
+  `xprs/wapp` destination. It starts no core and touches no radio or LAN.
+- **The door.** A request for `/xprs/terminal` on that link is answered `true`,
+  and both sides write SSH to stream 0 of the link's channel; `closed` or
+  `full` otherwise. No new destination, so nothing more is announced.
+- **Which way.** No station named: Reticulum, then SSH. An address: SSH, then
+  Reticulum. A callsign (`X3ABCD`): Reticulum only. A port typed: SSH only.
+  `--rns` and `--ssh` allow one. A change of way is said on a line.
+- **Who answers.** The hub's own station is known by the hub's certificate and
+  the SSH key accepted before (one entry for both ways). A station named by
+  its callsign first proves it (`/xprs/prove`), before a login is sent.
+- **Limits.** Reticulum does not say where somebody is, so all who come that
+  way count as one place: 24 seats of the 64, and one count of wrong
+  passwords and new identities. Somebody trying passwords over Reticulum can
+  so delay the password logins of others there; a login with the key never
+  waits.
+- **The end.** A link without any packet for five minutes is closed with its
+  session (the client says it is there every two minutes).
+- `XPRS_HUB=wss://example.org/rns` names another hub for callsigns.
+
 **Done (step 1):** the terminal over SSH on Linux. Tests: core
 `ssh_client_test.dart` (our client against our server: password, newcomer,
 refusals, a station key refused, 3 MB across the window, new keys exchanged in
 the middle), `xprs_command_test.dart`; the server tests with OpenSSH still pass
 on the shared packet code. **Done (step 2):** the login with the identity of
 this computer, checked against the live station with the kept test person
-(asked once, then nothing asked; a no gives the newcomer page). **Not yet:** the
-way over Reticulum, streams, Windows (a window program has no console there:
+(asked once, then nothing asked; a no gives the newcomer page). **Done (step
+3), not on a public station yet:** two private stations, a hub and one that
+only dials it; core `terminal_rns_test.dart`, reticulum-dart
+`rns_channel_test.dart`, and 40 kB both ways with Python Reticulum
+(`tool/interop_python/channel_echo.*`). **Not yet:** streams, Windows (a window program has no console there:
 a console program beside it), macOS (no build of the app exists).
