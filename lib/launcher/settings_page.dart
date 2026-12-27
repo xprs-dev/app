@@ -168,6 +168,49 @@ class _IwiSettingsPageState extends State<IwiSettingsPage> {
   /// This device's addresses on the local network, for the Developer page.
   List<String> _lanAddresses = const [];
 
+  /// The station where the wapps played with everybody are played (the
+  /// text screen of Games). Empty goes back to hub1.
+  Future<void> _editMainStation() async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    final box = TextEditingController(text: prefs.xprsMainStation);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('settings.main_station')),
+        content: TextField(
+          controller: box,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(
+            labelText: tr('settings.main_station.callsign'),
+            hintText: kXprsPrimaryCallsign,
+            helperText: tr('settings.main_station.default', {'station': kXprsPrimaryCallsign}),
+            helperMaxLines: 2,
+          ),
+          onSubmitted: (t) => Navigator.of(ctx).pop(t),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(), child: Text(tr('common.cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(box.text), child: Text(tr('common.save'))),
+        ],
+      ),
+    );
+    if (v == null) return;
+    final call = v.trim().toUpperCase();
+    if (call.isNotEmpty && !RegExp(r'^X3[A-Z0-9]{4,8}$').hasMatch(call)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(tr('settings.main_station.invalid'))));
+      }
+      return;
+    }
+    prefs.xprsMainStation = call;
+    if (mounted) setState(() {});
+  }
+
   Future<void> _editRnsServers() async {
     if (_prefs == null) return;
     await Navigator.of(context).push(
@@ -612,6 +655,29 @@ class _IwiSettingsPageState extends State<IwiSettingsPage> {
           ),
           trailing: const Icon(Icons.edit),
           onTap: _editRnsServers,
+        ),
+      ),
+      const SizedBox(height: 12),
+      Card(
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: cs.outlineVariant.withAlpha(80)),
+        ),
+        color: cs.surfaceContainerLow,
+        child: ListTile(
+          leading: const Icon(Icons.hub_outlined),
+          title: Text(tr('settings.main_station')),
+          subtitle: Text(
+            tr('settings.main_station.help', {
+              'station': (_prefs?.xprsMainStation ?? '').isEmpty
+                  ? kXprsPrimaryCallsign
+                  : _prefs!.xprsMainStation,
+            }),
+            style: TextStyle(color: cs.onSurfaceVariant),
+          ),
+          trailing: const Icon(Icons.edit),
+          onTap: _editMainStation,
         ),
       ),
       const SizedBox(height: 24),

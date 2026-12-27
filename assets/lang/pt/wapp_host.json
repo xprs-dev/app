@@ -156,5 +156,12 @@
   "wapp_host.select.clear": "Limpar seleção",
   "wapp_host.select.all": "Selecionar tudo",
   "wapp_host.select.count.one": "1 selecionado",
-  "wapp_host.select.count.other": "{n} selecionados"
+  "wapp_host.select.count.other": "{n} selecionados",
+  "wapp_host.terminal.connecting": "A ligar a {station}",
+  "wapp_host.terminal.offline": "{station} não está acessível agora",
+  "wapp_host.terminal.ended": "A sessão terminou",
+  "wapp_host.terminal.again": "Tentar de novo",
+  "wapp_host.terminal.type": "Escreva aqui",
+  "wapp_host.terminal.backspace": "Apagar",
+  "wapp_host.terminal.enter": "Enter"
 }
