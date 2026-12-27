@@ -161,7 +161,5 @@
   "wapp_host.terminal.offline": "{station} cannot be reached now",
   "wapp_host.terminal.ended": "The session has ended",
   "wapp_host.terminal.again": "Try again",
-  "wapp_host.terminal.type": "Type here",
-  "wapp_host.terminal.backspace": "Backspace",
-  "wapp_host.terminal.enter": "Enter"
+  "wapp_host.terminal.type": "Type here"
 }

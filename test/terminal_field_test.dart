@@ -37,12 +37,8 @@ void main() {
     await t.pump();
     expect(link.state, 'connecting');
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    // The keys are there whatever the network does.
-    for (final d in ['1', '5', '0']) {
-      expect(find.text(d), findsOneWidget);
-    }
-    expect(find.byIcon(Icons.keyboard_return), findsOneWidget);
-    expect(find.byIcon(Icons.backspace_outlined), findsOneWidget);
+    // The box that raises the keyboard is there whatever the network does.
+    expect(find.byType(TextField), findsOneWidget);
     link.dispose();
   });
 
@@ -63,14 +59,17 @@ void main() {
     expect(text, contains('  1. The forest'));
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
-    await t.tap(find.text('1'));
-    await t.tap(find.byIcon(Icons.keyboard_return));
-    await t.tap(find.byIcon(Icons.backspace_outlined));
-    await t.enterText(find.byType(TextField), 's');
+    // Every key goes up as it is typed; the box keeps nothing to show.
+    await t.enterText(find.byType(TextField), '\u200b1');
+    await t.enterText(find.byType(TextField), '\u200bs');
+    // The backspace of a phone keyboard empties the box: it is a key too.
+    await t.enterText(find.byType(TextField), '');
+    await t.testTextInput.receiveAction(TextInputAction.send);
     await t.pump();
-    expect(typed, ['1', '\r', '\x7f', 's']);
-    // The box hands every key over and stays empty.
-    expect(t.widget<TextField>(find.byType(TextField)).controller!.text, '');
+    expect(typed, ['1', 's', '\x7f', '\r']);
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text, '\u200b');
+    // No row of keys: the keyboard has the digits.
+    expect(find.byType(InkWell), findsNothing);
     // The size the widget found was told to the station.
     expect(link.screen.cols, greaterThanOrEqualTo(60));
     link.dispose();

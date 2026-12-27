@@ -3270,8 +3270,8 @@ into the bundle by a script the release workflow calls.
 ## A terminal on a wapp page: `$type:"terminal"` (2026-12-27)
 
 `lib/wapp/geoui/widgets/terminal_field.dart` `TerminalField` draws a core
-`TermScreen` in a fixed-width font with the key row (digits, Enter,
-backspace, a box that hands every key over as typed). It is fed by a
+`TermScreen` in a fixed-width font with one box under it that raises the keyboard
+and hands every key over as typed (no key buttons: the keyboard has them). It is fed by a
 `StationScreen` (`lib/wapp/station_screen.dart`, a `ChangeNotifier` over the
 core's `StationTextClient`), which the page makes per `terminal` field and
 disposes with itself. Another source of terminal text (a local shell, a

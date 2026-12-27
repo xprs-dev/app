@@ -1,7 +1,7 @@
 /*
  * TerminalField -- `$type:"terminal"`: the text screen of the wapp as a
- * terminal shows it, in a fixed-width font, with the same keys: a row of
- * digits, Enter and backspace under it, and letters from the keyboard.
+ * terminal shows it, in a fixed-width font, with the same keys: a box under
+ * it raises the keyboard, and every key goes as it is typed.
  *
  * It draws a StationScreen (lib/wapp/station_screen.dart) and hands it the
  * keys; it decides nothing else.
@@ -24,7 +24,8 @@ class TerminalField extends StatefulWidget {
 class _TerminalFieldState extends State<TerminalField> {
   static const _bg = Color(0xFF101418), _fg = Color(0xFFD8DEE4);
   final _scroll = ScrollController();
-  final _typed = TextEditingController();
+  static const _held = '\u200b';
+  final _typed = TextEditingController(text: _held);
   final _focus = FocusNode();
   int _seen = -1;
 
@@ -60,20 +61,13 @@ class _TerminalFieldState extends State<TerminalField> {
     if (mounted) setState(() {});
   }
 
-  void _send(String keys) {
-    widget.link.type(keys);
-    if (!_focus.hasFocus && _wide) _focus.requestFocus();
-  }
-
   bool _wide = false;
 
   /// Keys the text box does not hand over as text.
   KeyEventResult _key(FocusNode n, KeyEvent e) {
     if (e is KeyUpEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
-    final String? keys = k == LogicalKeyboardKey.backspace
-        ? '\x7f'
-        : k == LogicalKeyboardKey.arrowUp
+    final String? keys = k == LogicalKeyboardKey.arrowUp
             ? '\x1b[A'
             : k == LogicalKeyboardKey.arrowDown
                 ? '\x1b[B'
@@ -144,31 +138,6 @@ class _TerminalFieldState extends State<TerminalField> {
     return TextSpan(style: base, children: spans.isEmpty ? const [TextSpan(text: ' ')] : spans);
   }
 
-  Widget _button(String label, String keys, {IconData? icon, int flex = 1}) => Expanded(
-        flex: flex,
-        child: Padding(
-          padding: const EdgeInsets.all(2),
-          child: Material(
-            color: const Color(0xFF242B33),
-            borderRadius: BorderRadius.circular(6),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(6),
-              onTap: () => _send(keys),
-              child: SizedBox(
-                height: 44,
-                child: Center(
-                  child: icon != null
-                      ? Icon(icon, size: 20, color: _fg, semanticLabel: label)
-                      : Text(label,
-                          style: const TextStyle(
-                              color: _fg, fontSize: 17, fontWeight: FontWeight.w600)),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     final link = widget.link;
@@ -186,7 +155,7 @@ class _TerminalFieldState extends State<TerminalField> {
       final size = (room / 80 / perSize).clamp(13.0, 16.0);
       final base = _style(size);
       final cols = (room / (size * perSize)).floor().clamp(20, 200);
-      final keysHeight = 44.0 * 2 + 12 + 8;
+      const keysHeight = 44.0 + 10;
       final media = MediaQuery.of(context);
       final below = media.size.height - media.viewInsets.bottom - media.padding.bottom;
       final high = box.maxHeight.isFinite
@@ -279,66 +248,52 @@ class _TerminalFieldState extends State<TerminalField> {
           Container(
             color: const Color(0xFF171C22),
             padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
-                for (final d in const ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'])
-                  _button(d, d),
-              ]),
-              Row(children: [
-                Expanded(
-                  flex: 6,
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: SizedBox(
-                      height: 44,
-                      child: Focus(
-                        onKeyEvent: _key,
-                        child: TextField(
-                          controller: _typed,
-                          focusNode: _focus,
-                          autofocus: _wide,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          keyboardType: TextInputType.visiblePassword,
-                          textInputAction: TextInputAction.send,
-                          style: const TextStyle(color: _fg, fontSize: 15),
-                          cursorColor: _fg,
-                          decoration: InputDecoration(
-                            isDense: true,
-                            filled: true,
-                            fillColor: const Color(0xFF242B33),
-                            hintText: tr('wapp_host.terminal.type'),
-                            hintStyle: const TextStyle(color: Color(0xFF7D8894), fontSize: 14),
-                            prefixIcon:
-                                const Icon(Icons.keyboard, size: 18, color: Color(0xFF7D8894)),
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(6),
-                                borderSide: BorderSide.none),
-                            contentPadding:
-                                const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                          ),
-                          // Every key goes as it is typed, as on a terminal:
-                          // the station shows it, so the box stays empty.
-                          onChanged: (v) {
-                            if (v.isEmpty) return;
-                            _typed.clear();
-                            widget.link.type(v);
-                          },
-                          onSubmitted: (_) {
-                            widget.link.type('\r');
-                            _focus.requestFocus();
-                          },
-                        ),
-                      ),
-                    ),
+            child: SizedBox(
+              height: 44,
+              child: Focus(
+                onKeyEvent: _key,
+                child: TextField(
+                  controller: _typed,
+                  focusNode: _focus,
+                  autofocus: _wide,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  keyboardType: TextInputType.visiblePassword,
+                  textInputAction: TextInputAction.send,
+                  style: const TextStyle(color: _fg, fontSize: 15),
+                  cursorColor: _fg,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: true,
+                    fillColor: const Color(0xFF242B33),
+                    labelText: tr('wapp_host.terminal.type'),
+                    floatingLabelBehavior: FloatingLabelBehavior.never,
+                    labelStyle: const TextStyle(color: Color(0xFF7D8894), fontSize: 14),
+                    prefixIcon: const Icon(Icons.keyboard, size: 18, color: Color(0xFF7D8894)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6), borderSide: BorderSide.none),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                   ),
+                  // Every key goes as it is typed, as on a terminal: the
+                  // station shows it. The box keeps one unseen character, so
+                  // that the backspace of a phone keyboard is a change too.
+                  onChanged: (v) {
+                    final keys = v.replaceAll(_held, '');
+                    _typed.value = const TextEditingValue(
+                        text: _held, selection: TextSelection.collapsed(offset: 1));
+                    if (keys.isNotEmpty) {
+                      widget.link.type(keys);
+                    } else if (v.isEmpty) {
+                      widget.link.type('\x7f');
+                    }
+                  },
+                  onSubmitted: (_) {
+                    widget.link.type('\r');
+                    _focus.requestFocus();
+                  },
                 ),
-                _button(tr('wapp_host.terminal.backspace'), '\x7f',
-                    icon: Icons.backspace_outlined, flex: 2),
-                _button(tr('wapp_host.terminal.enter'), '\r',
-                    icon: Icons.keyboard_return, flex: 2),
-              ]),
-            ]),
+              ),
+            ),
           ),
         ]),
       );

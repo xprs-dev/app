@@ -161,7 +161,5 @@
   "wapp_host.terminal.offline": "{station} est injoignable pour le moment",
   "wapp_host.terminal.ended": "La session est terminée",
   "wapp_host.terminal.again": "Réessayer",
-  "wapp_host.terminal.type": "Écrire ici",
-  "wapp_host.terminal.backspace": "Effacer",
-  "wapp_host.terminal.enter": "Entrée"
+  "wapp_host.terminal.type": "Écrire ici"
 }
