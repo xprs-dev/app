@@ -159,6 +159,11 @@ class HwVideo(
                     emit(mapOf("id" to id, "event" to "buffering",
                         "on" to (what == MediaPlayer.MEDIA_INFO_BUFFERING_START)))
                 }
+                // Its picture cannot be decoded here (a format the chip does not
+                // know) and the sound goes on alone: a black page for ever.
+                if (what == MediaPlayer.MEDIA_INFO_VIDEO_NOT_PLAYING) {
+                    emit(mapOf("id" to id, "event" to "error", "what" to what, "extra" to 0))
+                }
                 false
             }
             mp.setOnCompletionListener { emit(mapOf("id" to id, "event" to "completed")) }

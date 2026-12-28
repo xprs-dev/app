@@ -859,6 +859,14 @@ at all. Four causes, each measured:
 
 A device that has not chosen an archive asks hub1 (`X3N5K5`).
 
+When the archive has no key to give, the holder is asked next: it has it.
+
+A phone in the home network of a server could not reach the devices behind the
+hub of that server at all, for as long as the server passed their announces on
+over the LAN: the phone took each of them for a neighbour on the LAN and sent
+there, with nobody to pass it on (`_maybeUpgradePath` in `rns_transport.dart`;
+messages were lost the same way). Only a device heard directly is a neighbour.
+
 And the address of a holder is asked for before those nobody waits for: a
 phone always has a long line of such questions, one leaves every 0.6 s and 20
 a minute, and the only source of a film was asked for 26 s after the tap
