@@ -805,6 +805,8 @@ a public hub. Now the hub introduces them and steps aside:
 5. The lane closes after two minutes without traffic, or when a link on it
    goes silent; the path is forgotten and the hub is used again. A holder
    that could not be reached is offered a lane again after ten minutes.
+   The file link stays open until its answer is here, also when the file is
+   finished before (a small one on a fast way), so the next file has the lane.
 
 What crosses the lane is what its two ends say themselves; announces of
 others and path questions are dropped (`directLaneCarries`). It is trusted no
@@ -818,3 +820,67 @@ which is why there is a switch: Settings > Network > Direct connections.
 Not covered: two devices behind routers that give every destination another
 port (some mobile networks). They stay on the hub; there is no relay (TURN),
 because that is what the hub already is.
+
+A device with two networks at once (cable and Wi-Fi, Wi-Fi and mobile) uses
+the one on which the check of the other side came in, and goes on checking
+until one of its own checks is answered: until 2026-12-28 one such lane in three was tried
+on the network that did not reach the other device (`file_plane_test.dart`
+runs over all networks of the machine it is on).
+
+## 18. Playing what is not here yet (2026-12-28)
+
+**Play now** on a film or a song of a torrent plays it while it downloads.
+
+- The core opens a small HTTP server on 127.0.0.1 (`torrent_play_io.dart`,
+  its own isolate `torrent-play`), with a random secret in the address, and
+  answers `Range:`. A range that is not here yet waits for its pieces.
+- Where the player reads is where the download goes on: `PieceOrder.sequential`
+  from there, moved with every jump. The end of a film is asked first when the
+  player asks for it, so a file with its index at the end starts as well.
+- The host shows it: `CoreHost.play` opens a page with the player of the
+  system (Android `HwVideo.kt`), or hands the address to the system
+  (desktop). The wapp only asks (`op: play`).
+
+On Android the drawing surface is given to the player once the size of the
+picture is known. Set before, the decoder kept the first surface (1 by 1)
+when `setSize` replaced it, and a film had sound and no picture.
+
+## 19. Finding a torrent quickly (2026-12-28)
+
+`X6ABCD` alone took a device just started 170 to 300 seconds, or was not found
+at all. Four causes, each measured:
+
+| what happened | now |
+|---|---|
+| the sharer said "I have it" two seconds before there was a path to its archive; the second time, when there was one, was held back as "just said" | said again to an archive that could not be reached the first time (`XprsServedCollection.saidAlready`) |
+| the question where it is left with no path too, and was put again 20 s later | put again the moment the archive can be reached (`peerLearned`) |
+| the archive named the holder and nothing else. The key of the torrent and the address of the holder were asked for after that, behind other questions to the same archive; and `kind:identity only:X6…` was answered "not here" although it was | the archive sends the `t:identity` packets it keeps of the torrent and of its holders with the answer |
+| the list was asked of one station after another, 15 s and more for each that did not answer | the next one is asked after 2 s of silence (12 s for the index of an archive) |
+
+A device that has not chosen an archive asks hub1 (`X3N5K5`).
+
+And the address of a holder is asked for before those nobody waits for: a
+phone always has a long line of such questions, one leaves every 0.6 s and 20
+a minute, and the only source of a film was asked for 26 s after the tap
+(`RnsTransport.requestPath(force:)`, set by `pathTo` and `awaitReachable`).
+
+## 20. In a terminal (2026-12-28)
+
+The `xprs` command gets and shares torrents without a login and without the
+program with the window:
+
+```
+xprs files X6ABCD           what is in it
+xprs get X6ABCD             all of it, into a folder of its name here
+xprs get X6ABCD Films       one folder of it, or one file
+xprs get X6ABCD --to DIR    somewhere else
+xprs get X6ABCD --keep      and go on sharing it until Ctrl+C
+xprs share FOLDER           share a folder of this computer until Ctrl+C
+```
+
+A link does as well as the callsign (`https://xprs.dev/X6ABCD/FILMS`,
+`@X6ABCD/FILMS`). The same command goes on with what was cut short. It is the
+same engine, `terminal/client/xprs_torrents_io.dart`: a small station of its
+own for as long as it runs, with its own folder (`<data dir>-command`), since
+two programs do not write one store. `XPRS_LOG=1` writes its log to stderr.
+
