@@ -3431,3 +3431,44 @@ inside any call is delivered when that call has returned.
 > **A stall with no thread running is a lock, not a load.** `top -H` on the
 > process tells the two apart in a second.
 
+### 8.60 Status copied its feed at every opening (2026-12-28)
+
+Opening Status held the isolate that draws 328 ms the first time after a start
+and 185 to 227 ms at each of six openings right after, with nothing new, on
+TANK2. The page showed what it had kept at once; what followed was the fault.
+The feed has a store of its own (`ActivityArchive`), and posts that came while
+the page was closed reached the packet archive only. So each opening read the
+newest 120 posts and 120 likes there, and the wapp took them apart and handed
+them back one by one, each written in a commit of its own.
+
+Reading was the small part (9 ms on average, 36 at most). Writing 120 likes
+that are held already took 52 to 72 ms on n5 as single commits and about 2 ms
+as one, and grew the file by nearly a megabyte, each time.
+
+| what | was | now |
+|---|---|---|
+| a post while the page is closed | in the packet archive only | in the feed too, handed on by the background engine as it comes |
+| opening | the newest 240 rows, read, sent and written | what was filed since the wapp last read (`hal_xprs_history` `after`, `XprsArchive.filedSince`, by rowid): nothing, most times |
+| writing | on the isolate that draws, a commit each | a `StoreWorker` ("feed-store"), one commit for all that came in one turn, nothing for what is held |
+| the page reads again | after each row handed to it | when the store says a read answers differently (`ActivityArchive.written`) |
+| the store opened and read | inside the first frame | before it, each in a turn of its own |
+| news from the archives | at the next turn of the catch-up | asked when the page opens (`XprsCatchup.askTalk`), within the floor of each archive |
+
+On TANK2, seven openings, the first right after a start: 328 ms and then 185 to
+227 ms each before; no hold of 100 ms at any of them now (113 ms at the first
+one until the store was opened before the frame). In two runs of the stall gate
+Status holds nothing. What the gate still names there: the clock of Mesh (120
+to 203 ms), the directory of a station with 3,000 callsigns (232 ms), and one
+long `t:result` on the way in (187 ms).
+
+`core/test/feed_store_thread_test.dart` fails when something held is written
+again, `apps/social/tests/native` when six openings with nothing new hand the
+host anything.
+
+> **A page that fills itself from another store at every opening is a copy
+> waiting to be made at the wrong moment.** Whoever learns of the thing keeps
+> the page's store current as it happens; opening reads.
+>
+> **A reader keeps its place.** "The newest hundred again" is the same work
+> each time and still misses what lies under them; "what was filed after N" is
+> nothing when nothing came.
