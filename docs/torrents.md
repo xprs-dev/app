@@ -975,8 +975,10 @@ What these runs showed to be wrong:
 | `429 busy` was taken for "nobody has the key" | one torrent with few holders never asks enough | asked again after 2, 4, 8, 16 and 30 s |
 | one address the system refuses ended the whole direct lane | a refused address needs a VPN, a firewall or a missing route | the socket is opened again at the same port, without that address |
 | the answer to an offered lane was waited for 20 s, then nobody offered again for ten minutes | on a line that is not busy it takes a fraction of a second | 40 s, and once more after 30 s |
+| a small file asked its holders one after another, each that had gone for a quarter of a minute | a fresh torrent has one holder | four are asked at once, the first to answer gives it |
+| `xprs get` named itself a holder and left | one machine leaves few traces | only a device that stays (`share`, `--keep`, the app) says that it has a torrent |
 
-With these repairs, except the last, the same five machines, now in Washington,
+With these repairs, except the last three, the same five machines, now in Washington,
 Iowa, California and Virginia, were given the address of the folder as the app
 copies it. All files arrived identical, in 195 to 410 seconds. Two of them had
 205 and 222 of the 224 MB of the two large files directly from the desktop at
@@ -984,3 +986,8 @@ home. A third had 82 MB
 directly from another machine. Two had everything over the hub: one behind a
 router that gives every partner another port, one whose offer was not answered
 in time (the last line above).
+
+From a phone (TANK2, build 401845, on Wi-Fi at home) three machines fetched
+61 MB. Two had it in 84 and 102 seconds, directly from the phone and from each
+other. The third, behind a router that lets no direct lane through, had a third
+of it after 280 seconds over the hub.
