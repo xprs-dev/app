@@ -9584,16 +9584,13 @@ class _WappPageState extends State<WappPage>
   void _openMention(String call, {String from = ''}) {
     if (RegExp(r'^X5[A-Z0-9]{4}$').hasMatch(call)) {
       _openConvoById('#$call');
-    } else if (RegExp(r'^X6([A-Z0-9]{2,5}|[A-Z0-9]{58})([-/#]|$)').hasMatch(call)) {
+    } else if (RegExp(r'^X6([A-Z0-9]{2,5}|[A-Z0-9]{58})([-/]|$)').hasMatch(call)) {
       // Who wrote it is asked first; in one's own message nobody is.
       final me = ProfileService.instance.wireCallsignNotifier.value
           .split('-').first.toUpperCase();
       var at = from.split('-').first.trim();
       if (at.toUpperCase() == me) at = '';
-      // An invitation's secret keeps its letters as they are, and stands last.
-      if (call.contains('#')) at = '';
-      unawaited(DeepLinkService.instance.open(
-          'xprs://in/${call.contains('#') ? call : call.toLowerCase()}'
+      unawaited(DeepLinkService.instance.open('xprs://in/${call.toLowerCase()}'
           '${at.isEmpty ? '' : '?at=${Uri.encodeQueryComponent(at.toLowerCase())}'}'));
     } else {
       _openChatWithPeer(call);

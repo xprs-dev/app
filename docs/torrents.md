@@ -942,10 +942,11 @@ One place makes and reads it: `collection_ref.dart`, `torrentAddressOf` and
 - **A folder or a file** is its place in the torrent, as it is now: the owner
   can change what is there. With the SHA-256 it is one content for ever, from
   whoever has it.
-- **An invitation** to a private torrent is its address and a secret,
-  `X6...#invite=<secret>`. The secret goes to the holder alone, at its door,
-  which lets the person in who brings it; the owner cancels it in People. It
-  was a page of a website before, and only a browser could open it.
+- **Nothing secret is in an address** (owner, 2026-12-28). Whoever asks for a
+  private torrent signs the question with their own key, so its holder knows
+  who it is and looks at the list. Not on it: nothing is given, and the owner
+  sees the callsign under Access requests. Invitation links with a secret
+  existed until this day and are gone; old ones open nothing.
 - Small letters are the same address. An `nsec` is never part of one.
 
 ## 22. Finding torrents (2026-12-28)
@@ -992,7 +993,5 @@ From a phone (TANK2, build 401845, on Wi-Fi at home) three machines fetched
 other. The third, behind a router that lets no direct lane through, had a third
 of it after 280 seconds over the hub.
 
-An invitation opened by a device that did not know the holder: found, let in
-within two seconds, and shown the invited folder and nothing beside it (two
-desktops, 2026-12-28). A private torrent is asked for at the door alone, also
-when its holder has first to be found.
+A private torrent is asked for at the door alone, also when its holder has
+first to be found.

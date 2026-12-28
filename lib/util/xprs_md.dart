@@ -167,10 +167,10 @@ final _bare = RegExp(
     r'''\bhttps?://[^\s<>"'()\u0000]+[^\s<>"'().,;:!?*_~\u0000]''',
     caseSensitive: false);
 /// The address of a torrent as it stands alone in a text (core
-/// collection_ref.dart): X6 and its whole key, a place in it, or an
-/// invitation. Tapped like a mention.
+/// collection_ref.dart): X6 and its whole key, or a place in it.
+/// Tapped like a mention.
 final _torrentAt = RegExp(
-    r'(^|[^A-Za-z0-9_@/#-])(X6[02-9AC-HJ-NP-Z]{58}(?:[/-][A-Z0-9/-]*[A-Z0-9])?(?:#invite=[A-Za-z0-9_-]{16,64})?)(?![A-Za-z0-9])');
+    r'(^|[^A-Za-z0-9_@/#-])(X6[02-9AC-HJ-NP-Z]{58}(?:[/-][A-Z0-9/-]*[A-Z0-9])?)(?![A-Za-z0-9])');
 final _mention = RegExp(
     r'(^|[^A-Za-z0-9_@])@([A-Z0-9][A-Z0-9/-]*[A-Z0-9]|[A-Z0-9])(?![a-z])');
 // How Meshtastic people name each other in their words (XPRS.md 3.2): a

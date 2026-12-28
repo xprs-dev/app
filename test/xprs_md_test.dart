@@ -69,8 +69,6 @@ void main() {
     expect(tapped(x), x);
     expect(tapped('Photos of the day: $x/FIELD-DAY/PHOTOS, all of them'), '$x/FIELD-DAY/PHOTOS');
     expect(tapped('@$x'), x);
-    const inv = '$x#invite=aB3-_xYz0123456789AbCd';
-    expect(tapped('for you: $inv'), inv);
     expect(tapped('X6PS3S'), isNull, reason: 'the short name only as a mention');
     expect(tapped('${x}Q'), isNull);
     expect(tapped('A$x'), isNull);
