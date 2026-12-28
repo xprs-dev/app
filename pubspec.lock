@@ -1656,6 +1656,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.2.1"
+  webrtc_dart:
+    dependency: transitive
+    description:
+      path: "../reticulum-dart/third_party/webrtc_dart"
+      relative: true
+    source: path
+    version: "0.25.3"
   win32:
     dependency: transitive
     description:
