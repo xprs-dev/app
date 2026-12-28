@@ -127,13 +127,17 @@ stand above every design in this document:
 5. **The index of the files of an `X6` is a zx database at its three
    archives.** Its binary data is on devices the person named and whose owners
    agreed, never at archives as such.
-6. **A feature about finding, keeping or reaching is finished when its test
+6. **Following is hosting.** Whoever follows an `X1`, an `X5`, an `X6` or any
+   other callsign keeps what it publishes, gives it to others, and is listed
+   for that at its archives. Interest is what keeps something alive here, not a
+   machine. Archives say which devices host what.
+7. **A feature about finding, keeping or reaching is finished when its test
    passes with n5 switched off.**
 
 What is decided and what is built are not the same yet: two archives besides
 the device instead of three, nothing compares the copies, `X3N5K5` is a
-constant with no successor, and every archive collects the file lists of every
-torrent. [plan-three-archives.md](plan-three-archives.md) says how each is
+constant with no successor, every archive collects the file lists of every
+torrent, and a phone gives nobody what it keeps of the people it follows. [plan-three-archives.md](plan-three-archives.md) says how each is
 changed and how it is proven; [archiver.md](archiver.md) is the map of the
 role.
 
@@ -610,7 +614,7 @@ work on machines that never agreed to it:
 |---|---|---|
 | that `X6ABC` exists, its key and its archives | every large archive | so anybody can find out whom to ask |
 | the index of its files: names, sizes, hashes, text, similarity (a zx) | the three archives the `X6` names, and whoever follows it | so a question about its files has an answer while the owner sleeps |
-| the files | the device of the person, the devices the person named and whose owners allowed that callsign up to a size, and whoever downloaded them | a torrent may weigh hundreds of gigabytes; nobody is given that unasked |
+| the files | the device of the person, everybody who follows the torrent up to the limit of their device, whoever downloaded them, and the devices the person named and whose owners allowed that callsign up to a size | a torrent may weigh hundreds of gigabytes; nobody is given that unasked |
 
 The core decides all of it. A wapp says "share this", "keep it on my station at
 home", and shows how many whole copies there are.

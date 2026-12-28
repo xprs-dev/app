@@ -56,6 +56,10 @@ the proposed changes to the specification, which still says two.
   follow** (kept while followed), and **public archive** (strangers' packets,
   under a byte cap and a maximum age). Only the third announces `serve:archive`.
   **Always on** is a further promise that can only be made on top of the third.
+  **Following is hosting (2026-12-29, not built):** what is kept of the people,
+  groups and torrents one follows is also given to others, and the device is
+  listed as a host at the archives of each, unless it is followed privately.
+  *Today* it is kept and given to nobody, except the files of a torrent.
 - **Three archives hold a person's words, and the device as well (2026-12-29).**
   The device's own `X3` always keeps everything its `X1`s say: it is the
   backup, and the source. It does not count toward the three, because a phone
@@ -409,8 +413,11 @@ minutes: 628 uploads in six days, on mobile data.)
 
 ### Who takes the binary data (2026-12-29, not built)
 
-No archive is asked to take the files of a torrent. A person names devices for
-them, and it needs a yes on both sides:
+No archive is asked to take the files of a torrent. Its **followers** host it,
+each up to the limit of their device and together more than once over; the
+archives list them ([plan-three-archives.md](plan-three-archives.md) §9).
+Besides them a person may name devices for it, and that needs a yes on both
+sides:
 
 - the owner of a device (an `X3`) allows one callsign, up to a size; nothing is
   allowed by default;

@@ -40,8 +40,13 @@ Some of the 32 may be visitors of the page of n5, which names itself alone.
    archives. When it is gone, the oldest of them stands in, until n5 is back.
 6. **The file index of an X6 is a zx**, a database, not XPRS messages. Its
    three archives keep it and answer questions about it.
-7. **Archives never take the binary data of a torrent.** The person names the
-   devices that do, and the owner of each device has agreed to that person.
+7. **Archives never take the binary data of a torrent.** It is with the people
+   who follow it, and on devices the person named whose owners agreed.
+8. **Following is hosting.** Whoever follows a callsign, of any kind, keeps what
+   it publishes and gives it to others, and the archives list them as one of
+   the places to get it. The three archives are the promise that something is
+   findable; the followers are what makes it strong. The archives have one
+   mission here: to say which devices host what.
 
 ## 3. Three archives for every X1 and every X6
 
@@ -161,8 +166,9 @@ asks up to four archives. Both go.
 ## 8. Who takes the binary data
 
 A torrent may weigh hundreds of gigabytes. Archives keep its index and never
-its files. The files live on the device of the person, and on the devices the
-person names for it.
+its files. The files live on the device of the person, on those of everybody who
+follows the torrent (§9), and on the devices the person names for it. This
+section is about the last: a whole copy somebody has agreed to keep.
 
 - **Both sides agree.** The owner of a device (an `X3`) allows one callsign,
   with a limit: "X1ABC may use up to 200 GB". Nothing is allowed by default.
@@ -188,7 +194,58 @@ person names for it.
 Today: "Keep all files" exists for a person on their own device, and a server
 can be configured to keep a collection. Nothing lets one person allow another.
 
-## 9. Steps
+## 9. Following is hosting
+
+The owner, 2026-12-29: "If you follow something, you should be willing to then
+host and share that data yourself." People interested in something make it
+stronger, and without that a torrent is only a copy in a few named places.
+
+| who follows | keeps and gives |
+|---|---|
+| an `X1` | their public posts and the pictures in them |
+| an `X6` | its index (the zx) whole, and the files up to the limit of the device |
+| an `X5`, public | its messages and its members, to everybody |
+| an `X5`, private | the same, sealed as it is, to its members alone |
+| an `X2`, `X3`, `X4` | what the bot, the station or the sensor publishes |
+
+- **Listed.** The device tells the archives of the followed callsign that it
+  hosts it, and says it again once a day; not confirmed for a week, it leaves
+  the list, and with an unfollow at once. The archives name the hosts to whoever
+  asks, those they heard lately first. For a torrent the announcement of a
+  holder exists (12.9.2). For the others the specification has the form as well:
+  hosting is a line in the directory a station keeps (10.9.1).
+- **Nobody has to be trusted.** All of it is signed by its author, so a follower
+  can keep it and give it and cannot change it.
+- **Small devices count.** Nobody needs the whole. A device takes, up to its
+  limit, the pieces the fewest others have, so that many small followers hold a
+  large torrent several times over between them.
+- **Within what the owner of the device allows:** a limit on space with a modest
+  default, no giving on mobile data unless allowed, less on battery. Following
+  a torrent of 500 GB never fills a phone.
+- **Extra to the three archives, never instead of them.** Followers come and go.
+  When the author and the three archives are all away, a follower next door
+  still has it. That is the case that matters off-grid.
+- **Never mail.** What is addressed to a person is not published, and a follower
+  does not get it.
+- **Private torrents.** Today a kept copy is given to nobody, because only the
+  device of the owner knows who may have it. For members to host for members,
+  each needs that list signed by the key of the torrent. Proposed, not decided.
+- **Fetching once is not following.** `xprs get` gives while it runs and is not
+  listed.
+
+**What this gives away, to be decided.** XPRS.md 16.2 keeps the list of who
+follows whom on the device, because published it is a permanent record of who
+reads whom. A host is listed in public, and the `X3` of a device leads to its
+owner. Proposed: hosting is what following does, and a person can follow
+something **privately**; then the device keeps it for them alone, gives it to
+nobody and is on no list. The screen says which it is.
+
+Today: a phone keeps the posts of the people it follows without limit and
+answers others only with its own words and the public rooms. A follower of a
+torrent gives the files it downloaded and is announced as a holder, but
+following downloads nothing unless the person switched that on.
+
+## 10. Steps
 
 Each on a branch, each finished only with n5 off.
 
@@ -201,9 +258,11 @@ Each on a branch, each finished only with n5 off.
 6. The index of an X6 at its three archives only; the word index of everything
    removed.
 7. Search in two steps, in the app, in `xprs find` and on a station.
-8. Devices that take the data of a person.
+8. Following is hosting: the listing at the archives, the pieces the fewest
+   have, the limits, following privately.
+9. Devices that take the data of a person.
 
-## 10. How it is proven
+## 11. How it is proven
 
 An isolated network of five archives, one of them in the place of n5, and
 devices of people that do not know each other. Every row passes with n5
@@ -225,11 +284,19 @@ running and again with n5 switched off.
 | no internet, a LAN alone | people and torrents of the place are found |
 | a device that allowed a person 1 GB | takes that much and no more, from that person and from nobody else |
 | the device of the person closed after others have the pieces | the kept copy is complete and gives |
+| a new follower of an X1 and of an X6 | listed as a host at their three archives, and gives |
+| the author and the three archives off, one follower on | the posts and the torrent are still found and read from the follower |
+| twenty followers with room for a tenth each, the source off | the torrent is whole between them |
+| an unfollow, or a follower gone for a week | off the list |
+| a private follow | on no list, gives nothing |
+| a follower that changed something | refused, taken from another |
+| a stranger asking a member of a private group | gets nothing |
+| a follower on mobile data | gives nothing unless its owner allowed it |
 | 10,000 X6 | time of a search, size of the directory and traffic per day measured |
 
 Then on real devices: a desktop, TANK2 and machines on other networks.
 
-## 11. Proposed changes to XPRS.md (not made)
+## 12. Proposed changes to XPRS.md (not made)
 
 The specification stays as it is until the owner agrees to each of these.
 
@@ -243,5 +310,9 @@ The specification stays as it is until the owner agrees to each of these.
 | 10.11 | a link to a collection is `https://xprs.dev/in/x6…` | an address stands alone, `X6` and the whole key, with no domain and no secret |
 | 13.0.5 | the answer about archives carries each announcement and its observation | and the key and the Reticulum identity each states, so that it can be reached |
 | 11.2, `cmd:put` | the sender brings the bytes | for a collection the receiver fetches them itself, from everybody who has them; accepted only from a callsign its owner allowed, up to a size |
+
+| 16.2 and 12 | the follow list never leaves the device; a pocket phone announces nothing | following is hosting: the device is listed as a host at the archives of what it follows, unless the person follows privately |
+| 12.9.2 | a holder of a collection announces it | whoever hosts any callsign it follows is listed at the archives of that callsign, in the form of 10.9.1 |
+| 10.11, private | a kept private copy is given to nobody | members may give to members, checked against a list signed by the `X6` (proposed) |
 
 No new key is needed beyond `archive:`, decided on 2026-12-28.
