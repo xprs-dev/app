@@ -3395,6 +3395,8 @@ On TANK2, 60 to 100 MB from a desktop:
 | before | 55 to 60% (about 23% without a download) | | 0.2 to 0.6 MB/s |
 | plane, through the LAN relay of a server | 33 to 35% | 0.9 s of work a MiB | 0.25 to 0.4 MB/s |
 | plus a direct lane and `aes_cbc.dart` | 19 to 22%: as without a download | 0.27 s a MiB | 0.5 MB/s |
+| a film played while it loads (74 MB) | 20% | 0.21 s a MiB | 1.2 to 1.5 MB/s |
+| 1 GB, two pieces at a time | 17 to 19% | 0.18 s a MiB | 1.2 to 2.7 MB/s |
 
 `aes_cbc.dart` (reticulum-dart) is AES-256-CBC over whole blocks: 11 ms a MiB
 where pointycastle's block cipher took 66 on n5.

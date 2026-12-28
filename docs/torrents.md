@@ -872,6 +872,28 @@ phone always has a long line of such questions, one leaves every 0.6 s and 20
 a minute, and the only source of a film was asked for 26 s after the tap
 (`RnsTransport.requestPath(force:)`, set by `pathTo` and `awaitReachable`).
 
+Two more, found with a phone:
+
+- A phone asks as its device (`X3…`), and a sharer that knew the device only
+  from its station announce refused its own answer: no address to write to. A
+  device with messages of its own is written to at the address its key gives
+  (`RnsService._writesByLxmf`).
+- A key heard before is used at once (`catalogNow`): the callsign is made from
+  it, so it proves itself.
+
+### How much a device gives
+
+What is offered as a torrent made on this device is not limited, on mains power
+or battery, as long as serving is allowed at all (never on mobile data unless
+the owner allows it): `ServeQuota.onPurpose`. The daily budgets (512 MB for
+strangers, 1 GB in all, without limit on mains power) are for what a device
+keeps for others and passes on by the way.
+
+The isolate `rns-files` had made itself a second limit, the default one, so
+from 2026-12-28 02:00 to 08:30 every device stopped after 512 MB until it was
+started again. Only a torrent of 1 GB showed it. A node whose host decides gets
+`ServeQuota.none()`.
+
 ## 20. In a terminal (2026-12-28)
 
 The `xprs` command gets and shares torrents without a login and without the
