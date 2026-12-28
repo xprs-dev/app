@@ -3388,6 +3388,17 @@ Same two desktops, same hub, 200 MB:
 | before | 27%, 81 holds of ~150 ms a minute | 26% | 1.4 MB/s |
 | now | 6% | 3% | 2.0 MB/s |
 
+On TANK2, 60 to 100 MB from a desktop:
+
+| | main isolate | `rns-files` | speed |
+|---|---|---|---|
+| before | 55 to 60% (about 23% without a download) | | 0.2 to 0.6 MB/s |
+| plane, through the LAN relay of a server | 33 to 35% | 0.9 s of work a MiB | 0.25 to 0.4 MB/s |
+| plus a direct lane and `aes_cbc.dart` | 19 to 22%: as without a download | 0.27 s a MiB | 0.5 MB/s |
+
+`aes_cbc.dart` (reticulum-dart) is AES-256-CBC over whole blocks: 11 ms a MiB
+where pointycastle's block cipher took 66 on n5.
+
 `perf: rns-files busy= in= pieces= served=` once a minute shows the work
 where it is now. The guard refuses the classes that carry file bytes
 (`file-bytes-off-main`) outside the plane.
