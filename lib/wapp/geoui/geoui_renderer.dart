@@ -149,6 +149,20 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
         c.getBool('readonly') != true &&
         !_hidden(c.name ?? ''));
     if (writeAt >= 0) return _writingScreen(children, writeAt);
+    // A screen that is a text screen and nothing else fills the page, and the
+    // page's Scaffold takes the keyboard off it: the line typed on and the
+    // text above it are always in sight. Narrow edges, so that a phone has
+    // the 40 columns the drawings of the wapps need.
+    final only = children.where((c) => !_hidden(c.name ?? '')).toList();
+    if (only.length == 1 && only[0].keyword == 'field' && only[0].type == 'terminal') {
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+          child: _renderTerminalField(only[0].name ?? ''),
+        ),
+      );
+    }
     final rendered = <Widget>[];
     var picAt = -1;
     var i = 0;

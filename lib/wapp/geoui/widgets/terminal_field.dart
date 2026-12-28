@@ -29,10 +29,6 @@ class _TerminalFieldState extends State<TerminalField> {
   final _focus = FocusNode();
   int _seen = -1;
 
-  /// Where the field begins on the screen, measured after a frame: it takes
-  /// the room from there to the bottom (or to the keyboard).
-  double? _top;
-
   @override
   void initState() {
     super.initState();
@@ -156,22 +152,15 @@ class _TerminalFieldState extends State<TerminalField> {
       final base = _style(size);
       final cols = (room / (size * perSize)).floor().clamp(20, 200);
       final keysHeight = 44.0 + 10 + (link.lastSaidTo.isEmpty ? 0 : 20);
-      final media = MediaQuery.of(context);
-      final below = media.size.height - media.viewInsets.bottom - media.padding.bottom;
-      final high = box.maxHeight.isFinite
-          ? box.maxHeight
-          : (_top == null ? media.size.height * 0.7 : below - _top! - 4).clamp(240.0, 4000.0);
+      // The height it is given; between other fields, on a page that scrolls,
+      // a set part of the window. Never measured from where it stands: a page
+      // that moves up for the keyboard would make it taller, and so move
+      // further, until the text was out of sight (a phone, 2026-12-28).
+      final high =
+          box.maxHeight.isFinite ? box.maxHeight : MediaQuery.sizeOf(context).height * 0.7;
       final rows = ((high - keysHeight - 16) / (size * 1.25)).floor().clamp(8, 100);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final me = context.findRenderObject();
-        if (me is RenderBox && me.hasSize) {
-          final top = me.localToGlobal(Offset.zero).dy;
-          if (_top == null || (top - _top!).abs() > 1) {
-            setState(() => _top = top);
-            return;
-          }
-        }
         link.fit(cols, rows);
         if (_seen != s.revision && _scroll.hasClients) {
           _seen = s.revision;

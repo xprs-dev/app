@@ -3290,3 +3290,6 @@ disposes with itself. Another source of terminal text (a local shell, a
 board's console) gives the widget its own `StationScreen`-shaped holder; the
 widget decides nothing about where text comes from. Games is the first wapp
 with it, and is seeded by default (`_kDefaultSeedNames`).
+A screen whose only field is a `terminal` fills the page and shrinks with the
+keyboard (`GeoUiScreenRenderer`); never size a field from where it stands on a
+page that scrolls.
