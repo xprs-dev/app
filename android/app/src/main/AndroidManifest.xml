@@ -185,6 +185,15 @@
                     android:scheme="https"
                     android:host="xprs.dev"
                     android:pathPrefix="/X5"/>
+                <!-- A torrent, by its address (docs/torrents.md 21). -->
+                <data
+                    android:scheme="https"
+                    android:host="xprs.dev"
+                    android:pathPrefix="/x6"/>
+                <data
+                    android:scheme="https"
+                    android:host="xprs.dev"
+                    android:pathPrefix="/X6"/>
             </intent-filter>
             <!-- Custom-scheme fallback (QR apps / chats that don't linkify https). -->
             <intent-filter>
