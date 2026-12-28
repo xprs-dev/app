@@ -305,6 +305,18 @@ minutes: 628 uploads in six days, on mobile data.)
 - **The poll** covers the archives heard nearby *plus* the ones chosen and the
   always-on ones, never with `scope:local` toward the internet. Each ask is
   bounded to 7 days.
+- **What came late is told too (2026-12-28).** An ask is "since my last ask"
+  and was answered by the date of writing, so a message left with an archive
+  hours after it was written was named to nobody who had asked meanwhile: 28
+  of 312 public packets of a week on n5. The archive now lists what reaches it
+  more than a minute after its `ts:` by when it came (`late`,
+  `XprsArchive.cameLate`), and adds it to the first page of a conversation ask
+  (`XprsHistoryServer._cameLate`, `lateServed` in its status): at most 24 an
+  answer, the rest with the next. **By the date of writing alone** is still
+  there: any ask with an `until:`, every answer over Bluetooth or LoRa, and a
+  station set to it (`xprsCatchupWrittenOnly`, `POST /api/xprs/archiver
+  {"writtenOnly": true}`) for a link that cannot take every message. The ESP32
+  stations answer by the date of writing only.
 - **What the poll names:** `kind:message,moderate,status,reaction`, and
   `mailbox,file` between archives. Statuses (16) and likes (7.5) are kept, asked for and served as the rooms
   are (`XprsIngest._isRoomTalk`, `XprsHistoryServer.roomTalk`). Until
