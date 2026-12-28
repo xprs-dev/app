@@ -21,6 +21,7 @@ import '../connections/bluetooth/ble_service.dart';
 import '../services/notification_service.dart';
 import '../profile/station_avatar.dart' show stationPictureOf;
 import 'package:xprs_core/src/services/people/people_book.dart';
+import 'package:xprs_core/src/services/storage/activity_archive.dart';
 import 'package:xprs_core/src/services/xprs/xprs_monitor.dart';
 import 'package:xprs_core/src/services/xprs/xprs_presence.dart' show xprsNetworkOf;
 import 'package:xprs_core/src/services/xprs/xprs_profiles.dart';
@@ -66,6 +67,8 @@ XprsNotification routeCoreNotification(XprsNotification n) {
 
 /// Called once at boot, before any core service starts.
 void wireCoreHost() {
+  // The feeds are written on a thread of their own (performance.md 8.60).
+  ActivityArchive.offThread = true;
   // Android's foreground service ticks from native code. A desktop has no
   // such service, so it gets the same 2 s tick from a Dart timer (nothing
   // throttles one there); without it the core's heartbeat-driven work, the

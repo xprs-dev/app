@@ -477,6 +477,10 @@ class _WappPageState extends State<WappPage>
   /// received while the app was closed appear when the user opens Activity.
   ActivityArchive? _activityArchive;
 
+  /// The feed's store says when a read answers differently: the page reads it
+  /// again then, and not when something was handed to it.
+  StreamSubscription<void>? _feedWritten;
+
   /// Social deliberately keeps public curation and direct follows apart: the
   /// former is disposable discovery history, while the latter is the durable
   /// background inbox used by notifications and the Following filter.
@@ -1400,6 +1404,9 @@ class _WappPageState extends State<WappPage>
     // The feed's archive, the same one the headless engine writes
     // (ActivityArchive.feedOf).
     _activityArchive = await ActivityArchive.feedOf(wappData);
+    await _feedWritten?.cancel();
+    _feedWritten =
+        _activityArchive!.written.listen((_) => _onActivityBackfilled());
     _feedBackfill ??= FeedBackfill(
       archive: () => _activityArchive,
       groupTopics: _openGroupTopics,
@@ -2221,7 +2228,6 @@ class _WappPageState extends State<WappPage>
                     _activityArchive?.revise(twin['mid'].toString(), '',
                         deleted: true,
                         by: '${row['from'] ?? ''}'.toUpperCase());
-                    _activityRev.value++;
                   }
                   changed = true;
                   continue;
@@ -2233,9 +2239,11 @@ class _WappPageState extends State<WappPage>
               if (fieldName == 'activity' && mid.isNotEmpty) {
                 final deleted = row['deleted'] == true;
                 final edited = row['edited'] == true;
-                if (deleted && !dup) {
-                  _feedIds[fieldName]?.remove(mid);
-                  changed = true;
+                // A post drawn before this page opened: the store holds it,
+                // and corrects it if its author said so.
+                if ((deleted && !dup) || row['held'] == true) {
+                  if (!dup) _feedIds[fieldName]?.remove(mid);
+                  _activityArchive?.add(msg);
                   continue;
                 }
                 if (dup && (deleted || edited)) {
@@ -2263,7 +2271,6 @@ class _WappPageState extends State<WappPage>
                     if (deleted) {
                       _historyWithdrawn({'id': fieldName, 'mid': mid});
                     }
-                    _activityRev.value++;
                   }
                   changed = true;
                   continue;
@@ -2278,7 +2285,6 @@ class _WappPageState extends State<WappPage>
                 // it), not a second copy — a copy could only ever hold what
                 // arrived after you followed somebody.
                 _activityArchive?.add(msg);
-                _activityRev.value++;
               }
               if (!dup) {
                 buf.add(row);
@@ -2306,7 +2312,6 @@ class _WappPageState extends State<WappPage>
                     }
                   }
                   _activityArchive?.enrichAuthor(mid, author);
-                  _activityRev.value++;
                 }
               }
             }
@@ -2430,7 +2435,6 @@ class _WappPageState extends State<WappPage>
             // else cleared posts reappear on the next rebuild/restart.
             if (fieldName == 'activity') {
               _activityArchive?.clearAll();
-              _activityRev.value++;
               changed = true;
             }
             _feedIds.remove(fieldName); // cleared feed = nothing seen in it
@@ -2687,8 +2691,6 @@ class _WappPageState extends State<WappPage>
               data['like'] == true,
               data['mine'] == true,
             );
-            _activityRev.value++; // refresh any open thread page
-            changed = true;
           }
         } else if (type == 'ui.activity.stats') {
           // A wapp reports absolute like/reply counts for a post (mid) it tracks
@@ -5382,6 +5384,7 @@ class _WappPageState extends State<WappPage>
     RnsService.instance.removeNostrListener(_onNostrChanged);
     _nostrSearchCtl.dispose();
     _feedBackfill?.dispose();
+    unawaited(_feedWritten?.cancel());
     _feedBackfill = null;
     // Stop the one-shot firehose poller: no more polls once nobody is looking.
     _tickTimer?.cancel();

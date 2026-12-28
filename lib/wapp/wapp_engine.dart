@@ -4801,8 +4801,11 @@ class WappEngine {
         if (about.isNotEmpty) {
           XprsFetch.instance.requestStation(about, reason: 'history');
         }
+        // Somebody opened the page: the archives are asked now (askTalk's own
+        // pace); what they send comes as events.
+        if (q.ask) XprsCatchup.instance.askTalk();
         final asked = Stopwatch()..start();
-        final bytes = utf8.encode(jsonEncode(xprsWappRows(q.rows())));
+        final bytes = utf8.encode(jsonEncode(xprsWappAnswer(q)));
         WappCost.add(_appId ?? '?', 'history', asked.elapsedMicroseconds);
         if (bytes.length > outCap) return -bytes.length;
         return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
