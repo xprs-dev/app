@@ -283,6 +283,29 @@ The URL in the feed, via DownloadManager. In normal operation only the servers
 use this; it is the fallback for a device whose version no server holds, or
 that has internet but no mesh.
 
+### 5.4 The `xprs` command in Termux (2026-12-28)
+
+The command for Termux is a file of the release like the others,
+`xprs-<version>-termux-arm64.deb` (`termux.yml`, called by `release.yml`), so
+it is served, signed, mirrored and passed on with them. The program updates
+itself (core `XprsSelfUpdate`); on a desktop it comes with the app and is
+updated with it.
+
+1. **Look.** Once a day at most, beside the login (when the shell is open, or
+   5 s after the start, so a version that cannot log in is replaced too): a
+   Reticulum link to xprs.chat and `/api/xprs/history` of the publisher's
+   `t:file`. Both channels count: every numbered release is taken.
+2. **Believe.** Only a description that verifies against the pinned key
+   (`appReleaseDescription`, the servers' own check), of a version above this
+   one. A rebuild by hand between releases (`1.17.33-4`) counts as the release
+   it rebuilds.
+3. **Fetch.** `/api/xprs/file` in parts of 128 KB into `update.deb.part`,
+   which the next try goes on from; kept only with the signed digest.
+4. **Install** with `dpkg` after the session, digest checked again, and say
+   so. A package that cannot be installed is dropped until the next look.
+
+`xprs --update` does it now, `xprs --auto-update off` stops it.
+
 ---
 
 ## 6. Automatic updates, and installing

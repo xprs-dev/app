@@ -210,11 +210,16 @@ jobs:
           name: xprs-windows
           path: build/installer/*-setup.exe
 
+  # The `xprs` command for Termux on Android. Like Windows, its failure never
+  # holds back a release.
+  termux:
+    uses: ./.github/workflows/termux.yml
+
   publish:
     # Wait for all three so the Windows installer is attached when its build is
     # green, but only REQUIRE Android + Linux: a Windows failure must never block
     # shipping them (its build has been fragile — wasm_run_flutter plugin symlinks).
-    needs: [android, linux, windows]
+    needs: [android, linux, windows, termux]
     runs-on: ubuntu-latest
     if: ${{ always() && startsWith(github.ref, 'refs/tags/') && needs.android.result == 'success' && needs.linux.result == 'success' }}
     permissions:
@@ -258,6 +263,11 @@ jobs:
             cp artifacts/xprs-windows/*-setup.exe dist/
           else
             echo "::warning::Windows installer not built this run — publishing Android + Linux only."
+          fi
+          if compgen -G 'artifacts/xprs-termux/*.deb' > /dev/null; then
+            cp artifacts/xprs-termux/*.deb dist/
+          else
+            echo "::warning::The Termux package was not built this run."
           fi
       # Publish the binaries as GitHub Release assets — NOT committed to git, so
       # the source repo stays lean. xprs-dev/downloads copies them to

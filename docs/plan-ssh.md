@@ -446,6 +446,7 @@ operating system.
 | The keyboard, the screen, the questions | core, `XprsCommand` (`xprs_command_io.dart`) |
 | The program | app, `bin/xprs_cli.dart`, built by `tool/build_cli.sh` into the desktop bundle as `lib/xprs-cli` |
 | In Termux on Android | app, `tool/build_termux.sh`; installed with `curl -fsSL https://xprs.dev/termux/install.sh \| sh` (website repository, `termux/`) |
+| Its updates | core, `XprsSelfUpdate` (`terminal/client/xprs_self_update_io.dart`), over a link of `XprsRnsLink`; [updates.md](updates.md) 5.4 |
 | `xprs` in a terminal reaching it | app, `linux/runner/main.cc`: a launch with any word that is not a link is handed over before the window starts |
 
 - **The key of the station** is asked about once ("Is this the station you

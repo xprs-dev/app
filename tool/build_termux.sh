@@ -2,7 +2,11 @@
 # Builds the `xprs` command (bin/xprs_cli.dart) as a Termux package for
 # Android, ARM 64:
 #
-#   TERMUX_RUN=<program> tool/build_termux.sh <out folder> [package revision]
+#   TERMUX_RUN=<program> tool/build_termux.sh <out folder> [rebuild]
+#
+# A release has the version of the app and no [rebuild]; a number there names
+# one made by hand between two releases (1.17.33-4). The program updates itself
+# to a later release (docs/updates.md 5.4), never to the release it rebuilds.
 #
 # Android has its own C library, so the Linux program does not start there.
 # Termux builds Dart for Android; its small runtime (it needs nothing but the
@@ -18,7 +22,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=$(mkdir -p "${1:?usage: tool/build_termux.sh <out folder> [revision]}" && cd "$1" && pwd)
-REV=${2:-1}
+REV=${2:-}
 : "${TERMUX_RUN:?names a program that runs a command in a Termux image}"
 : "${TERMUX_SHARE:?the folder that image sees as /share}"
 
@@ -42,11 +46,12 @@ fetch "$DEB_URL" "$DEB_SUM" "$CACHE/dart.deb"
 SDK=$CACHE/dart-sdk
 TERMUX_DART=$CACHE/deb$PREFIX/lib/dart-sdk/bin
 
-VER=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)-$REV
+VER=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)${REV:+-$REV}
 "$SDK/bin/dartaotruntime" "$SDK/bin/snapshots/gen_kernel_aot.dart.snapshot" \
   --platform "$SDK/lib/_internal/vm_platform_product.dill" \
   --packages .dart_tool/package_config.json --aot --tfa --target-os android \
   -Ddart.vm.product=true -DXPRS_VERSION="$VER" \
+  -DXPRS_PACKAGE=termux \
   -o "$TERMUX_SHARE/xprs.dill" bin/xprs_cli.dart
 cp "$TERMUX_DART/utils/gen_snapshot" "$TERMUX_SHARE/"
 rm -f "$TERMUX_SHARE/xprs.aot"
@@ -76,5 +81,5 @@ Homepage: https://xprs.dev
 Description: XPRS in a terminal: chat, e-mail and games on a station
 EOF
 chmod -R u=rwX,go=rX "$PKG"
-dpkg-deb --root-owner-group -Zxz -b "$PKG" "$OUT/xprs_${VER}_aarch64.deb"
-sha256sum "$OUT/xprs_${VER}_aarch64.deb"
+dpkg-deb --root-owner-group -Zxz -b "$PKG" "$OUT/xprs-$VER-termux-arm64.deb"
+sha256sum "$OUT/xprs-$VER-termux-arm64.deb"

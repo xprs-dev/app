@@ -1746,8 +1746,13 @@ wapp gets this by sending `convo` with its `notify`; nothing is chat's own.
   and announced as signed `t:file ... tag:<word>` records left with the
   archives; the finder asks archives `kind:file only:<them>` and fetches from
   the holders. Every effect is a seam (`test/app_release_mirror_test.dart`).
-- **Publisher-signed files** (core `appReleaseSignedAssets`,
-  `appReleaseDescription`; signer: the firmware repository's
+- **`XprsRnsLink`** (core `terminal/client/xprs_rns_line_io.dart`) -- a proven
+  Reticulum link to a station for a program without the core running: with
+  `StationVisit(link.call, stationLinkCarrier(link.link))` it has the whole
+  station API, files in parts included. `XprsSelfUpdate` and the terminal line
+  of the `xprs` command are on it.
+- **Publisher-signed files** (core `app_release_signed.dart`:
+  `appReleaseSignedAssets`, `appReleaseDescription`; signer: the firmware repository's
   `tools/scripts/sign_app_releases.py` beside `publish_folder.py`) -- one signed `t:file tag:update` per published file,
   verified against the pinned key, relayed unchanged; any holder's bytes are
   then checked against the digest it names. The firmware folder is the same
