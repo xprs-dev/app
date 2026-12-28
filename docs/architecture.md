@@ -40,6 +40,9 @@ each piece goes by §3 (core, wapp or screen). Then answer for each piece:
   fails its test (`ScanGuard`, performance.md §8.50); bytes into the media
   store go through its worker (`putBytesAsync`, `beginHostedAsync`).
 - Does it run on the UI isolate? Nothing blocking, nothing heavy (§2).
+- Does it find, keep or reach something? Then it works with n5 switched off
+  and, among the stations of one place, with no internet (§1a). An answer that
+  only one machine can give is a client and a server, whatever it is called.
 
 **After** writing it, before committing:
 
@@ -98,6 +101,41 @@ another station held it, or how many delivery attempts were made.
 wapp does not hold. `hal_lxmf_pending` and `hal_rns_has_path` were added so that
 a wapp could decide whether to transmit a redundant copy, which is the case that
 prompted this document. They remain only as read-only diagnostics.
+
+---
+
+## 1a. There is no server (owner, 2026-12-29)
+
+XPRS is off-grid first. Every device is an archive, any of them may disappear,
+and the network goes on. The habit of building a client that asks one machine
+comes back with every feature about finding something: the torrent search of
+2026-12-28 asked n5, passed its tests, and was the wrong system. These rules
+stand above every design in this document:
+
+1. **What matters is in three archives besides the device of the person**, for
+   an `X1` and for an `X6` alike, and the three check that each has it. The
+   device keeps everything too.
+2. **Large archives share who is who and who keeps whom**: callsign, key, and
+   the archives responsible for it. Not what those archives keep.
+3. **n5 (`X3N5K5`) is the canonical index of callsigns, not the place everybody
+   asks.** Its signed list is handed on by any archive. It names three archives
+   of its own, as everybody does; when it is gone the oldest of them stands in
+   until it is back.
+4. **A question goes to the archives responsible for its subject**, found in
+   the directory, never to a fixed machine and never to whoever happened to be
+   heard.
+5. **The index of the files of an `X6` is a zx database at its three
+   archives.** Its binary data is on devices the person named and whose owners
+   agreed, never at archives as such.
+6. **A feature about finding, keeping or reaching is finished when its test
+   passes with n5 switched off.**
+
+What is decided and what is built are not the same yet: two archives besides
+the device instead of three, nothing compares the copies, `X3N5K5` is a
+constant with no successor, and every archive collects the file lists of every
+torrent. [plan-three-archives.md](plan-three-archives.md) says how each is
+changed and how it is proven; [archiver.md](archiver.md) is the map of the
+role.
 
 ---
 
@@ -563,6 +601,20 @@ had never heard of the recipient. For X1 to X5 any archive will do: the
 callsign derives from the key. The remote API's sealed send goes through
 the same door (`XprsSend.message`, `holdForKey`) instead of refusing.
 
+### Archives keep the index of a torrent, devices keep its bytes (2026-12-29)
+
+Three different things were called "holding a torrent", and mixing them up put
+work on machines that never agreed to it:
+
+| what | who has it | why |
+|---|---|---|
+| that `X6ABC` exists, its key and its archives | every large archive | so anybody can find out whom to ask |
+| the index of its files: names, sizes, hashes, text, similarity (a zx) | the three archives the `X6` names, and whoever follows it | so a question about its files has an answer while the owner sleeps |
+| the files | the device of the person, the devices the person named and whose owners allowed that callsign up to a size, and whoever downloaded them | a torrent may weigh hundreds of gigabytes; nobody is given that unasked |
+
+The core decides all of it. A wapp says "share this", "keep it on my station at
+home", and shows how many whole copies there are.
+
 ### A server and a phone are the same archive (2026-11-29)
 
 The Linux server is not a second kind of station: it is the core's archive
@@ -1007,7 +1059,7 @@ accumulate under that key, in one place, `XprsPeople` (core
 - **What a person tells others is a statement** (XPRS.md 6.3.3): one signed
   identity packet per kind, `idtype:` and `data:`. A linked account (e-mail,
   Telegram, another network) is public: stated global, deposited with hub1
-  and the person's archives, served to anyone; only a board's radio address
+  and the person's archives, served to anyone who asks any of them; only a board's radio address
   stays local. The kinds are values in a documented list, never keys: a new
   network is a new word, not a protocol change, and an unknown kind is kept
   as written. `XprsPublisher.publishIdentities` says ours;

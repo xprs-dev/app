@@ -951,6 +951,14 @@ One place makes and reads it: `collection_ref.dart`, `torrentAddressOf` and
 
 ## 22. Finding torrents (2026-12-28)
 
+> **To be replaced (owner, 2026-12-29).** What this section describes makes
+> every archive collect the file lists of every torrent, and in practice only
+> n5 answered. An `X6` gets three archives like an `X1`; they alone keep the zx
+> index of its files; a search finds the X6 in the directory every large
+> archive shares and then asks those archives. The files themselves go only to
+> devices the person named and whose owners agreed.
+> [plan-three-archives.md](plan-three-archives.md).
+
 An archive keeps the words of the names and paths of the public torrents whose
 lists it reads (`torrent_search_io.dart`, `index/torrent_words.zx`, on a thread
 of its own) and answers `GET /api/xprs/torrents?q=WORDS&n=30` with addresses.
