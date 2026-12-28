@@ -62,6 +62,20 @@ void main() {
         ['pic|img=$r.jpg', ' ', 'doc|r=$r.pdf']);
   });
 
+  test('spans: the address of a torrent is tapped as it stands', () {
+    const x = 'X6PS3S9NMR9PQFSMTGNSRMWFQTQAA2KP9XCVLFCWLPCYYV78GUVVHQ93Z8VS';
+    String? tapped(String text) =>
+        parseXprsMdInline(text).map((s) => s.mention).nonNulls.firstOrNull;
+    expect(tapped(x), x);
+    expect(tapped('Photos of the day: $x/FIELD-DAY/PHOTOS, all of them'), '$x/FIELD-DAY/PHOTOS');
+    expect(tapped('@$x'), x);
+    const inv = '$x#invite=aB3-_xYz0123456789AbCd';
+    expect(tapped('for you: $inv'), inv);
+    expect(tapped('X6PS3S'), isNull, reason: 'the short name only as a mention');
+    expect(tapped('${x}Q'), isNull);
+    expect(tapped('A$x'), isNull);
+  });
+
   test('spans: how Meshtastic people mention each other', () {
     expect(line('@!92550b8c Den habe ich'),
         ['@MT92550B8C|@=MT92550B8C', ' Den habe ich']);

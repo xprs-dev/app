@@ -910,8 +910,7 @@ xprs get ADDRESS --keep     and go on sharing it until Ctrl+C
 xprs share FOLDER           share a folder of this computer until Ctrl+C
 ```
 
-ADDRESS is what the app copies (§21), with or without a domain in front; the
-short name (`X6ABCD/FILMS`) is read too. The same command goes on with what was cut short. It is the
+ADDRESS is what the app copies (§21); the short name (`X6ABCD/FILMS`) is read too. The same command goes on with what was cut short. It is the
 same engine, `terminal/client/xprs_torrents_io.dart`: a small station of its
 own for as long as it runs, with its own folder (`<data dir>-command`), since
 two programs do not write one store. `XPRS_LOG=1` writes its log to stderr.
@@ -927,8 +926,8 @@ X6PS3S9NMR9PQFSMTGNSRMWFQTQAA2KP9XCVLFCWLPCYYV78GUVVHQ93Z8VS-<64 hex>        one
 
 `X6` and the 58 characters that follow `npub1` in the npub of the torrent. It
 says at a glance what it is, belongs to no domain and no protocol, and stands
-in any text; with a domain in front (`xprs.dev/X6...`) it is a link there. One
-place makes and reads it: `collection_ref.dart`, `torrentAddressOf` and
+in any text. It is never written as a link of a website (owner, 2026-12-28).
+One place makes and reads it: `collection_ref.dart`, `torrentAddressOf` and
 `parseTorrentRef`.
 
 - **Why the whole key.** The short name (`X6PS3S`) holds four characters of it:
@@ -943,6 +942,10 @@ place makes and reads it: `collection_ref.dart`, `torrentAddressOf` and
 - **A folder or a file** is its place in the torrent, as it is now: the owner
   can change what is there. With the SHA-256 it is one content for ever, from
   whoever has it.
+- **An invitation** to a private torrent is its address and a secret,
+  `X6...#invite=<secret>`. The secret goes to the holder alone, at its door,
+  which lets the person in who brings it; the owner cancels it in People. It
+  was a page of a website before, and only a browser could open it.
 - Small letters are the same address. An `nsec` is never part of one.
 
 ## 22. Finding torrents (2026-12-28)

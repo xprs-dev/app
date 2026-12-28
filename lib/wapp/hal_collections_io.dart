@@ -126,6 +126,7 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
       final whole = parseTorrentRef(s('whole'));
       unawaited(follows.follow(s('id'), s('holder').toUpperCase(),
           key: whole?.key ?? '',
+          invite: torrentInviteOf(s('whole')),
           prefix: s('prefix'),
           name: s('name'),
           private: s('private') == 'true',
