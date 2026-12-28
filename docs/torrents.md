@@ -971,3 +971,13 @@ What these runs showed to be wrong:
 | an archive that knew no holder named other archives, and they were taken for holders | at home the holder is known already | names count as holders only with the size beside them (XPRS.md 12.9.2); the others are asked once |
 | `429 busy` was taken for "nobody has the key" | one torrent with few holders never asks enough | asked again after 2, 4, 8, 16 and 30 s |
 | one address the system refuses ended the whole direct lane | a refused address needs a VPN, a firewall or a missing route | the socket is opened again at the same port, without that address |
+| the answer to an offered lane was waited for 20 s, then nobody offered again for ten minutes | on a line that is not busy it takes a fraction of a second | 40 s, and once more after 30 s |
+
+With these repairs, except the last, the same five machines, now in Washington,
+Iowa, California and Virginia, were given the address of the folder as the app
+copies it. All files arrived identical, in 195 to 410 seconds. Two of them had
+205 and 222 of the 224 MB of the two large files directly from the desktop at
+home. A third had 82 MB
+directly from another machine. Two had everything over the hub: one behind a
+router that gives every partner another port, one whose offer was not answered
+in time (the last line above).
