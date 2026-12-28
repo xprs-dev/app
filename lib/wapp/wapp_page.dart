@@ -1407,6 +1407,13 @@ class _WappPageState extends State<WappPage>
     await _feedWritten?.cancel();
     _feedWritten =
         _activityArchive!.written.listen((_) => _onActivityBackfilled());
+    // The store and its rows, each in a turn of its own and before the first
+    // frame, which then only draws.
+    if (_fieldValues.containsKey('activity')) {
+      await _activityArchive!.open();
+      await Future<void>(_feedPosts);
+      if (!mounted) return;
+    }
     _feedBackfill ??= FeedBackfill(
       archive: () => _activityArchive,
       groupTopics: _openGroupTopics,
