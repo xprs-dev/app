@@ -183,6 +183,8 @@
   "geoui.video.no_player": "No hay reproductor instalado.\nInstala la wapp Player.",
   "geoui.video.missing_wasm": "Falta app.wasm en el paquete del reproductor.",
   "geoui.video.crashed": "El decodificador de vídeo falló.",
+  "geoui.video.cannot": "Este archivo no se puede reproducir aquí. Quizá otro reproductor pueda hacerlo.",
+  "geoui.video.other_player": "Abrir en otro reproductor",
   "geoui.video.starting": "Iniciando…",
   "geoui.popularity.empty": "Aún sin popularidad — se rellena a medida que este torrent se comparte.",
   "geoui.popularity.seeders": "Semillas",

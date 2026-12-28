@@ -67,6 +67,11 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     case 'open':
       shelf.open(tag, s('id'), s('path'), generation: int.tryParse(s('generation')) ?? 0);
       return queued;
+    // A video or a song, played while the rest of it comes.
+    case 'play':
+      if (s('id').isEmpty || s('path').isEmpty) break;
+      shelf.play(tag, s('id'), s('path'));
+      return queued;
     // A file of a followed torrent, a folder of it ('path') or all of it
     // (no path), fetched from whoever has it; `order`: any | sequential,
     // `now`: before the others.

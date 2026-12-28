@@ -277,6 +277,22 @@ class MainActivity : FlutterFragmentActivity() {
                 if (path == null) { result.error("ARG", "path required", null) }
                 else result.success(openFolder(path))
             }
+            "openUrl" -> {
+                // A video or a song at an address on this device, for the
+                // player the person uses.
+                val url = call.argument<String>("url")
+                val type = call.argument<String>("type")
+                if (url == null) { result.error("ARG", "url required", null) }
+                else result.success(
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(Uri.parse(url), type)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        })
+                        true
+                    } catch (_: Exception) { false },
+                )
+            }
             "openFile" -> {
                 val path = call.argument<String>("path")
                 if (path == null) { result.error("ARG", "path required", null) }

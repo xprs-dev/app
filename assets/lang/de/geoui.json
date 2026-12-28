@@ -183,6 +183,8 @@
   "geoui.video.no_player": "Kein Medienplayer installiert.\nInstalliere die Player-Wapp.",
   "geoui.video.missing_wasm": "Im Player-Paket fehlt app.wasm.",
   "geoui.video.crashed": "Der Videodecoder ist abgestürzt.",
+  "geoui.video.cannot": "Diese Datei kann hier nicht wiedergegeben werden. Ein anderer Player kann es möglicherweise.",
+  "geoui.video.other_player": "In anderem Player öffnen",
   "geoui.video.starting": "Starte…",
   "geoui.popularity.empty": "Noch keine Beliebtheit — sie füllt sich, während dieser Torrent geteilt wird.",
   "geoui.popularity.seeders": "Seeder",

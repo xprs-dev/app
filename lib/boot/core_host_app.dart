@@ -35,6 +35,7 @@ import '../services/flash/serial/serial_android.dart';
 import '../services/location_service.dart';
 import '../services/reticulum/rns_session.dart';
 import 'core_stores_app.dart';
+import 'play_app.dart';
 import 'power_app.dart';
 import 'radio_app.dart';
 import '../services/update_service.dart';
@@ -131,6 +132,7 @@ void wireCoreHost() {
   CoreHost.newBle5RnsRadio = Ble5ChunkedRnsRadio.new;
   CoreHost.newGattRnsRadio = BleServiceRnsRadio.new;
   CoreHost.openFile = openFileWithSystem;
+  CoreHost.play = playMedia;
   CoreHost.openFolder = openFolderOnDisk;
   // A collection's files are hashed by Android, in the phone's crypto
   // instructions (FileHashBridge.kt); elsewhere the core hashes them.

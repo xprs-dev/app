@@ -183,6 +183,8 @@
   "geoui.video.no_player": "No media player installed.\nInstall the Player wapp.",
   "geoui.video.missing_wasm": "Player package is missing app.wasm.",
   "geoui.video.crashed": "Video decoder crashed.",
+  "geoui.video.cannot": "This file cannot be played here. Another player may be able to.",
+  "geoui.video.other_player": "Open in another player",
   "geoui.video.starting": "Starting…",
   "geoui.popularity.empty": "No popularity yet — it fills in as this torrent is shared.",
   "geoui.popularity.seeders": "Seeders",

@@ -126,7 +126,9 @@ class HwVideo(
                     try { mp.setSurface(null) } catch (_: Exception) {}
                 }
             })
-            mp.setDataSource(path) // local temp file written by the Dart side
+            // A temp file the Dart side wrote, or an address on this device
+            // (http://127.0.0.1, res/xml/network_security_config.xml).
+            mp.setDataSource(path)
             p.safeSetSurface()
             mp.setOnVideoSizeChangedListener { _, w, h ->
                 if (w > 0 && h > 0) producer.setSize(w, h)
@@ -140,6 +142,15 @@ class HwVideo(
                     ),
                 )
                 try { mp.start() } catch (_: Exception) {}
+            }
+            mp.setOnInfoListener { _, what, _ ->
+                if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START ||
+                    what == MediaPlayer.MEDIA_INFO_BUFFERING_END
+                ) {
+                    emit(mapOf("id" to id, "event" to "buffering",
+                        "on" to (what == MediaPlayer.MEDIA_INFO_BUFFERING_START)))
+                }
+                false
             }
             mp.setOnCompletionListener { emit(mapOf("id" to id, "event" to "completed")) }
             mp.setOnErrorListener { _, what, extra ->

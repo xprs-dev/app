@@ -77,10 +77,16 @@ class HwVideoController {
 }
 
 class HwVideoPlayer extends StatefulWidget {
-  final Uint8List mediaBytes;
+  /// What to play: the bytes, or an address on this device they are read
+  /// from as they come (torrent_play_io.dart in the core).
+  final Uint8List? mediaBytes;
+  final Uri? url;
   final String ext;
   final BoxFit fit;
   final bool allowFullscreen;
+
+  /// Sound alone is fine too.
+  final bool audio;
 
   /// The hardware path failed (create error, prepare timeout, no video track,
   /// MediaPlayer error) — the dispatcher swaps in the wasm player.
@@ -88,7 +94,9 @@ class HwVideoPlayer extends StatefulWidget {
 
   const HwVideoPlayer({
     super.key,
-    required this.mediaBytes,
+    this.mediaBytes,
+    this.url,
+    this.audio = false,
     required this.ext,
     required this.onFailed,
     this.fit = BoxFit.contain,
@@ -106,6 +114,7 @@ class _HwVideoPlayerState extends State<HwVideoPlayer> {
   Directory? _tempDir;
   bool _prepared = false;
   bool _ended = false;
+  bool _waiting = false; // for bytes, while playing
   bool _failed = false;
   int _videoW = 0, _videoH = 0;
   final _t0 = Stopwatch()..start();
@@ -133,24 +142,32 @@ class _HwVideoPlayerState extends State<HwVideoPlayer> {
 
   Future<void> _start() async {
     try {
-      _log('hw start .${widget.ext} ${widget.mediaBytes.length} B');
-      final dir = await fs.systemTempDirectory.createTemp('xprs_hwvid_');
-      _tempDir = dir;
-      final f = fs.file('${dir.path}/v.${widget.ext}');
-      await f.writeAsBytes(widget.mediaBytes, flush: true);
-      if (!mounted) {
-        _cleanup();
-        return;
+      final url = widget.url;
+      var path = '$url';
+      if (url == null) {
+        final bytes = widget.mediaBytes!;
+        _log('hw start .${widget.ext} ${bytes.length} B');
+        final dir = await fs.systemTempDirectory.createTemp('xprs_hwvid_');
+        _tempDir = dir;
+        final f = fs.file(path = '${dir.path}/v.${widget.ext}');
+        await f.writeAsBytes(bytes, flush: true);
+        if (!mounted) {
+          _cleanup();
+          return;
+        }
       }
       // Subscribe BEFORE create so a fast 'prepared' can't be missed.
       _sub = HwVideoController.events().listen(_onEvent);
-      await _c.create(f.path);
+      await _c.create(path);
       if (!mounted) {
         _cleanup();
         return;
       }
       // Local file → MediaCodec init is near-instant; 5 s means broken.
-      _prepareTimeout = Timer(const Duration(seconds: 5), () {
+      // From an address the first bytes may still be on their way.
+      _prepareTimeout = Timer(
+          url == null ? const Duration(seconds: 5) : const Duration(minutes: 3),
+          () {
         if (!_prepared) _fail('prepare timeout');
       });
       setState(() {}); // textureId known
@@ -166,7 +183,7 @@ class _HwVideoPlayerState extends State<HwVideoPlayer> {
         _prepareTimeout?.cancel();
         final w = (m['width'] as num?)?.toInt() ?? 0;
         final h = (m['height'] as num?)?.toInt() ?? 0;
-        if (w <= 0 || h <= 0) {
+        if ((w <= 0 || h <= 0) && !widget.audio) {
           // Audio-only file posted as video — wasm renders those better.
           _fail('no video track');
           return;
@@ -181,6 +198,8 @@ class _HwVideoPlayerState extends State<HwVideoPlayer> {
           });
           _startPosPoll();
         }
+      case 'buffering':
+        if (mounted) setState(() => _waiting = m['on'] == true);
       case 'completed':
         if (mounted) setState(() => _ended = true);
       case 'error':
@@ -270,7 +289,10 @@ class _HwVideoPlayerState extends State<HwVideoPlayer> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (_prepared && _c.textureId >= 0)
+          if (_prepared && _videoW == 0)
+            const Center(
+                child: Icon(Icons.music_note, color: Colors.white38, size: 96)),
+          if (_prepared && _c.textureId >= 0 && _videoW > 0)
             FittedBox(
               fit: widget.fit,
               clipBehavior: Clip.hardEdge,
@@ -280,6 +302,14 @@ class _HwVideoPlayerState extends State<HwVideoPlayer> {
                 child: Texture(textureId: _c.textureId),
               ),
             ),
+          if (widget.url != null && _prepared && !_ended)
+            // The picture itself: a tap pauses, the next one goes on.
+            GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () => unawaited(_togglePlay())),
+          if (_prepared && _waiting)
+            const Center(
+                child: CircularProgressIndicator(color: Colors.white70)),
           if (!_prepared)
             Center(
               child: Column(
@@ -327,7 +357,7 @@ class _HwVideoPlayerState extends State<HwVideoPlayer> {
                 onSeek: (ms) => unawaited(_seekTo(ms)),
               ),
             ),
-          if (widget.allowFullscreen && _prepared)
+          if (widget.allowFullscreen && _prepared && _videoW > 0)
             Positioned(
               right: 4,
               bottom: 4,

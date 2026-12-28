@@ -183,6 +183,8 @@
   "geoui.video.no_player": "Aucun lecteur multimédia installé.\nInstallez la wapp Player.",
   "geoui.video.missing_wasm": "Le paquet du lecteur n'a pas d'app.wasm.",
   "geoui.video.crashed": "Le décodeur vidéo a planté.",
+  "geoui.video.cannot": "Ce fichier ne peut pas être lu ici. Un autre lecteur en est peut-être capable.",
+  "geoui.video.other_player": "Ouvrir dans un autre lecteur",
   "geoui.video.starting": "Démarrage…",
   "geoui.popularity.empty": "Pas encore de popularité — elle se remplit à mesure que ce torrent est partagé.",
   "geoui.popularity.seeders": "Sources",
