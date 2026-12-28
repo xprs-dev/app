@@ -5964,7 +5964,12 @@ class WappEngine {
   /// delivers at once); calling the module again from inside its own call
   /// deadlocks the wasm runtime (its store lock is held), so that event is
   /// delivered once the outer call returned ([handleEvent]).
-  int _inModule = 0;
+  ///
+  /// Of ALL engines of this isolate: another engine that listens to what this
+  /// module publishes ran inside this call, and blocked the thread for good
+  /// just the same (a torrent opened by a link while a page of the same wapp
+  /// was open, TANK2 2026-12-28).
+  static int _inModule = 0;
   bool _wakeLater = false;
 
   void _timedCall(String export) {

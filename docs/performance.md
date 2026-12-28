@@ -3416,3 +3416,18 @@ It belongs in `rns-transport` ("Stage B" in `rns_transport_engine.dart`).
 >
 > **Do not build on a path known to be on the wrong isolate.** "Improve
 > later" for a cost on the main isolate means every next feature adds to it.
+
+### 8.59 One engine inside another's call stops the app for good (2026-12-28)
+
+TANK2 stood still on a link to a torrent while a page of the Torrents wapp was
+open: no thread at work, the main thread waiting. A module's host call
+published an event, the broker woke another engine at once, and the WASM
+runtime, which holds a lock during a call, waited for itself. The guard
+(`WappEngine._inModule`) counted per engine, which covers only a module that
+hears itself. It counts all engines of the isolate now, and an event published
+inside any call is delivered when that call has returned.
+`test/wapp_engine_nested_test.dart` never returns without it.
+
+> **A stall with no thread running is a lock, not a load.** `top -H` on the
+> process tells the two apart in a second.
+

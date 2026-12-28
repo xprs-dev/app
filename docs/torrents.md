@@ -991,3 +991,8 @@ From a phone (TANK2, build 401845, on Wi-Fi at home) three machines fetched
 61 MB. Two had it in 84 and 102 seconds, directly from the phone and from each
 other. The third, behind a router that lets no direct lane through, had a third
 of it after 280 seconds over the hub.
+
+An invitation opened by a device that did not know the holder: found, let in
+within two seconds, and shown the invited folder and nothing beside it (two
+desktops, 2026-12-28). A private torrent is asked for at the door alone, also
+when its holder has first to be found.
