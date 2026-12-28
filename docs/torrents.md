@@ -878,8 +878,9 @@ Two more, found with a phone:
   from its station announce refused its own answer: no address to write to. A
   device with messages of its own is written to at the address its key gives
   (`RnsService._writesByLxmf`).
-- A key heard before is used at once (`catalogNow`): the callsign is made from
-  it, so it proves itself.
+- A key heard before is used at once (`catalogNow`). The callsign is made from
+  it, but only from four of its characters: that a key fits a callsign does not
+  prove that it is the one meant. Only the whole address does (§21).
 
 ### How much a device gives
 
@@ -900,17 +901,73 @@ The `xprs` command gets and shares torrents without a login and without the
 program with the window:
 
 ```
-xprs files X6ABCD           what is in it
-xprs get X6ABCD             all of it, into a folder of its name here
-xprs get X6ABCD Films       one folder of it, or one file
-xprs get X6ABCD --to DIR    somewhere else
-xprs get X6ABCD --keep      and go on sharing it until Ctrl+C
+xprs find WORDS             torrents and files with these words
+xprs files ADDRESS          what is in it
+xprs get ADDRESS            all of it, into a folder of its name here
+xprs get ADDRESS Films      one folder of it, or one file
+xprs get ADDRESS --to DIR   somewhere else
+xprs get ADDRESS --keep     and go on sharing it until Ctrl+C
 xprs share FOLDER           share a folder of this computer until Ctrl+C
 ```
 
-A link does as well as the callsign (`https://xprs.dev/X6ABCD/FILMS`,
-`@X6ABCD/FILMS`). The same command goes on with what was cut short. It is the
+ADDRESS is what the app copies (§21), with or without a domain in front; the
+short name (`X6ABCD/FILMS`) is read too. The same command goes on with what was cut short. It is the
 same engine, `terminal/client/xprs_torrents_io.dart`: a small station of its
 own for as long as it runs, with its own folder (`<data dir>-command`), since
 two programs do not write one store. `XPRS_LOG=1` writes its log to stderr.
 
+## 21. The address of a torrent (2026-12-28)
+
+```
+X6PS3S9NMR9PQFSMTGNSRMWFQTQAA2KP9XCVLFCWLPCYYV78GUVVHQ93Z8VS                 a torrent
+X6PS3S9NMR9PQFSMTGNSRMWFQTQAA2KP9XCVLFCWLPCYYV78GUVVHQ93Z8VS/PHOTOS          a folder in it
+X6PS3S9NMR9PQFSMTGNSRMWFQTQAA2KP9XCVLFCWLPCYYV78GUVVHQ93Z8VS/FILMS/BOAT-MP4  a file in it
+X6PS3S9NMR9PQFSMTGNSRMWFQTQAA2KP9XCVLFCWLPCYYV78GUVVHQ93Z8VS-<64 hex>        one exact content
+```
+
+`X6` and the 58 characters that follow `npub1` in the npub of the torrent. It
+says at a glance what it is, belongs to no domain and no protocol, and stands
+in any text; with a domain in front (`xprs.dev/X6...`) it is a link there. One
+place makes and reads it: `collection_ref.dart`, `torrentAddressOf` and
+`parseTorrentRef`.
+
+- **Why the whole key.** The short name (`X6PS3S`) holds four characters of it:
+  one key in a million makes the same one, and a computer finds such a key in
+  minutes. The short name is for reading, in a list or a headline.
+- **What it proves.** Everything in a torrent is signed with its key: the list,
+  its versions, who holds it. A device that follows an address takes no other
+  key for it (`CollectionFollow.pinned`). When a second key goes by the same
+  short name, the app and the command say so and ask for the address.
+- **A mistyped one is none.** The last six characters are the check digits of
+  the npub.
+- **A folder or a file** is its place in the torrent, as it is now: the owner
+  can change what is there. With the SHA-256 it is one content for ever, from
+  whoever has it.
+- Small letters are the same address. An `nsec` is never part of one.
+
+## 22. Finding torrents (2026-12-28)
+
+An archive keeps the words of the names and paths of the public torrents whose
+lists it reads (`torrent_search_io.dart`, `index/torrent_words.zx`, on a thread
+of its own) and answers `GET /api/xprs/torrents?q=WORDS&n=30` with addresses.
+The Torrents app ("Find torrents") and `xprs find` ask up to four archives and
+their own index at once and show each answer as it comes. Every word has to be
+there, the last one may be cut short; names of torrents come before files. A
+private torrent is in no index.
+
+## 23. What a test between real networks found (2026-12-28)
+
+Five machines of GitHub (Virginia, Toronto, California) fetched a folder of 16
+files, 257 MB, from a desktop at home. All of them had every file, identical,
+after 172 to 216 seconds. The four that ran at the same time took 30 to 53% of
+the bytes from each other, over direct lanes; the fifth came later, when the
+others were gone, and had it all from home.
+
+What these runs showed to be wrong:
+
+| what | why it stayed hidden | now |
+|---|---|---|
+| a torrent announced while the hub was away was announced to nobody for a day | the announcement was written down as said | archives are asked whether they know it, and it is said again until one does |
+| an archive that knew no holder named other archives, and they were taken for holders | at home the holder is known already | names count as holders only with the size beside them (XPRS.md 12.9.2); the others are asked once |
+| `429 busy` was taken for "nobody has the key" | one torrent with few holders never asks enough | asked again after 2, 4, 8, 16 and 30 s |
+| one address the system refuses ended the whole direct lane | a refused address needs a VPN, a firewall or a missing route | the socket is opened again at the same port, without that address |

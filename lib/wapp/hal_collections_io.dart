@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:xprs_core/src/services/collections/collection_follow_io.dart';
 import 'package:reticulum/reticulum.dart' show PieceOrder;
+import 'package:xprs_core/src/services/collections/collection_ref.dart';
 import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
 
 /// What a request asks: [value] to write back (a list, a map, an answer), or
@@ -46,8 +47,18 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     case 'reference':
       shelf.reference(tag, s('id'), s('path'), version: s('version') == '1');
       return queued;
+    // What an address names (ref), at once: {x6, whole?, place, here}; -4
+    // when it is none.
+    case 'read':
+      final r = shelf.readRef(s('ref'));
+      return r == null ? (code: -4, value: null) : (code: 0, value: r);
     case 'resolve':
       shelf.resolve(tag, s('id'), s('ref'));
+      return queued;
+    // Torrents and files of others, by words ('q'), at the archives.
+    case 'find':
+      if (s('q').isEmpty) break;
+      shelf.find(tag, s('q'));
       return queued;
     case 'search':
       shelf.search(tag, s('id'), s('q'));
@@ -111,7 +122,10 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     case 'follow':
       // An X6 needs no holder: the core asks the archivers where it is.
       if (s('id').isEmpty || (s('holder').isEmpty && !s('id').toUpperCase().startsWith('X6'))) break;
+      // The whole address (what `read` said), so no other key gets in.
+      final whole = parseTorrentRef(s('whole'));
       unawaited(follows.follow(s('id'), s('holder').toUpperCase(),
+          key: whole?.key ?? '',
           prefix: s('prefix'),
           name: s('name'),
           private: s('private') == 'true',

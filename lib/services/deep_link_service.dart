@@ -198,7 +198,7 @@ class DeepLinkService with WidgetsBindingObserver {
     if (RegExp(r'^X5[A-Z0-9]{1,6}$').hasMatch(g)) return '#$g';
     // A torrent (XPRS.md 10.11), and a folder or file in one: opened by the
     // wapp that claims it, never a chat room.
-    if (RegExp(r'^X6[A-Z0-9]{2,5}([-/]|$)').hasMatch(g)) return null;
+    if (RegExp(r'^X6([A-Z0-9]{2,5}|[A-Z0-9]{58})([-/]|$)').hasMatch(g)) return null;
     if (RegExp(r'^X[1-4][A-Z0-9]{2,5}(-[0-9]{1,2})?$').hasMatch(g)) return null;
     return '#$g';
   }

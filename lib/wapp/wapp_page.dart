@@ -7920,9 +7920,18 @@ class _WappPageState extends State<WappPage>
                 () => TextEditingController(
                     text: (_fieldValues[f.name!] ?? '').toString()),
               ),
-              textInputAction: TextInputAction.done,
+              textInputAction: (f.getString('submit') ?? '').isEmpty
+                  ? TextInputAction.done
+                  : TextInputAction.send,
               onChanged: (v) => _fieldValues[f.name!] = v.trim(),
               onSubmitted: (v) {
+                // `"submit": "<command>"`, as on a screen without a list: the
+                // line is sent and stays, the wapp clears it if it wants to.
+                if (f.getString('submit') case final cmd? when cmd.isNotEmpty) {
+                  _fieldValues[f.name!] = v.trim();
+                  _sendCommand(cmd);
+                  return;
+                }
                 if (toolbarActions.isEmpty || v.trim().isEmpty) return;
                 _fieldValues[f.name!] = v.trim();
                 _sendCommand(toolbarActions.first.name!);
@@ -7933,6 +7942,13 @@ class _WappPageState extends State<WappPage>
                 hintText: _resolveOrNull(f.getString('hint')),
                 isDense: true,
                 border: const OutlineInputBorder(),
+                suffixIcon: (f.getString('submit') ?? '').isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.send),
+                        tooltip: _resolveOrNull(f.getString('hint')),
+                        onPressed: () => _sendCommand(f.getString('submit')!),
+                      ),
               ),
             ),
           ),
@@ -9568,7 +9584,7 @@ class _WappPageState extends State<WappPage>
   void _openMention(String call, {String from = ''}) {
     if (RegExp(r'^X5[A-Z0-9]{4}$').hasMatch(call)) {
       _openConvoById('#$call');
-    } else if (RegExp(r'^X6[A-Z0-9]{2,5}([-/]|$)').hasMatch(call)) {
+    } else if (RegExp(r'^X6([A-Z0-9]{2,5}|[A-Z0-9]{58})([-/]|$)').hasMatch(call)) {
       // Who wrote it is asked first; in one's own message nobody is.
       final me = ProfileService.instance.wireCallsignNotifier.value
           .split('-').first.toUpperCase();
