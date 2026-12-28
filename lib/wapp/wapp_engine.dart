@@ -4737,6 +4737,7 @@ class WappEngine {
           holdForKey: (want & 2) != 0,
           joinRequest: (want & 4) != 0,
           kind: f('kind').trim().toLowerCase(),
+          tag: f('tag'),
         );
         if (r.ok && idCap > 0) {
           writeWappId(_memory!.view, idOut, idCap, r.id);
