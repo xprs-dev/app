@@ -453,3 +453,13 @@ second XPRS tab on the same origin would write the store files over the
 first's); Firefox and Safari; `flutter_secure_storage` on web is localStorage,
 so the device key would not be hardware-backed there, which is one more
 reason web profiles stay plain.
+
+## What must not be reached from the web build (2026-12-29)
+
+`python3 tool/web_reach.py` walks the imports from `lib/main.dart` as the web
+takes them and names every way to something JavaScript cannot compile (the
+archives of zx: `package:zx/zx.dart`; its database is fine). It takes a second,
+and the architecture workflow runs it. A shared file such as
+`station_host.dart` or `torrent_search_io.dart` gets what an `_io` part has
+through a static function that part sets (`StationHost.torrentHeld`,
+`torrentFileAt`), never through an import.
