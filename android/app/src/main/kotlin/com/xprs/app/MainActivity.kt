@@ -75,6 +75,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /** Pull a deep link out of an ACTION_VIEW intent, or null. Handled links:
+     * what the manifest claims of xprs.dev,
      * circle invites (https://xprs.dev/circle/… and xprs://circle/…,
      * with the old xprs:// scheme still accepted)
      * and notification taps (xprs://open?wapp=…&convo=…, set by
@@ -83,13 +84,12 @@ class MainActivity : FlutterFragmentActivity() {
         if (intent == null || intent.action != Intent.ACTION_VIEW) return null
         val data = intent.data ?: return null
         val s = data.toString()
-        // A link to a group: xprs.dev/in/<x5 callsign> or xprs.dev/in/g/<name>
-        // (and xprs://in/...). A station's page, xprs.dev/in/<x3...>, is
-        // for a browser and is not claimed.
-        val path = data.path?.lowercase() ?: ""
-        val group = path.startsWith("/in/x5") || path.startsWith("/in/g/")
+        // Which pages of xprs.dev are ours the manifest says (a group, a
+        // torrent, a circle); a station's page is for a browser and never
+        // gets here. A second list of them here had fallen behind: the short
+        // links to groups were claimed and then dropped.
         val ok = (data.scheme == "https" || data.scheme == "http") &&
-            data.host == "xprs.dev" && (path.startsWith("/circle") || group) ||
+            data.host == "xprs.dev" ||
             (data.scheme == "xprs" &&
                 (data.host == "circle" || data.host == "open" || data.host == "in"))
         return if (ok) s else null
@@ -276,6 +276,22 @@ class MainActivity : FlutterFragmentActivity() {
                 val path = call.argument<String>("path")
                 if (path == null) { result.error("ARG", "path required", null) }
                 else result.success(openFolder(path))
+            }
+            "openUrl" -> {
+                // A video or a song at an address on this device, for the
+                // player the person uses.
+                val url = call.argument<String>("url")
+                val type = call.argument<String>("type")
+                if (url == null) { result.error("ARG", "url required", null) }
+                else result.success(
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(Uri.parse(url), type)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        })
+                        true
+                    } catch (_: Exception) { false },
+                )
             }
             "openFile" -> {
                 val path = call.argument<String>("path")

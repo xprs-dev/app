@@ -310,9 +310,9 @@ class NotificationStore {
     _recomputeUnread();
     try {
       final root = activeProfileRoot();
-      await root.createDirectory('notifications');
-      await root.writeString(_seenFile, '$_seenMs');
+      // First, so its place in the line of writes is that of its list.
       await _persistItems(next);
+      await root.writeString(_seenFile, '$_seenMs');
     } catch (_) {}
   }
 
@@ -379,13 +379,23 @@ class NotificationStore {
     }
   }
 
-  Future<void> _persistItems(List<StoredNotification> list) async {
+  /// The write before this one. One after another, in the order the lists were
+  /// made: two at once could leave the older list on the disk, and a
+  /// notification that came while others were marked read was gone after a
+  /// restart (2026-12-29).
+  Future<void> _written = Future<void>.value();
+
+  Future<void> _persistItems(List<StoredNotification> list) {
     final root = activeProfileRoot();
-    await root.createDirectory('notifications');
-    await root.writeString(
-      _itemsFile,
-      list.map((n) => jsonEncode(n.toJson())).join('\n'),
-    );
+    final mine = _written.then((_) async {
+      await root.createDirectory('notifications');
+      await root.writeString(
+        _itemsFile,
+        list.map((n) => jsonEncode(n.toJson())).join('\n'),
+      );
+    });
+    _written = mine.catchError((Object _) {});
+    return mine;
   }
 
   /// A row written before the `seen` flag existed: fall back to the watermark

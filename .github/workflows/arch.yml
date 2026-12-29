@@ -56,3 +56,8 @@ jobs:
       - name: Architecture guard
         working-directory: xprs
         run: dart tool/arch_guard.dart
+
+      # The web build says so after four minutes; this in a second.
+      - name: Nothing the web build cannot compile
+        working-directory: xprs
+        run: python3 tool/web_reach.py

@@ -657,8 +657,10 @@ class _WappBackgroundService extends BackgroundService {
         }
         // Auto-fetch shared media even with no UI: an incoming message carrying
         // a file: token + ih:/pa: hints joins the swarm so the bytes land in the
-        // archive regardless of which screen (if any) is foreground.
-        if (msg is Map) {
+        // archive regardless of which screen (if any) is foreground. Not for
+        // posts: their pictures are fetched when somebody taps them, as on
+        // the page.
+        if (msg is Map && field != 'activity') {
           final mtext = msg['text']?.toString() ?? '';
           final mdir = msg['dir']?.toString() ?? 'in';
           maybeFetchSharedMedia(mtext, mdir, from: msg['from']?.toString());

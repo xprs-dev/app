@@ -18,6 +18,8 @@
   "settings.remote.no_lan": "Not on a local network now.",
   "settings.ble_debug.title": "BLE debug logging",
   "settings.ble_debug.help": "Log BLE advertise/scan/broadcast activity to the app log",
+  "settings.direct.title": "Direct connections",
+  "settings.direct.help": "Transfer files directly between two devices when possible, without passing through a hub. The other device can see your IP address.",
   "settings.public_mods.title": "Public rooms' moderators",
   "settings.public_mods.help": "Hide messages that the moderators listed at xprs.dev removed from the Regional and Global rooms",
   "settings.reticulum.title": "Reticulum",
@@ -107,5 +109,10 @@
   "settings.device.change.saved": "This station is now {callsign}",
   "settings.device.change.restart": "Exit and reopen XPRS so every connection uses the new callsign.",
   "settings.device.change.later": "Later",
-  "settings.device.change.failed": "The callsign could not be changed."
+  "settings.device.change.failed": "The callsign could not be changed.",
+  "settings.main_station": "Main station",
+  "settings.main_station.help": "Games shared with everybody are played on {station}.",
+  "settings.main_station.callsign": "Callsign of the station",
+  "settings.main_station.default": "Leave empty to use {station}, the station behind xprs.chat.",
+  "settings.main_station.invalid": "Enter the callsign of a station, such as X3N5K5."
 }

@@ -9,6 +9,7 @@
 // App-agnostic: all data + side effects come in as callbacks from the wapp page.
 
 import 'package:flutter/material.dart';
+import 'package:xprs_core/src/services/xprs/xprs_hosting.dart';
 
 import 'profile_view.dart';
 import '../avatar_image.dart';
@@ -259,6 +260,10 @@ class _ProfileRouteState extends State<ProfileRoute> {
       muted: widget.muted,
       keepData: widget.keepData,
       onSetKeep: widget.onSetKeep,
+      privateFollow: XprsHosting.instance.isPrivate(widget.callsign),
+      onSetPrivateFollow: widget.isSelf || widget.onSetFollow == null
+          ? null
+          : (v) => XprsHosting.instance.setPrivate(widget.callsign, v),
       likeInfo: widget.likeInfo,
       onLike: widget.onLike,
       replyCount: widget.replyCount,

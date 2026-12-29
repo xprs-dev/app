@@ -40,6 +40,28 @@ Future<bool> openFileWithSystem(String path) async {
   }
 }
 
+/// An address on this device ([url]) to the player or browser the person
+/// uses for [type].
+Future<bool> openUrlWithSystem(Uri url, String type) async {
+  if (Platform.isAndroid) {
+    try {
+      return (await _ch.invokeMethod<bool>(
+              'openUrl', {'url': '$url', 'type': type})) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+  try {
+    final r = Platform.isWindows
+        ? await Process.run('rundll32', ['url.dll,FileProtocolHandler', '$url'])
+        : await Process.run(Platform.isMacOS ? 'open' : 'xdg-open', ['$url']);
+    return r.exitCode == 0;
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<bool> openFolderOnDisk(String path) async {
   if (path.isEmpty) return false;
   if (Platform.isAndroid) {

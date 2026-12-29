@@ -18,6 +18,8 @@
   "settings.remote.no_lan": "Ahora no está en una red local.",
   "settings.ble_debug.title": "Registro de depuración BLE",
   "settings.ble_debug.help": "Registrar la actividad BLE (anuncios, escaneo, difusión) en el registro de la aplicación",
+  "settings.direct.title": "Conexiones directas",
+  "settings.direct.help": "Transferir archivos directamente entre dos dispositivos cuando sea posible, sin pasar por un hub. El otro dispositivo puede ver su dirección IP.",
   "settings.public_mods.title": "Moderadores de las salas públicas",
   "settings.public_mods.help": "Ocultar los mensajes que los moderadores indicados en xprs.dev eliminaron de las salas Regional y Global",
   "settings.reticulum.title": "Reticulum",
@@ -107,5 +109,10 @@
   "settings.device.change.saved": "Esta estación es ahora {callsign}",
   "settings.device.change.restart": "Sal de XPRS y vuelve a abrirlo para que todas las conexiones usen el indicativo nuevo.",
   "settings.device.change.later": "Más tarde",
-  "settings.device.change.failed": "No se pudo cambiar el indicativo."
+  "settings.device.change.failed": "No se pudo cambiar el indicativo.",
+  "settings.main_station": "Estación principal",
+  "settings.main_station.help": "Los juegos compartidos con todos se juegan en {station}.",
+  "settings.main_station.callsign": "Indicativo de la estación",
+  "settings.main_station.default": "Déjelo vacío para usar {station}, la estación de xprs.chat.",
+  "settings.main_station.invalid": "Indique el indicativo de una estación, por ejemplo X3N5K5."
 }

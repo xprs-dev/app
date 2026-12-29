@@ -1,0 +1,54 @@
+name: termux
+
+# The `xprs` command as a package for Termux on Android (tool/build_termux.sh).
+# release.yml calls this for a release; run by hand it only builds, to check.
+#
+# The last step of the build runs a program of Termux, which starts only on
+# Android or in a Termux image: the official one, emulated.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # A release at the commits it pins, a check by hand at the newest ones.
+      - run: tool/ci_fetch_siblings.sh ${{ startsWith(github.ref, 'refs/tags/') && '--pinned' || '' }}
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: Build
+        run: |
+          mkdir -p "$RUNNER_TEMP/share" && chmod 777 "$RUNNER_TEMP/share"
+          cat > "$RUNNER_TEMP/termux" <<'EOF'
+          #!/bin/sh
+          exec docker run --rm --platform linux/arm64 -u 0 -v "$TERMUX_SHARE:/share" \
+            --entrypoint /data/data/com.termux/files/usr/bin/bash \
+            termux/termux-docker:aarch64 "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/termux"
+          TERMUX_RUN="$RUNNER_TEMP/termux" TERMUX_SHARE="$RUNNER_TEMP/share" \
+            tool/build_termux.sh out
+      - name: It installs and starts
+        run: |
+          cp -r out "$RUNNER_TEMP/share/"
+          TERMUX_SHARE="$RUNNER_TEMP/share" "$RUNNER_TEMP/termux" -c '
+            export PATH=/data/data/com.termux/files/usr/bin
+            dpkg -i --force-not-root /share/out/*.deb && xprs --version'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xprs-termux
+          path: out/*.deb
+          if-no-files-found: error

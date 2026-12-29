@@ -33,6 +33,7 @@ import 'native/wasm_video_session.dart';
 import 'file_folder_picker.dart';
 import 'package:xprs_core/src/services/station/station_share.dart';
 import 'station_rooms.dart';
+import 'station_screen.dart';
 import 'geoui/geoui_ast.dart';
 import 'geoui/geoui_parser.dart';
 import 'geoui/geoui_renderer.dart';
@@ -475,6 +476,10 @@ class _WappPageState extends State<WappPage>
   /// Persistent Activity feed (shared with the background engine), so posts
   /// received while the app was closed appear when the user opens Activity.
   ActivityArchive? _activityArchive;
+
+  /// The feed's store says when a read answers differently: the page reads it
+  /// again then, and not when something was handed to it.
+  StreamSubscription<void>? _feedWritten;
 
   /// Social deliberately keeps public curation and direct follows apart: the
   /// former is disposable discovery history, while the latter is the durable
@@ -1038,6 +1043,10 @@ class _WappPageState extends State<WappPage>
         final type = block.type ?? 'string';
         if (type == 'log') {
           _fieldValues[name] = <String>[];
+        } else if (type == 'terminal') {
+          // The text screen of this wapp on the main station; closed with
+          // the page.
+          _fieldValues[name] = StationScreen(widget.title);
         } else if (type == 'chat') {
           _fieldValues[name] = <Map<String, dynamic>>[];
         } else {
@@ -1395,6 +1404,16 @@ class _WappPageState extends State<WappPage>
     // The feed's archive, the same one the headless engine writes
     // (ActivityArchive.feedOf).
     _activityArchive = await ActivityArchive.feedOf(wappData);
+    await _feedWritten?.cancel();
+    _feedWritten =
+        _activityArchive!.written.listen((_) => _onActivityBackfilled());
+    // The store and its rows, each in a turn of its own and before the first
+    // frame, which then only draws.
+    if (_fieldValues.containsKey('activity')) {
+      await _activityArchive!.open();
+      await Future<void>(_feedPosts);
+      if (!mounted) return;
+    }
     _feedBackfill ??= FeedBackfill(
       archive: () => _activityArchive,
       groupTopics: _openGroupTopics,
@@ -2216,7 +2235,6 @@ class _WappPageState extends State<WappPage>
                     _activityArchive?.revise(twin['mid'].toString(), '',
                         deleted: true,
                         by: '${row['from'] ?? ''}'.toUpperCase());
-                    _activityRev.value++;
                   }
                   changed = true;
                   continue;
@@ -2228,9 +2246,11 @@ class _WappPageState extends State<WappPage>
               if (fieldName == 'activity' && mid.isNotEmpty) {
                 final deleted = row['deleted'] == true;
                 final edited = row['edited'] == true;
-                if (deleted && !dup) {
-                  _feedIds[fieldName]?.remove(mid);
-                  changed = true;
+                // A post drawn before this page opened: the store holds it,
+                // and corrects it if its author said so.
+                if ((deleted && !dup) || row['held'] == true) {
+                  if (!dup) _feedIds[fieldName]?.remove(mid);
+                  _activityArchive?.add(msg);
                   continue;
                 }
                 if (dup && (deleted || edited)) {
@@ -2258,7 +2278,6 @@ class _WappPageState extends State<WappPage>
                     if (deleted) {
                       _historyWithdrawn({'id': fieldName, 'mid': mid});
                     }
-                    _activityRev.value++;
                   }
                   changed = true;
                   continue;
@@ -2273,7 +2292,6 @@ class _WappPageState extends State<WappPage>
                 // it), not a second copy — a copy could only ever hold what
                 // arrived after you followed somebody.
                 _activityArchive?.add(msg);
-                _activityRev.value++;
               }
               if (!dup) {
                 buf.add(row);
@@ -2301,7 +2319,6 @@ class _WappPageState extends State<WappPage>
                     }
                   }
                   _activityArchive?.enrichAuthor(mid, author);
-                  _activityRev.value++;
                 }
               }
             }
@@ -2425,7 +2442,6 @@ class _WappPageState extends State<WappPage>
             // else cleared posts reappear on the next rebuild/restart.
             if (fieldName == 'activity') {
               _activityArchive?.clearAll();
-              _activityRev.value++;
               changed = true;
             }
             _feedIds.remove(fieldName); // cleared feed = nothing seen in it
@@ -2682,8 +2698,6 @@ class _WappPageState extends State<WappPage>
               data['like'] == true,
               data['mine'] == true,
             );
-            _activityRev.value++; // refresh any open thread page
-            changed = true;
           }
         } else if (type == 'ui.activity.stats') {
           // A wapp reports absolute like/reply counts for a post (mid) it tracks
@@ -5358,6 +5372,9 @@ class _WappPageState extends State<WappPage>
   @override
   void dispose() {
     _leavePage();
+    for (final v in _fieldValues.values) {
+      if (v is StationScreen) v.dispose();
+    }
     PeopleBook.instance.revision.removeListener(_peopleChanged);
     for (final stop in List.of(_pendingOpens)) {
       stop();
@@ -5374,6 +5391,7 @@ class _WappPageState extends State<WappPage>
     RnsService.instance.removeNostrListener(_onNostrChanged);
     _nostrSearchCtl.dispose();
     _feedBackfill?.dispose();
+    unawaited(_feedWritten?.cancel());
     _feedBackfill = null;
     // Stop the one-shot firehose poller: no more polls once nobody is looking.
     _tickTimer?.cancel();
@@ -7912,9 +7930,18 @@ class _WappPageState extends State<WappPage>
                 () => TextEditingController(
                     text: (_fieldValues[f.name!] ?? '').toString()),
               ),
-              textInputAction: TextInputAction.done,
+              textInputAction: (f.getString('submit') ?? '').isEmpty
+                  ? TextInputAction.done
+                  : TextInputAction.send,
               onChanged: (v) => _fieldValues[f.name!] = v.trim(),
               onSubmitted: (v) {
+                // `"submit": "<command>"`, as on a screen without a list: the
+                // line is sent and stays, the wapp clears it if it wants to.
+                if (f.getString('submit') case final cmd? when cmd.isNotEmpty) {
+                  _fieldValues[f.name!] = v.trim();
+                  _sendCommand(cmd);
+                  return;
+                }
                 if (toolbarActions.isEmpty || v.trim().isEmpty) return;
                 _fieldValues[f.name!] = v.trim();
                 _sendCommand(toolbarActions.first.name!);
@@ -7925,6 +7952,13 @@ class _WappPageState extends State<WappPage>
                 hintText: _resolveOrNull(f.getString('hint')),
                 isDense: true,
                 border: const OutlineInputBorder(),
+                suffixIcon: (f.getString('submit') ?? '').isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.send),
+                        tooltip: _resolveOrNull(f.getString('hint')),
+                        onPressed: () => _sendCommand(f.getString('submit')!),
+                      ),
               ),
             ),
           ),
@@ -9560,7 +9594,7 @@ class _WappPageState extends State<WappPage>
   void _openMention(String call, {String from = ''}) {
     if (RegExp(r'^X5[A-Z0-9]{4}$').hasMatch(call)) {
       _openConvoById('#$call');
-    } else if (RegExp(r'^X6[A-Z0-9]{2,5}([-/]|$)').hasMatch(call)) {
+    } else if (RegExp(r'^X6([A-Z0-9]{2,5}|[A-Z0-9]{58})([-/]|$)').hasMatch(call)) {
       // Who wrote it is asked first; in one's own message nobody is.
       final me = ProfileService.instance.wireCallsignNotifier.value
           .split('-').first.toUpperCase();

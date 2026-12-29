@@ -5707,19 +5707,18 @@ function loadGallery(force){
 // A link to a torrent (xprs.dev/in/<holder>/<x6>, or #t=<x6> on a station's
 // own page) opens it here: its folders and files, as the holder answers
 // /api/xprs/history?room=<X6>. A private one is read with this page's
-// session, and an invitation link's secret (#invite=) is handed over once:
-// the holder lets this page's callsign in, the part it was made for.
-var tor={x6:'',invite:'',rows:null,name:'',at:'',why:'',asked:0};
+// session: the holder knows the callsign it proved, and has it on the list or
+// not.
+var tor={x6:'',rows:null,name:'',at:'',why:'',asked:0};
 function torFromAddress(){
-  var h=location.hash||'',m=/[#&]t=(x6[a-z0-9]{2,5})/i.exec(h),i=/[#&]invite=([A-Za-z0-9_-]{8,64})/.exec(h);
+  var h=location.hash||'',m=/[#&]t=(x6[a-z0-9]{2,5})/i.exec(h);
   var x=m?m[1]:(window.XPRS_REMOTE&&window.XPRS_REMOTE.torrent)||'';
   if(!x)return false;
-  tor.x6=x.toUpperCase();tor.invite=i?i[1]:'';
+  tor.x6=x.toUpperCase();
   return true;
 }
 function torUrl(){
-  return '/api/xprs/history?room='+tor.x6+(sess?'&session='+encodeURIComponent(sess):'')+
-    (tor.invite&&sess?'&invite='+encodeURIComponent(tor.invite):'');
+  return '/api/xprs/history?room='+tor.x6+(sess?'&session='+encodeURIComponent(sess):'');
 }
 /* A torrent's history rows as its name and files, each {path,ref,size,about,thumb}. */
 function torRows(d){
@@ -5744,8 +5743,6 @@ function torLoad(force){
     if(d&&d.rows){
       var t=torRows(d),files=t.files;tor.name=t.name;
       tor.rows=files;tor.why='';
-      /* The secret was for coming in: in now, it leaves the address. */
-      if(tor.invite&&sess){tor.invite='';try{history.replaceState(null,'',location.pathname+location.search+'#t='+tor.x6.toLowerCase());}catch(e){}}
       /* Let into one folder: it opens there. */
       if(!tor.at&&files.length){var c=files[0].path.split('/').slice(0,-1);
         for(var k=1;k<files.length&&c.length;k++){var q=files[k].path.split('/');
@@ -7633,7 +7630,7 @@ function ppTorCard(x6,k){
 /* A torrent opened as its folders (torDraw), and back to this page. */
 function personTorOpen(x6,at){
   var t=personTors[x6];
-  tor.x6=x6;tor.at=at||'';tor.rows=null;tor.name=t?t.name:'';tor.invite='';
+  tor.x6=x6;tor.at=at||'';tor.rows=null;tor.name=t?t.name:'';
   tor.back={room:curRoom,view:personView,name:person?personName(person):''};
   switchRoom('library');
 }
@@ -8376,15 +8373,23 @@ function moreArchivers(base){
     });
   })(0);
 }
-/* Sign `t:mailbox hold:<list>` (XPRS.md 9.12) and hand it to every station
-   in the list: stations do not pass it on to each other over Reticulum. */
+/* Sign `t:mailbox hold:<list> archive:<list>` (XPRS.md 9.12) and hand it to
+   every station in the list: stations do not pass it on to each other over
+   Reticulum. `archive:` is the key and `hold:` its earlier name, which every
+   station in use reads: both say the same list in the one signed packet,
+   `hold:` alone where both do not fit 250 bytes. */
+function mailboxPacket(list,ts,until){
+  var csv=list.join(','),o={t:'mailbox',f:mycall,ts:ts,hold:csv,archive:csv,until:until};
+  if(u8(xpEncode(o)).length+5+80>250)delete o.archive;   /* sig: is 80 characters here */
+  return o;
+}
 function declareHold(list){
   list=list.slice(0,5);
   if(!list.length)return;
   /* The list is the account's from now: what is added next builds on it. */
   accSet({hold:list});
   declaring=true;
-  signAny({t:'mailbox',f:mycall,ts:tsNow(),hold:list.join(','),until:tsPlus(30*86400)},function(w){
+  signAny(mailboxPacket(list,tsNow(),tsPlus(30*86400)),function(w){
     if(!w){declaring=false;return;}
     postWire(w,function(ok){
       declaring=false;

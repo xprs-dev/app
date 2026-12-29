@@ -28,6 +28,9 @@ keys file; hub1 is a constant (Still open 1).
 5. **hub1.xprs.dev is the primary source.** Its directory is the reference
    for the whole platform. When hub1 names a holder, that holder wins over
    any other archive and over what a station heard itself.
+   **Since 2026-12-29** hub1 can be replaced: it names three archives, and the
+   oldest of them stands in while it is gone
+   ([plan-three-archives.md](plan-three-archives.md) §6).
 6. **Phones ask hub1 for the callsigns they deal with**, and keep the answers
    in a compressed zx store. They download the whole list only on Wi-Fi, and
    use mobile data only when it is needed: sending to somebody, or naming the
@@ -414,7 +417,9 @@ first connection, and a clash found then is handled by step 8.
 1. **hub1 by a constant in the core, or by a signed list on xprs.dev** (like
    `moderators.json`)? A constant is simpler and cannot be served wrong. A
    list lets hub2 be added without a release. The plan uses the constant
-   now; the list can come later.
+   now; the list can come later. **Answered 2026-12-29:** neither alone. The
+   constant names the key of hub1, and hub1 itself names, signed, the three
+   that follow it.
 2. **The move to a longer label (step 8).** It is the only way out for an
    honest collision that keeps one key and one `X1`. With the check at
    generation it is needed only by people who installed before it, or who

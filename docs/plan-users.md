@@ -1,6 +1,6 @@
 # Plan: the people of the network in the terminal
 
-Status: **built 2026-12-27, steps 1 and 2.** Read first: `plan-homepage.md`, `archiver.md`,
+Status: **built 2026-12-27.** Read first: `plan-homepage.md`, `archiver.md`,
 `plan-ssh.md` D4.
 
     /users                     everybody with something to read, newest first
@@ -11,6 +11,7 @@ Status: **built 2026-12-27, steps 1 and 2.** Read first: `plan-homepage.md`, `ar
       status/                  their updates; like and reply
       blog/                    a file for each post
       chats/ forum/            their public rooms: read and written
+      files/                   photos, music and documents, the folders of their page
       people/                  whom they follow and recommend, each a folder
 
 `/mesh/users` is the same folder (Mesh links to it).
@@ -53,6 +54,30 @@ A list of archives longer than one packet is said in several of the same `ts:`
 not declared at all, the devices of a person cut the lists of each other at eight, and the record of a
 group went to the first three.
 
+## Files
+
+`files/photos`, `files/music` and `files/documents` are the torrents (`X6`, `core/docs/plan-collections.md`)
+the page of the person names in its `photos:`, `music:` and `documents:` lines. `ls` shows
+folders and files with their size and description. `cat` shows a text (up to 256 KB); of any other
+file it says what it is and gives the link that opens the folder in a browser.
+
+- **The list** comes from a device the key of the torrent names as holding it. Files stay with
+  the people who have them, so that device can be away: after three seconds the list an archive
+  of the person keeps is shown (`kept=1`, `API-HTTP.md`), and it says that the device does not
+  answer now.
+- **The bytes** come from a holder, else from whoever an archive names for that file (`try`),
+  and are shown only when they match their hash.
+- **Private folders** are read as the reader: whom they are shared with sees them. An archive
+  shows no list of a torrent that is private now, and a device that answers "not here" is
+  believed before any kept list.
+- Lists are held in memory only, 40,000 files in the whole process at most.
+
+| piece | layer |
+|---|---|
+| `XprsCollectionIndexer.listing`, `XprsHistoryServer.keptCollection`, `kept=1` in `WebChatApi` | core, the archive |
+| `XprsPersonSpace.files`, `bytes` | core, the reader |
+| `XprsUsers`, `files/` | terminal |
+
 ## Where it lives
 
 `core/lib/src/services/people/xprs_person_space.dart` (what there is),
@@ -66,5 +91,4 @@ off), `server/test/person_wapp_test.dart` ("people as folders").
 
 ## Next
 
-`files/`: photos, music and documents by name, text documents to read. Comments under a
-blog post.
+Comments under a blog post. Taking a file home from the terminal.
