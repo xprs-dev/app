@@ -933,13 +933,28 @@ can open (`<data dir>-command/keeper.sock`), so two commands never write one sto
 goes on after the terminal is closed until the downloads are whole, or as long as
 something is kept or shared, and ends two minutes after nothing is left to do.
 `XprsTorrentStation` is the station in it: it takes what it was asked for and nothing for
-others, holds no archive and passes nothing on. Its log is `keeper.log` beside the socket.
+others, keeps no public rooms, holds no archive and passes nothing on. Its log is
+`keeper.log` beside the socket.
 
 **The folder** (`TorrentDownloads.root`, `place`, `moveAll`). A file that lies there
 already with the right hash is taken, not loaded. A file renamed in the torrent is renamed
 here, one that is in it twice is here under both names (a hard link, a copy where the disk
 has none). `folder DIR` asks before it moves what is here. A chosen folder that is missing,
 because a disk was taken out, is never made again: the downloads say so and wait.
+
+**On a phone** (TANK2, Android 14, ARM 64, the files of the Termux package started from
+the shell of the phone, 2026-12-29): find, get, pause, resume, keep, remove and a move of
+the folder in the middle of a download work, in both directions, every file identical.
+194 MB came at 1.3 to 2.3 MB/s. Sharing one torrent takes 29% of one core there and 5% on
+n5: nearly all of it is reading what the public hubs send. What that day showed to be wrong:
+
+| what | now |
+|---|---|
+| a download that was stopped went on after 26 to 66 s, with its source online: the first question left before there was a network, and the path to the source stood in a line behind those asked for in advance, so its link was tried without one | the question waits for the network (`TorrentTracker.whenUp`), the path of a file somebody waits for is asked first (`FileTransferNode.requestPathNow`): 3 to 5 s |
+| each small file of a folder asked the archives, and everybody who has gone | whoever gave the last file is asked first, the archives when that one has not answered after 2 s |
+| 100% and a speed while the whole file was checked | checking |
+| a keeper that could not open its socket ended without a word | the command says why |
+| the keeper kept the public rooms like the app and handed them to whoever asked | it keeps none |
 
 The wapp is a file as everywhere: `collections.wapp` beside the program, or a newer one in
 `<data dir>-command/wapps`. It runs in a process of its own (`packages/wapp_host`). What is
