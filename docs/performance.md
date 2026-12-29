@@ -3507,6 +3507,7 @@ one turn.
 | 130 to 203 ms | the clock of Mesh: archive, list, map, graph and connections | one of them a tick, a tick every two seconds; the graph is not built before it is shown, and who is present is worked out once for it, not three times |
 | 182 ms | the XPRS page at start: stations, packets, what is carried | one of them a tick |
 | 1,427 ms | the look for updates: forty signatures checked one after another | on the crypto worker first (`XprsFileCatalog.warm`), a lookup after |
+| 100 to 256 ms | opening any wapp: each of the 270 functions of the host offered to the runtime one by one, most of them only to be refused | only what the module declares (`WappEngine._declaredImports`) |
 | 108 ms | a line to an archive comes up: three signatures, the catch-up, everything that waited | step by step, signed on the crypto thread (`MeshService._onLineUp`) |
 | 187 ms | an ask of the device, signed on the thread that draws | `XprsPublisher.publishAsk` |
 

@@ -872,6 +872,16 @@ class WappEngine {
 
   // ── Load ─────────────────────────────────────────────────────────────
 
+  /// `module.name` of every import [module] declares; null when the runtime
+  /// does not say, and then everything is offered.
+  static Set<String>? _declaredImports(WasmModule module) {
+    try {
+      return {for (final i in module.getImports()) '${i.module}.${i.name}'};
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> load(Uint8List wasmBytes, {WasmModule? precompiled}) async {
     _stopwatch.start();
     // Compiling a large module (the media player wapp is ~2.7 MB) takes
@@ -5918,11 +5928,18 @@ class WappEngine {
     // their manifests still said `network`, or nothing — so all three were
     // dead on arrival with that message as the only clue. The log line below
     // is what turns it back into a sentence.
+    //
+    // Only what the module declares is offered: each offer is a call into the
+    // runtime, and one that is not needed throws. The 270 of them were a good
+    // part of what opening a wapp held the thread that draws for (100 to 256 ms
+    // on TANK2, stall gate 2026-12-29).
+    final declared = _declaredImports(module);
     for (final imp in allImports) {
       if (!halImportAllowed(imp.name, _granted)) {
         _refusedImports.add(imp.name);
         continue;
       }
+      if (declared != null && !declared.contains('${imp.moduleName}.${imp.name}')) continue;
       try {
         builder.addImports([imp]);
       } catch (_) {
