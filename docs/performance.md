@@ -3472,3 +3472,45 @@ host anything.
 > **A reader keeps its place.** "The newest hundred again" is the same work
 > each time and still misses what lies under them; "what was filed after N" is
 > nothing when nothing came.
+
+### 8.61 Three archives that compare, and what the stall gate named (2026-12-29)
+
+Two archives that keep the same person compare what they hold (XPRS.md 12.9.9).
+Measured on 320,000 records before anything was installed
+(`core/tool/scratch`, compiled as the server is):
+
+| | first version | now |
+|---|---|---|
+| 400 people, eight weeks | 2.6 s, nobody else served meanwhile | 2.8 s, nobody waits longer than 31 ms |
+| 400 people, sixty weeks | not measured | 3.5 s, longest 28 ms |
+
+Cutting the work into weeks did not help: one week of a person who says a lot
+was still 3 s. Three things did: the order of the index (oldest first; newest
+first took 256 ms where 15 were enough), two hundred records a page with a turn
+of the event loop after each, and reading each record once, not at every
+comparison.
+
+The stall gate on TANK2 found ten holds of 100 ms and more in the first build.
+Each had the same shape: several pieces of work that are cheap alone, done in
+one turn.
+
+| hold | what | now |
+|---|---|---|
+| 374 ms, 206 ms | the directory of a station with 3,002 callsigns, written in one transaction | 50 lines a transaction, a turn after each (`XprsDirectoryConsumer._keepPointers`) |
+| 123 ms | what was learned about people, 200 rows at once | 40 rows (`XprsPeople._flushSliced`); `flush()` still takes everything, for closing |
+| 130 to 203 ms | the clock of Mesh: archive, list, map, graph and connections | one of them a tick, a tick every two seconds; the graph is not built before it is shown, and who is present is worked out once for it, not three times |
+| 182 ms | the XPRS page at start: stations, packets, what is carried | one of them a tick |
+| 108 ms | a line to an archive comes up: three signatures, the catch-up, everything that waited | step by step, signed on the crypto thread (`MeshService._onLineUp`) |
+| 187 ms | an ask of the device, signed on the thread that draws | `XprsPublisher.publishAsk` |
+
+An anonymous closure has no name in a release. A build from a branch of its own
+with `recordEvery: 2, recordAtStart: 25 minutes` in `lib/main.dart` named the
+places in one run of the gate.
+
+> **One piece of work a turn.** When a clock, a connection or an answer sets off
+> several things, each gets a turn of its own. Order is kept, and nobody waits
+> for the sum.
+>
+> **What failed to open is not remembered.** A list looked at a moment before it
+> arrived stayed "not there" until the app was started again, because the pool
+> kept the failed opening (`CollectionBookPool`).

@@ -319,6 +319,38 @@ running and again with n5 switched off.
 
 Then on real devices: a desktop, TANK2 and machines on other networks.
 
+**What was measured** (2026-12-29, `portal/test/interop_three_archives.py`: seven
+stations on a network of their own, with the hours shortened to minutes):
+
+| | |
+|---|---|
+| a new station | visits every archive in reach from the announcements alone |
+| left with one archive | at all three after 4 to 9 s |
+| one archive away | the others have all; back, it has them after 31 to 53 s |
+| one archive emptied | filled again by the others after 17 to 162 s |
+| the files of a torrent | at its own archives only |
+| two who follow somebody, a private device and an archive | have the words after 40 to 282 s; listed as hosts 40 s after the words were said, in the run where both were tested |
+| every archive off | the follower still gives them |
+| the index off | the same station stands in everywhere after 195 s, of which 180 are the waiting time |
+| somebody new while it is off | known elsewhere |
+| the index back | it is the index again after 95 s, and knows who joined meanwhile |
+
+What the runs found, and what follows from it:
+
+- **An archive for everybody hosts too, and says it over a link**
+  (`POST /api/xprs/hosts`). Said with a second `t:service` it would have hidden
+  its own card.
+- **The declaration of the index is asked for once a day**, and once more before
+  anybody stands in. A station with an old one chose another stand-in than
+  everybody else.
+- **Not known is not somebody else's.** An archive that had lost its records
+  threw away the list of a torrent because nothing said whose it was. It keeps it
+  now and asks.
+- **Whoever followed a torrent before 1.17.34 gets its list at the first start**,
+  because without a list nothing can be given.
+- **A file a device has from elsewhere counts as held**, in every torrent that
+  lists it.
+
 ## 12. The changes to XPRS.md
 
 The owner agreed to all of them on 2026-12-29; they are made.
