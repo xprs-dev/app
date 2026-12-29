@@ -3500,6 +3500,7 @@ one turn.
 | 123 ms | what was learned about people, 200 rows at once | 40 rows (`XprsPeople._flushSliced`); `flush()` still takes everything, for closing |
 | 130 to 203 ms | the clock of Mesh: archive, list, map, graph and connections | one of them a tick, a tick every two seconds; the graph is not built before it is shown, and who is present is worked out once for it, not three times |
 | 182 ms | the XPRS page at start: stations, packets, what is carried | one of them a tick |
+| 1,427 ms | the look for updates: forty signatures checked one after another | on the crypto worker first (`XprsFileCatalog.warm`), a lookup after |
 | 108 ms | a line to an archive comes up: three signatures, the catch-up, everything that waited | step by step, signed on the crypto thread (`MeshService._onLineUp`) |
 | 187 ms | an ask of the device, signed on the thread that draws | `XprsPublisher.publishAsk` |
 
