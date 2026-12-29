@@ -1,8 +1,9 @@
 # Plan: Torrents in the command line
 
-> Status, 2026-12-29: accepted by the owner. Steps 1 and 2 of section 7 are built for
-> Linux and tried with several computers on one line; what is still to be proven stands
-> at each step. Steps 3 to 5 are not built. How it works now: [torrents.md](torrents.md)
+> Status, 2026-12-29: accepted by the owner. Steps 1 to 3 of section 7 are built. Tried
+> on Linux with several computers on one line, on a phone (ARM 64, from its shell, not
+> from Termux itself), and on a private station; what is still to be proven stands at
+> each step. Steps 4 and 5 are not built. How it works now: [torrents.md](torrents.md)
 > section 20.
 
 The order of the owner (2026-12-29): the Torrents wapp becomes a command line that
@@ -153,10 +154,10 @@ Each step is finished when it was used on real machines, not when its tests pass
    disk, a folder moved, a file that is there already, a file renamed in the torrent.
 2. **The wapp in the terminal.** `xprs torrents` with find, get, ls, cd, pause,
    resume, keep, remove, folder. Proof: two computers on different networks, and
-   Termux on the bench phone.
+   Termux on the bench phone. The phone is done, from its shell; two networks are not.
 3. **In a session.** `cd torrents` at a station with `xprs`; looking only with `ssh`.
    Proof: on a private station, a file of 1 GB, and nothing of it on the disk of the
-   station.
+   station. Done on 2026-12-29.
 4. **`xprs-server torrents`**, and the rest of the commands: own torrents, people,
    copies, hosting. Proof: a server without a screen that keeps a torrent and gives
    it on while n5 is off.

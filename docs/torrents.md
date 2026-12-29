@@ -942,6 +942,15 @@ here, one that is in it twice is here under both names (a hard link, a copy wher
 has none). `folder DIR` asks before it moves what is here. A chosen folder that is missing,
 because a disk was taken out, is never made again: the downloads say so and wait.
 
+**At a station.** `cd torrents` in a session of `xprs` opens the torrents of the person's own
+computer; `cd ..` and `exit` lead back to the station. The program says at login which wapps
+it shows itself (`XPRS_OWN`, an SSH environment variable), the station asks for one
+(`xprs-own`, an SSH channel request) and hears when the person is back
+(`SshSession.shown`, `SshClientAsk.own`). It learns nothing else, and what it writes meanwhile
+is shown afterwards. With any other SSH client the station has the same wapp to look with
+(`TorrentWindow`, `torrent_window_io.dart`): find, and into the public torrents whose list it
+keeps. `get` there says what to type at home.
+
 **On a phone** (TANK2, Android 14, ARM 64, the files of the Termux package started from
 the shell of the phone, 2026-12-29): find, get, pause, resume, keep, remove and a move of
 the folder in the middle of a download work, in both directions, every file identical.
