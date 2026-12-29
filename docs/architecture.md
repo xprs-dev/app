@@ -134,11 +134,12 @@ stand above every design in this document:
 7. **A feature about finding, keeping or reaching is finished when its test
    passes with n5 switched off.**
 
-What is decided and what is built are not the same yet: two archives besides
-the device instead of three, nothing compares the copies, `X3N5K5` is a
-constant with no successor, every archive collects the file lists of every
-torrent, and a phone gives nobody what it keeps of the people it follows. [plan-three-archives.md](plan-three-archives.md) says how each is
-changed and how it is proven; [archiver.md](archiver.md) is the map of the
+Built on 2026-12-29: `XprsCanonical` (who is asked for callsigns when hub1 is
+gone), `XprsTriplicate` (the copies of a person, handed on and compared),
+`TorrentDirectory` and `TorrentFinder` (whom to ask about files), `XprsHosting` and
+`XprsKeepFor` (who has the data). Nobody writes the callsign of n5 into a list of
+archives to ask. [plan-three-archives.md](plan-three-archives.md) says how each works,
+what was measured and what is open; [archiver.md](archiver.md) is the map of the
 role.
 
 ---

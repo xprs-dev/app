@@ -82,6 +82,11 @@ class ProfileView extends StatefulWidget {
   final bool keepData;
   final void Function(bool keep)? onSetKeep;
 
+  /// Followed privately (XPRS.md 16.2): this device keeps what they publish for
+  /// its owner alone and gives it to nobody.
+  final bool privateFollow;
+  final void Function(bool private)? onSetPrivateFollow;
+
   /// This is OUR own profile: show an Edit button instead of Follow/Block.
   final bool isSelf;
   final VoidCallback? onEdit;
@@ -136,6 +141,8 @@ class ProfileView extends StatefulWidget {
     this.muted = false,
     this.keepData = false,
     this.onSetKeep,
+    this.privateFollow = false,
+    this.onSetPrivateFollow,
     this.onSetMute,
     this.isSelf = false,
     this.onEdit,
@@ -153,6 +160,7 @@ class _ProfileViewState extends State<ProfileView> {
   late bool _blocked = widget.blocked;
   late bool _muted = widget.muted;
   late bool _keep = widget.keepData;
+  late bool _private = widget.privateFollow;
 
   String get callsign => widget.callsign;
   String? get npub => widget.npub;
@@ -179,6 +187,15 @@ class _ProfileViewState extends State<ProfileView> {
   void _toggleMute() {
     setState(() => _muted = !_muted);
     widget.onSetMute?.call(_muted);
+  }
+
+  void _togglePrivate() {
+    setState(() => _private = !_private);
+    widget.onSetPrivateFollow?.call(_private);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr(
+            _private ? 'geoui.profile.private.on' : 'geoui.profile.private.off',
+            {'name': _name}))));
   }
 
   void _toggleKeep() {
@@ -210,12 +227,14 @@ class _ProfileViewState extends State<ProfileView> {
           if (!widget.isSelf &&
               (widget.onSetBlock != null ||
                   widget.onSetMute != null ||
-                  widget.onSetKeep != null))
+                  widget.onSetKeep != null ||
+                  (_following && widget.onSetPrivateFollow != null)))
             PopupMenuButton<String>(
               onSelected: (v) {
                 if (v == 'block') _toggleBlock();
                 if (v == 'mute') _toggleMute();
                 if (v == 'keep') _toggleKeep();
+                if (v == 'private') _togglePrivate();
               },
               itemBuilder: (_) => [
                 // "Keep data": this device is its own NOSTR relay and Blossom
@@ -243,6 +262,28 @@ class _ProfileViewState extends State<ProfileView> {
                           onChanged: (_) {
                             Navigator.of(context).pop();
                             _toggleKeep();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                // Following somebody shares what they publish from this device
+                // too; privately, it does not and nobody sees it.
+                if (_following && widget.onSetPrivateFollow != null)
+                  PopupMenuItem(
+                    value: 'private',
+                    child: Row(
+                      children: [
+                        Icon(_private ? Icons.visibility_off : Icons.visibility,
+                            size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(tr('geoui.profile.private'))),
+                        const SizedBox(width: 8),
+                        Switch.adaptive(
+                          value: _private,
+                          onChanged: (_) {
+                            Navigator.of(context).pop();
+                            _togglePrivate();
                           },
                         ),
                       ],

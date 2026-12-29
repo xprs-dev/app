@@ -45,6 +45,7 @@ import '../services/preferences_service.dart';
 import '../services/xprs/archiver_settings.dart';
 import '../services/xprs/archiver_stats.dart';
 import '../services/xprs/xprs_archive.dart';
+import 'package:xprs_core/src/services/xprs/xprs_triplicate.dart';
 import '../services/xprs/xprs_history_server.dart';
 import '../services/xprs/xprs_station_policy.dart';
 import '../util/time_ago.dart';
@@ -1050,12 +1051,31 @@ class _ArchiverPageState extends State<ArchiverPage> {
     );
   }
 
+  /// Whether [call] has everything of the person here, as of the last time this
+  /// device compared its copy with it (XPRS.md 12.9.9).
+  String? _copyState(String call) {
+    final t = XprsTriplicate.instance;
+    if (t == null) return null;
+    final c = call.trim().toUpperCase();
+    for (final a in t.of(XprsArchive.instance.selfCallsign)) {
+      if (a.archive != c) continue;
+      if (a.atMs == null) return tr('archiver.copy.unknown');
+      return a.missing == 0
+          ? tr('archiver.copy.same')
+          : tr('archiver.copy.missing', {'n': '${a.missing}'});
+    }
+    return tr('archiver.copy.unknown');
+  }
+
   Widget _archiverTile(String call, XprsArchiverHeard? h, XprsKnownArchiver? k,
       {required Widget trailing, required bool chosen}) {
     final cs = Theme.of(context).colorScheme;
     final facts = _facts(h, k);
     final lead = _countryLead(call);
     if (lead.isNotEmpty && facts.isNotEmpty) facts[0] = '$lead${facts[0]}';
+    if (chosen) {
+      if (_copyState(call) case final state?) facts.add(state);
+    }
     return ListTile(
       leading: Icon(chosen ? Icons.cloud_done_outlined : Icons.cloud_outlined,
           color: chosen ? cs.primary : cs.onSurfaceVariant),

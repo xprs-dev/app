@@ -2659,6 +2659,16 @@ IconData geoUiResolveIcon(String name) {
       return Icons.note_add;
     case 'smartphone':
       return Icons.smartphone;
+    case 'devices':
+      return Icons.devices;
+    case 'warning':
+      return Icons.warning_amber;
+    case 'storage':
+      return Icons.storage;
+    case 'dns':
+      return Icons.dns;
+    case 'image_search':
+      return Icons.image_search;
     case 'toggle_on':
       return Icons.toggle_on;
     case 'toggle_off':

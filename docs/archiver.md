@@ -31,12 +31,11 @@ mistake this file exists to prevent (spec 12, 12.9.6).
 > Whatever is asked of the archives must still be answered with n5 switched
 > off (architecture.md §1a).
 
-**Decided on 2026-12-29, not built yet:** three archives besides the device
-instead of two, copies that are compared, stand-ins for n5, the file index of
-an `X6` at its own archives only, and devices that agree to take the data of a
-person. Each part below says what is decided and what the code does today.
-[plan-three-archives.md](plan-three-archives.md) has the steps, the tests and
-the proposed changes to the specification, which still says two.
+**Built on 2026-12-29:** three archives besides the device instead of two, copies
+that are compared, stand-ins for n5, the file index of an `X6` at its own
+archives only, following as hosting, and devices that agree to take the data of
+a person. [plan-three-archives.md](plan-three-archives.md) has the measurements,
+the tests and what is open.
 
 ## What an archive is (spec 12)
 
@@ -56,16 +55,15 @@ the proposed changes to the specification, which still says two.
   follow** (kept while followed), and **public archive** (strangers' packets,
   under a byte cap and a maximum age). Only the third announces `serve:archive`.
   **Always on** is a further promise that can only be made on top of the third.
-  **Following is hosting (2026-12-29, not built):** what is kept of the people,
+  **Following is hosting (2026-12-29, `XprsHosting`):** what is kept of the people,
   groups and torrents one follows is also given to others, and the device is
   listed as a host at the archives of each, unless it is followed privately.
-  *Today* it is kept and given to nobody, except the files of a torrent.
 - **Three archives hold a person's words, and the device as well (2026-12-29).**
   The device's own `X3` always keeps everything its `X1`s say: it is the
   backup, and the source. It does not count toward the three, because a phone
   is often off. The same holds for an `X6`, which takes the three of the `X1`
-  that made it. *Today:* two archives besides the device
-  (`XprsArchiverChoice.kAutoTarget`), and an `X6` names only the device that
+  that made it (`XprsArchiverChoice.kAutoTarget`,
+  `XprsServedCollection.archivesOf`); a private one names the device that
   holds it. How they are picked stays the same: archives the
   operator named count; automatic picks fill the rest
   (`XprsArchiverChoice.fill`, each minute in `MeshService._reconsiderArchiver`),
@@ -86,8 +84,7 @@ the proposed changes to the specification, which still says two.
   person hands it to the other archives that person named, notes whether it
   arrived, and compares with them, per week, how many records each holds and
   one fingerprint over them; what is missing is asked for. Only the archives
-  the person named take part. *Today:* they ask each other for news (12.9.9,
-  below) and nothing notices a missing copy.
+  the person named take part (`XprsTriplicate`, `/api/xprs/copies`).
 - **One archive of each person takes the copy (12.8.3 step 1).** What a
   person says to a person (`XprsMailbox.worthCarrying`: the message, its
   receipt, a like, a picture's description, a group act) goes at once,
@@ -175,10 +172,10 @@ its key, its name, and which archives are responsible for it, as the original
 packets their owners signed. For an `X6` this is all: its files and their
 hashes stay with its three archives. Always-plugged archives look for each
 other, stay in contact with several, and pass these records on, so that any of
-them can say whom to ask. *Today:* the records do cross (the table above), but
-a new device could reach one archive of twelve, and n5 reached the archive with
-901,000 records 9 times and failed 332 times in a day. An archive is named
-without what is needed to call it.
+them can say whom to ask. An answer about archives carries the key and the
+Reticulum identity of each, or it names stations nobody can call
+(`XprsHistoryServer._cardOf`): until 2026-12-29 a new device could reach one archive
+of twelve, afterwards every one that is not behind a chain of public hubs.
 
 **The canonical index, and its stand-ins (2026-12-29).** n5 (`X3N5K5`) says
 which key holds which callsign (spec 6.4.2). It is an index others copy, not a
@@ -195,8 +192,9 @@ machine everybody needs:
 - when n5 is back it reads what was recorded meanwhile, announces itself, and
   the stand-in steps back.
 
-*Today:* the key of n5 is a constant (`xprs_primary.dart`) and nobody follows
-it.
+`XprsCanonical` is this rule. Whoever asks who holds a callsign asks
+`XprsCanonical.instance.archives`, never a callsign written into the code. A network
+of its own names its own index (`index:` in the server config).
 
 **Advertising an archive (13.0.5).** What it offers rides `t:service`
 (`serve:`, `count:`, `room:`, `size:` = free space still offered, stepped
@@ -241,7 +239,7 @@ the phone sends it once.
 archive (architecture.md, "The device and its people"): a phone is an `X3`
 too, carrying one or more `X1`s. A file is held by an `X3`, never by an `X1`.
 Every `X1` has chosen archives: the phone fills the places besides its own
-`X3` (two today, three decided) with archives it can reach (12.8.3, step zero), so "a person without
+`X3` with archives it can reach (12.8.3, step zero), so "a person without
 archives" exists only while
 all of them are down. The chosen list, in order, is what the person's
 `t:mailbox hold:` declares, best first.
@@ -407,11 +405,11 @@ minutes: 628 uploads in six days, on mobile data.)
 | `xprs_gossip.dart` | L2/L3 tables, caps, per-signer quotas, the miss-path ask |
 | `xprs_mailbox.dart`, `xprs_forwarder.dart` | holding mail, release on hearing or on a verified receipt, forwarding toward fresh sightings. A held ask (`cmd:history`, `cmd:file`) never gets a receipt, so `sweepHeld` hands it over once and drops it, and drops older copies of the same question from the same asker unsent (12.8.2) |
 | `xprs_publisher.dart` (`depositArchivers`) | pushes every own publication to each chosen archive as a directed copy: socket first, else LXMF, else a bounded queue |
-| `xprs_archiver_choice.dart` | which archives this station uses: the named ones, then automatic picks filling two places (three decided) besides the device `X3` (`fill`, `ranked`, `compare`) |
+| `xprs_archiver_choice.dart` | which archives this station uses: the named ones, then automatic picks filling three places besides the device `X3`, the ones that answered a visit first (`fill`, `ranked`, `compare`) |
 | `xprs_line_io.dart` | the `dial:` socket lane (13.0.2): at most two sockets; the archive delivers on it unasked |
 | `xprs_observation.dart` | deposits this station's `hears:` observations and identity with its archives (12.1, 12.8.1) |
 
-### Who takes the binary data (2026-12-29, not built)
+### Who takes the binary data (2026-12-29, `XprsKeepFor`)
 
 No archive is asked to take the files of a torrent. Its **followers** host it,
 each up to the limit of their device and together more than once over; the
@@ -432,12 +430,12 @@ a second decision and not part of being an archive.
 
 ### Who holds which file (12.9.2, `plan-collections.md` §2d)
 
-**Decided 2026-12-29:** only the three archives an `X6` names keep the index of
+**Since 2026-12-29** only the three archives an `X6` names keep the index of
 its files (its zx: names, sizes, hashes, text, similarity) and answer questions
 about them. The others know the `X6`, its key and those three. A search finds
 the X6 in the directory first and then asks the fewest archives that cover
-them. What follows is the code of today, where every archive that indexes
-collects the list of every collection announced.
+them. A record whose torrent names others is kept without its files
+(`XprsCollectionIndexer.answersFor`), and one collected before is forgotten.
 
 The archive is the index, people are the holders: like a tracker, it knows
 who has a file and never keeps the file. Same code on the phone, the desktop
@@ -509,11 +507,6 @@ the packet itself.
 
 ## Known gaps
 
-0. **One machine in the middle** (2026-12-29, the first thing to repair). Of 42
-   people whose declaration n5 saw, 32 name a single archive and 41 name n5.
-   Links between archives mostly fail, the copies of a person are not compared,
-   n5 has no stand-in, and every archive collects every file list.
-   [plan-three-archives.md](plan-three-archives.md).
 1. **XDIR is not used by Search** or by the deliberate reads. It is consumed
    only to build `m:try`. A found callsign's posts should be asked of the
    keepers the directory names (12.9.6).

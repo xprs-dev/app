@@ -114,7 +114,7 @@ verify. Which key HOLDS the callsign is the lease of XPRS.md 6.4.2 (since
 2026-12-21 for derived callsigns too): the first key heard, for a year after
 it was last heard, hub1 (`X3N5K5`) outranking everybody's own hearing
 (`XprsPeople.leaseHolder`). When hub1 is gone, the oldest of the three archives
-it named stands in (decided 2026-12-29, not built: archiver.md, "The canonical
+it named stands in (2026-12-29, `XprsCanonical`: archiver.md, "The canonical
 index"). `recordCallsignPubkey` refuses a key that is not
 the holder, and the Profile screen marks one of our own callsigns another
 key holds. **This is a record each node keeps and never a verdict

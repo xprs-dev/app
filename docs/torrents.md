@@ -951,12 +951,12 @@ One place makes and reads it: `collection_ref.dart`, `torrentAddressOf` and
 
 ## 22. Finding torrents (2026-12-28)
 
-> **To be replaced (owner, 2026-12-29).** What this section describes makes
-> every archive collect the file lists of every torrent, and in practice only
-> n5 answered. An `X6` gets three archives like an `X1`; they alone keep the zx
-> index of its files; a search finds the X6 in the directory every large
-> archive shares and then asks those archives. The files themselves go only to
-> devices the person named and whose owners agreed.
+> **Since 2026-12-29** an `X6` has three archives like an `X1`. They alone keep the
+> zx index of its files; a search finds out from the directory every large archive
+> has whom to ask, and asks those. Followers host the files, and devices the person
+> named whose owners agreed. Found by words, by the hash of a file and by what a
+> picture looks like. Where this section says that every archive collects the
+> lists of all torrents, it describes what was replaced.
 > [plan-three-archives.md](plan-three-archives.md).
 
 An archive keeps the words of the names and paths of the public torrents whose

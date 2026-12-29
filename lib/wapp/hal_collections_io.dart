@@ -10,6 +10,8 @@ import 'package:xprs_core/src/services/collections/collection_follow_io.dart';
 import 'package:reticulum/reticulum.dart' show PieceOrder;
 import 'package:xprs_core/src/services/collections/collection_ref.dart';
 import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
+import 'package:xprs_core/src/services/collections/xprs_keep_for.dart';
+import 'package:xprs_core/src/services/preferences_service.dart';
 
 /// What a request asks: [value] to write back (a list, a map, an answer), or
 /// only [code] (0 queued, -1 malformed, -3 not ready).
@@ -59,6 +61,11 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
     case 'find':
       if (s('q').isEmpty) break;
       shelf.find(tag, s('q'));
+      return queued;
+    // What a picture in a torrent looks like, as a question for 'find'.
+    case 'likeness':
+      if (s('id').isEmpty || s('path').isEmpty) break;
+      shelf.likeness(tag, s('id'), s('path'));
       return queued;
     case 'search':
       shelf.search(tag, s('id'), s('q'));
@@ -129,6 +136,8 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
           prefix: s('prefix'),
           name: s('name'),
           private: s('private') == 'true',
+          // Followed privately: this device gives nothing of it to others.
+          alone: s('alone').isEmpty ? null : s('alone') == 'true',
           unsure: s('private') == 'unsure',
           mode: CollectionFetchMode.values.firstWhere((m) => m.name == s('mode'),
               orElse: () => CollectionFetchMode.notify)));
@@ -151,6 +160,45 @@ import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
       if (m == null) break;
       unawaited(follows.setMode(key(), m));
       return queued;
+    // Follow privately, or like everything else ('on').
+    case 'alone':
+      unawaited(shelf.setAlone(key(), s('on') == 'true'));
+      return queued;
+    // Where the copies are, asked now: {of, here:{whole,files}, rows:[{call,
+    // whole?,files?,away?,answer?}]}.
+    case 'copies':
+      if (s('id').isEmpty) break;
+      shelf.copies(tag, s('id'));
+      return queued;
+    // Ask a device to keep a whole copy ('on'), or to give it up.
+    case 'keep_on':
+      if (s('id').isEmpty || s('device').isEmpty) break;
+      shelf.askKeep(tag, s('id'), s('device'), on: s('on') != 'false');
+      return queued;
+    // What this device gives to others: read, or set with 'mb', 'on', or
+    // 'call' and 'gb' (0 takes it back).
+    case 'sharing':
+      final p = PreferencesService.instanceSync;
+      if (p == null) return (code: -3, value: null);
+      final mb = int.tryParse(s('mb')), gb = double.tryParse(s('gb').replaceAll(',', '.'));
+      if (mb != null) p.torrentHostMb = mb;
+      if (s('on').isNotEmpty) p.xprsHosting = s('on') == 'true';
+      if (s('call').isNotEmpty && gb != null) {
+        XprsKeepFor.instance.allow(s('call'), (gb * 1000000000).round());
+      }
+      if (mb != null || s('on').isNotEmpty) shelf.hostAll();
+      return (code: 0, value: {
+        'on': p.xprsHosting,
+        'mb': p.torrentHostMb,
+        'used': [for (final d in shelf.downloads.all) if (d.hosted) d.have].fold<int>(0, (n, x) => n + x),
+        'kept': [
+          for (final r in shelf.list())
+            if (r.keptFor.isNotEmpty) {'id': r.id, 'name': r.name, 'for': r.keptFor, 'bytes': r.hosted}
+        ],
+        'allowed': [
+          for (final e in XprsKeepFor.instance.allowed.entries) {'call': e.key, 'bytes': e.value}
+        ],
+      });
     case 'forget':
       unawaited(shelf.forget(s('id')));
       return queued;

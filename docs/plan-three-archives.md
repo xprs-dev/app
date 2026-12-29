@@ -1,9 +1,8 @@
 # Plan: three archives, an index that survives n5, and who takes the bytes
 
-Status: decided by the owner on 2026-12-29, nothing built yet. What the code
-does today is said in each section. `XPRS.md` is not changed by this plan: the
-passages that would have to change are proposed at the end and wait for the yes
-of the owner.
+Status: decided by the owner on 2026-12-29 and built the same night. Each section
+ends with what was built and what is still open. `XPRS.md` was changed with the
+agreement of the owner (section 12).
 
 ## 1. Why
 
@@ -64,7 +63,11 @@ Some of the 32 may be visitors of the page of n5, which names itself alone.
 - A new device with no archive of its own uses the ones it can reach, also on
   the LAN or over Bluetooth. Nothing in this needs the internet.
 
-Today: two besides the device; an X6 names only the device that holds it.
+**Built.** `XprsArchiverChoice` (three; before anything else it prefers archives
+that answered a visit, and one that has not answered for a day gives its place to
+one that does), the declaration of an `X6` (`XprsServedCollection.archivesOf`), and
+the page of a station, which offers three (`MeshService.threeArchives`). Open:
+choosing other archives for one torrent has no screen.
 
 ## 4. The copies are checked
 
@@ -83,8 +86,12 @@ Today: two besides the device; an X6 names only the device that holds it.
 
 The same comparison serves an X6, over the versions of its zx.
 
-Today: the archives of a person ask each other for news every 10 to 60 minutes
-(XPRS.md 12.9.9). Nothing notices when a copy is missing.
+**Built.** `XprsTriplicate`, over the station interface `/api/xprs/copies`: what
+is new is offered to the other archives after 15 seconds, by its identifiers
+first, so what they have costs nothing more; once a day, and when one is back,
+two archives compare per person and week. An archive no link reaches still gets
+what is new by packet. The Archive page of the app shows the state of each. An
+ESP32 station does not compare; it keeps to the asks of 12.9.9.
 
 ## 5. The directory every large archive has
 
@@ -102,6 +109,17 @@ archives fetches one.
   identity it states. A name without those is a name nobody can call.
 - **Answering.** Any of them answers "who is X1ABC" and "where is X6ABC kept".
   Small stations keep only what they need and ask.
+
+**Built, and what was wrong** (measured 2026-12-29 from a device that had just been
+set up):
+
+| fault | measured | repair |
+|---|---|---|
+| a name without an address | of 12 archives known by name, 11 had no key and no address: nobody could call them. Given the address, a link came up in 1 to 5 seconds | an answer about archives carries the key and the Reticulum identity of each |
+| an archive that does not answer as one | 3 of 12 announced `serve:archive` and answered every visit with "not here", because the switch for their page was off | who announces an archive answers questions to the archive; the switch is for the page and the rooms |
+| the same dead route again | after a link without an answer the next try took the same path, for hours, through a hub that carries no links | the path is dropped and asked for again |
+| being heard taken for being reachable | 6 of 12 are 5 to 16 hops away through public hubs; packets arrive there, links mostly do not | archives are chosen by whether they answered a visit |
+| one bad packet | a packet nobody could read ended the `xprs` command | it is counted and dropped |
 
 ## 6. n5 gone
 
@@ -137,12 +155,11 @@ keys claimed one callsign during a split, the one heard first keeps it.
 list they have. A callsign made there is kept as provisional and is settled
 when the first of the four is reached, by the same rule: heard first, stays.
 
-Today: `X3N5K5` is a constant in the code (`xprs_primary.dart`) with no
-successor. XPRS.md 6.4.2 says a network that cannot reach it goes on by the
-majority of the archives a reader chose.
-
-Open: which three n5 nominates. They must be always plugged and reachable, and
-step 1 of the work shows which are.
+**Built.** `XprsCanonical`: whoever wants to know who holds a callsign asks its
+`archives`. No vote is sent: the declaration of n5 and its keys file give everybody
+the same order, and the two archives that must agree are asked for the newest
+announcement of n5 they hold. The list of n5 is read from any archive that has it.
+n5 names its three by itself, as every station does: the ones that answered it.
 
 ## 7. Search
 
@@ -159,9 +176,12 @@ step 1 of the work shows which are.
 An archive may keep one combined index over the X6 it is responsible for, so
 that a search does not open thousands of files. It keeps none of others.
 
-Today: every archive that indexes fetches the list of files of every torrent
-announced and builds a word index of them (`torrent_words.zx`), and a search
-asks up to four archives. Both go.
+**Built.** `XprsCollectionIndexer` keeps the lists of the torrents that name its
+archive and forgets the others; `TorrentDirectory` and `torrentCover` say whom to
+ask; `TorrentFinder` asks, and names the archives that did not answer. Found by
+words, by the hash of a file, and by what a picture looks like (from the small
+pictures a list carries): "Find similar pictures" on the page of a file, and `xprs
+find photo.jpg`. Open: files that are alike in their bytes and are no pictures.
 
 ## 8. Who takes the binary data
 
@@ -191,8 +211,10 @@ section is about the last: a whole copy somebody has agreed to keep.
   their own rule and their small limits (archiver.md, "Attachments of public
   messages").
 
-Today: "Keep all files" exists for a person on their own device, and a server
-can be configured to keep a collection. Nothing lets one person allow another.
+**Built.** `XprsKeepFor`, `cmd:put` with `tag:collection`; in the app under
+Torrents, "Sharing" (whom this device keeps torrents for) and "Copies" (which
+devices have a torrent, and "Keep on another device"). Open: a private torrent
+cannot be kept this way yet.
 
 ## 9. Following is hosting
 
@@ -227,23 +249,24 @@ stronger, and without that a torrent is only a copy in a few named places.
   still has it. That is the case that matters off-grid.
 - **Never mail.** What is addressed to a person is not published, and a follower
   does not get it.
-- **Private torrents.** Today a kept copy is given to nobody, because only the
-  device of the owner knows who may have it. For members to host for members,
-  each needs that list signed by the key of the torrent. Proposed, not decided.
+- **Private torrents.** A kept copy is given to nobody, because only the device
+  of the owner knows who may have it. For members to host for members, each needs
+  that list signed by the key of the torrent. The specification allows it (10.11);
+  not built.
 - **Fetching once is not following.** `xprs get` gives while it runs and is not
   listed.
 
-**What this gives away, to be decided.** XPRS.md 16.2 keeps the list of who
-follows whom on the device, because published it is a permanent record of who
-reads whom. A host is listed in public, and the `X3` of a device leads to its
-owner. Proposed: hosting is what following does, and a person can follow
-something **privately**; then the device keeps it for them alone, gives it to
+**What this gives away.** A host is listed in public, and the `X3` of a device
+leads to its owner. So a person can follow something **privately** (decided
+2026-12-29, XPRS.md 16.2): then the device keeps it for them alone, gives it to
 nobody and is on no list. The screen says which it is.
 
-Today: a phone keeps the posts of the people it follows without limit and
-answers others only with its own words and the public rooms. A follower of a
-torrent gives the files it downloaded and is announced as a holder, but
-following downloads nothing unless the person switched that on.
+**Built.** `XprsHosting`: whoever is followed is served by name to anybody, and the
+device tells their archives, once a day and a minute after a change. Followers of
+a torrent take its rarest files (`torrentHostPick`), 2 GB on a phone and 10 GB on
+a computer unless set otherwise, on Wi-Fi or a cable only. "Follow privately" is
+on the profile of a person and on a torrent. A public group is served to whoever
+asks, as before.
 
 ## 10. Steps
 
@@ -296,11 +319,11 @@ running and again with n5 switched off.
 
 Then on real devices: a desktop, TANK2 and machines on other networks.
 
-## 12. Proposed changes to XPRS.md (not made)
+## 12. The changes to XPRS.md
 
-The specification stays as it is until the owner agrees to each of these.
+The owner agreed to all of them on 2026-12-29; they are made.
 
-| section | says today | proposed |
+| section | said before | says now |
 |---|---|---|
 | 12.8.3, step zero | a station leans on at least two archives besides the device, three places in all | at least three besides the device, four places in all; the same for an `X6` |
 | 6.4.2, primary directory | one primary; without it the majority of the archives a reader chose | the primary names three archives with its own `t:mailbox`; the one it heard first stands in after three hours, named by two of the three, until the primary is heard again; the signed list is handed on by any archive |
@@ -313,6 +336,6 @@ The specification stays as it is until the owner agrees to each of these.
 
 | 16.2 and 12 | the follow list never leaves the device; a pocket phone announces nothing | following is hosting: the device is listed as a host at the archives of what it follows, unless the person follows privately |
 | 12.9.2 | a holder of a collection announces it | whoever hosts any callsign it follows is listed at the archives of that callsign, in the form of 10.9.1 |
-| 10.11, private | a kept private copy is given to nobody | members may give to members, checked against a list signed by the `X6` (proposed) |
+| 10.11, private | a kept private copy is given to nobody | members may give to members, checked against a list signed by the `X6` |
 
 No new key is needed beyond `archive:`, decided on 2026-12-28.
