@@ -895,10 +895,24 @@ from 2026-12-28 02:00 to 08:30 every device stopped after 512 MB until it was
 started again. Only a torrent of 1 GB showed it. A node whose host decides gets
 `ServeQuota.none()`.
 
-## 20. In a terminal (2026-12-28)
+## 20. In a terminal (2026-12-28, the wapp since 2026-12-29)
 
-The `xprs` command gets and shares torrents without a login and without the
-program with the window:
+`xprs torrents` is the Torrents wapp in a terminal: no login, no program with a
+window, and everything stays on this computer, in a folder the person chooses once.
+
+```
+torrents> find field day
+torrents> get 1
+torrents> ls
+  1  Boat trip/    94 MB  whole, shared
+  2  Field day/   1.2 GB  12%  6.1 MB/s
+torrents> cd 2
+```
+
+`help` lists the commands: find, get, pause, resume, keep, updates, remove, share,
+refresh, address, copies, folder. Each works in one line too, for scripts
+(`xprs torrents pause 2`), and ends with an error when it did not work. The shorter
+ones from before stay:
 
 ```
 xprs find WORDS             torrents and files with these words
@@ -906,19 +920,30 @@ xprs files ADDRESS          what is in it
 xprs get ADDRESS            all of it, into a folder of its name here
 xprs get ADDRESS Films      one folder of it, or one file
 xprs get ADDRESS --to DIR   somewhere else
-xprs get ADDRESS --keep     and go on sharing it until Ctrl+C
-xprs share FOLDER           share a folder of this computer until Ctrl+C
+xprs get ADDRESS --keep     and go on sharing it
+xprs share FOLDER           share a folder of this computer
+xprs torrents stop          ends what runs in the background
 ```
 
-ADDRESS is what the app copies (§21); the short name (`X6ABCD/FILMS`) is read too. The same command goes on with what was cut short. It is the
-same engine, `terminal/client/xprs_torrents_io.dart`: a small station of its
-own for as long as it runs, with its own folder (`<data dir>-command`), since
-two programs do not write one store. `XPRS_LOG=1` writes its log to stderr.
+ADDRESS is what the app copies (§21); the short name (`X6ABCD/FILMS`) is read too.
 
-The command takes what it was asked for and nothing for others, although it follows
-a torrent to read its list and following is hosting in the app: in 1.17.34
-`xprs files` downloaded all of a torrent into the current folder. The whole Torrents
-wapp in the terminal is planned in [plan-torrents-terminal.md](plan-torrents-terminal.md).
+**One program has the torrents: the keeper** (`terminal/client/torrent_keeper_io.dart`).
+The first command starts it, the others talk to it over a socket that only this person
+can open (`<data dir>-command/keeper.sock`), so two commands never write one store. It
+goes on after the terminal is closed until the downloads are whole, or as long as
+something is kept or shared, and ends two minutes after nothing is left to do.
+`XprsTorrentStation` is the station in it: it takes what it was asked for and nothing for
+others, holds no archive and passes nothing on. Its log is `keeper.log` beside the socket.
+
+**The folder** (`TorrentDownloads.root`, `place`, `moveAll`). A file that lies there
+already with the right hash is taken, not loaded. A file renamed in the torrent is renamed
+here, one that is in it twice is here under both names (a hard link, a copy where the disk
+has none). `folder DIR` asks before it moves what is here. A chosen folder that is missing,
+because a disk was taken out, is never made again: the downloads say so and wait.
+
+The wapp is a file as everywhere: `collections.wapp` beside the program, or a newer one in
+`<data dir>-command/wapps`. It runs in a process of its own (`packages/wapp_host`). What is
+left to do is in [plan-torrents-terminal.md](plan-torrents-terminal.md).
 
 ## 21. The address of a torrent (2026-12-28)
 

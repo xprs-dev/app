@@ -210,9 +210,10 @@ jobs:
           name: xprs-windows
           path: build/installer/*-setup.exe
 
-  # The `xprs` command for Termux on Android. Like Windows, its failure never
-  # holds back a release.
+  # The `xprs` command for Termux on Android, with the library that the APK was
+  # built with. Like Windows, its failure never holds back a release.
   termux:
+    needs: android
     uses: ./.github/workflows/termux.yml
 
   publish:

@@ -1,7 +1,9 @@
 # Plan: Torrents in the command line
 
-> Status: plan, 2026-12-29. Nothing of sections 2 to 8 is built. The faults of
-> section 1 marked "repaired" are repaired in the core.
+> Status, 2026-12-29: accepted by the owner. Steps 1 and 2 of section 7 are built for
+> Linux and tried with several computers on one line; what is still to be proven stands
+> at each step. Steps 3 to 5 are not built. How it works now: [torrents.md](torrents.md)
+> section 20.
 
 The order of the owner (2026-12-29): the Torrents wapp becomes a command line that
 is reached from `xprs` and from `xprs-server`. It runs locally: nothing is
@@ -127,7 +129,7 @@ it over a socket in their data folder that only this person can open.
 
 | Piece | Layer | Learns of changes from |
 |---|---|---|
-| Commands, lists, words: `apps/collections/cli.c`, `screens/terminal.ui.json`, over the `hal_collections` it uses on a phone | wapp, Torrents 0.12 | `core.collections`, as on the phone |
+| Commands, lists, words: `apps/collections/terminal.h`, `screens/terminal.ui.json`, over the `hal_collections` it uses on a phone | wapp, Torrents 0.12 | `core.collections`, as on the phone |
 | The requests of `hal_collections` (today `app/lib/wapp/hal_collections_io.dart`, which uses nothing but the core) | core; the app keeps a one-line export | |
 | Keeper: socket, start, end, folder, one at a time | core, `terminal/client/` | `TorrentDownloads.changes`, the shelf |
 | Local folder view: `TermShell` and `WappText` with no person behind them | core, `terminal/client/` | |

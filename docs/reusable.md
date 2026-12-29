@@ -3202,9 +3202,11 @@ with CPU per thread, memory and store sizes once a minute (`usage/usage.jsonl`,
 `GET /api/usage`). `tool/release_symbols.sh <tag> <offset>...` names functions of a
 release from `simpleperf` offsets. See performance.md 8.48.
 
-## A module in a process of its own (server)
+## A module in a process of its own (`packages/wapp_host`)
 
-Server `lib/wapps/module_process.dart`: `ModuleProcess.start(name)`, then a
+Plain Dart, for the server and the `xprs` command (2026-12-29; in the server before).
+`WappPackage.read` opens a `.wapp`, `HostedTextWapp` runs one for a text screen.
+`module_process.dart`: `ModuleProcess.start(name)`, then a
 `ModuleLink` (`open`, `send`, `event`, `run`, `close`; `lost` says it is gone). What
 the module may ask is declared by shape (`'xprs_history': 'so>i'`) and answered in
 one `Answer Function(name, args, blob)`; see `person_wapp.dart` and `bot_host.dart`.

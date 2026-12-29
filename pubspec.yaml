@@ -80,6 +80,9 @@ dependencies:
     path: ../reticulum-dart
   reticulum_ble:                           # the Flutter BLE half of the library
     path: ../reticulum-dart/packages/reticulum_ble
+  # Runs the module of a wapp without a window: bin/xprs_cli.dart.
+  wapp_host:
+    path: packages/wapp_host
   xprs_core:                               # the shared XPRS core (xprs-dev/core), also used by the server
     path: ../core
   meta: ^1.15.0                            # @visibleForTesting without package:flutter in core-layer files

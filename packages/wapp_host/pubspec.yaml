@@ -1,0 +1,16 @@
+name: wapp_host
+description: >-
+  Runs the module of a wapp (WebAssembly) in a process of its own, for a host
+  without a window: the server's terminal and bots, and the xprs command.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  archive: ^3.6.1
+  wasm_run:
+    path: ../../third_party/wasm_run
+  xprs_core:
+    path: ../../../core

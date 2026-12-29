@@ -17,6 +17,10 @@
 # `-c "<command>"` in such an image with $TERMUX_SHARE seen as /share. The
 # result is the same, byte for byte, as when built on a phone.
 #
+# WASM_LIB names libwasm_run_dart.so for ARM 64, which runs the Torrents wapp
+# (`xprs torrents`): the one in the APK of the app, built from source there. It
+# needs nothing but the C library of Android.
+#
 # Needs `flutter pub get` before. Run it through the build queue like any
 # other compile.
 set -euo pipefail
@@ -25,6 +29,7 @@ OUT=$(mkdir -p "${1:?usage: tool/build_termux.sh <out folder> [revision]}" && cd
 REV=${2:-}
 : "${TERMUX_RUN:?names a program that runs a command in a Termux image}"
 : "${TERMUX_SHARE:?the folder that image sees as /share}"
+: "${WASM_LIB:?libwasm_run_dart.so for ARM 64, as in the APK}"
 
 DART_VER=3.14.5
 SDK_URL=https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VER/sdk/dartsdk-linux-x64-release.zip
@@ -64,6 +69,8 @@ D=$PKG$PREFIX
 mkdir -p "$PKG/DEBIAN" "$D/bin" "$D/lib/xprs" "$D/share/doc/xprs"
 install -m 755 "$TERMUX_DART/dartaotruntime" "$D/lib/xprs/runtime"
 install -m 644 "$TERMUX_SHARE/xprs.aot" "$D/lib/xprs/xprs.aot"
+install -m 644 "$WASM_LIB" "$D/lib/xprs/libwasm_run_dart.so"
+install -m 644 assets/wapps/collections.wapp "$D/lib/xprs/collections.wapp"
 install -m 644 "$SDK/LICENSE" "$D/share/doc/xprs/LICENSE.dart"
 install -m 644 LICENSE "$D/share/doc/xprs/LICENSE"
 cat > "$D/bin/xprs" <<EOF
@@ -78,7 +85,7 @@ Architecture: aarch64
 Maintainer: XPRS
 Installed-Size: $(du -sk "$PKG/data" | cut -f1)
 Homepage: https://xprs.dev
-Description: XPRS in a terminal: chat, e-mail and games on a station
+Description: XPRS in a terminal: torrents here, and chat, e-mail and games on a station
 EOF
 chmod -R u=rwX,go=rX "$PKG"
 dpkg-deb --root-owner-group -Zxz -b "$PKG" "$OUT/xprs-$VER-termux-arm64.deb"
