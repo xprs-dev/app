@@ -8373,15 +8373,23 @@ function moreArchivers(base){
     });
   })(0);
 }
-/* Sign `t:mailbox hold:<list>` (XPRS.md 9.12) and hand it to every station
-   in the list: stations do not pass it on to each other over Reticulum. */
+/* Sign `t:mailbox hold:<list> archive:<list>` (XPRS.md 9.12) and hand it to
+   every station in the list: stations do not pass it on to each other over
+   Reticulum. `archive:` is the key and `hold:` its earlier name, which every
+   station in use reads: both say the same list in the one signed packet,
+   `hold:` alone where both do not fit 250 bytes. */
+function mailboxPacket(list,ts,until){
+  var csv=list.join(','),o={t:'mailbox',f:mycall,ts:ts,hold:csv,archive:csv,until:until};
+  if(u8(xpEncode(o)).length+5+80>250)delete o.archive;   /* sig: is 80 characters here */
+  return o;
+}
 function declareHold(list){
   list=list.slice(0,5);
   if(!list.length)return;
   /* The list is the account's from now: what is added next builds on it. */
   accSet({hold:list});
   declaring=true;
-  signAny({t:'mailbox',f:mycall,ts:tsNow(),hold:list.join(','),until:tsPlus(30*86400)},function(w){
+  signAny(mailboxPacket(list,tsNow(),tsPlus(30*86400)),function(w){
     if(!w){declaring=false;return;}
     postWire(w,function(ok){
       declaring=false;
