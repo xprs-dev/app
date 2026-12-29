@@ -915,6 +915,11 @@ same engine, `terminal/client/xprs_torrents_io.dart`: a small station of its
 own for as long as it runs, with its own folder (`<data dir>-command`), since
 two programs do not write one store. `XPRS_LOG=1` writes its log to stderr.
 
+The command takes what it was asked for and nothing for others, although it follows
+a torrent to read its list and following is hosting in the app: in 1.17.34
+`xprs files` downloaded all of a torrent into the current folder. The whole Torrents
+wapp in the terminal is planned in [plan-torrents-terminal.md](plan-torrents-terminal.md).
+
 ## 21. The address of a torrent (2026-12-28)
 
 ```
