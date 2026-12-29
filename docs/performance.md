@@ -3510,6 +3510,7 @@ one turn.
 | 100 to 256 ms | opening any wapp: each of the 270 functions of the host offered to the runtime one by one, most of them only to be refused | only what the module declares (`WappEngine._declaredImports`) |
 | 108 ms | a line to an archive comes up: three signatures, the catch-up, everything that waited | step by step, signed on the crypto thread (`MeshService._onLineUp`) |
 | 187 ms | an ask of the device, signed on the thread that draws | `XprsPublisher.publishAsk` |
+| 167 and 132 ms | up to 300 cards of other archives, given by one archive: read, looked up and received in one go (found the next day, a phone that was offline for hours) | in slices of 8 ms (`MeshService.takeCards`) |
 
 An anonymous closure has no name in a release. A build from a branch of its own
 with `recordEvery: 2, recordAtStart: 25 minutes` in `lib/main.dart` named the
