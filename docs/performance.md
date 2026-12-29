@@ -3461,6 +3461,12 @@ Status holds nothing. What the gate still names there: the clock of Mesh (120
 to 203 ms), the directory of a station with 3,000 callsigns (232 ms), and one
 long `t:result` on the way in (187 ms).
 
+The cards themselves were next (2026-12-29): a screenful built and laid out in
+one frame held 101 ms, 109 with the command that tells the wapp the filter.
+`ActivityFeed` now shows 4 cards in the first frame, 8 in the second and the
+rest in the third, also after a change of tab, and tells the wapp after the
+last. `test/activity_feed_grows_test.dart` holds that.
+
 `core/test/feed_store_thread_test.dart` fails when something held is written
 again, `apps/social/tests/native` when six openings with nothing new hand the
 host anything.

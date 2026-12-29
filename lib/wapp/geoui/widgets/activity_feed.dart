@@ -242,6 +242,32 @@ class _ActivityFeedState extends State<ActivityFeed> {
   int _newCount = 0;
   bool _loadingOlder = false;
 
+  /// How many posts the list may build now; null = all of them. A screenful of
+  /// cards built in one frame held the thread that draws for 101 ms on a
+  /// TANK2 (performance.md 8.60), so a list shown for the first time grows over
+  /// three frames: 4 cards, 8, then the rest.
+  int? _rows;
+  static const _firstRows = 4;
+
+  /// Show the list from its first cards; [done] runs once it is whole.
+  void _startRows([VoidCallback? done]) {
+    _rows = _firstRows;
+    _growRows(done);
+  }
+
+  void _growRows(VoidCallback? done) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final now = _rows;
+      if (!mounted) return;
+      if (now == null) {
+        done?.call();
+        return;
+      }
+      setState(() => _rows = now < _firstRows * 2 ? _firstRows * 2 : null);
+      _growRows(done);
+    });
+  }
+
   bool get _atTop => !_scroll.hasClients || _scroll.offset <= 12;
 
   void _onScroll() {
@@ -254,6 +280,7 @@ class _ActivityFeedState extends State<ActivityFeed> {
 
   Future<void> _loadOlder() async {
     if (_loadingOlder || _shown.isEmpty || widget.onLoadOlder == null) return;
+    if (_rows != null) return; // the end of a list still growing is not its end
     var oldest = DateTime.now().millisecondsSinceEpoch;
     for (final post in _shown) {
       final t = (post['t'] as num?)?.toInt();
@@ -315,9 +342,8 @@ class _ActivityFeedState extends State<ActivityFeed> {
     // The countdown follows every keystroke.
     _input.addListener(_onTyped);
     _draft.addListener(_onDraft);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onFilterChanged?.call(_filterToString(_filter));
-    });
+    // The wapp hears the filter after the last cards, not in their frame.
+    _startRows(() => widget.onFilterChanged?.call(_filterToString(_filter)));
   }
 
   @override
@@ -510,7 +536,7 @@ class _ActivityFeedState extends State<ActivityFeed> {
     // Read-only (search results): show all posts as-is; no live snapshot games.
     // Otherwise render the FROZEN snapshot (so new posts don't shove the screen
     // while the user reads); the "N new posts" pill pulls the fresh ones in.
-    final posts = widget.readOnly
+    final all = widget.readOnly
         ? widget.posts.reversed
               .where(
                 (p) => !widget.hiddenCalls.contains(
@@ -519,6 +545,9 @@ class _ActivityFeedState extends State<ActivityFeed> {
               )
               .toList()
         : _filtered(_shown);
+    final rows = _rows;
+    final posts =
+        rows == null || all.length <= rows ? all : all.sublist(0, rows);
     // Key→index map for findChildIndexCallback: Flutter probes that callback
     // once per keyed child when the list shifts, and the old linear scan
     // built O(n) key strings per probe — O(n²) string builds on a 200-post
@@ -703,6 +732,7 @@ class _ActivityFeedState extends State<ActivityFeed> {
             // nothing, and the tab looked empty while the archive was full.
             _shown = widget.posts;
             _newCount = 0;
+            _startRows();
           });
           if (_scroll.hasClients) _scroll.jumpTo(0);
           widget.onFilterChanged?.call(_filterToString(value));
