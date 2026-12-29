@@ -1,0 +1,7 @@
+A wapp is offered only the host functions it declares; Mesh 1.11.26 bundled
+Mesh 1.11.26: the map on the first tick, a tick a second
+Asks and answers about files are signed on the crypto worker
+Web chat page from portal a1ee1fc: the declaration says hold: and archive:; corpus from spec cbe433e
+The feed shows 4 cards, 8, then the rest: a screenful in one frame held the drawing thread 101 ms
+Bundled: Mesh 1.11.25
+...and 155 more changes.
