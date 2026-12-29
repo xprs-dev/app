@@ -1746,8 +1746,13 @@ wapp gets this by sending `convo` with its `notify`; nothing is chat's own.
   and announced as signed `t:file ... tag:<word>` records left with the
   archives; the finder asks archives `kind:file only:<them>` and fetches from
   the holders. Every effect is a seam (`test/app_release_mirror_test.dart`).
-- **Publisher-signed files** (core `appReleaseSignedAssets`,
-  `appReleaseDescription`; signer: the firmware repository's
+- **`XprsRnsLink`** (core `terminal/client/xprs_rns_line_io.dart`) -- a proven
+  Reticulum link to a station for a program without the core running: with
+  `StationVisit(link.call, stationLinkCarrier(link.link))` it has the whole
+  station API, files in parts included. `XprsSelfUpdate` and the terminal line
+  of the `xprs` command are on it.
+- **Publisher-signed files** (core `app_release_signed.dart`:
+  `appReleaseSignedAssets`, `appReleaseDescription`; signer: the firmware repository's
   `tools/scripts/sign_app_releases.py` beside `publish_folder.py`) -- one signed `t:file tag:update` per published file,
   verified against the pinned key, relayed unchanged; any holder's bytes are
   then checked against the digest it names. The firmware folder is the same
@@ -3266,3 +3271,25 @@ plain Dart over `XprsCommand` of the core, no Flutter. `tool/build_cli.sh
 before the window starts, so one `xprs` serves both. Another console tool
 of the app goes the same way: a program in `bin/`, logic in the core, built
 into the bundle by a script the release workflow calls.
+
+`tool/build_termux.sh` builds the same program as a package for Termux
+(Android, ARM 64): compiled for Android and put beside the small Dart runtime
+Termux builds, both pinned to one Dart version. Its last step runs in a
+Termux image (`TERMUX_RUN`), no phone needed. The package and its installer
+are in the website repository, `termux/`. Another console tool for Termux
+goes the same way.
+
+## A terminal on a wapp page: `$type:"terminal"` (2026-12-27)
+
+`lib/wapp/geoui/widgets/terminal_field.dart` `TerminalField` draws a core
+`TermScreen` in a fixed-width font with one box under it that raises the keyboard
+and hands every key over as typed (no key buttons: the keyboard has them). It is fed by a
+`StationScreen` (`lib/wapp/station_screen.dart`, a `ChangeNotifier` over the
+core's `StationTextClient`), which the page makes per `terminal` field and
+disposes with itself. Another source of terminal text (a local shell, a
+board's console) gives the widget its own `StationScreen`-shaped holder; the
+widget decides nothing about where text comes from. Games is the first wapp
+with it, and is seeded by default (`_kDefaultSeedNames`).
+A screen whose only field is a `terminal` fills the page and shrinks with the
+keyboard (`GeoUiScreenRenderer`); never size a field from where it stands on a
+page that scrolls.

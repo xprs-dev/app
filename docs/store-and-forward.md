@@ -321,7 +321,7 @@ broken part. XPRS.md 12.8.3 is the whole loop; here is where each join lives:
 
 | Join | Where |
 |---|---|
-| keep two archives besides the device own X3, the operator named ones counting (2026-12-19) | `XprsArchiverChoice.fill`, applied each minute from the station table and the announcements |
+| keep three archives besides the device own X3, the operator named ones counting (2026-12-19; three since 2026-12-29, archiver.md) | `XprsArchiverChoice.fill`, applied each minute from the station table and the announcements |
 | leave a copy with ONE of them (the first in reach that takes it), and with one archive the recipient declared, delivered or not, for what a person says (`worthCarrying`); an ask only when nothing answered it in 30 s | `XprsMailbox.armDeposit` (`depositCopies`, `depositIfUnanswered`), armed for every directed packet at `XprsPublisher.publishWire`; on mobile data a delivered message waits for Wi-Fi |
 | a person's archives hand each other what one of them was given (12.9.9) | `XprsArchive.coHeld`/`partners` (from the declarations naming us), `XprsCatchup` asks the partners, `XprsHistoryServer._page` adds what it holds of the people both hold for |
 | say where your mailbox is (`t:mailbox hold:`) | `XprsMailbox.declare`, aired when the archive list changes |
@@ -624,7 +624,7 @@ ESP32s, 2026-11-27). Do not change one without running the bench test below.
    stays at ten minutes). `XprsMonitor.onBack` ends that wait: the reader was
    not heard for ten minutes on any lane and is heard again, or opens a
    socket, and everything held for them is handed over as if for the first
-   time (`MeshStore.releaseAfresh`; performance.md 8.58).
+   time (`MeshStore.releaseAfresh`; performance.md 8.62).
 
 **The bench test** is `tool/bench_left_with_a_station.py`: it puts every
 phone and board on Bluetooth only and runs phone → phone with a board in the

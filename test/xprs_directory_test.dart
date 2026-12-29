@@ -217,7 +217,11 @@ void main() {
           't:service f:X3ARC1 serve:archive count:5 file:$ref ts:2026-08-17_15:00:00')!;
       c.offer(ann);
       c.offer(ann); // the same announcement again, as every beacon is
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      // The listing is parsed on another isolate and kept in pieces.
+      for (var i = 0; i < 200 && c.fetched == 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(fetched, hasLength(1), reason: 'one fetch per (archiver, digest)');
       expect(c.fetched, 1);
       expect(g.keepersOf('X1AAAA'), ['X3ARC1'], reason: 'the default store is the gossip table');
@@ -232,7 +236,9 @@ void main() {
       c.fetchText = (a, s) async => 'XDIR1\nX1ZZZZ 2026-01-01_00:00:00\n';
       final other = XprsDirectory.refOf(XprsDirectory.shaOf('something else'))!;
       c.offer(XprsPacket.parse('t:service f:X3ARC1 serve:archive file:$other')!);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      for (var i = 0; i < 200 && c.failed == 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
       expect(c.failed, 1);
       expect(g.keepersOf('X1ZZZZ'), isEmpty);
     });
@@ -260,7 +266,9 @@ void main() {
         ..named = (() => ['X3ADPT', 'X3ASKD'])
         ..fetchText = ((archiver, sha) async => text);
       c.offer(XprsPacket.parse('t:service f:X3ASKD serve:archive file:$ref')!);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      for (var i = 0; i < 200 && g.keepersOf('X1BBBB').isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
       expect(c.ignored, 0);
       expect(g.keepersOf('X1BBBB'), ['X3ASKD']);
     });

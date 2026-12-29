@@ -783,3 +783,228 @@ Hence the size-aware deadline in 16.3.
   2026-08-30, until its holder republishes — still takes the whole-file path.
 - **The `resolveAndFetch` whole-file stall** (16.4) is unfixed.
 
+## 17. Without the hub in the middle: direct lanes (2026-12-27)
+
+A download between two devices behind home routers went byte for byte through
+a public hub. Now the hub introduces them and steps aside:
+
+1. The downloader opens its file link through the hub, as before, and pieces
+   start to come.
+2. For a file of 1 MiB or more, on a path of more than one hop, it offers a
+   direct lane over that link: `0x08` + a signal of at most 431 bytes. The
+   holder answers `0x88` + its own (empty: no). An older holder answers
+   nothing, and nothing changes.
+3. Both sides open a WebRTC data channel (ICE, DTLS, SCTP, all Dart, in the
+   isolate `rns-direct`; file bytes themselves in `rns-files`, performance.md
+   8.58). It is one more Reticulum interface, of the rank of
+   a Wi-Fi Direct pipe (4), and the holder announces its files destination
+   on it.
+4. That announce makes the lane the path. Links already open to this holder
+   finish the piece they are on and open again over the lane. Pieces go from
+   the network to the disk as they always did; nothing collects in memory.
+5. The lane closes after two minutes without traffic, or when a link on it
+   goes silent; the path is forgotten and the hub is used again. A holder
+   that could not be reached is offered a lane again after ten minutes.
+   The file link stays open until its answer is here, also when the file is
+   finished before (a small one on a fast way), so the next file has the lane.
+
+What crosses the lane is what its two ends say themselves; announces of
+others and path questions are dropped (`directLaneCarries`). It is trusted no
+more than a hub: Reticulum encrypts and signs end to end.
+
+Which address a router shows to the outside a device asks our own hub (STUN,
+UDP 3478, `stun_server_io.dart` in the core, started by the server). No
+company's server is asked. The two devices learn each other's IP address,
+which is why there is a switch: Settings > Network > Direct connections.
+
+Not covered: two devices behind routers that give every destination another
+port (some mobile networks). They stay on the hub; there is no relay (TURN),
+because that is what the hub already is.
+
+A device with two networks at once (cable and Wi-Fi, Wi-Fi and mobile) uses
+the one on which the check of the other side came in, and goes on checking
+until one of its own checks is answered: until 2026-12-28 one such lane in three was tried
+on the network that did not reach the other device (`file_plane_test.dart`
+runs over all networks of the machine it is on).
+
+## 18. Playing what is not here yet (2026-12-28)
+
+**Play now** on a film or a song of a torrent plays it while it downloads.
+
+- The core opens a small HTTP server on 127.0.0.1 (`torrent_play_io.dart`,
+  its own isolate `torrent-play`), with a random secret in the address, and
+  answers `Range:`. A range that is not here yet waits for its pieces.
+- Where the player reads is where the download goes on: `PieceOrder.sequential`
+  from there, moved with every jump. The end of a film is asked first when the
+  player asks for it, so a file with its index at the end starts as well.
+- The host shows it: `CoreHost.play` opens a page with the player of the
+  system (Android `HwVideo.kt`), or hands the address to the system
+  (desktop). The wapp only asks (`op: play`).
+
+On Android the drawing surface is given to the player once the size of the
+picture is known. Set before, the decoder kept the first surface (1 by 1)
+when `setSize` replaced it, and a film had sound and no picture.
+
+## 19. Finding a torrent quickly (2026-12-28)
+
+`X6ABCD` alone took a device just started 170 to 300 seconds, or was not found
+at all. Four causes, each measured:
+
+| what happened | now |
+|---|---|
+| the sharer said "I have it" two seconds before there was a path to its archive; the second time, when there was one, was held back as "just said" | said again to an archive that could not be reached the first time (`XprsServedCollection.saidAlready`) |
+| the question where it is left with no path too, and was put again 20 s later | put again the moment the archive can be reached (`peerLearned`) |
+| the archive named the holder and nothing else. The key of the torrent and the address of the holder were asked for after that, behind other questions to the same archive; and `kind:identity only:X6…` was answered "not here" although it was | the archive sends the `t:identity` packets it keeps of the torrent and of its holders with the answer |
+| the list was asked of one station after another, 15 s and more for each that did not answer | the next one is asked after 2 s of silence (12 s for the index of an archive) |
+
+A device that has not chosen an archive asks hub1 (`X3N5K5`).
+
+When the archive has no key to give, the holder is asked next: it has it.
+
+A phone in the home network of a server could not reach the devices behind the
+hub of that server at all, for as long as the server passed their announces on
+over the LAN: the phone took each of them for a neighbour on the LAN and sent
+there, with nobody to pass it on (`_maybeUpgradePath` in `rns_transport.dart`;
+messages were lost the same way). Only a device heard directly is a neighbour.
+
+And the address of a holder is asked for before those nobody waits for: a
+phone always has a long line of such questions, one leaves every 0.6 s and 20
+a minute, and the only source of a film was asked for 26 s after the tap
+(`RnsTransport.requestPath(force:)`, set by `pathTo` and `awaitReachable`).
+
+Two more, found with a phone:
+
+- A phone asks as its device (`X3…`), and a sharer that knew the device only
+  from its station announce refused its own answer: no address to write to. A
+  device with messages of its own is written to at the address its key gives
+  (`RnsService._writesByLxmf`).
+- A key heard before is used at once (`catalogNow`). The callsign is made from
+  it, but only from four of its characters: that a key fits a callsign does not
+  prove that it is the one meant. Only the whole address does (§21).
+
+### How much a device gives
+
+What is offered as a torrent made on this device is not limited, on mains power
+or battery, as long as serving is allowed at all (never on mobile data unless
+the owner allows it): `ServeQuota.onPurpose`. The daily budgets (512 MB for
+strangers, 1 GB in all, without limit on mains power) are for what a device
+keeps for others and passes on by the way.
+
+The isolate `rns-files` had made itself a second limit, the default one, so
+from 2026-12-28 02:00 to 08:30 every device stopped after 512 MB until it was
+started again. Only a torrent of 1 GB showed it. A node whose host decides gets
+`ServeQuota.none()`.
+
+## 20. In a terminal (2026-12-28)
+
+The `xprs` command gets and shares torrents without a login and without the
+program with the window:
+
+```
+xprs find WORDS             torrents and files with these words
+xprs files ADDRESS          what is in it
+xprs get ADDRESS            all of it, into a folder of its name here
+xprs get ADDRESS Films      one folder of it, or one file
+xprs get ADDRESS --to DIR   somewhere else
+xprs get ADDRESS --keep     and go on sharing it until Ctrl+C
+xprs share FOLDER           share a folder of this computer until Ctrl+C
+```
+
+ADDRESS is what the app copies (§21); the short name (`X6ABCD/FILMS`) is read too. The same command goes on with what was cut short. It is the
+same engine, `terminal/client/xprs_torrents_io.dart`: a small station of its
+own for as long as it runs, with its own folder (`<data dir>-command`), since
+two programs do not write one store. `XPRS_LOG=1` writes its log to stderr.
+
+The command takes what it was asked for and nothing for others, although it follows
+a torrent to read its list and following is hosting in the app: in 1.17.34
+`xprs files` downloaded all of a torrent into the current folder. The whole Torrents
+wapp in the terminal is planned in [plan-torrents-terminal.md](plan-torrents-terminal.md).
+
+## 21. The address of a torrent (2026-12-28)
+
+```
+X6PS3S9NMR9PQFSMTGNSRMWFQTQAA2KP9XCVLFCWLPCYYV78GUVVHQ93Z8VS                 a torrent
+X6PS3S9NMR9PQFSMTGNSRMWFQTQAA2KP9XCVLFCWLPCYYV78GUVVHQ93Z8VS/PHOTOS          a folder in it
+X6PS3S9NMR9PQFSMTGNSRMWFQTQAA2KP9XCVLFCWLPCYYV78GUVVHQ93Z8VS/FILMS/BOAT-MP4  a file in it
+X6PS3S9NMR9PQFSMTGNSRMWFQTQAA2KP9XCVLFCWLPCYYV78GUVVHQ93Z8VS-<64 hex>        one exact content
+```
+
+`X6` and the 58 characters that follow `npub1` in the npub of the torrent. It
+says at a glance what it is, belongs to no domain and no protocol, and stands
+in any text. It is never written as a link of a website (owner, 2026-12-28).
+One place makes and reads it: `collection_ref.dart`, `torrentAddressOf` and
+`parseTorrentRef`.
+
+- **Why the whole key.** The short name (`X6PS3S`) holds four characters of it:
+  one key in a million makes the same one, and a computer finds such a key in
+  minutes. The short name is for reading, in a list or a headline.
+- **What it proves.** Everything in a torrent is signed with its key: the list,
+  its versions, who holds it. A device that follows an address takes no other
+  key for it (`CollectionFollow.pinned`). When a second key goes by the same
+  short name, the app and the command say so and ask for the address.
+- **A mistyped one is none.** The last six characters are the check digits of
+  the npub.
+- **A folder or a file** is its place in the torrent, as it is now: the owner
+  can change what is there. With the SHA-256 it is one content for ever, from
+  whoever has it.
+- **Nothing secret is in an address** (owner, 2026-12-28). Whoever asks for a
+  private torrent signs the question with their own key, so its holder knows
+  who it is and looks at the list. Not on it: nothing is given, and the owner
+  sees the callsign under Access requests. Invitation links with a secret
+  existed until this day and are gone; old ones open nothing.
+- Small letters are the same address. An `nsec` is never part of one.
+
+## 22. Finding torrents (2026-12-28)
+
+> **Since 2026-12-29** an `X6` has three archives like an `X1`. They alone keep the
+> zx index of its files; a search finds out from the directory every large archive
+> has whom to ask, and asks those. Followers host the files, and devices the person
+> named whose owners agreed. Found by words, by the hash of a file and by what a
+> picture looks like. Where this section says that every archive collects the
+> lists of all torrents, it describes what was replaced.
+> [plan-three-archives.md](plan-three-archives.md).
+
+An archive keeps the words of the names and paths of the public torrents whose
+lists it reads (`torrent_search_io.dart`, `index/torrent_words.zx`, on a thread
+of its own) and answers `GET /api/xprs/torrents?q=WORDS&n=30` with addresses.
+The Torrents app ("Find torrents") and `xprs find` ask up to four archives and
+their own index at once and show each answer as it comes. Every word has to be
+there, the last one may be cut short; names of torrents come before files. A
+private torrent is in no index.
+
+## 23. What a test between real networks found (2026-12-28)
+
+Five machines of GitHub (Virginia, Toronto, California) fetched a folder of 16
+files, 257 MB, from a desktop at home. All of them had every file, identical,
+after 172 to 216 seconds. The four that ran at the same time took 30 to 53% of
+the bytes from each other, over direct lanes; the fifth came later, when the
+others were gone, and had it all from home.
+
+What these runs showed to be wrong:
+
+| what | why it stayed hidden | now |
+|---|---|---|
+| a torrent announced while the hub was away was announced to nobody for a day | the announcement was written down as said | archives are asked whether they know it, and it is said again until one does |
+| an archive that knew no holder named other archives, and they were taken for holders | at home the holder is known already | names count as holders only with the size beside them (XPRS.md 12.9.2); the others are asked once |
+| `429 busy` was taken for "nobody has the key" | one torrent with few holders never asks enough | asked again after 2, 4, 8, 16 and 30 s |
+| one address the system refuses ended the whole direct lane | a refused address needs a VPN, a firewall or a missing route | the socket is opened again at the same port, without that address |
+| the answer to an offered lane was waited for 20 s, then nobody offered again for ten minutes | on a line that is not busy it takes a fraction of a second | 40 s, and once more after 30 s |
+| a small file asked its holders one after another, each that had gone for a quarter of a minute | a fresh torrent has one holder | four are asked at once, the first to answer gives it |
+| `xprs get` named itself a holder and left | one machine leaves few traces | only a device that stays (`share`, `--keep`, the app) says that it has a torrent |
+
+With these repairs, except the last three, the same five machines, now in Washington,
+Iowa, California and Virginia, were given the address of the folder as the app
+copies it. All files arrived identical, in 195 to 410 seconds. Two of them had
+205 and 222 of the 224 MB of the two large files directly from the desktop at
+home. A third had 82 MB
+directly from another machine. Two had everything over the hub: one behind a
+router that gives every partner another port, one whose offer was not answered
+in time (the last line above).
+
+From a phone (TANK2, build 401845, on Wi-Fi at home) three machines fetched
+61 MB. Two had it in 84 and 102 seconds, directly from the phone and from each
+other. The third, behind a router that lets no direct lane through, had a third
+of it after 280 seconds over the hub.
+
+A private torrent is asked for at the door alone, also when its holder has
+first to be found.

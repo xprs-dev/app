@@ -267,6 +267,32 @@ const noSqliteRule = Rule(
   pattern: r'''^\s*(import|export)\s+'package:(sqlite3|sqlcipher_flutter_libs|sqlite3_flutter_libs|encrypted_archive)/''',
 );
 
+/// File bytes are worked in their own isolate (performance.md 8.58).
+const fileBytesOffMainRule = Rule(
+  id: 'file-bytes-off-main',
+  why: 'Hashing, decrypting and sealing the bytes of a file, and a direct '
+      'lane (DTLS and SCTP in Dart), ran on the isolate that draws: 150 ms '
+      'at a time, eighty times a minute during a download (performance.md '
+      '8.58). They belong to the file plane, the rns-files isolate '
+      '(reticulum-dart file_plane.dart).',
+  appliesTo: ['lib/**'],
+  exempt: [
+    'lib/src/services/files/file_transfer.dart',
+    'lib/src/services/files/file_node.dart',
+    'lib/src/services/reticulum/direct_lanes_io.dart',
+    // Messages: small, and theirs is a link, not a file.
+    'lib/src/services/reticulum/lxmf/lxmf_router.dart',
+    'lib/src/services/reticulum/nomad_node.dart',
+    'lib/src/services/reticulum/rns_request.dart',
+    'lib/src/services/social/relay_node.dart',
+    'lib/src/services/reticulum/rns_resource.dart',
+    'lib/src/services/reticulum/rns_resource_receiver.dart',
+  ],
+  pattern: r'\b(RnsResourceSender|RnsResourceReceiver|FileServeSession|'
+      r'PieceFetchSession|RTCPeerConnection)\(',
+  message: 'Ask through FileTransferNode with its plane set (RnsService).',
+);
+
 /// One packet codec, in the core (the owner's rule, 2026-12-08): a packet is
 /// built and read ONLY by XprsPacket (`of`/`parse`/`encode`/`toJson`).
 const onePacketCodecRule = Rule(
@@ -759,6 +785,7 @@ const rules = <Rule>[
   noZxInternalsRule,
   noTileServerRule,
   onePacketCodecRule,
+  fileBytesOffMainRule,
 ];
 
 /// Rules also checked in the reticulum-dart sibling (scanned with its own
@@ -769,6 +796,7 @@ const siblingRules = <Rule>[
   webBuildRule,
   noSqliteRule,
   noZxInternalsRule,
+  fileBytesOffMainRule,
 ];
 
 const wappRules = <Rule>[

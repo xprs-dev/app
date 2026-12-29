@@ -255,7 +255,10 @@ by range are called `global`, `regional` and `local` here, easy to type (user,
   `.wapp.off`. The program brings a few along and puts them there once
   (`supply`): one that was deleted stays away, one that is off stays off;
 - **`/settings`**: `set name NewName`, `set about ...`, `cat key`, and `cat nsec` for
-  the private key, to save it. A look at the folder does not show it.
+  the private key, to save it. A look at the folder does not show it. `password` says
+  whether one is set. A new person finds both in the first menu, and who leaves the
+  first visit without having looked at the key or set a password is told once (user,
+  2026-12-27): many try it out once, like the account and want to keep it.
 
 **A wapp's command works in its own folder, nowhere else** (user, 2026-12-26). Typed
 somewhere else, the person is told which folder it works in and nothing is done. No
@@ -298,8 +301,8 @@ for that person (`XprsPerson`):
 - they read the rooms this station shows visitors, open and public groups, groups
   they are in, and their own mail, wherever it is kept (D5);
 - **the database of the wapp is in memory** and goes at logout: it holds private
-  words that were opened. Their mail is read back from the sealed copies at the
-  next login;
+  words that were opened. Their mail is read back from the copies on the disk of the
+  station (D5) at the next login, and a conversation when they go into it;
 - it does not subscribe to `xprs.message`: mail for the owner of the station would
   count as delivered when only a stranger is listening;
 - words from others are printed without control characters (`TermShell.safe`).
@@ -349,6 +352,45 @@ own archives").
 Not there yet: attaching and downloading files, and the same folders and read marks
 on the phone.
 
+**Their messages are copied to the disk here** (user, 2026-12-27): there is room for
+millions. What an archive gives a person is filed in the archive of this station
+exactly as it was signed, sealed or in the open (`XprsPersonArchives.keep`), so the next
+login reads the disk and asks each archive only for what came since. The first time
+the whole mail is copied, page by page, behind the login. What somebody reads in
+`/users` is copied the same way. Two things never are: files and other binary data, which
+would fill the disk, and what is said in a room that its own station shows only to its
+members, because here others would see it. Opened private words are in memory only.
+
+## D6. Notifications (2026-12-27)
+
+The bell of the app, for a terminal. Asked for by the user: a summary at the login of
+up to 10 lines, and a folder where `ls` shows what happened.
+
+| Where | What |
+|---|---|
+| end of the login | `New since your last visit`, at most 10 lines, one line each; with nothing new the last three things |
+| `/notifications` | `ls` the newest 20 (`ls -50`, `ls *anna*`), new ones with `*`; `cat 3` one of them whole and the folder to go on in |
+| `/chat` | `2 new` beside who wrote while the person was away, until the conversation is opened |
+
+What is in it: private messages, e-mail, likes, answers, mentions (`@CALLSIGN`), and in
+the games who passed them on a board. What a game writes to another player is a private
+message already. Several messages of one person are one line, and so are the likes of one post.
+
+- **Noted as it is heard** (`XprsNotices`, core `services/people/`): one keyed lookup for a
+  packet that points at another one, and only for callsigns that use this terminal. A
+  login searches nothing. The signature is checked; a like taken back, or words
+  withdrawn, go. The newest 60 of 30 days are kept.
+- **What was seen** is kept by identifier, locked with the key of the person. New is what
+  was not shown before, not what is younger than the last visit: a message that reached
+  its archive days late is new when it comes. What did not fit in the 10 lines stays new.
+- **Context is said**: in the global chat, in a group, in a post; `cat` says when a private
+  message was signed but not sealed. A closed group is named, never quoted.
+- Measured on 320,000 packets: login 134 ms, a thousand packets heard 130 ms
+  (`tool/scratch/notices_time.dart`).
+
+Not there yet: likes and answers to public posts that reached neither this station nor an
+archive of the person, and what was read on the phone still counts as new here.
+
 ## E. Order of work
 
 1. Done: the SSH server and the shell.
@@ -369,8 +411,9 @@ operating system.
 | Typed | What happens |
 |---|---|
 | `xprs x1watt@xprs.chat` | the account X1WATT at that station |
-| `xprs x1watt` | the same at the meeting point, `xprs.chat` |
-| `xprs xprs.chat` | no callsign: a newcomer (B) |
+| `xprs x1watt` | the same at the meeting point, `xprs.chat`, over Reticulum |
+| `xprs x1watt@x3abcd` | a station by its callsign, wherever it is, over Reticulum |
+| `xprs xprs.chat` | the identity in use on this computer; with none, or after a no, a newcomer (B) |
 | `xprs x1watt@host -p 2222`, `host:2222` | another port |
 
 **Decisions (user, 2026-12-27):**
@@ -394,28 +437,99 @@ operating system.
 |---|---|
 | The SSH packet under AES-GCM, key derivation: shared by both halves | core, `SshPackets`, `SshKeys` (`station/ssh/ssh_packets.dart`) |
 | The client half: key exchange, login, one session channel | core, `SshClient` (`ssh_client.dart`), pure: bytes in through `feed`, out through `send` |
-| Its socket | core, `SshClientIo` |
-| What was typed, and the stations whose key was accepted | core, `XprsTarget`, `XprsCommandLine`, `KnownStations` (`terminal/client/xprs_command.dart`) |
+| Its socket, and any other line that carries it | core, `SshClientIo`, `SshLine` |
+| The way over Reticulum: into the network at a hub, a link to the station, its channel | core, `XprsRnsLine` (`terminal/client/xprs_rns_line_io.dart`) |
+| The door over Reticulum | core, `TerminalRns` (`terminal/terminal_rns.dart`), opened by `TerminalDoors` with the port |
+| Limits and deadlines of every way in | core, `DoorSeats` (`terminal/door_connection.dart`) |
+| Bytes in order over a link | reticulum-dart, `RnsChannel` (RNS Channel and Buffer) |
+| What was typed, the stations whose key was accepted, the identities of this computer | core, `XprsTarget`, `XprsCommandLine`, `KnownStations`, `LocalIdentities` (`terminal/client/xprs_command.dart`) |
 | The keyboard, the screen, the questions | core, `XprsCommand` (`xprs_command_io.dart`) |
 | The program | app, `bin/xprs_cli.dart`, built by `tool/build_cli.sh` into the desktop bundle as `lib/xprs-cli` |
+| In Termux on Android | app, `tool/build_termux.sh`; installed with `curl -fsSL https://xprs.dev/termux/install.sh \| sh` (website repository, `termux/`) |
+| Its updates | core, `XprsSelfUpdate` (`terminal/client/xprs_self_update_io.dart`), over a link of `XprsRnsLink`; [updates.md](updates.md) 5.4 |
 | `xprs` in a terminal reaching it | app, `linux/runner/main.cc`: a launch with any word that is not a link is handed over before the window starts |
 
 - **The key of the station** is asked about once ("Is this the station you
   meant?") and kept in `known_stations` in the data folder of the desktop
   program; a key that changed is refused and nothing is sent.
 - **Nothing typed at the password question is shown, kept or logged.**
+- **The identity of this computer (step 2).** The station signs what a person
+  writes with their key, held in memory while they are connected (A), so a
+  login that only proved the key would give a session that cannot write. The
+  program therefore reads the key of the profile of the desktop program
+  (`profiles.json`, `keycache-<profile>.json` in the data folder) and sends it
+  as the login, exactly as when the nsec is typed; every station takes it
+  today. Rules:
+  - a callsign named picks the profile of that name; none named picks the
+    profile in use in the desktop program;
+  - the first time at each station it asks ("Log in as X1WATT with the
+    identity kept on this computer? Its private key is sent to ..."); the yes
+    is kept beside the key of the station in `known_stations`, as the callsign
+    only. A no logs in as before (password question, or a newcomer). A station
+    whose key changed is asked about again;
+  - the key is read after the station proved its own key
+    (`SshClientAsk.login`), is never shown and never written by this program;
+  - a profile locked with a password of its own has no key file: the login is
+    asked as with `ssh`;
+  - `xprs new@xprs.chat` is a newcomer whatever this computer holds.
+  A login in which the key never leaves the computer needs the station to ask
+  the computer for each signature over the connection: not built.
 - **The keyboard is read in one place** for the whole run; questions and the
   session take the keys in turn. Ctrl-C, Ctrl-Z and Ctrl-\ go to the station
   as keys. Enter then `~.` closes a connection that hangs. A hang-up or a kill
   leaves in order, so the terminal reads keys its own way again.
 - **Waits are events:** the shell being open and the end of the connection
   are futures of the client; the size of the terminal comes with the signal
-  that says it changed. No clock.
+  that says it changed.
+- **The person is told what is going on (2026-12-28).** While the station has
+  the word (connecting, a password being checked) one line counts the
+  seconds; a one-shot second, armed only during such a wait. A station silent
+  for 60 s after that is given up with the reason and the other way to try.
+  Ctrl-C leaves at any moment, and a station that closes while somebody types
+  is heard at once: the question is not awaited by the packets that follow.
+- **Login time.** A connection has three minutes to log in (`DoorSeats`):
+  fetching a password from another program on a phone takes more than one.
+
+**Over Reticulum (step 3).** The same SSH connection, its bytes on the channel
+of a Reticulum link instead of a socket: login, station key, limits and later
+streams exist once.
+
+- **In.** The program is a leaf node of its own: it connects to the `/rns` of a
+  hub (the way browsers take, port 443) and opens a link to the station's
+  `xprs/wapp` destination. It starts no core and touches no radio or LAN.
+- **The door.** A request for `/xprs/terminal` on that link is answered `true`,
+  and both sides write SSH to stream 0 of the link's channel; `closed` or
+  `full` otherwise. No new destination, so nothing more is announced.
+- **Which way.** No station named: Reticulum, then SSH. An address: SSH, then
+  Reticulum. A callsign (`X3ABCD`): Reticulum only. A port typed: SSH only.
+  `--rns` and `--ssh` allow one. A change of way is said on a line.
+- **Who answers.** The hub's own station is known by the hub's certificate and
+  the SSH key accepted before (one entry for both ways). A station named by
+  its callsign first proves it (`/xprs/prove`), before a login is sent.
+- **Limits.** Reticulum does not say where somebody is, so all who come that
+  way count as one place: 24 seats of the 64, and one count of wrong
+  passwords and new identities. Somebody trying passwords over Reticulum can
+  so delay the password logins of others there; a login with the key never
+  waits.
+- **The way back.** A hub sends a quiet client (a browser, this program) only
+  what belongs to its links, by a table of where each link came from. It kept
+  the last 512 noted, and on n5 a login that waited 6 s for its password check
+  was pushed out by the links passing by, so the answer went nowhere. It now
+  keeps 4,096 in the order of last use, either way (`RnsTransport`,
+  `link_way_back_test.dart`).
+- **The end.** A link without any packet for five minutes is closed with its
+  session (the client says it is there every two minutes).
+- `XPRS_HUB=wss://example.org/rns` names another hub for callsigns.
 
 **Done (step 1):** the terminal over SSH on Linux. Tests: core
 `ssh_client_test.dart` (our client against our server: password, newcomer,
 refusals, a station key refused, 3 MB across the window, new keys exchanged in
 the middle), `xprs_command_test.dart`; the server tests with OpenSSH still pass
-on the shared packet code. **Not yet:** the identity from this computer, the
-way over Reticulum, streams, Windows (a window program has no console there:
+on the shared packet code. **Done (step 2):** the login with the identity of
+this computer, checked against the live station with the kept test person
+(asked once, then nothing asked; a no gives the newcomer page). **Done (step
+3), not on a public station yet:** two private stations, a hub and one that
+only dials it; core `terminal_rns_test.dart`, reticulum-dart
+`rns_channel_test.dart`, and 40 kB both ways with Python Reticulum
+(`tool/interop_python/channel_echo.*`). **Not yet:** streams, Windows (a window program has no console there:
 a console program beside it), macOS (no build of the app exists).

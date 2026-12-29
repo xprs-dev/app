@@ -7,10 +7,17 @@
 import 'dart:io';
 
 import 'package:xprs_core/src/services/terminal/client/xprs_command_io.dart';
+import 'package:xprs_core/src/services/terminal/client/xprs_self_update_io.dart';
 
 Future<void> main(List<String> args) async {
+  const version = String.fromEnvironment('XPRS_VERSION');
   final code = await XprsCommand(
-          programVersion: const String.fromEnvironment('XPRS_VERSION'))
+          programVersion: version,
+          // Named by the build of a package that nothing else updates.
+          updates: XprsSelfUpdate.of(
+              const String.fromEnvironment('XPRS_PACKAGE'),
+              version,
+              XprsCommand.defaultDataDir()))
       .run(args);
   await stdout.flush();
   exit(code);

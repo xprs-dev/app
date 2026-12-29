@@ -872,6 +872,16 @@ class WappEngine {
 
   // ── Load ─────────────────────────────────────────────────────────────
 
+  /// `module.name` of every import [module] declares; null when the runtime
+  /// does not say, and then everything is offered.
+  static Set<String>? _declaredImports(WasmModule module) {
+    try {
+      return {for (final i in module.getImports()) '${i.module}.${i.name}'};
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> load(Uint8List wasmBytes, {WasmModule? precompiled}) async {
     _stopwatch.start();
     // Compiling a large module (the media player wapp is ~2.7 MB) takes
@@ -4737,6 +4747,7 @@ class WappEngine {
           holdForKey: (want & 2) != 0,
           joinRequest: (want & 4) != 0,
           kind: f('kind').trim().toLowerCase(),
+          tag: f('tag'),
         );
         if (r.ok && idCap > 0) {
           writeWappId(_memory!.view, idOut, idCap, r.id);
@@ -4800,8 +4811,11 @@ class WappEngine {
         if (about.isNotEmpty) {
           XprsFetch.instance.requestStation(about, reason: 'history');
         }
+        // Somebody opened the page: the archives are asked now (askTalk's own
+        // pace); what they send comes as events.
+        if (q.ask) XprsCatchup.instance.askTalk();
         final asked = Stopwatch()..start();
-        final bytes = utf8.encode(jsonEncode(xprsWappRows(q.rows())));
+        final bytes = utf8.encode(jsonEncode(xprsWappAnswer(q)));
         WappCost.add(_appId ?? '?', 'history', asked.elapsedMicroseconds);
         if (bytes.length > outCap) return -bytes.length;
         return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
@@ -5914,11 +5928,18 @@ class WappEngine {
     // their manifests still said `network`, or nothing — so all three were
     // dead on arrival with that message as the only clue. The log line below
     // is what turns it back into a sentence.
+    //
+    // Only what the module declares is offered: each offer is a call into the
+    // runtime, and one that is not needed throws. The 270 of them were a good
+    // part of what opening a wapp held the thread that draws for (100 to 256 ms
+    // on TANK2, stall gate 2026-12-29).
+    final declared = _declaredImports(module);
     for (final imp in allImports) {
       if (!halImportAllowed(imp.name, _granted)) {
         _refusedImports.add(imp.name);
         continue;
       }
+      if (declared != null && !declared.contains('${imp.moduleName}.${imp.name}')) continue;
       try {
         builder.addImports([imp]);
       } catch (_) {
@@ -5964,7 +5985,12 @@ class WappEngine {
   /// delivers at once); calling the module again from inside its own call
   /// deadlocks the wasm runtime (its store lock is held), so that event is
   /// delivered once the outer call returned ([handleEvent]).
-  int _inModule = 0;
+  ///
+  /// Of ALL engines of this isolate: another engine that listens to what this
+  /// module publishes ran inside this call, and blocked the thread for good
+  /// just the same (a torrent opened by a link while a page of the same wapp
+  /// was open, TANK2 2026-12-28).
+  static int _inModule = 0;
   bool _wakeLater = false;
 
   void _timedCall(String export) {

@@ -347,7 +347,7 @@ void main() {
       adopt: (c) => adopted = c,
     );
     expect(choice, ['X3MINE', 'X3ARCH'],
-        reason: 'one named, so one adopted still fills the second place');
+        reason: 'one named, so one adopted fills the next place');
     choice = XprsArchiverChoice.instance.reconsider(
       offers: offers,
       selfBase: 'X1AAAA',
@@ -356,8 +356,17 @@ void main() {
       adoptedNow: adopted,
       adopt: (c) => adopted = c,
     );
-    expect(choice, ['X3MINE', 'X3WORK']);
-    expect(adopted, isEmpty, reason: 'two named: the adopted one stands down');
+    expect(choice, ['X3MINE', 'X3WORK', 'X3ARCH'], reason: 'three places (12.8.3)');
+    choice = XprsArchiverChoice.instance.reconsider(
+      offers: offers,
+      selfBase: 'X1AAAA',
+      autoEnabled: true,
+      configured: const ['X3MINE', 'X3WORK', 'X3CLUB'],
+      adoptedNow: adopted,
+      adopt: (c) => adopted = c,
+    );
+    expect(choice, ['X3MINE', 'X3WORK', 'X3CLUB']);
+    expect(adopted, isEmpty, reason: 'three named: the adopted one stands down');
   });
 
   // The C61, 2026-09-15: a phone polled its archiver all evening and never

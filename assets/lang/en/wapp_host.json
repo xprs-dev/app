@@ -156,5 +156,12 @@
   "wapp_host.select.clear": "Clear selection",
   "wapp_host.select.all": "Select all",
   "wapp_host.select.count.one": "1 selected",
-  "wapp_host.select.count.other": "{n} selected"
+  "wapp_host.select.count.other": "{n} selected",
+  "wapp_host.terminal.connecting": "Connecting to {station}",
+  "wapp_host.terminal.offline": "{station} cannot be reached now",
+  "wapp_host.terminal.ended": "The session has ended",
+  "wapp_host.terminal.again": "Try again",
+  "wapp_host.terminal.type": "Type here",
+  "wapp_host.terminal.sent": "A message of yours was sent to {to}",
+  "wapp_host.terminal.sent_waits": "Your message to {to} is kept here until the key of {to} is found"
 }

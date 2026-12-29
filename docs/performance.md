@@ -21,6 +21,8 @@ isolate**. It doesn't any more:
 | `main` | UI, wapp engines, LXMF/files/relay subsystems, all the zx stores except the NOSTR feed | Flutter |
 | `rns-transport` | RnsTransport: announce validation, dedup, path table, transit forwarding, rebroadcast, passive governor | `RnsTransportClient.spawn` (`rns_transport_engine.dart`) |
 | `rns-crypto` | Every hot Curve25519 op (verify / sign / derive / ECDH / keygen), keypair cache, bounded queue | `_CryptoWorker` (`rns_crypto.dart`) — one per isolate that uses RnsCrypto, so there are normally two |
+| `rns-files` | File links: their encryption, pieces and hashes, serving, whole-file fetches (§8.58) | `FilePlane.spawn` (`file_plane_io.dart`) |
+| `rns-direct` | Direct lanes (WebRTC: DTLS and SCTP in Dart); started with the first lane, ended a minute after the last | `DirectLanes` (`direct_lanes_io.dart`), by `rns-files` |
 | `nostr-engine` | Public-relay firehose: WS receive, decode, verify, `nostr_feed.zx`, like/reply tallies | `NostrClient.spawn` (`nostr_engine.dart`) |
 | `i2p` (opt-in) | The I2P node | `i2p_worker.dart` |
 
@@ -793,6 +795,10 @@ does its work in `module_tick`, and reacts to host events by subscribing to
 - Plugin-bound? → stays on main, bridge bytes to a worker if processing is heavy.
 - Pure heavy CPU? → long-lived worker + bounded queue (never `Isolate.run` per item),
   and add a `perf:` counter for it the same day.
+- Uses a library, or a class of reticulum-dart, on bytes of a file or a stream?
+  → those run on their CALLER's isolate unless they say otherwise (§8.43,
+  §8.58). Name the isolate before the first line, and read `perf: main isolate
+  busy` during the busiest minute of the feature before calling it done.
 - Must survive screen-off? → `BackgroundService` (rides `tickNow` off the native
   heartbeat) or hold the existing foreground service; never a bare `Timer.periodic`.
 - Recurring? → subclass `BackgroundService` for TaskMonitor + governor, don't hand-roll.
@@ -3370,7 +3376,187 @@ screen off, and after a start with no screen, nothing changes.
 > **A seam is wired to what its words ask, not to the nearest boolean.** The
 > core asks "is anybody looking at a screen"; the launcher answered "at me".
 
-### 8.58 A quarter of the CPU was encryption nobody needed (2026-12-27)
+### 8.58 A download worked on the isolate that draws (2026-12-28)
+
+The torrents of 2026-12-27 were finished and tested by what arrived: right
+bytes, resumed after a kill, two sources at once. The main isolate was busy 55
+to 60% of the time during a download on TANK2, it was written down as
+"improve later", and the next feature (direct lanes) was built on the same
+path. The owner had to say it: the app is slow again, for the reason this
+file is about.
+
+`perf: main isolate busy` during a 200 MB download over a hub, on a desktop,
+named the shape: 12.6 s a minute in 81 callbacks, so about 150 ms each, one
+per piece of a MiB. In `RnsResourceReceiver`, called from the socket's own
+callback: AES-CBC, an HMAC and three SHA-256 over the piece, and each hash
+over `[...data, ...random]`, a list of eight bytes per byte made to be hashed
+once. The sender did the same in the other direction.
+
+Link code is a library class, pure Dart, without an isolate, so it ran where
+its caller was: §8.43's lesson, two weeks old, for the same kind of work.
+
+| what | was | now |
+|---|---|---|
+| file links, their encryption, piece hashes, serving, whole-file fetches | main isolate | `rns-files` isolate (reticulum-dart `file_plane.dart`); it sends to and learns paths from `rns-transport` directly (`RnsTransportClient.attach`) |
+| `FileTransferNode` on the host | did the work | decides and hands over: a packet of a file link goes to the plane, a finished and checked piece comes back (`TransferableTypedData`, not copied twice) |
+| what we serve | read, sealed and hashed on main | main says whether it may be served and reads it (quota and stores are there), the plane seals it |
+| direct lanes | wired on main first | `rns-direct`, talking to `rns-files`; main never sees a packet of one |
+| hashing a piece | `[...a, ...b]` | `RnsCrypto.fullHashOf([a, b])`, nothing built |
+| HDLC framing of a hub's stream | a call per byte | runs between special bytes copied whole |
+
+Same two desktops, same hub, 200 MB:
+
+| | main isolate, downloader | main isolate, sharer | speed |
+|---|---|---|---|
+| before | 27%, 81 holds of ~150 ms a minute | 26% | 1.4 MB/s |
+| now | 6% | 3% | 2.0 MB/s |
+
+On TANK2, 60 to 100 MB from a desktop:
+
+| | main isolate | `rns-files` | speed |
+|---|---|---|---|
+| before | 55 to 60% (about 23% without a download) | | 0.2 to 0.6 MB/s |
+| plane, through the LAN relay of a server | 33 to 35% | 0.9 s of work a MiB | 0.25 to 0.4 MB/s |
+| plus a direct lane and `aes_cbc.dart` | 19 to 22%: as without a download | 0.27 s a MiB | 0.5 MB/s |
+| a film played while it loads (74 MB) | 20% | 0.21 s a MiB | 1.2 to 1.5 MB/s |
+| 1 GB, two pieces at a time | 17 to 19% | 0.18 s a MiB | 1.2 to 2.7 MB/s |
+
+`aes_cbc.dart` (reticulum-dart) is AES-256-CBC over whole blocks: 11 ms a MiB
+where pointycastle's block cipher took 66 on n5.
+
+`perf: rns-files busy= in= pieces= served=` once a minute shows the work
+where it is now. The guard refuses the classes that carry file bytes
+(`file-bytes-off-main`) outside the plane.
+
+What is left on main during a download: the hub's TCP socket and its framing.
+It belongs in `rns-transport` ("Stage B" in `rns_transport_engine.dart`).
+
+> **A feature is not done when its result is right. It is done when its
+> busiest minute has been read.** Run the feature at its heaviest and look at
+> `perf: main isolate busy` and `held` before the report, not after a
+> complaint; a number over 10% that the feature caused is a defect of the
+> feature, with the same rank as a wrong byte.
+>
+> **Do not build on a path known to be on the wrong isolate.** "Improve
+> later" for a cost on the main isolate means every next feature adds to it.
+
+### 8.59 One engine inside another's call stops the app for good (2026-12-28)
+
+TANK2 stood still on a link to a torrent while a page of the Torrents wapp was
+open: no thread at work, the main thread waiting. A module's host call
+published an event, the broker woke another engine at once, and the WASM
+runtime, which holds a lock during a call, waited for itself. The guard
+(`WappEngine._inModule`) counted per engine, which covers only a module that
+hears itself. It counts all engines of the isolate now, and an event published
+inside any call is delivered when that call has returned.
+`test/wapp_engine_nested_test.dart` never returns without it.
+
+> **A stall with no thread running is a lock, not a load.** `top -H` on the
+> process tells the two apart in a second.
+
+### 8.60 Status copied its feed at every opening (2026-12-28)
+
+Opening Status held the isolate that draws 328 ms the first time after a start
+and 185 to 227 ms at each of six openings right after, with nothing new, on
+TANK2. The page showed what it had kept at once; what followed was the fault.
+The feed has a store of its own (`ActivityArchive`), and posts that came while
+the page was closed reached the packet archive only. So each opening read the
+newest 120 posts and 120 likes there, and the wapp took them apart and handed
+them back one by one, each written in a commit of its own.
+
+Reading was the small part (9 ms on average, 36 at most). Writing 120 likes
+that are held already took 52 to 72 ms on n5 as single commits and about 2 ms
+as one, and grew the file by nearly a megabyte, each time.
+
+| what | was | now |
+|---|---|---|
+| a post while the page is closed | in the packet archive only | in the feed too, handed on by the background engine as it comes |
+| opening | the newest 240 rows, read, sent and written | what was filed since the wapp last read (`hal_xprs_history` `after`, `XprsArchive.filedSince`, by rowid): nothing, most times |
+| writing | on the isolate that draws, a commit each | a `StoreWorker` ("feed-store"), one commit for all that came in one turn, nothing for what is held |
+| the page reads again | after each row handed to it | when the store says a read answers differently (`ActivityArchive.written`) |
+| the store opened and read | inside the first frame | before it, each in a turn of its own |
+| news from the archives | at the next turn of the catch-up | asked when the page opens (`XprsCatchup.askTalk`), within the floor of each archive |
+
+On TANK2, seven openings, the first right after a start: 328 ms and then 185 to
+227 ms each before; no hold of 100 ms at any of them now (113 ms at the first
+one until the store was opened before the frame). In two runs of the stall gate
+Status holds nothing. What the gate still names there: the clock of Mesh (120
+to 203 ms), the directory of a station with 3,000 callsigns (232 ms), and one
+long `t:result` on the way in (187 ms).
+
+The cards themselves were next (2026-12-29): a screenful built and laid out in
+one frame held 101 ms, 109 with the command that tells the wapp the filter.
+`ActivityFeed` now shows 4 cards in the first frame, 8 in the second and the
+rest in the third, also after a change of tab, and tells the wapp after the
+last. `test/activity_feed_grows_test.dart` holds that.
+
+`core/test/feed_store_thread_test.dart` fails when something held is written
+again, `apps/social/tests/native` when six openings with nothing new hand the
+host anything.
+
+> **A page that fills itself from another store at every opening is a copy
+> waiting to be made at the wrong moment.** Whoever learns of the thing keeps
+> the page's store current as it happens; opening reads.
+>
+> **A reader keeps its place.** "The newest hundred again" is the same work
+> each time and still misses what lies under them; "what was filed after N" is
+> nothing when nothing came.
+
+### 8.61 Three archives that compare, and what the stall gate named (2026-12-29)
+
+Two archives that keep the same person compare what they hold (XPRS.md 12.9.9).
+Measured on 320,000 records before anything was installed
+(`core/tool/scratch`, compiled as the server is):
+
+| | first version | now |
+|---|---|---|
+| 400 people, eight weeks | 2.6 s, nobody else served meanwhile | 2.8 s, nobody waits longer than 31 ms |
+| 400 people, sixty weeks | not measured | 3.5 s, longest 28 ms |
+
+Cutting the work into weeks did not help: one week of a person who says a lot
+was still 3 s. Three things did: the order of the index (oldest first; newest
+first took 256 ms where 15 were enough), two hundred records a page with a turn
+of the event loop after each, and reading each record once, not at every
+comparison.
+
+The stall gate on TANK2 found ten holds of 100 ms and more in the first build.
+Each had the same shape: several pieces of work that are cheap alone, done in
+one turn.
+
+| hold | what | now |
+|---|---|---|
+| 374 ms, 206 ms | the directory of a station with 3,002 callsigns, written in one transaction | 50 lines a transaction, a turn after each (`XprsDirectoryConsumer._keepPointers`) |
+| 123 ms | what was learned about people, 200 rows at once | 40 rows (`XprsPeople._flushSliced`); `flush()` still takes everything, for closing |
+| 130 to 203 ms | the clock of Mesh: archive, list, map, graph and connections | one of them a tick, a tick every two seconds; the graph is not built before it is shown, and who is present is worked out once for it, not three times |
+| 182 ms | the XPRS page at start: stations, packets, what is carried | one of them a tick |
+| 1,427 ms | the look for updates: forty signatures checked one after another | on the crypto worker first (`XprsFileCatalog.warm`), a lookup after |
+| 100 to 256 ms | opening any wapp: each of the 270 functions of the host offered to the runtime one by one, most of them only to be refused | only what the module declares (`WappEngine._declaredImports`) |
+| 108 ms | a line to an archive comes up: three signatures, the catch-up, everything that waited | step by step, signed on the crypto thread (`MeshService._onLineUp`) |
+| 187 ms | an ask of the device, signed on the thread that draws | `XprsPublisher.publishAsk` |
+| 167 and 132 ms | up to 300 cards of other archives, given by one archive: read, looked up and received in one go (found the next day, a phone that was offline for hours) | in slices of 8 ms (`MeshService.takeCards`) |
+| 3 s at every start, 28 groups | the founding of each closed group, its signature checked where it is offered: 100 to 180 ms each, one after another, a frame waited 2.9 s | the crypto worker first, as the acts already did (`XprsGroups.hydrateSliced`) |
+| 407 ms at every start | the signatures of the firmware list | the same (`FirmwareMirrorService.tick`) |
+
+The gate had not seen the start: it reads the log once, at its end, and the ring
+of 2,000 lines held two minutes on a phone catching up; and the watch writes 20
+lines a minute, which the first small holds used up. Open: the start of the mesh
+(`MeshService.start`, 850 ms in one go: it opens the stores and connects who
+receives what, and a turn in the middle would let a packet arrive before its
+receiver is there), and a gate that reads the log as it runs.
+
+An anonymous closure has no name in a release. A build from a branch of its own
+with `recordEvery: 2, recordAtStart: 25 minutes` in `lib/main.dart` named the
+places in one run of the gate.
+
+> **One piece of work a turn.** When a clock, a connection or an answer sets off
+> several things, each gets a turn of its own. Order is kept, and nobody waits
+> for the sum.
+>
+> **What failed to open is not remembered.** A list looked at a moment before it
+> arrived stayed "not there" until the app was started again, because the pool
+> kept the failed opening (`CollectionBookPool`).
+
+### 8.62 A quarter of the CPU was encryption nobody needed (2026-12-27)
 
 TANK2, told it is on battery, hub closed, screen off: a third of a core, and a
 quarter of that was curve arithmetic. A counter in `RnsCrypto` that keeps the

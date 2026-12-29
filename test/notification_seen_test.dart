@@ -146,6 +146,31 @@ void main() {
       expect(read(), isTrue);
     });
 
+    test('a row recorded while others are marked read is on the disk', () async {
+      final store = NotificationStore.instance;
+      final lost = <int>[];
+      for (var i = 0; i < 40; i++) {
+        await store.record(_n('wapp:things', tag: '$_run-w$i'));
+        for (final o in ['a', 'b', 'c']) {
+          await store.record(_n('wapp:things', tag: '$_run-w$i$o'));
+        }
+        // Written at the same time: the list without the new row must not be
+        // the last one on the disk.
+        for (final o in ['', 'a', 'b', 'c']) {
+          NotificationService.instance.markSeenById('$_run-w$i$o');
+        }
+        await Future<void>.delayed(Duration.zero); // marked, being written
+        await store.record(_n('wapp:things', tag: '$_run-x$i'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        store.reset();
+        store.init();
+        // Recording waits for the load.
+        await store.record(_n('wapp:things', tag: '$_run-y$i'));
+        if (!store.items.value.any((r) => r.id == '$_run-x$i')) lost.add(i);
+      }
+      expect(lost, isEmpty);
+    });
+
     test('a restart remembers which rows were read, and only those',
         () async {
       final store = NotificationStore.instance;

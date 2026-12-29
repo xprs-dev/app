@@ -22,6 +22,8 @@ import 'widgets/media_view.dart' show MediaThumbnail, GalleryMediaTile;
 import '../../util/media_ref.dart' show MediaRef;
 import 'widgets/letter_field.dart';
 import 'widgets/log_view_field.dart';
+import 'widgets/terminal_field.dart';
+import '../station_screen.dart';
 import 'widgets/stats_grid_field.dart';
 import 'widgets/popularity_chart_field.dart';
 import 'widgets/chat_view_field.dart';
@@ -147,6 +149,20 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
         c.getBool('readonly') != true &&
         !_hidden(c.name ?? ''));
     if (writeAt >= 0) return _writingScreen(children, writeAt);
+    // A screen that is a text screen and nothing else fills the page, and the
+    // page's Scaffold takes the keyboard off it: the line typed on and the
+    // text above it are always in sight. Narrow edges, so that a phone has
+    // the 40 columns the drawings of the wapps need.
+    final only = children.where((c) => !_hidden(c.name ?? '')).toList();
+    if (only.length == 1 && only[0].keyword == 'field' && only[0].type == 'terminal') {
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+          child: _renderTerminalField(only[0].name ?? ''),
+        ),
+      );
+    }
     final rendered = <Widget>[];
     var picAt = -1;
     var i = 0;
@@ -659,6 +675,7 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       'enum' => _renderEnumField(fieldName, label, tip, field),
       'code' => _renderCodeField(fieldName, label, tip, field),
       'log' => _renderLogField(fieldName, label, tip, field),
+      'terminal' => _renderTerminalField(fieldName),
       'chat' => _renderChatField(fieldName, label, tip, field),
       'people' => _renderPeopleField(fieldName, label, tip, field),
       'icon' => _renderIconField(fieldName, label, tip, field),
@@ -1444,6 +1461,14 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
         if (apply != null && apply.isNotEmpty) _applyLater(name, apply);
       },
     );
+  }
+
+  /// `$type:"terminal"`: the text screen of the wapp played on the main
+  /// station (terminal_field.dart). The page holds the screen; nothing is
+  /// drawn before it made one.
+  Widget _renderTerminalField(String name) {
+    final v = widget.bindings.getValue(name);
+    return v is StationScreen ? TerminalField(link: v) : const SizedBox.shrink();
   }
 
   Widget _renderLogField(
@@ -2634,6 +2659,16 @@ IconData geoUiResolveIcon(String name) {
       return Icons.note_add;
     case 'smartphone':
       return Icons.smartphone;
+    case 'devices':
+      return Icons.devices;
+    case 'warning':
+      return Icons.warning_amber;
+    case 'storage':
+      return Icons.storage;
+    case 'dns':
+      return Icons.dns;
+    case 'image_search':
+      return Icons.image_search;
     case 'toggle_on':
       return Icons.toggle_on;
     case 'toggle_off':

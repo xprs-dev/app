@@ -27,6 +27,16 @@ earshot in the last hour) is the *neighbourhood*. It is never the answer to a
 question about the network. Building a finder on what one device heard is the
 mistake this file exists to prevent (spec 12, 12.9.6).
 
+> **An answer only one machine can give is not an answer of the network.**
+> Whatever is asked of the archives must still be answered with n5 switched
+> off (architecture.md §1a).
+
+**Built on 2026-12-29:** three archives besides the device instead of two, copies
+that are compared, stand-ins for n5, the file index of an `X6` at its own
+archives only, following as hosting, and devices that agree to take the data of
+a person. [plan-three-archives.md](plan-three-archives.md) has the measurements,
+the tests and what is open.
+
 ## What an archive is (spec 12)
 
 - **One role, every device (12, 12.0).** A pocket phone keeps its operator's own
@@ -45,9 +55,16 @@ mistake this file exists to prevent (spec 12, 12.9.6).
   follow** (kept while followed), and **public archive** (strangers' packets,
   under a byte cap and a maximum age). Only the third announces `serve:archive`.
   **Always on** is a further promise that can only be made on top of the third.
-- **Three places hold a person's words (2026-12-19).** The device's own
-  `X3` keeps everything its `X1`s say, and the person leans on at least two
-  archives besides it (`XprsArchiverChoice.kAutoTarget`). Archives the
+  **Following is hosting (2026-12-29, `XprsHosting`):** what is kept of the people,
+  groups and torrents one follows is also given to others, and the device is
+  listed as a host at the archives of each, unless it is followed privately.
+- **Three archives hold a person's words, and the device as well (2026-12-29).**
+  The device's own `X3` always keeps everything its `X1`s say: it is the
+  backup, and the source. It does not count toward the three, because a phone
+  is often off. The same holds for an `X6`, which takes the three of the `X1`
+  that made it (`XprsArchiverChoice.kAutoTarget`,
+  `XprsServedCollection.archivesOf`); a private one names the device that
+  holds it. How they are picked stays the same: archives the
   operator named count; automatic picks fill the rest
   (`XprsArchiverChoice.fill`, each minute in `MeshService._reconsiderArchiver`),
   from the archives heard and the ones known from their announcements that
@@ -63,6 +80,11 @@ mistake this file exists to prevent (spec 12, 12.9.6).
   list is in reach is replaced (`kReplaceAfter`, last reach kept in
   `xprs.archiverReachMs`). One the operator named is never replaced. The
   `t:mailbox hold:` names them all, the device's `X3` first.
+- **The copies are checked (2026-12-29).** An archive that takes something of a
+  person hands it to the other archives that person named, notes whether it
+  arrived, and compares with them, per week, how many records each holds and
+  one fingerprint over them; what is missing is asked for. Only the archives
+  the person named take part (`XprsTriplicate`, `/api/xprs/copies`).
 - **One archive of each person takes the copy (12.8.3 step 1).** What a
   person says to a person (`XprsMailbox.worthCarrying`: the message, its
   receipt, a like, a picture's description, a group act) goes at once,
@@ -145,6 +167,35 @@ What crosses between archives:
 | `t:identity` (bulk, `kind:identity`) | who is called what: people, stations, groups |
 | `t:file f:<holder> file: size: [tag:collection]` | who holds which file or collection: handed on at once (12.9.8), pulled with `kind:file` as the repair, so asking any archive finds the holders another one heard |
 
+**The directory every large archive has (2026-12-29).** For each `X1` to `X6`:
+its key, its name, and which archives are responsible for it, as the original
+packets their owners signed. For an `X6` this is all: its files and their
+hashes stay with its three archives. Always-plugged archives look for each
+other, stay in contact with several, and pass these records on, so that any of
+them can say whom to ask. An answer about archives carries the key and the
+Reticulum identity of each, or it names stations nobody can call
+(`XprsHistoryServer._cardOf`): until 2026-12-29 a new device could reach one archive
+of twelve, afterwards every one that is not behind a chain of public hubs.
+
+**The canonical index, and its stand-ins (2026-12-29).** n5 (`X3N5K5`) says
+which key holds which callsign (spec 6.4.2). It is an index others copy, not a
+machine everybody needs:
+
+- its list is a file named in an announcement it signed, so any archive that
+  has it hands it on unchanged and nobody has to trust that archive;
+- it names three archives with its own declaration, as every `X1` and `X6`
+  does. They are its stand-ins;
+- when two of the three have not heard it for three hours, they name the oldest
+  of them, which is the one n5 heard first by its own signed list. That one
+  records new callsigns and answers as n5 would, may not take a callsign from a
+  key n5 named, and names three of its own, so the chain never ends;
+- when n5 is back it reads what was recorded meanwhile, announces itself, and
+  the stand-in steps back.
+
+`XprsCanonical` is this rule. Whoever asks who holds a callsign asks
+`XprsCanonical.instance.archives`, never a callsign written into the code. A network
+of its own names its own index (`index:` in the server config).
+
 **Advertising an archive (13.0.5).** What it offers rides `t:service`
 (`serve:`, `count:`, `room:`, `size:` = free space still offered, stepped
 down to 1/2/5 x 10^n); what keeps it going rides its own `t:observation`
@@ -187,7 +238,7 @@ the phone sends it once.
 **Who is who.** `X1` is a person's identity; it only signs. `X3` is a device's
 archive (architecture.md, "The device and its people"): a phone is an `X3`
 too, carrying one or more `X1`s. A file is held by an `X3`, never by an `X1`.
-Every `X1` has chosen archives: the phone fills two places besides its own
+Every `X1` has chosen archives: the phone fills the places besides its own
 `X3` with archives it can reach (12.8.3, step zero), so "a person without
 archives" exists only while
 all of them are down. The chosen list, in order, is what the person's
@@ -198,8 +249,9 @@ room whose reach includes the internet (Global, an open group). A 1:1 or a
 closed group's file never goes to an archive: it travels from the sender's
 `X3` to the reader, as before, under its audience (11.2). Local and Regional
 stay on the air they were said on (9.11). A collection is not an attachment:
-its files stay with the people holding them and the archives index them
-(the section above).
+its files stay with the people holding them and with the devices that agreed to
+take them, and its own archives index them ("Who takes the binary data",
+below).
 
 **The procedure.**
 
@@ -305,6 +357,18 @@ minutes: 628 uploads in six days, on mobile data.)
 - **The poll** covers the archives heard nearby *plus* the ones chosen and the
   always-on ones, never with `scope:local` toward the internet. Each ask is
   bounded to 7 days.
+- **What came late is told too (2026-12-28).** An ask is "since my last ask"
+  and was answered by the date of writing, so a message left with an archive
+  hours after it was written was named to nobody who had asked meanwhile: 28
+  of 312 public packets of a week on n5. The archive now lists what reaches it
+  more than a minute after its `ts:` by when it came (`late`,
+  `XprsArchive.cameLate`), and adds it to the first page of a conversation ask
+  (`XprsHistoryServer._cameLate`, `lateServed` in its status): at most 24 an
+  answer, the rest with the next. **By the date of writing alone** is still
+  there: any ask with an `until:`, every answer over Bluetooth or LoRa, and a
+  station set to it (`xprsCatchupWrittenOnly`, `POST /api/xprs/archiver
+  {"writtenOnly": true}`) for a link that cannot take every message. The ESP32
+  stations answer by the date of writing only.
 - **What the poll names:** `kind:message,moderate,status,reaction`, and
   `mailbox,file` between archives. Statuses (16) and likes (7.5) are kept, asked for and served as the rooms
   are (`XprsIngest._isRoomTalk`, `XprsHistoryServer.roomTalk`). Until
@@ -341,11 +405,37 @@ minutes: 628 uploads in six days, on mobile data.)
 | `xprs_gossip.dart` | L2/L3 tables, caps, per-signer quotas, the miss-path ask |
 | `xprs_mailbox.dart`, `xprs_forwarder.dart` | holding mail, release on hearing or on a verified receipt, forwarding toward fresh sightings. A held ask (`cmd:history`, `cmd:file`) never gets a receipt, so `sweepHeld` hands it over once and drops it, and drops older copies of the same question from the same asker unsent (12.8.2) |
 | `xprs_publisher.dart` (`depositArchivers`) | pushes every own publication to each chosen archive as a directed copy: socket first, else LXMF, else a bounded queue |
-| `xprs_archiver_choice.dart` | which archives this station uses: the named ones, then automatic picks filling two places besides the device `X3` (`fill`, `ranked`, `compare`) |
+| `xprs_archiver_choice.dart` | which archives this station uses: the named ones, then automatic picks filling three places besides the device `X3`, the ones that answered a visit first (`fill`, `ranked`, `compare`) |
 | `xprs_line_io.dart` | the `dial:` socket lane (13.0.2): at most two sockets; the archive delivers on it unasked |
 | `xprs_observation.dart` | deposits this station's `hears:` observations and identity with its archives (12.1, 12.8.1) |
 
+### Who takes the binary data (2026-12-29, `XprsKeepFor`)
+
+No archive is asked to take the files of a torrent. Its **followers** host it,
+each up to the limit of their device and together more than once over; the
+archives list them ([plan-three-archives.md](plan-three-archives.md) §9).
+Besides them a person may name devices for it, and that needs a yes on both
+sides:
+
+- the owner of a device (an `X3`) allows one callsign, up to a size; nothing is
+  allowed by default;
+- the person says which of their torrents that device keeps;
+- the device fetches by itself, in pieces, from everybody who has them, on the
+  connection and power its owner allows, and gives what it has at once;
+- the person sees how many whole copies there are and where; the last whole one
+  is never freed without saying so.
+
+An archive may be such a device too, if its owner allowed that person. That is
+a second decision and not part of being an archive.
+
 ### Who holds which file (12.9.2, `plan-collections.md` §2d)
+
+**Since 2026-12-29** only the three archives an `X6` names keep the index of
+its files (its zx: names, sizes, hashes, text, similarity) and answer questions
+about them. The others know the `X6`, its key and those three. A search finds
+the X6 in the directory first and then asks the fewest archives that cover
+them. A record whose torrent names others is kept without its files
+(`XprsCollectionIndexer.answersFor`), and one collected before is forgotten.
 
 The archive is the index, people are the holders: like a tracker, it knows
 who has a file and never keeps the file. Same code on the phone, the desktop

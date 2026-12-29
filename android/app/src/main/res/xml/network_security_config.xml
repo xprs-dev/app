@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As the system's default (https only), and one address besides: this
+     device itself. The media player reads a file that is still being
+     downloaded from http://127.0.0.1 (torrent_play_io.dart in the core). -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

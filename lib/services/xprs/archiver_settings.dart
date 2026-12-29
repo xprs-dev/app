@@ -44,6 +44,9 @@
  *                               kept for them
  *   onlyChosen    bool          keep my words only with the archivers I
  *                               chose: no spare copy with one in reach
+ *   writtenOnly   bool          ask archivers only for what was written since
+ *                               the last ask, not also for what reached them
+ *                               late: for a link that cannot take it all
  */
 import 'dart:async';
 
@@ -84,6 +87,9 @@ Future<bool> applyArchiverSettings(Map<String, dynamic> data,
   }
   if (data.containsKey('onlyChosen')) {
     prefs.xprsOnlyChosenArchivers = data['onlyChosen'] == true;
+  }
+  if (data.containsKey('writtenOnly')) {
+    prefs.xprsCatchupWrittenOnly = data['writtenOnly'] == true;
   }
   if (data.containsKey('archiverAuto')) {
     prefs.xprsArchiverAuto = data['archiverAuto'] == true;

@@ -126,12 +126,23 @@ class HwVideo(
                     try { mp.setSurface(null) } catch (_: Exception) {}
                 }
             })
-            mp.setDataSource(path) // local temp file written by the Dart side
-            p.safeSetSurface()
-            mp.setOnVideoSizeChangedListener { _, w, h ->
-                if (w > 0 && h > 0) producer.setSize(w, h)
+            // A temp file the Dart side wrote, or an address on this device
+            // (http://127.0.0.1, res/xml/network_security_config.xml).
+            mp.setDataSource(path)
+            // The surface is given once the size is known, and again when the
+            // size changes: setSize makes a new one, and a decoder started on
+            // the first (1x1) gave up when it went, so an address played with
+            // sound and a black picture (TANK2, 2026-12-28).
+            var sized = Pair(0, 0)
+            fun size(w: Int, h: Int) {
+                if (w <= 0 || h <= 0 || sized == Pair(w, h)) return
+                sized = Pair(w, h)
+                producer.setSize(w, h)
+                p.safeSetSurface()
             }
+            mp.setOnVideoSizeChangedListener { _, w, h -> size(w, h) }
             mp.setOnPreparedListener {
+                size(mp.videoWidth, mp.videoHeight)
                 emit(
                     mapOf(
                         "id" to id, "event" to "prepared",
@@ -140,6 +151,20 @@ class HwVideo(
                     ),
                 )
                 try { mp.start() } catch (_: Exception) {}
+            }
+            mp.setOnInfoListener { _, what, _ ->
+                if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START ||
+                    what == MediaPlayer.MEDIA_INFO_BUFFERING_END
+                ) {
+                    emit(mapOf("id" to id, "event" to "buffering",
+                        "on" to (what == MediaPlayer.MEDIA_INFO_BUFFERING_START)))
+                }
+                // Its picture cannot be decoded here (a format the chip does not
+                // know) and the sound goes on alone: a black page for ever.
+                if (what == MediaPlayer.MEDIA_INFO_VIDEO_NOT_PLAYING) {
+                    emit(mapOf("id" to id, "event" to "error", "what" to what, "extra" to 0))
+                }
+                false
             }
             mp.setOnCompletionListener { emit(mapOf("id" to id, "event" to "completed")) }
             mp.setOnErrorListener { _, what, extra ->
