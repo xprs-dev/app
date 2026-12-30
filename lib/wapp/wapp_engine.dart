@@ -67,6 +67,8 @@ import '../services/xprs/xprs_archive.dart';
 import '../services/xprs/xprs_fetch.dart';
 import '../services/flash/flash_service.dart';
 import '../services/flash/station_console.dart' show ConsoleSetup;
+import 'package:xprs_core/src/services/radio/radio_capture.dart' show radiosSupported;
+import 'package:xprs_core/src/services/radio/radio_service.dart';
 import '../services/xprs/xprs_monitor.dart';
 import '../services/xprs/xprs_profiles.dart';
 import 'package:xprs_core/src/services/receive/core_state.dart';
@@ -4529,6 +4531,43 @@ class WappEngine {
       params: [ValueTy.i32, ValueTy.i32],
       results: [ValueTy.i32],
     );
+    // hal_radio_*: a software radio on USB (core RadioService). It says what
+    // moved through `core.radio`; the state is one flat read.
+    final halRadioScan = WasmFunction(
+      () {
+        if (!radiosSupported) return 0;
+        unawaited(RadioService.instance.scan().catchError((_) {}));
+        return 1;
+      },
+      params: const [],
+      results: [ValueTy.i32],
+    );
+    final halRadioState = WasmFunction(
+      (int outPtr, int outCap) {
+        if (outCap <= 0) return 0;
+        final bytes = utf8.encode(jsonEncode(RadioService.instance.stateJson()));
+        if (bytes.length > outCap) return -bytes.length;
+        return _writeBytes(outPtr, outCap, Uint8List.fromList(bytes));
+      },
+      params: [ValueTy.i32, ValueTy.i32],
+      results: [ValueTy.i32],
+    );
+    final halRadioSet = WasmFunction(
+      (int jsonPtr, int jsonLen, int whyPtr, int whyCap) {
+        String why;
+        try {
+          why = RadioService.instance.set(
+              (jsonDecode(_readStr(jsonPtr, jsonLen)) as Map).cast<String, dynamic>());
+        } catch (_) {
+          why = 'not understood';
+        }
+        final bytes = utf8.encode(why);
+        if (bytes.isEmpty || bytes.length > whyCap) return 0;
+        return _writeBytes(whyPtr, whyCap, Uint8List.fromList(bytes));
+      },
+      params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],
+      results: [ValueTy.i32],
+    );
     // Firmware over the air (firmware/docs/update-carriers.md): the bytes,
     // the signing and the transfer are the core's (XprsFwUpdate); a wapp
     // names the station and the road, watches `core.fwup`, reads one state.
@@ -5829,6 +5868,9 @@ class WappEngine {
       WasmImport('hal', 'flash_setup', halFlashSetup),
       WasmImport('hal', 'flash_cancel', halFlashCancel),
       WasmImport('hal', 'flash_state', halFlashState),
+      WasmImport('hal', 'radio_scan', halRadioScan),
+      WasmImport('hal', 'radio_state', halRadioState),
+      WasmImport('hal', 'radio_set', halRadioSet),
       WasmImport('hal', 'fwup_start', halFwupStart),
       WasmImport('hal', 'fwup_cancel', halFwupCancel),
       WasmImport('hal', 'fwup_state', halFwupState),

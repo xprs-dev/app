@@ -3297,3 +3297,19 @@ with it, and is seeded by default (`_kDefaultSeedNames`).
 A screen whose only field is a `terminal` fills the page and shrinks with the
 keyboard (`GeoUiScreenRenderer`); never size a field from where it stands on a
 page that scrolls.
+
+## Software radio on USB (2026-12-30)
+
+Core `lib/src/services/radio/`, all but the capture pure and usable alone:
+
+- `FmReceiver(rate, signed)`: raw I/Q bytes in, 48 kHz of one narrow FM channel
+  out. Any protocol on an FM channel starts here.
+- `PacketModem(onFrame)`: 1200 baud AFSK to HDLC frames with the checksum
+  checked; `PacketModem.modulate` makes the sound, for tests.
+- `RadioCarrier`, `RadioLanguage` and their lists `kRadioCarriers`,
+  `kRadioLanguages` (`radio_languages.dart`): where a new protocol is added.
+- `Ax25Frame.parse` / `encode`, `AprsPacket.read` (messages, positions in all
+  three forms, weather), `aprsRiding` (a symbol to a `type:` of XPRS.md 21.2).
+- `RadioCapture.start(device, hz, gain, onEvent:)`: a radio on Linux on its own
+  isolate; `listRadios()`, `radioChanges()`.
+- `RadioService`: the `X4` of each radio, its settings, its state for a wapp.

@@ -1212,6 +1212,50 @@ nothing new in the firmware:
   one session, so a new board's first start under its owner is already
   with its name, WiFi and callsign. The wapp never sees the console.
 
+### A radio on USB is a device this machine speaks for (2026-12-30)
+
+A software radio (HackRF, an RTL2832 stick) plugged into a computer hears a
+frequency and cannot say anything. It is an `X4` (XPRS.md 11.7.1): the machine
+holds its key, says who it is and what it listens to (`t:identity`,
+`t:channel`), and is the gateway (`via:`) for what is heard on it. It listens;
+there is no code that transmits, and the transmitting device of a HackRF is
+never opened.
+
+| piece | layer | why |
+|---|---|---|
+| samples to frames: the FM receiver, the 1200 baud modem, AX.25 | core, `services/radio/`, on a worker isolate of its own (`radio`) | two million samples a second; 2 to 4% of a core on n5 |
+| reading the radio | core, `radio_capture_io.dart`: the V4L2 device Linux makes for it (`/dev/swradioN`) | nothing to install; a plug or unplug is an event of `/dev` |
+| which protocols there are, in two layers: carriers (how bits travel) and languages (what a frame says) | core, `radio_languages.dart`, pure | several languages share a carrier on one frequency, and several carriers one channel |
+| APRS to XPRS, what is let in and how often | core, `aprs_gateway.dart`, pure | XPRS.md 9.11.5; the rules of every gateway |
+| the key, the settings, handing on | core, `RadioService`, wired in `MeshService` | a machine must go on listening with no wapp open |
+| the page | Devices wapp (`radios.c`), `hal_radio_state`, `hal_radio_set`, `core.radio` | a screen |
+| the mark in front of words from APRS | Chat wapp, from `tag:aprs` | what a message looks like |
+
+- **One door.** A frame becomes a packet and enters through
+  `PacketGateway.receive` as heard on `vhf`. XPRS off the air is then bridged
+  like anything heard. A translated packet names this station in `via:`, so
+  the bridge leaves it alone and the service puts it on the local network and
+  on Bluetooth itself, once.
+- **Only a frame or a level crosses the isolate**, never a sample.
+- **A frame is offered to every language of its carrier, in order**, and the
+  first that knows it takes it: XPRS and APRS both ride on AX.25, on the same
+  frequency. One nobody knows is a line of the traffic all the same.
+- **The next protocol is an entry in a list**: a carrier in `kRadioCarriers`
+  (pagers would be one, POCSAG on the same FM sound), a language in
+  `kRadioLanguages`. The page draws the switches, the usual frequencies and the
+  traffic from what the core lists, so the wapp is not touched. A carrier that
+  needs the samples and not the sound (ADS-B, 1090 MHz) needs one more thing: to
+  be given them before `FmReceiver`.
+- **Before a language that carries other people's private messages is added**
+  (pagers do), its default is off and it is asked what may be done with what is
+  heard: listening to it is not allowed everywhere.
+- **The traffic has a direction.** Every line says `in` or `out`. Nothing goes
+  out today; a language that can answer would compose the frame, in the
+  format the sender used, and the service would note it as `out`.
+- `dart compile exe core/tool/radio_bench.dart` says how weak a sender is still
+  read and what it costs, and writes a recording that
+  `XPRS_RADIO_RECORDING=<file>` offers as a radio, for a bench without air.
+
 ### What an owner asks a station is an API, not the spec (2026-11-29)
 
 A station's score cards were summaries with nothing behind them: tapping

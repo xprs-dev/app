@@ -56,6 +56,9 @@ class HalPermission {
   /// Talk to a board over USB serial and write its flash.
   static const flash = 'device.flash';
 
+  /// Set the radios plugged into this device and read what they hear.
+  static const radio = 'device.radio';
+
   /// What the owner wrote down about people (PeopleBook): nicknames, notes,
   /// tags, the places they think people are. Private to this phone, so a
   /// wapp that shows those names says so.
@@ -75,7 +78,7 @@ class HalPermission {
   static const email = 'email.read';
 
   static const all = [
-    rnsRaw, socket, nostr, spool, flash, people, bots, collections, email
+    rnsRaw, socket, nostr, spool, flash, radio, people, bots, collections, email
   ];
 }
 
@@ -135,6 +138,10 @@ const Map<String, String> kGatedImports = {
   'xprs_follow_kind': HalPermission.spool,
   'xprs_followed': HalPermission.spool,
 
+  // A software radio on USB: what it listens to and what it lets in.
+  'radio_scan': HalPermission.radio,
+  'radio_state': HalPermission.radio,
+  'radio_set': HalPermission.radio,
   // USB flashing: a wapp that can rewrite a board's flash says so.
   'flash_scan': HalPermission.flash,
   'flash_probe': HalPermission.flash,
