@@ -1,0 +1,4 @@
+The start: the founding of every closed group and the list of firmware are checked on the crypto worker (3 s and 0.4 s on the thread that draws)
+The cards of other archives are taken in slices: three hundred in one go held the drawing thread of a phone for 167 ms
+A notification that comes while others are marked read is not lost: the list is written one write after another
+...and 3 more changes.

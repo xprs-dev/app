@@ -582,7 +582,12 @@ ESP32s, 2026-11-27). Do not change one without running the bench test below.
    once (`XprsMailbox.handOverOnce`, the board's `acked_note` after airing it):
    nothing acknowledges a receipt, and a holder otherwise repeated it at every
    sighting. A receipt older than three days is dropped, not sent
-   (`XprsMailbox.receiptMaxAge`, the board's `RCPT_MAX_AGE_S`).
+   (`XprsMailbox.receiptMaxAge`, the board's `RCPT_MAX_AGE_S`). On battery a
+   receipt opens no internet hub (core `XprsHubAsk`, performance.md 8.56): it
+   is left with an archive of its writer over the socket that is open anyway,
+   and that archive hands it on; with no such socket it waits in the kept
+   queue of the LXMF lane for the next connection. Bluetooth and the LAN
+   carry it at once, as before.
 6. **The recipient does not repeat what reached it.** `MeshService._relayable`
    refuses a packet addressed to us: mail at the end of its road.
 7. **Bounded, per sender.** Somebody else's mail is limited per sender and
@@ -612,6 +617,14 @@ ESP32s, 2026-11-27). Do not change one without running the bench test below.
    not one message. What custody hands over is read on the store's own
    isolate (`MeshStore.pendingForOffThread`, `peersWithPending`), and a
    session never offers one copy twice (`MeshSession._sentKeys`).
+
+10. **Somebody back is served at once; somebody deaf is not shouted at
+   (2026-12-27).** Mail of others handed over five times without a receipt
+   waits two hours before the next try (`MeshStore.releaseBackoffS`; ours
+   stays at ten minutes). `XprsMonitor.onBack` ends that wait: the reader was
+   not heard for ten minutes on any lane and is heard again, or opens a
+   socket, and everything held for them is handed over as if for the first
+   time (`MeshStore.releaseAfresh`; performance.md 8.62).
 
 **The bench test** is `tool/bench_left_with_a_station.py`: it puts every
 phone and board on Bluetooth only and runs phone → phone with a board in the

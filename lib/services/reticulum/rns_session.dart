@@ -20,6 +20,7 @@ import 'dart:async';
 import 'package:xprs_core/src/platform/core_host.dart';
 import '../log_service.dart';
 import '../power_state.dart';
+import 'package:xprs_core/src/services/xprs/xprs_hub_ask.dart';
 import '../xprs/xprs_files.dart';
 import '../xprs/xprs_publisher.dart';
 import 'rns_autostart.dart';
@@ -160,5 +161,7 @@ class RnsSession {
         'reasons': _reasons.keys.toList(),
         'hubs': RnsService.instance.connectedHubs.toList(),
         'sessions': sessions,
+        // What our own packets did about a hub (core XprsHubAsk).
+        'asks': XprsHubAsk.instance.json,
       };
 }

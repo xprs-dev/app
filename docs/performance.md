@@ -3336,6 +3336,29 @@ in its log found these instead.
 > **A file kept in order "every N writes" is not kept in order when a run
 > makes fewer than N.** Count from the file, or look once at the start.
 
+### 8.56 A receipt held an internet hub open for five minutes (2026-12-26)
+
+TANK2, told it is on battery, screen off, five minutes each: 23% of one core
+and 1,155 Wi-Fi packets a minute with the hub closed, 57% and 6,765 with it
+open. And it was open all the time: the phone's receipts for what it was sent
+each opened it for five minutes (8.23 counted a receipt as mail worth a hub),
+also when the writer was on the same LAN. `XprsHubAsk` (core) decides now:
+
+| Our own packet, on battery | Hub |
+|---|---|
+| a receipt | never. Left with an archive of ours over the open socket (`XprsMailbox.depositCopies`), else in the kept LXMF queue |
+| a message to somebody heard on Bluetooth or the LAN | only when no receipt of theirs came in 30 s |
+| any other message | at once, as before |
+
+One bot made it worse. A bot's list of messages it was handed lived in memory,
+so after each restart of its station the copies still held elsewhere were
+answered again: one question got four answers on four days, each a set of
+eight parts to confirm. The list is in the bot's archive now (`heard`,
+`XprsBots.readHeard`), and such a copy gets the receipt that ends it.
+
+> **An answer to a machine is not worth what a message is worth.** Before a
+> packet may switch something on, ask who is waiting for it, and until when.
+
 ### 8.57 Nobody looking, with somebody reading (2026-12-27)
 
 A mail reached an open Emails page after five to fifteen minutes. The mail ask
@@ -3532,3 +3555,30 @@ places in one run of the gate.
 > **What failed to open is not remembered.** A list looked at a moment before it
 > arrived stayed "not there" until the app was started again, because the pool
 > kept the failed opening (`CollectionBookPool`).
+
+### 8.62 A quarter of the CPU was encryption nobody needed (2026-12-27)
+
+TANK2, told it is on battery, hub closed, screen off: a third of a core, and a
+quarter of that was curve arithmetic. A counter in `RnsCrypto` that keeps the
+caller of each key operation said where from, over ten minutes: 1,584 key
+pairs, 1,170 key exchanges, 832 signatures.
+
+| Who asked for it | What it was | Now |
+|---|---|---|
+| the shared file directory (DHT), a third | 253 links from other nodes, each a full handshake before the first byte is read; 473 links of our own to publish and look up | on battery this node takes no part (`DhtNode.takesPart`): a caller is refused before the handshake, a record of ours stays here and goes out when the charger is in, a lookup with nobody looking asks only the holders the archives named (`asksAround`) |
+| the LXMF retry ladder, a fifth | a small message to somebody on the LAN goes as one packet; the recipient proves it with a signature, as Reticulum does, and we did not listen, so it went seven times | `LxmfRouter.onProved` ends the ladder; a caller with another lane to try waits for the proof (`proofWithin`) |
+| the first sends | each packet for one station left twice, as LXMF and as a wapp datagram, because over a hub one of them often fails | with no hub in the path one copy, sent again until it is proved |
+| mail held for others | letters of two weeks ago, again every ten minutes | five tries, then every two hours; at once when the reader was away and is back (`XprsMonitor.onBack`) |
+
+Two callers must still get in while the directory rests, on the same address as
+its links: who was told by a probe that we have their answer, and who was told
+`202` for a file and comes for its piece list. A link request does not say who
+it is from, so `FileTransferNode.expectCallers` opens the door for a while.
+`/api/rns/status`: `dhtResting`, `datagrams.proved`, `datagrams.retriesProved`.
+
+> **"Nothing acknowledges this" is worth checking against the receiver.** Our
+> own receiver had sent the proof since it learned to talk to other LXMF
+> programs; the sender still said there was none, and paid seven times.
+
+> **Refuse before the handshake, not after.** `keepsForOthers` refused to store
+> a record, on a link that had already cost its keys.
