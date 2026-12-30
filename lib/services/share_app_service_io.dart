@@ -34,6 +34,9 @@ import 'package:xprs_core/src/services/collections/collection_follow_io.dart';
 import 'package:xprs_core/src/services/collections/collection_index_io.dart';
 import 'package:xprs_core/src/services/collections/collection_shelf_io.dart';
 import 'package:xprs_core/src/services/collections/torrent_downloads_io.dart';
+import 'package:xprs_core/src/services/collections/torrent_twin_io.dart';
+import 'package:xprs_core/src/services/terminal/client/torrent_window_link_io.dart';
+import 'package:xprs_core/src/services/terminal/client/xprs_command_io.dart' show XprsCommand;
 import 'web_chat_api.dart';
 import 'package:xprs_core/src/services/station/rns_gateway_io.dart';
 import 'package:xprs_core/src/services/station/station_web_server_io.dart';
@@ -312,9 +315,18 @@ class ShareAppService {
         TorrentDownloads.instance.root = () => '$home/XPRS/Torrents';
       }
     }
+    // The `xprs` command on this computer has torrents of its own: one list in
+    // both while this window is open (core torrent_twin_io.dart).
+    if (Platform.isLinux) {
+      final cli = '${File(Platform.resolvedExecutable).parent.path}/lib/xprs-cli';
+      TorrentWindowLink('${XprsCommand.defaultDataDir()}-command',
+              version: kAppVersion, program: await File(cli).exists() ? [cli] : const [])
+          .start();
+    }
     unawaited(XprsCollectionFollows.instance
         .start()
         .then((_) => XprsCollectionShelf.instance.start())
+        .then((_) => TorrentTwin.instance.opened())
         // The archiver's index of who holds which file (XPRS.md 12.9.2),
         // working while this device is a public archiver.
         .then((_) => XprsCollectionIndexer.instance.start()));

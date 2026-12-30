@@ -1,9 +1,9 @@
 # Plan: Torrents in the command line
 
-> Status, 2026-12-30: accepted by the owner. Steps 1 to 4 of section 7 are built. Tried
+> Status, 2026-12-30: accepted by the owner. All five steps of section 7 are built. Tried
 > on Linux with several computers on one line, on a phone (ARM 64, from its shell, not
 > from Termux itself), and on a private station; what is still to be proven stands at
-> each step. Step 5 is not built, its design is section 9. How it works now: [torrents.md](torrents.md)
+> each step. Step 5, one list in the window and in the terminal, is section 9. How it works now: [torrents.md](torrents.md)
 > section 20.
 
 The order of the owner (2026-12-29): the Torrents wapp becomes a command line that
@@ -176,33 +176,31 @@ Both are asked for separately.
 | Does a torrent downloaded here give to others, as in the app? | Yes while the keeper runs, with the limit of the app (10 GB for torrents one follows). `host 0` ends it |
 | May somebody with plain `ssh` search torrents on the station? | Yes, search and list, never download |
 
-## 9. Step 5 in detail (design, 2026-12-30, not built)
+## 9. Step 5: one list in both (2026-12-30)
 
-What stands in the way today: the window keeps its list in the profile, encrypted with
-the key of the person (the default for a new profile); the keeper keeps its own beside it,
-open. Both load into the same folder and write the same `<file>.part`, with nothing that
-stops them from loading one file at the same time.
+What stood in the way: the window keeps its list in the profile, encrypted with the key
+of the person; the keeper keeps its own beside it, open. Both load into the same folder
+and wrote the same `<file>.part`, with nothing that stopped them from doing so at once.
 
-**The window takes the place of the keeper; each list stays in its own store.**
+The first design let the window take over from the keeper and read its store as well. It
+would have needed the keys, the file index and the door of the keeper inside a program with
+a profile of its own. Built instead: **both run, each with its own store and key, and say
+to each other what they have.** For the person it is the same.
 
 | Piece | Layer | Learns of changes from |
 |---|---|---|
-| Taking over: the window tells a running keeper to leave, takes its lock and its socket. It gives both back when it closes; a crash gives the lock back by itself | core, `terminal/client/`; the app starts it on Linux | the end of the keeper on the socket |
-| A second store in one list: shelf, follows and downloads read the folder of the keeper too, and each entry is written back to the store it came from. What the window made stays encrypted | core, `collections/` | `TorrentDownloads.changes`, as now |
-| One torrent in both: the entry of the window counts, that of the keeper is kept as it is | core, `collections/` | |
-| Asks at the door of a private torrent of the terminal: signed with the key of the keeper, because that callsign was invited | core, `CollectionDoor` | |
-| The wapp in the terminal: its module runs in the command, not in the window; only its questions and the answers go over the socket | core and `packages/wapp_host` | `core.collections`, handed on over the socket |
-| `folder` chosen in the terminal: the terminal torrents stay there, those of the window where they are | core | |
+| `TorrentTwin`: what the other one has, beside our own; a request about a torrent of the other one goes there | core, `collections/torrent_twin_io.dart` | `listChanges`, `jobChanges`, `TorrentDownloads.changes`, sent over the socket |
+| `TorrentWindowLink`: the window joins the keeper, starts one when the command has torrents, joins a later one | core, `terminal/client/` | the socket appearing in the folder (a watch), its end |
+| Turns: `before`, `othersFirst`, `wholeThere` | core, `torrent_downloads_io.dart` | what the other one says; the window claims a file before it loads it |
+| Screens and the wapp | not touched | `core.collections`, as before |
 
-What follows for the person:
-
-- Window open: one list in both, everything can be paused and removed from either.
-- Window closed: the terminal has its own torrents, in the state the window left them.
-  Those started in the window are not listed, because their list is encrypted; the
-  terminal says so in one line.
-- A download started in the terminal goes on while the window opens and when it closes: the
-  window starts the keeper again when something of the terminal is unfinished or shared.
-
-Proof: started in the terminal, seen in the window, paused there, resumed in the terminal;
-the window killed in the middle of a download; one torrent in both lists; a private torrent
-of the terminal; every file identical.
+- A torrent both have is shown once, as the window has it. A file both want is loaded by
+  the window; the keeper stops, and takes it from the disk when it is whole. Pause, go on
+  and remove act in both.
+- Window closed or killed: the socket ends, the keeper goes on with what is its own, from
+  the pieces on the disk. The torrents of the window are no longer listed; the terminal
+  says how many there are, in one line.
+- `window.lock` is held by an open window. A keeper that starts then waits up to 10 s for it
+  before it loads anything.
+- A private torrent of the terminal stays with the keeper, whose callsign was invited.
+- `folder` chosen in the terminal counts for its torrents, not for those of the window.

@@ -3221,6 +3221,17 @@ the module may ask is declared by shape (`'xprs_history': 'so>i'`) and answered 
 one `Answer Function(name, args, blob)`; see `person_wapp.dart` and `bot_host.dart`.
 `openTorrentsWapp(desk, packages)` is the Torrents wapp for whoever sits at the computer,
 in `xprs torrents` and in `xprs-server torrents`.
+
+## Two programs of one person, one list (`TorrentTwin`, 2026-12-30)
+
+Core `collections/torrent_twin_io.dart`: two programs that each have torrents tell each
+other what they have and hand on requests about what is not theirs, over anything that
+carries JSON objects (`link(send)`, `said(m)`, `gone()`). The window and the keeper of the
+`xprs` command use it over the socket of the keeper (`TorrentWindowLink`).
+`halCollectionsRequest` asks it first, so a new request with an `id` or a `download_…`
+with a `sha` works for both without further code; one that is only about this program goes
+into `_always`. `TorrentDownloads.before`, `othersFirst` and `wholeThere` are how two
+programs take turns with one file.
 The server never waits for a module. `Restarts` says when something that keeps
 failing is tried again. `watch/incidents.dart` notes what went wrong and what was
 done; `watch/standstill.dart` watches the server itself.

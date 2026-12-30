@@ -958,6 +958,15 @@ network went for a minute stood still until somebody typed something.
 system allows that; in Termux a script of Termux:Boot. `start off` takes back what `start on`
 did, and nothing that was so before.
 
+**One list with the window (2026-12-30, Linux).** While the program with the window is open,
+it is joined with the keeper over the same socket (`TorrentTwin`, `TorrentWindowLink`): each
+shows the torrents of the other beside its own, and pause, go on, remove, look into, open
+and invite work from either. Each keeps its own store and key, so a private torrent stays
+with the program that was let in. A file both want is loaded by the window; the keeper
+waits and takes it from the disk. When the window closes or is killed the keeper goes on
+with its own, and `ls` says how many torrents of the window are not listed. The window
+starts the keeper when the command has torrents.
+
 **A file shown or played** (`TorrentPrograms`). The keeper has no screen, so it asks the
 command at the terminal, which starts a program of the person. A film is played while it loads,
 from an address on this computer that only that program is told. Kinds of files that start
