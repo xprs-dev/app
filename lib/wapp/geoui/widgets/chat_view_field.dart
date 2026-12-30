@@ -817,28 +817,20 @@ class _ChatViewFieldState extends State<ChatViewField> {
 
   /// Signature verdict badge (xprs). verified=green, forged=red,
   /// unverified=grey (signed but sender key unknown). Nothing for unsigned.
-  /// `carried:<network>`: a gateway carried it from another network, which
-  /// vouched for the author (XPRS.md 9.11.5): trusted, named by that network.
   /// On the blue outgoing bubble those hues are unreadable, so verified and
   /// unverified go white and forged goes pale pink — still a warning, but legible.
   Widget _authBadge(Map<String, dynamic> m) {
     final a = (m['auth'] ?? '').toString();
     // `open:<network>`: brought in from one where anybody can say any name.
     // Nothing was checked, so nothing is claimed.
-    if (a.isEmpty || a.startsWith('open:')) return const SizedBox.shrink();
+    // `carried:<network>`: that network vouches for its people, and its label
+    // beside the name says which one it is. One label, not two.
+    if (a.isEmpty || a.startsWith('open:') || a.startsWith('carried:')) return const SizedBox.shrink();
     final out = _isOut(m);
     final IconData icon;
     final Color color;
     final String label;
-    switch (a.startsWith('carried:') ? 'carried' : a) {
-      case 'carried':
-        final net = a.substring(8);
-        icon = Icons.verified_outlined;
-        color = out ? Colors.white : const Color(0xFF4CAF82);
-        label = net.isEmpty
-            ? 'carried'
-            : 'from ${net[0].toUpperCase()}${net.substring(1)}';
-        break;
+    switch (a) {
       case 'verified':
         icon = Icons.verified_user;
         color = out ? Colors.white : const Color(0xFF4CAF82);
@@ -1842,7 +1834,7 @@ class _ChatViewFieldState extends State<ChatViewField> {
         children: [
           // The name heads a run only: a burst from one sender reads as one
           // voice, and repeating it on every bubble was most of the noise.
-          if (first && !outgoing && (from.isNotEmpty || via.isNotEmpty))
+          if (first && !outgoing && (from.isNotEmpty || via.isNotEmpty || net.isNotEmpty))
             Padding(
               padding: const EdgeInsets.only(bottom: 2),
               child: Row(
