@@ -119,7 +119,9 @@ for _ in range(40):
     m = re.search(r'\bX1[A-Z0-9]{3,5}\b', text)
     if m:
         call = m.group(0)
-    for pat in (r'^While using the app$', r'^Allow$', r'^Not now$',
+    # "Not now" first: the page that offers a backup of the key has an "Allow"
+    # that waits for a passphrase.
+    for pat in (r'^While using the app$', r'^Not now$', r'^Allow$',
                 r'^Continue with fewer features$', r'^Continue$',
                 r'^Get started$', r'^Next$', r'^Skip$', r'^OK$'):
         b = [t for t in s if re.search(pat, t[0], re.M)]
