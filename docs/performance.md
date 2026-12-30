@@ -3582,3 +3582,27 @@ it is from, so `FileTransferNode.expectCallers` opens the door for a while.
 
 > **Refuse before the handshake, not after.** `keepsForOthers` refused to store
 > a record, on a link that had already cost its keys.
+
+### 8.63 A hub that stopped reading filled the memory of the server (2026-12-30)
+
+n5 was killed three times in a day at its limit of 1 GB, with xprs.chat gone
+each time. The memory watcher counted one kind of object that grew by 1,300 a
+minute; its class number, looked up in the symbols of the program, was
+`_DelayedData`: bytes given to a `Socket` and not taken yet. `ss -tnoi` named
+the peer: a public hub that had taken nothing for 200 minutes and went on
+sending to us. `Socket.add` never refuses and never says how much waits. TCP
+keepalive does not see it, because the other end answers every probe.
+
+`RnsSocketWriter` (reticulum-dart, `rns_socket_writer_io.dart`) now stands
+between the TCP interfaces and their sockets, for the hubs we dial and for the
+clients of our own hub: it counts what waits, and a peer that takes nothing for
+90 s while bytes wait is dropped, as if its connection had closed. No timer: it
+looks when something is written. On n5 the same hub stopped again six minutes
+after the start and was dropped with 250 KB waiting.
+
+> **A write that cannot fail is a queue without a limit.** Whatever is written
+> to a peer goes through something that knows how much is waiting.
+
+> **Name the object before the theory.** Class number, symbol, socket: three
+> look-ups. Three guesses from the log (replicas, held mail, the archive) were
+> all wrong.

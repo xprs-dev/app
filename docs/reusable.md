@@ -322,6 +322,15 @@ RelayNode, NomadNode, RnsRequestClient, LxmfRouter) and used by
 `RnsLink.ensurePath(pathWait:)`. `RnsService.awaitPathOffBle` is the same for
 "the path left Bluetooth". Never loop on `hasPath` with a sleep.
 
+### Writing to a socket whose peer may stop reading: `RnsSocketWriter`
+
+reticulum-dart `lib/src/services/reticulum/rns_socket_writer_io.dart`.
+`RnsSocketWriter(socket, onStalled: ...)`: `add` instead of `Socket.add`,
+`waiting` in bytes, `drained`, `stop`. `onStalled` comes once, in a turn of its
+own, when the peer took nothing for `quiet` (90 s) while bytes wait; the owner
+drops the connection. Nobody else may write to that socket. Both TCP interfaces
+use it (performance.md 8.63).
+
 ### Noticing silence in something in flight: `StallWatch`
 
 reticulum-dart `lib/src/util/stall_watch.dart`. `StallWatch(quiet, onStall)`:
