@@ -750,7 +750,8 @@ class FunctionalityRegistry {
       EndpointDef(
           'hal_radio_state',
           'JSON: {supported,radios[{call,name,model,plugged,on,listening,'
-          'error,freq,gain,messages,positions,level,floor,frames,sent,'
+          'error,freq,gain,level,floor,frames,sent,silent,simulated,'
+          'switches[{id,protocol,name,about,on}],'
           'protocols[{id,name,about,carrier,on}],traffic[{n,at,dir,from,'
           'kind,carrier,took,words,through,level,raw}]}],places[{freq,name}]}',
           [],
@@ -758,7 +759,7 @@ class FunctionalityRegistry {
       EndpointDef('hal_radio_set',
           'Set one radio: {"radio":"X4ABCD","on":bool,"freq":"144.800",'
           '"gain":0-100,"nick","protocol":"aprs","listen":bool,'
-          '"messages":bool,"positions":bool}',
+          '"messages":bool,"positions":bool,"forget":true}',
           [ParamDef('json', 'string', 'what to change')],
           ReturnDef('int', 'Length of the refusal written, 0 when taken')),
     ]),

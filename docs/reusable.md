@@ -3321,4 +3321,13 @@ Core `lib/src/services/radio/`, all but the capture pure and usable alone:
   three forms, weather), `aprsRiding` (a symbol to a `type:` of XPRS.md 21.2).
 - `RadioCapture.start(device, hz, gain, onEvent:)`: a radio on Linux on its own
   isolate; `listRadios()`, `radioChanges()`.
-- `RadioService`: the `X4` of each radio, its settings, its state for a wapp.
+- `RadioService`: the `X4` of each radio, its settings, its state for a wapp, and `send`.
+- `SimulatedAir`: two devices on one air without a transmitter, for a bench.
+
+## Where a packet came from (2026-12-30)
+
+`XprsOrigin.of(packet)` (core `services/xprs/xprs_origin.dart`): network, bearer and
+frequency of words a gateway brought in, from `znet:` `link:` `freq:` or from the
+callsign (XPRS.md 9.11.5). A new gateway writes them with `XprsOrigin.fields`. A wapp
+reads `carried`, `carriedName`, `carriedLink`, `carriedFreq` of its row.
+`xprsFreq(hz)` is the one way to write a frequency.

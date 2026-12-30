@@ -1217,9 +1217,9 @@ nothing new in the firmware:
 A software radio (HackRF, an RTL2832 stick) plugged into a computer hears a
 frequency and cannot say anything. It is an `X4` (XPRS.md 11.7.1): the machine
 holds its key, says who it is and what it listens to (`t:identity`,
-`t:channel`), and is the gateway (`via:`) for what is heard on it. It listens;
-there is no code that transmits, and the transmitting device of a HackRF is
-never opened.
+`t:channel`), and is the gateway (`via:`) for what is heard on it. A real one listens: there is
+no code that transmits on it, and the transmitting device of a HackRF is never
+opened.
 
 | piece | layer | why |
 |---|---|---|
@@ -1229,7 +1229,9 @@ never opened.
 | APRS to XPRS, what is let in and how often | core, `aprs_gateway.dart`, pure | XPRS.md 9.11.5; the rules of every gateway |
 | the key, the settings, handing on | core, `RadioService`, wired in `MeshService` | a machine must go on listening with no wapp open |
 | the page | Devices wapp (`radios.c`), `hal_radio_state`, `hal_radio_set`, `core.radio` | a screen |
-| the mark in front of words from APRS | Chat wapp, from `tag:aprs` | what a message looks like |
+| where words came from: network, bearer, frequency | core, `services/xprs/xprs_origin.dart`, the one reader of `znet:` `link:` `freq:` | provenance is the core's to know; the archive, a bridge and an answer need it as much as a screen |
+| how that looks beside a message | Chat wapp, from the row (`carriedName`, `carriedFreq`) | what a message looks like |
+| saying something on a frequency | core, the bearers `vhf` and `uhf` of `XprsPublisher` | the one fan-out: its licence rule, scope, budget and airtime stand before a radio as before any lane |
 
 - **One door.** A frame becomes a packet and enters through
   `PacketGateway.receive` as heard on `vhf`. XPRS off the air is then bridged
@@ -1249,12 +1251,21 @@ never opened.
 - **Before a language that carries other people's private messages is added**
   (pagers do), its default is off and it is asked what may be done with what is
   heard: listening to it is not allowed everywhere.
-- **The traffic has a direction.** Every line says `in` or `out`. Nothing goes
-  out today; a language that can answer would compose the frame, in the
-  format the sender used, and the service would note it as `out`.
+- **An answer goes back in the language of the sender.** Each language may write
+  a packet or decline (`RadioLanguage.write`); XPRS, which can say anything,
+  is asked last. The traffic has a direction, and every line says `in` or `out`.
+- **Only a simulated radio can send.** `simulated_air_io.dart` is a folder two
+  devices share (`station/air` where XPRS keeps its files, `XPRS_RADIO_AIR`, or
+  `radio-air` among the files a phone shows over its cable). A frame in it
+  becomes tones, FM and noise, and passes the same receiver as one off an
+  antenna. What a simulated radio hears is not passed on to real neighbours.
+- **A provenance is never a `tag:` and never words.** The first version (30
+  December) marked APRS with a label and a prefix in the text, and the Chat
+  compared the label. That was the wrong layer twice: a label is a topic a
+  person chose, and a wapp that reads it decides what the core knows. It also
+  lost the frequency.
 - `dart compile exe core/tool/radio_bench.dart` says how weak a sender is still
-  read and what it costs, and writes a recording that
-  `XPRS_RADIO_RECORDING=<file>` offers as a radio, for a bench without air.
+  read and what it costs, and with `send` it is a handheld on the simulated air.
 
 ### What an owner asks a station is an API, not the spec (2026-11-29)
 
