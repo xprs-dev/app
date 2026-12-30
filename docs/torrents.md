@@ -909,10 +909,17 @@ torrents> ls
 torrents> cd 2
 ```
 
-`help` lists the commands: find, get, pause, resume, keep, updates, remove, share,
-refresh, address, copies, folder. Each works in one line too, for scripts
-(`xprs torrents pause 2`), and ends with an error when it did not work. The shorter
-ones from before stay:
+`help` lists the commands. Each works in one line too, for scripts
+(`xprs torrents pause 2`), and ends with an error when it did not work.
+
+| | |
+|---|---|
+| to have | `find`, `get`, `pause`, `resume`, `open`, `play`, `keep`, `updates`, `remove`, `folder` |
+| of your own | `share`, `add`, `refresh`, `address`, `copies` |
+| who may see it | `share --private`, `private on`, `people`, `invite`, `uninvite` |
+| for others | `host 10 GB`, `allow X1ABCD 5 GB`, `keep 2 on X3ABCD` |
+
+The shorter ones from before stay:
 
 ```
 xprs find WORDS             torrents and files with these words
@@ -923,7 +930,12 @@ xprs get ADDRESS --to DIR   somewhere else
 xprs get ADDRESS --keep     and go on sharing it
 xprs share FOLDER           share a folder of this computer
 xprs torrents stop          ends what runs in the background
+xprs torrents start on      starts it with the computer
 ```
+
+`xprs-server torrents` is the same at a machine that runs a station: the torrents of whoever
+types it, in their own data folder, beside the service and never in it. Where `xprs` is
+installed too, both have the same keeper and the same list.
 
 ADDRESS is what the app copies (§21); the short name (`X6ABCD/FILMS`) is read too.
 
@@ -935,6 +947,34 @@ something is kept or shared, and ends two minutes after nothing is left to do.
 `XprsTorrentStation` is the station in it: it takes what it was asked for and nothing for
 others, keeps no public rooms, holds no archive and passes nothing on. Its log is
 `keeper.log` beside the socket.
+
+**The network may go.** A hub that dropped is dialled again after some seconds, then after
+twice as long each time, and every five minutes after that, while something is on its way,
+kept or shared (`HubRedial.then`). Until 2026-12-30 only a command dialled: a download whose
+network went for a minute stood still until somebody typed something.
+
+**With the computer** (`TorrentStart`). `start on` writes a service of the person
+(`~/.config/systemd/user/xprs-torrents.service`) and lets it run before they log in, where the
+system allows that; in Termux a script of Termux:Boot. `start off` takes back what `start on`
+did, and nothing that was so before.
+
+**A file shown or played** (`TorrentPrograms`). The keeper has no screen, so it asks the
+command at the terminal, which starts a program of the person. A film is played while it loads,
+from an address on this computer that only that program is told. Kinds of files that start
+something instead of showing it are not opened.
+
+**A private torrent** is one that only the people let in may see. Their computer asks at the
+door of whoever shares it (`CollectionDoor`), signed by its own key: `invite` therefore takes
+the callsign of a person for their phone, and that of a computer for its `xprs`, which `allow`
+and a refused `get` show. Its files come through that door too (`TorrentDownload.door`): in
+order, from there alone, going on after a break. No archive is asked for them, nobody is told
+that they are here, and this computer gives them to nobody. An address does not say that a
+torrent is private, so its holder's door is asked when nobody gave the list openly for 6 s.
+
+**Room for others.** `host` takes files of the torrents in the list for others, as the app does
+(12.9.2); off unless asked for. `allow` lets somebody have torrents of theirs kept whole here
+(`XprsKeepFor`); they ask with `keep 2 on X3ABCD`, or in the app. Either keeps the keeper
+running.
 
 **The folder** (`TorrentDownloads.root`, `place`, `moveAll`). A file that lies there
 already with the right hash is taken, not loaded. A file renamed in the torrent is renamed
