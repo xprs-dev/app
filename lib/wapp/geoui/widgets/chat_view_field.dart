@@ -823,7 +823,9 @@ class _ChatViewFieldState extends State<ChatViewField> {
   /// unverified go white and forged goes pale pink — still a warning, but legible.
   Widget _authBadge(Map<String, dynamic> m) {
     final a = (m['auth'] ?? '').toString();
-    if (a.isEmpty) return const SizedBox.shrink();
+    // `open:<network>`: brought in from one where anybody can say any name.
+    // Nothing was checked, so nothing is claimed.
+    if (a.isEmpty || a.startsWith('open:')) return const SizedBox.shrink();
     final out = _isOut(m);
     final IconData icon;
     final Color color;
@@ -1465,8 +1467,11 @@ class _ChatViewFieldState extends State<ChatViewField> {
     if (i == 0) return true;
     final a = list[i - 1], b = list[i];
     if (a['sys'] == true || b['sys'] == true) return true;
+    // The name's line also says which network or frequency the words came
+    // over: when that changes, it is said again.
     return _isOut(a) != _isOut(b) ||
-        (a['from'] ?? '').toString() != (b['from'] ?? '').toString();
+        (a['from'] ?? '').toString() != (b['from'] ?? '').toString() ||
+        (a['net'] ?? '').toString() != (b['net'] ?? '').toString();
   }
 
   /// `2026-09-08` as somebody would say it: today and yesterday by name, this
@@ -2196,8 +2201,13 @@ class _ChatViewFieldState extends State<ChatViewField> {
                   widget.onHide!(m);
                 },
               ),
-            // A direct line to the sender — only on someone else's message.
-            if (widget.onDirectMessage != null && !outgoing && from.isNotEmpty)
+            // A direct line to the sender — only on someone else's message, and
+            // not to somebody on a network that has no closed letter: it would
+            // wait for a key nobody has. The answer in the room reaches them.
+            if (widget.onDirectMessage != null &&
+                !outgoing &&
+                from.isNotEmpty &&
+                !'${m['auth'] ?? ''}'.startsWith('open:'))
               ListTile(
                 leading: const Icon(Icons.alternate_email),
                 title: Text(tr('geoui.chat.menu.dm', {'from': ChatViewField.senderLabel(from)})),

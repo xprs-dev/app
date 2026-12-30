@@ -451,6 +451,7 @@ class _InfoBody extends StatelessWidget {
         'forged' || 'bad' => tr('geoui.chat.info.sig.bad'),
         'unverified' => tr('geoui.chat.info.sig.unknown'),
         'unsigned' => tr('geoui.info.sig.unsigned'),
+        final a when a.startsWith('open:') => tr('geoui.info.sig.unsigned'),
         _ => tr('geoui.info.sig.not_known'),
       };
 
