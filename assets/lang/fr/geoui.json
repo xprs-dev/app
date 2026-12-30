@@ -227,6 +227,8 @@
   "geoui.info.section.route": "Comment il a voyagé",
   "geoui.info.this_station": "Cette station",
   "geoui.info.sent_on": "Envoyé par",
+  "geoui.info.heard_on": "Entendu sur",
+  "geoui.info.brought_by": "Apporté par",
   "geoui.info.arrived_on": "Arrivé par",
   "geoui.info.signal": "Signal",
   "geoui.info.direct": "Direct, sans relais",

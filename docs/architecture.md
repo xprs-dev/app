@@ -1286,7 +1286,13 @@ and no pair is written anywhere:
   (`XprsCanonical`), and the kept answer when none is reached. The question is a
   packet, `cmd:history kind:identity idtype: data:` (XPRS.md 6.3.3). Its test
   passes with hub1 silent.
-- **One account is one `X1`.** Claimed by several keys, it is nobody's.
+- **One account is one `X1`, proven from both sides**: the person states the
+  account, and the account, speaking on its own network, named the person
+  (`XprsPeople.named` / `ownerOf`, `XprsRouter.introduce`). Claims are never
+  counted: the first version refused an account that several keys claimed, so
+  anybody could shut a person out of their own with a few false statements
+  (found by the owner, 30 December). Nothing private, no words in somebody's
+  name and no conversation follows from a statement alone.
 - **A name somebody could type proves nothing.** `XprsWords.proven` is true for a
   checked signature or for words that came through the account itself. What
   another gateway wrote is neither.

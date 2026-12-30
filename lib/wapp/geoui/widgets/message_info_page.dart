@@ -177,7 +177,8 @@ class _InfoBody extends StatelessWidget {
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
         .toList();
-    final bearer = (packet['bearer'] ?? m['via'] ?? '').toString();
+    final bearer = (packet['bearer'] ?? m['bearer'] ?? m['via'] ?? '').toString();
+    final carried = details?['carried'] == true;
     final net = (details?['net'] ?? m['net'] ?? '').toString();
     final original = versions.isNotEmpty
         ? (versions.first['text'] ?? '').toString()
@@ -269,7 +270,9 @@ class _InfoBody extends StatelessWidget {
             _Row(tr('geoui.info.to'),
                 outgoing || convo.startsWith('#') ? convo : tr('geoui.info.you'),
                 copy: convo),
-          if (net.isNotEmpty) _Row(tr('geoui.chat.info.network'), net),
+          // The same lines for every network, ours too.
+          if (details != null || net.isNotEmpty)
+            _Row(tr('geoui.chat.info.network'), net.isEmpty ? 'XPRS' : net),
           // What the sender says they are also known as (6.3.3).
           if (!outgoing && from.isNotEmpty)
             for (final e in XprsPeople.instance.saidByCall(from).entries)
@@ -296,16 +299,22 @@ class _InfoBody extends StatelessWidget {
             bearer: bearer,
           ),
           const SizedBox(height: 8),
+          if ((details?['heardOn'] ?? '').toString().isNotEmpty)
+            _Row(tr('geoui.info.heard_on'), details!['heardOn'].toString()),
+          if (carried && relays.isNotEmpty)
+            _Row(tr('geoui.info.brought_by'), relays.first, copy: relays.first),
           if (bearer.isNotEmpty)
             _Row(outgoing ? tr('geoui.info.sent_on') : tr('geoui.info.arrived_on'),
                 _bearerName(bearer)),
           if (!outgoing && _num(packet['rssi']) != null && _num(packet['rssi']) != 0)
             _Row(tr('geoui.info.signal'), '${packet['rssi']} dBm'),
-          _Row(
-              tr('geoui.chat.info.relayed'),
-              relays.isEmpty
-                  ? tr('geoui.info.direct')
-                  : relays.join(' → ')),
+          // The station that brought it in has its own line above.
+          if (!carried || relays.length > 1)
+            _Row(
+                tr('geoui.chat.info.relayed'),
+                relays.isEmpty
+                    ? tr('geoui.info.direct')
+                    : relays.skip(carried ? 1 : 0).join(' → ')),
           if ((_num(packet['heard']) ?? 0) > 1)
             _Row(tr('geoui.info.copies'), '${packet['heard']}'),
           if ((details?['parts'] ?? '').toString().isNotEmpty)
