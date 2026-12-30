@@ -1232,6 +1232,7 @@ opened.
 | where words came from: network, bearer, frequency | core, `services/xprs/xprs_origin.dart`, the one reader of `znet:` `link:` `freq:` | provenance is the core's to know; the archive, a bridge and an answer need it as much as a screen |
 | how that looks beside a message | Chat wapp, from the row (`carriedName`, `carriedFreq`) | what a message looks like |
 | saying something on a frequency | core, the bearers `vhf` and `uhf` of `XprsPublisher` | the one fan-out: its licence rule, scope, budget and airtime stand before a radio as before any lane |
+| words of others through this radio | core, `XprsRouter` ("Any network into any other", below) and the owner's `use` of the radio | one set of rules for every network |
 
 - **One door.** A frame becomes a packet and enters through
   `PacketGateway.receive` as heard on `vhf`. XPRS off the air is then bridged
@@ -1266,6 +1267,39 @@ opened.
   lost the frequency.
 - `dart compile exe core/tool/radio_bench.dart` says how weak a sender is still
   read and what it costs, and with `send` it is a handheld on the simulated air.
+
+### Any network into any other (2026-12-30)
+
+Every bridge had hooks of its own, and two networks met only where somebody had
+written that pair. There is one contract now, `services/bridges/xprs_router.dart`,
+and no pair is written anywhere:
+
+- **A network describes itself** (`XprsNetworkRules`: is it licensed spectrum,
+  does it prove who writes, how long and how many messages) and **says words when
+  told to** (`XprsNetwork.say`). It knows nothing of the others. XPRS takes part
+  like the rest (`XprsAsNetwork`), a radio language by `RadioLanguageDef.rules`.
+- **The router decides, always in the same order**: is it a crossing, is the
+  writer proven, who is that person, may they speak there, is there room. Every
+  refusal is a sentence for a person. It compares no network by name.
+- **Who a person is, is asked of the index** (`XprsIndex`): this station's own
+  record while it is younger than a day, then hub1 or whoever stands in for it
+  (`XprsCanonical`), and the kept answer when none is reached. The question is a
+  packet, `cmd:history kind:identity idtype: data:` (XPRS.md 6.3.3). Its test
+  passes with hub1 silent.
+- **One account is one `X1`.** Claimed by several keys, it is nobody's.
+- **A name somebody could type proves nothing.** `XprsWords.proven` is true for a
+  checked signature or for words that came through the account itself. What
+  another gateway wrote is neither.
+- **On licensed spectrum the author is within and the operator outside**: words of
+  somebody else leave under the callsign of the operator who transmits, with the
+  author named inside, as gateways of APRS write it. An answer to them is
+  acknowledged in their name and goes back to where they wrote from.
+- **Who may use a radio is its owner's to say** (`RadioUse`: nobody, the people of
+  this device, chosen callsigns, everybody with an issued callsign).
+
+Telegram, Meshtastic, MeshCore, LXMF and e-mail still have the hooks they had
+(`XprsSend.foreignSend` and its neighbours). They move to this contract one by
+one; nothing new is built on the hooks.
 
 ### What an owner asks a station is an API, not the spec (2026-11-29)
 

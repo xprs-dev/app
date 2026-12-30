@@ -250,6 +250,11 @@
 "id": "dc7679"
 },
 {
+"wire": "t:command f:X3DCK0 d:X3ARC1 ts:2026-12-30_18:00:00 cmd:history kind:identity idtype:email data:joao@example.org sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+"bytes": 176,
+"id": "96d8b1"
+},
+{
 "wire": "t:identity f:CT1ABC ts:2026-08-08_14:26:40 k:npub1qz3n7fu9j9uenmyva7ha6x9eqwymytv2847ccv4vxdmn45y50q7h7k5f sig:KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
 "bytes": 171,
 "id": "52f750"
@@ -608,6 +613,16 @@
 "wire": "t:observation f:MTA1B2C3D4 ts:2026-09-19_12:15:00 scope:regional pos:38.72,-9.14 acc:1100m batt:87% volt:4.1V busy:12% uptime:3day zmid:a1b2c3d45e01f2aa via:X3DCK0",
 "bytes": 163,
 "id": "9cdd58"
+},
+{
+"wire": "t:message f:CT1ABC-9 ts:2026-12-30_12:00:00 scope:regional link:vhf freq:144.800MHz znet:aprs zmid:87b147f9fc57d543 m:@CT2XYZ on my way via:X3N5K5",
+"bytes": 146,
+"id": "509d44"
+},
+{
+"wire": "t:observation f:CT4WX ts:2026-12-30_12:00:00 scope:regional pos:38.7000,-9.1833 temp:57F type:wx link:vhf freq:144.800MHz znet:aprs zmid:0b7d42a6c19e8f53 m:Harbour via:X3N5K5",
+"bytes": 174,
+"id": "07604c"
 },
 {
 "wire": "t:message f:TG512345678 d:X5A3F2 ts:2026-12-19_08:10:00 zmid:6022650135-41 m:the field test starts at nine via:X2KARMA",
