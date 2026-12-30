@@ -1,9 +1,9 @@
 # Plan: Torrents in the command line
 
-> Status, 2026-12-29: accepted by the owner. Steps 1 to 3 of section 7 are built. Tried
+> Status, 2026-12-30: accepted by the owner. Steps 1 to 4 of section 7 are built. Tried
 > on Linux with several computers on one line, on a phone (ARM 64, from its shell, not
 > from Termux itself), and on a private station; what is still to be proven stands at
-> each step. Steps 4 and 5 are not built. How it works now: [torrents.md](torrents.md)
+> each step. Step 5 is not built. How it works now: [torrents.md](torrents.md)
 > section 20.
 
 The order of the owner (2026-12-29): the Torrents wapp becomes a command line that
@@ -160,7 +160,8 @@ Each step is finished when it was used on real machines, not when its tests pass
    station. Done on 2026-12-29.
 4. **`xprs-server torrents`**, and the rest of the commands: own torrents, people,
    copies, hosting. Proof: a server without a screen that keeps a torrent and gives
-   it on while n5 is off.
+   it on while n5 is off. Done on 2026-12-30 on a private station with four computers:
+   the one that made the torrent was off, another one had all of it from the server.
 5. **One list with the desktop program.** Proof: started in the terminal, seen in the
    window, paused there.
 

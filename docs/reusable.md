@@ -3210,6 +3210,8 @@ Plain Dart, for the server and the `xprs` command (2026-12-29; in the server bef
 `ModuleLink` (`open`, `send`, `event`, `run`, `close`; `lost` says it is gone). What
 the module may ask is declared by shape (`'xprs_history': 'so>i'`) and answered in
 one `Answer Function(name, args, blob)`; see `person_wapp.dart` and `bot_host.dart`.
+`openTorrentsWapp(desk, packages)` is the Torrents wapp for whoever sits at the computer,
+in `xprs torrents` and in `xprs-server torrents`.
 The server never waits for a module. `Restarts` says when something that keeps
 failing is tried again. `watch/incidents.dart` notes what went wrong and what was
 done; `watch/standstill.dart` watches the server itself.
