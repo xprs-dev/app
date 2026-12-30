@@ -9460,35 +9460,52 @@ function tgBack(){
 }
 /* The person's own key, from their phone (the core's XprsKeyHandover).
    The page starts with a key of its own, as everywhere. Inside Telegram it
-   asks the station who states this Telegram account (XPRS.md 6.3.3); when
-   that is somebody else than the key in use, it asks their phone at once:
+   asks the station whose this Telegram account is (XPRS.md 6.3.3). Anybody
+   can state an account, and whoever gets Telegram's launch data can ask the
+   real phone with it: it goes only to a callsign the station knows to be
+   proven, one this Telegram account already has the key of, or the one the
+   person types. Never to one that merely claims it. The ask is
    a private message sealed with the page's key, in parts (6.6), carrying
    idtype:telegram and Telegram's signed launch data. The phone answers with
    a sealed private message: the person's nsec, or why not. A bar at the top
    says what is going on and offers Retry; Accounts offers the same. */
-var tgLink=null;   /* {x1, k, uid, from, state:'asking'|'failed', why, timer} */
+var tgLink=null;   /* {x1, k, uid, from, state:'asking'|'failed'|'name', why, timer} */
+/* Who the station names for account tgc: x1, only when it is proven, and
+   everybody who claims it. Only signed statements of exactly this account: a
+   station that does not know the question answers with any identity rows. */
+function tgClaims(d,tgc){
+  var rows=(d&&d.rows)||[],all=[],i;
+  for(i=0;i<rows.length;i++){
+    var rw=rows[i].wire||'',c=baseCall(xpGet(rw,'f')||'').toUpperCase();
+    if(rows[i].sig==='verified'&&xpGet(rw,'idtype')==='telegram'&&c&&all.indexOf(c)<0&&
+       (xpGet(rw,'data')||'').split(',').indexOf(tgc)>=0)all.push(c);
+  }
+  return {x1:d&&d.proven===true&&all.length===1?all[0]:'',all:all};
+}
 function tgKeyAsk(){
   var u=XprsTg.user();
   if(!XprsTg.on()||!u||!u.id||extMode||!priv||!sess)return;
   if(tgLink&&tgLink.state==='asking')return;
   var tgc='TG'+u.id;
   getJSON('/api/xprs/history?kind=identity&idtype=telegram&data='+tgc,function(d){
-    var rows=(d&&d.rows)||[],x1='',i;
-    /* Only a signed statement of exactly this account: a station that does
-       not know the question answers with any identity rows. */
-    for(i=0;i<rows.length&&!x1;i++){
-      var rw=rows[i].wire||'';
-      if(rows[i].sig==='verified'&&xpGet(rw,'idtype')==='telegram'&&
-         (xpGet(rw,'data')||'').split(',').indexOf(tgc)>=0)x1=baseCall(xpGet(rw,'f')||'');
-    }
-    if(!x1||x1===mycall){tgLink=null;tgBar();return;}
-    var a=accList(),j=accIndex(a,x1),b=j>=0&&a[j].nsec?nsecDecode(a[j].nsec):null;
-    if(b){tgKeyUse(b,mycall);return;}
-    XprsTg.kept('xprs_nsec_'+x1,function(v){
-      var kb=v?nsecDecode(v):null;
-      if(kb&&callsignFromNpub(npubEncode(pubkeyX(kb)))===x1){tgKeyUse(kb,mycall);return;}
-      tgKeySend(x1,u.id);
-    });
+    var w=tgClaims(d,tgc),x1=w.x1;
+    if(!w.all.length||w.all.indexOf(mycall)>=0){tgLink=null;tgBar();return;}
+    /* A key this Telegram account was given before is its own, whoever claims
+       the account since. */
+    (function next(i){
+      if(i>=w.all.length){
+        if(x1)return tgKeySend(x1,u.id);
+        tgLink={uid:u.id,from:mycall,state:'name'};tgBar();
+        return;
+      }
+      var c=w.all[i],a=accList(),j=accIndex(a,c),b=j>=0&&a[j].nsec?nsecDecode(a[j].nsec):null;
+      if(b){tgKeyUse(b,mycall);return;}
+      XprsTg.kept('xprs_nsec_'+c,function(v){
+        var kb=v?nsecDecode(v):null;
+        if(kb&&callsignFromNpub(npubEncode(pubkeyX(kb)))===c)tgKeyUse(kb,mycall);
+        else next(i+1);
+      });
+    })(0);
   },20000);
 }
 /* The ask itself: Telegram's launch data (without its hash, which only the
@@ -9586,12 +9603,29 @@ function tgBar(){
       'padding:10px 14px;background:var(--panel);color:var(--text);border-bottom:1px solid var(--border);font-size:14px';
     document.body.appendChild(bar);
   }
+  if(tgLink.state==='name'){
+    bar.innerHTML='<span>Your XPRS callsign:</span>'+
+      '<input id="tgname" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="X1ABCD" '+
+      'style="flex:1;min-width:0;text-transform:uppercase;font:inherit;padding:8px 12px;border-radius:10px;'+
+      'border:1px solid var(--border);background:transparent;color:var(--text)" onkeydown="if(event.key===\'Enter\')tgNamed()">'+
+      '<button class="act" onclick="tgNamed()">Continue</button>'+
+      '<button class="act" onclick="tgLink=null;tgBar()">Close</button>';
+    return;
+  }
   var asking=tgLink.state==='asking';
   bar.innerHTML='<span style="flex:1">'+(asking?
       'Getting your identity '+esc(tgLink.x1)+' from your phone…':
       esc(tgLink.why||'Your identity '+tgLink.x1+' was not received.'))+'</span>'+
     (asking?'':'<button class="act" onclick="tgRetry()">Retry</button>'+
       '<button class="act" onclick="tgLink=null;tgBar()">Close</button>');
+}
+/* The person says who they are: their phone is asked, and it answers only the
+   Telegram account it states itself. */
+function tgNamed(){
+  var c=String((el('tgname')||{}).value||'').trim().toUpperCase();
+  if(!tgLink||tgLink.state!=='name')return;
+  if(!/^X1[A-Z0-9]{2,10}$/.test(c)){snack('A callsign begins with X1');return;}
+  tgKeySend(c,tgLink.uid);
 }
 function tgRetry(){
   if(!tgLink)return;
