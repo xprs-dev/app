@@ -3654,11 +3654,56 @@ A copy of the archive of n5 (2 GB), the search for messages to that person:
 | and on its own thread | 66 ms | 3 ms |
 
 `perf: archive-reader asks= ms= slowest=` once a minute shows its cost. History
-answers for other stations and the list of known archives still read on the main
-isolate.
+answers for other stations still read on the main isolate; the list of known
+archives no longer does (8.66).
 
 > **New code that reads the archive and can await uses `queryLater`.** `query`
 > is for a caller that must have the rows before it returns.
 
 > **An index that exists is not an index that is used.** After adding one, look
 > for every other question of the same shape.
+
+### 8.66 One question answered twice, and signed on the main isolate (2026-12-31)
+
+n5 still paused for up to a second, 44 times in half an hour. The guess was the
+search behind the history answers. `perf record` on the running server (the
+function names taken from the snapshot at the end of the program) said something
+else. Of the time the history server took on the main isolate:
+
+| share | what | now |
+|---|---|---|
+| 47% | signing the result codes, pure Dart curve arithmetic | `xprsSignAway`, on the crypto worker, where the host runs threads |
+| 20% | `lxmfDestForCallsign`, for the second answer | not asked for by an answer that is not made |
+| 18% | the searches | as before |
+
+- **Every ask on a socket was answered twice.** `XprsTcp` marked it as answered
+  after it had handed it to the funnel, so the paced replay worked out, signed
+  and sent the same page as well. It is marked first now (`answersInline`), as
+  `q:mail` already was. The socket's answer took over what only the other one
+  carried: the keys of the page (`_keysFirst`) and who else to ask (`_triesFor`).
+- **One pause of a second fell in the list of known archives**, 500 announcements and
+  two reads for each archive, on the main isolate beside a busy disk.
+  `MeshService` goes on with the list it has while `xprsKnownArchiversLater`
+  reads the new one on the archive's reading thread. Only the first list after a
+  start is read where it is needed.
+
+Checked with 104 asks on a copy of the archive of n5, the code before beside the
+code after: the same records in the same order.
+
+The main isolate of n5 over a minute, two recordings before and two after
+(samples at 199 a second):
+
+| | before | after |
+|---|---|---|
+| all its work | 2,181 and 2,214 | 1,538 and 1,689 |
+| the history server | 482 and 518 | 235 and 316 |
+| signing | 169 and 156 | 16 and 0 |
+| `lxmfDestForCallsign` | 332 and 289 | 99 and 125 |
+
+**The number of pauses did not clearly fall**: 2, 13 and 18 in three stretches of
+12 minutes before, 17 after. In a pause of 1,045 ms the main isolate was on the
+processor for 47 samples of 207, in one of 637 ms for 21 of 126. The rest it
+waited, reading the archive; for what (the disk, a lock) is not measured yet.
+
+> **A pause is named by a profile taken while it happens**, not by the last line
+> in the log before it.

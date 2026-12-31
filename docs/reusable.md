@@ -3247,6 +3247,10 @@ done; `watch/standstill.dart` watches the server itself.
   `putHosted`, `get` or `beginHosted`, from anything a screen waits for.
 - `StoreWorker` (core `storage/store_worker.dart`) is the shape for any other
   store: named operations on a second handle of the same file.
+- `xprsKnownArchiversLater` (core): `xprsKnownArchivers` read on the reading
+  thread of the archive; the answer is kept for both.
+- `XprsHistoryServer.serveInlineLater` (core): the whole answer to a
+  `cmd:history` for a socket, its result codes signed on the crypto worker.
 - `XprsArchive.queryLater` (core): the packet archive read on a thread of its
   own. Whoever can await uses it, never `query` (performance.md 8.65).
 - `ScanGuard` (reticulum-dart `util/scan_guard.dart`): tests fail on a
