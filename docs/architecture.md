@@ -1273,17 +1273,16 @@ opened.
   while somebody speaks, and the page says that messages are missed then. The
   first frequency is where the people here speak; an answer goes out where who
   is answered was heard (`_Radio.towards`).
-- **What flies past** (31 December). A radio follows a satellite its owner
-  switched on (`kSatellites`, one line each; the space station is the first).
-  `orbit.dart` says where it is (SGP4, tested against the published values and
-  against JPL), `satellites.dart` reads the orbit once a day from whoever
-  publishes it and keeps it for three weeks without internet. While it passes, the
-  radio listens to its frequency first and to what can be heard beside it; the
-  other frequencies wait, and come back when it has set. The receiver follows the
-  shift of the frequency (up to 10 kHz on 437 MHz) by a table it is given with the
-  pass, so nothing polls. `freq:` in a packet stays the frequency it is set to.
-  The place of the antenna is the owner's to write, on the page of the radio, or
-  that of the device; it is used here only and never aired.
+- **The Doppler shift is measured, never calculated** (owner, 31 December). A first
+  version worked out orbits from data off the internet and a place somebody typed;
+  a radio on a roof has neither, and it was taken out the same day. The radio knows
+  its base frequency and listens to both sides of it at once (`dopplerEars`; the
+  wide part of the work is done once, `FmEar`). A frequency that falls from packet
+  to packet is something that flies past; a steady one stands on the ground
+  (`pass_watch.dart`). From the passes it heard it knows how long one lasts there
+  and how often, stays on that frequency while one is on or due, and shows what it
+  measured. Automatic is the default; an owner may set the shift of each frequency
+  by hand (Settings of the radio).
 - **A provenance is never a `tag:` and never words.** The first version (30
   December) marked APRS with a label and a prefix in the text, and the Chat
   compared the label. That was the wrong layer twice: a label is a topic a
