@@ -140,7 +140,7 @@ class AndroidForegroundService implements KeepAlive {
       return call.isEmpty ? 'Internet without internet' : 'Active as $call';
     }
     if (call.isEmpty) return tr('wapp_host.service.label');
-    return labelFor(call, XprsActivity.now().dayCount);
+    return labelFor(call, XprsActivity.now().reachCount);
   }
 
   /// The status line for [callsign] with [day] stations active in the last

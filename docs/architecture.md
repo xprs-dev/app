@@ -485,6 +485,27 @@ Two lessons worth keeping:
   with `MAX(old, new)`, so no node could ever stop being counted. The count
   could not have fallen even after the rule was fixed.
 
+**Who counts, and on which network (2026-12-31).** The counter every screen
+reads (`XprsActivity`, core) said "463 stations in the last 24 h" on a phone
+whose archive held 184 authors for that day: the other 280 were addresses a
+Reticulum announce still named, silent for one to twenty-eight days, and 17
+of the 184 were torrents. Whoever the gateways bring in (Meshtastic, MeshCore,
+APRS, Telegram) was left out altogether. The rule now, in one place:
+
+| question | answer | where |
+|---|---|---|
+| who is active | whoever said something dated in the last 24 h, as the archive holds it, or whose own packet is heard now. An announce alone is nobody | `XprsActivity.compute` |
+| on which network | the callsign says it (3.2), or the gateway did (`znet:`), kept per author at flush | `XprsActivity.who`, `XprsArchive.activeSince` (table `carried`) |
+| what they are | person, station, bot, device. A torrent and a group are addresses | `XprsActivity.who` |
+| who is in reach | everybody on XPRS, and on a network that is on the air. One reached through an account, or where every word is a letter, is listed and not added | `XprsNetworkRules.inReach`, a line per network |
+| the same person twice | a node whose person is active on XPRS is that person | `XprsActivity.personOf` |
+
+The wapp is handed the network and the kind of every row and the totals
+(`hal_station_read {"get":"active"}`: `reach`, `nets`, `kinds`), draws a pill
+for each network the core names and compares none by name; a new network is a
+line in `xprs_networks.dart` and appears by itself. The launcher card says how
+many are in reach and, when there is more than one network, how many on each.
+
 ### E-mail is asked for, never sent out (2026-12-23)
 
 **The e-mail server sends nothing to any device.** It keeps the notice of

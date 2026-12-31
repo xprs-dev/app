@@ -4053,21 +4053,23 @@ class WappEngine {
             b.forget(call);
             a = const {'state': 'forgotten'};
           case 'active':
-            // Who is online now and who was active in the last 24 h: the
-            // core's one answer (xprs_activity.dart), the same numbers the
-            // launcher shows. A page of 200 rows from [offset], newest first.
+            // Who was active in the last 24 h, on which network, and who
+            // is heard now: the core's one answer (xprs_activity.dart), the
+            // same numbers the launcher shows. A page of 200 rows from
+            // [offset], newest first; the totals with every page.
             final now = XprsActivity.now();
             final from = q['offset'] is int ? (q['offset'] as int).clamp(0, now.dayCount) : 0;
             a = {
-              'online': now.onlineCount,
-              'day': now.dayCount,
+              ...now.totals(),
               'offset': from,
               'rows': [
                 for (final r in now.day.skip(from).take(200))
                   {
                     'call': r.call,
                     'ts': r.tsMs ~/ 1000,
-                    if (now.online.contains(r.call)) 'online': true,
+                    'net': r.net,
+                    if (r.kind.isNotEmpty) 'kind': r.kind,
+                    if (r.online) 'online': true,
                   },
               ],
             };

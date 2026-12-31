@@ -97,12 +97,19 @@ class _StatusBarState extends State<_StatusBar> {
         follows.isEmpty ? 0 : rns.nostrNewPostCount(follows, since);
 
     // The same answer the Mesh wapp's map and list show (XprsActivity):
-    // online now, and everybody active in the last 24 h.
+    // heard now, and everybody active in the last 24 h that a message can
+    // get to, with how many of them on each network.
     final active = XprsActivity.now();
     final next = _NetStats(
       up: rns.isUp,
       devices: active.onlineCount,
-      day: active.dayCount,
+      day: active.reachCount,
+      nets: active.byNet.length < 2
+          ? ''
+          : [
+              for (final e in active.byNet.entries)
+                '${e.value} ${xprsNetworkRules(e.key).name}',
+            ].join(' · '),
       reachable: reach.reachable,
       others: reach.others,
       hubs: reach.hubs,
@@ -210,7 +217,8 @@ class _StatusBarState extends State<_StatusBar> {
 class _NetStats {
   final bool up;
   final int devices; // online now (XprsActivity) — the ones you can talk to
-  final int day; // active in the last 24 h, online ones included
+  final int day; // active in the last 24 h and in reach, online ones included
+  final String nets; // "92 XPRS · 14 Meshtastic", empty with one network
   final int reachable; // of those, the ones addressable right now
   final int others; // other Reticulum peers (Sideband/NomadNet) — never shown
   final int hubs; // internet uplinks we hold
@@ -222,6 +230,7 @@ class _NetStats {
     this.up = false,
     this.devices = 0,
     this.day = 0,
+    this.nets = '',
     this.reachable = 0,
     this.others = 0,
     this.hubs = 0,
@@ -256,6 +265,9 @@ class _NetStats {
   /// One line on a phone: the things worth knowing, in the order they matter.
   String get detail {
     final bits = <String>[];
+    // Who the people of the headline are: the networks have names of their
+    // own, and the core says them.
+    if (nets.isNotEmpty) bits.add(nets);
     if (newPosts > 0) {
       bits.add(trn('launcher.status.new_posts', newPosts, {'n': _n(newPosts)}));
     }
@@ -285,6 +297,7 @@ class _NetStats {
       other.up == up &&
       other.devices == devices &&
       other.day == day &&
+      other.nets == nets &&
       other.reachable == reachable &&
       other.others == others &&
       other.hubs == hubs &&
@@ -294,6 +307,6 @@ class _NetStats {
 
   @override
   int get hashCode =>
-      Object.hash(up, devices, day, reachable, others, hubs, bleNeighbours, follows,
-          newPosts);
+      Object.hash(up, devices, day, nets, reachable, others, hubs, bleNeighbours,
+          follows, newPosts);
 }
