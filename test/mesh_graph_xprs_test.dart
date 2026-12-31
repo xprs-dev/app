@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xprs/services/preferences_service.dart';
 import 'package:xprs/services/reticulum/rns_service.dart';
 import 'package:xprs/services/xprs/xprs_vocab.dart';
+import 'package:xprs_core/src/services/xprs/xprs_activity.dart';
 import 'package:xprs/services/xprs/xprs_monitor.dart';
 import 'package:xprs/services/xprs/xprs_packet.dart';
 import 'package:xprs/services/xprs/xprs_sig.dart';
@@ -459,5 +460,35 @@ void main() {
     expect((node['meta'] as Map).containsKey('readings'), isFalse,
         reason: 'absent is not the same as empty; the panel shows no section');
     XprsMonitor.instance.clear();
+  });
+
+  test('the graph draws who a gateway brought in from a radio network, and nobody of Telegram', () {
+    XprsMonitor.instance.clear();
+    final was = XprsActivity.archiveSince;
+    addTearDown(() {
+      XprsActivity.archiveSince = was;
+      XprsActivity.reset();
+    });
+    final t = DateTime.now().millisecondsSinceEpoch - 60000;
+    XprsActivity.archiveSince = (_) => [
+          (call: 'MT0C39F654', tsMs: t, net: ''),
+          (call: 'CT2XYZ', tsMs: t, net: 'aprs'),
+          (call: 'TG1234567890', tsMs: t, net: ''),
+          (call: 'X1GONE', tsMs: t, net: ''),
+        ];
+    XprsActivity.reset();
+    final snap = RnsService.instance.graphSnapshot(includeXprs: true);
+    final nodes = (snap['nodes'] as List).cast<Map<String, dynamic>>();
+    final ids = {for (final n in nodes) n['id']};
+    expect(ids, contains('net:meshtastic:MT0C39F654'));
+    expect(ids, contains('net:aprs:CT2XYZ'));
+    expect(ids.any((i) => '$i'.contains('TG1234567890')), false,
+        reason: 'a network behind an account is not drawn');
+    final mt = nodes.firstWhere((n) => n['id'] == 'net:meshtastic:MT0C39F654');
+    expect(mt['via'], 'radio');
+    expect((mt['meta'] as Map)['role'], 'Meshtastic');
+    // "Who is in the room" is another question.
+    final local = RnsService.instance.graphSnapshot(localOnly: true, includeXprs: true);
+    expect((local['nodes'] as List).any((n) => '${(n as Map)['id']}'.startsWith('net:')), false);
   });
 }

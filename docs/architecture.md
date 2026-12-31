@@ -497,7 +497,7 @@ APRS, Telegram) was left out altogether. The rule now, in one place:
 | who is active | whoever said something dated in the last 24 h, as the archive holds it, or whose own packet is heard now. An announce alone is nobody | `XprsActivity.compute` |
 | on which network | the callsign says it (3.2), or the gateway did (`znet:`), kept per author at flush | `XprsActivity.who`, `XprsArchive.activeSince` (table `carried`) |
 | what they are | person, station, bot, device. A torrent and a group are addresses | `XprsActivity.who` |
-| who is in reach | everybody on XPRS, and on a network that is on the air. One reached through an account, or where every word is a letter, is listed and not added | `XprsNetworkRules.inReach`, a line per network |
+| who is in reach | everybody on XPRS, and on a network that is on the air. One reached through an account, or where every word is a letter, is not counted, has no pill and is not drawn (found by search only) | `XprsNetworkRules.inReach`, a line per network |
 | the same person twice | a node whose person is active on XPRS is that person | `XprsActivity.personOf` |
 
 The wapp is handed the network and the kind of every row and the totals
@@ -505,6 +505,9 @@ The wapp is handed the network and the kind of every row and the totals
 for each network the core names and compares none by name; a new network is a
 line in `xprs_networks.dart` and appears by itself. The launcher card says how
 many are in reach and, when there is more than one network, how many on each.
+The graph (`RnsService.graphSnapshot`) draws and counts the same people: a
+named device only when the census counts it, and whoever is on a radio
+network beside the radio lanes.
 
 ### E-mail is asked for, never sent out (2026-12-23)
 

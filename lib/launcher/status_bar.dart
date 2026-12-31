@@ -104,12 +104,7 @@ class _StatusBarState extends State<_StatusBar> {
       up: rns.isUp,
       devices: active.onlineCount,
       day: active.reachCount,
-      nets: active.byNet.length < 2
-          ? ''
-          : [
-              for (final e in active.byNet.entries)
-                '${e.value} ${xprsNetworkRules(e.key).name}',
-            ].join(' · '),
+      nets: _netsLine(active.byNet),
       reachable: reach.reachable,
       others: reach.others,
       hubs: reach.hubs,
@@ -214,6 +209,18 @@ class _StatusBarState extends State<_StatusBar> {
 /// constantly, and there is nothing anyone can DO with it — engine telemetry
 /// wearing a status bar's clothes. Gone too: "871/17.4k followed", which asked
 /// the reader to work out what the ratio even meant.
+/// "193 XPRS · 14 Meshtastic": the networks a message can get to (the ones
+/// the headline counts), and nothing when there is only one. A network
+/// behind an account (Telegram, e-mail) is not named here.
+String _netsLine(Map<String, int> byNet) {
+  final bits = [
+    for (final e in byNet.entries)
+      if (xprsNetworkRules(e.key).inReach)
+        '${e.value} ${xprsNetworkRules(e.key).name}',
+  ];
+  return bits.length < 2 ? '' : bits.join(' · ');
+}
+
 class _NetStats {
   final bool up;
   final int devices; // online now (XprsActivity) — the ones you can talk to
