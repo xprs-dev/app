@@ -52,6 +52,7 @@
   "bridges.carry.on": "Levar mensagens a pessoas daqui",
   "bridges.carry.help.meshtastic": "Quem está noutra rede pode escrever @MT1A2B3C4D e uma mensagem. Esta estação diz a mensagem aqui, com o nome de quem a escreveu, se uma placa próxima ouvir esse nó. Ative numa só estação, ou chega duas vezes.",
   "bridges.carry.help.meshcore": "Quem está noutra rede pode escrever @MC1A2B3C4D e uma mensagem. Esta estação diz a mensagem aqui, com o nome de quem a escreveu, se uma placa próxima ouvir esse nó. Ative numa só estação, ou chega duas vezes.",
+  "bridges.others.speak": "Para escrever daqui a radioamadores, adicione o seu nó abaixo e ponha o seu indicativo no nome dele.",
   "bridges.others.add": "Adicionar nó",
   "bridges.others.hint.meshtastic": "Nó, ex. !a1b2c3d4",
   "bridges.others.hint.meshcore": "Nó, ex. MC1A2B3C4D",

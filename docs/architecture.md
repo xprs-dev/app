@@ -1316,6 +1316,20 @@ and no pair is written anywhere:
 - **Who may use a radio is its owner's to say** (`RadioUse`: nobody, the people of
   this device, chosen callsigns, everybody with an issued callsign).
 
+- **A person has many identities, and the one that fits is found for them.** A
+  Meshtastic node, a MeshCore key, a Telegram account, an issued callsign: all are
+  identities of one `X1`. Words from a mesh to APRS go node, `X1`, issued callsign,
+  APRS, and the answer the same way back; nobody types the `X1`. The author on the
+  air is the person, under the callsign they hold. What the station looks at is
+  which network an account is from and whose it is, never whether that network is
+  allowed. `core/test/a_person_on_every_network_test.dart` plays the whole way with
+  a simulated radio and fails when this is forgotten, as it was on 31 December.
+- **The two halves of the link on a mesh.** The person states the node (Bridges,
+  "My other nodes"). The node names the person: its name there holds their `X1` or
+  issued callsign (`Max X1WATT`), or it sends that callsign to the station once.
+  For the owner of a device, their own list is enough on that device
+  (`XprsIndex.whoIs`, `nameThere`). Who cannot be reached or may not speak is told
+  why, on their own network, once a day.
 - **Nothing is copied from room to room.** Words cross when they name or answer
   somebody of another network who was heard here (`XprsNetwork.addressed`).
   `XprsRouter.overheard` looks at every packet of the receive door for that, for

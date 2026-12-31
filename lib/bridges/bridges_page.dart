@@ -544,6 +544,13 @@ class _BridgeNetworkPageState extends State<BridgeNetworkPage>
             style: Theme.of(context).textTheme.bodySmall),
       ));
     }
+    if (XprsBridges.meshes.contains(_net)) {
+      rows.add(Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        child: Text(tr('bridges.others.speak'),
+            style: Theme.of(context).textTheme.bodySmall),
+      ));
+    }
     rows.add(Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: TextField(

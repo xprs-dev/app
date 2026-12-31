@@ -52,6 +52,7 @@
   "bridges.carry.on": "Transmettre les messages aux personnes ici",
   "bridges.carry.help.meshtastic": "Une personne sur un autre réseau peut écrire @MT1A2B3C4D et un message. Cette station le transmet ici, avec le nom de son auteur, si une carte proche entend ce nœud. À activer sur une seule station, sinon il arrive deux fois.",
   "bridges.carry.help.meshcore": "Une personne sur un autre réseau peut écrire @MC1A2B3C4D et un message. Cette station le transmet ici, avec le nom de son auteur, si une carte proche entend ce nœud. À activer sur une seule station, sinon il arrive deux fois.",
+  "bridges.others.speak": "Pour écrire d'ici aux radioamateurs, ajoutez votre nœud ci-dessous et mettez votre indicatif dans son nom.",
   "bridges.others.add": "Ajouter un nœud",
   "bridges.others.hint.meshtastic": "Nœud, p. ex. !a1b2c3d4",
   "bridges.others.hint.meshcore": "Nœud, p. ex. MC1A2B3C4D",
