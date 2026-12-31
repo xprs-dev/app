@@ -1255,11 +1255,24 @@ opened.
 - **An answer goes back in the language of the sender.** Each language may write
   a packet or decline (`RadioLanguage.write`); XPRS, which can say anything,
   is asked last. The traffic has a direction, and every line says `in` or `out`.
-- **Only a simulated radio can send.** `simulated_air_io.dart` is a folder two
-  devices share (`station/air` where XPRS keeps its files, `XPRS_RADIO_AIR`, or
-  `radio-air` among the files a phone shows over its cable). A frame in it
+- **Only a simulation sends.** Every radio has a switch for it on its page:
+  the same `X4`, on a simulated air and not at its antenna.
+  `simulated_air_io.dart` is a folder two devices share (`station/air` where XPRS
+  keeps its files, `XPRS_RADIO_AIR`, or `radio-air` among the files a phone shows
+  over its cable); a machine with no radio has a stand-in on it. A frame in it
   becomes tones, FM and noise, and passes the same receiver as one off an
-  antenna. What a simulated radio hears is not passed on to real neighbours.
+  antenna.
+- **What was simulated stays on the station.** Its translated packets carry
+  `zsim:1`, and `xprsStaysHere` is the one reader: such a packet is not passed on,
+  not served to an ask, and not on the page of the station. A radio that
+  simulates announces nothing.
+- **Several frequencies on one radio** (four at most), each with its own switch
+  per protocol. `radioTurns` (`fm_receiver.dart`) groups them: those within about
+  1.2 MHz are heard at once, each by an `FmReceiver` of its own on the same
+  samples; groups further apart are heard in turn, five seconds each and longer
+  while somebody speaks, and the page says that messages are missed then. The
+  first frequency is where the people here speak; an answer goes out where who
+  is answered was heard (`_Radio.towards`).
 - **A provenance is never a `tag:` and never words.** The first version (30
   December) marked APRS with a label and a prefix in the text, and the Chat
   compared the label. That was the wrong layer twice: a label is a topic a
