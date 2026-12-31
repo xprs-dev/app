@@ -3628,3 +3628,37 @@ of them was gone after 30 s, with 15 minutes asked for.
 A sweep asked for while another ran was dropped (`XprsMailbox.sweepHeld`), so a message for
 somebody on the socket waited for the pass of the next minute, 16 to 76 s. It is
 remembered and done right after.
+
+### 8.65 A login stood the whole server still (2026-12-31)
+
+Somebody with much mail logged in on xprs.chat three times, and each time the
+server answered nobody for 5.0, 2.7 and 2.1 s. The login looks for their mail:
+three searches, on the main isolate. Two things were wrong.
+
+- **The wrong index.** `toc = ? AND type IN (message)` went over
+  `idx_pk_to(toc, pts)`, which holds every command and answer addressed to them
+  too. (toc, type, pts) had been in the file for weeks and was used for one
+  station's commands and for what is sent to nobody, not for this. The same
+  shape was the dearest search of that day on n5: 32 slow ones, 14.6 s.
+- **The wrong isolate.** The archive writes on its own thread (8.28) and read
+  everything on the main one. `XprsArchive.queryLater` reads on a thread of its
+  own (a `StoreWorker`, started by the first ask) for whoever can wait for the
+  answer; the login does.
+
+A copy of the archive of n5 (2 GB), the search for messages to that person:
+
+| | the search | everybody else waited |
+|---|---|---|
+| before | 2,325 ms | 2,325 ms |
+| the right index | 64 ms | 65 ms |
+| and on its own thread | 66 ms | 3 ms |
+
+`perf: archive-reader asks= ms= slowest=` once a minute shows its cost. History
+answers for other stations and the list of known archives still read on the main
+isolate.
+
+> **New code that reads the archive and can await uses `queryLater`.** `query`
+> is for a caller that must have the rows before it returns.
+
+> **An index that exists is not an index that is used.** After adding one, look
+> for every other question of the same shape.

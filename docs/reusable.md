@@ -3247,6 +3247,8 @@ done; `watch/standstill.dart` watches the server itself.
   `putHosted`, `get` or `beginHosted`, from anything a screen waits for.
 - `StoreWorker` (core `storage/store_worker.dart`) is the shape for any other
   store: named operations on a second handle of the same file.
+- `XprsArchive.queryLater` (core): the packet archive read on a thread of its
+  own. Whoever can await uses it, never `query` (performance.md 8.65).
 - `ScanGuard` (reticulum-dart `util/scan_guard.dart`): tests fail on a
   statement that reads a whole table; `ScanGuard.keyOf` names a statement.
 - `tool/stall_gate.py`: `run` on a bench phone, `check` in `release.sh`;
