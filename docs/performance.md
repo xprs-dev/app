@@ -3707,3 +3707,30 @@ waited, reading the archive; for what (the disk, a lock) is not measured yet.
 
 > **A pause is named by a profile taken while it happens**, not by the last line
 > in the log before it.
+
+### 8.67 "Almost unusable" on a slow phone: what a week of betas cost (2026-12-31)
+
+Reported for 1.17.35 on a Snapdragon 430. Measured on TANK2 (faster), charging,
+on Wi-Fi, by thread from `/proc/<pid>/task/*/stat`, which counts what no log line
+names. Mesh page open 166% of a core, start page 64%, screen off 53%.
+
+| What | Found by | Now |
+|---|---|---|
+| **Route questions of others.** A transport node asked on for each unknown destination on every interface, under a new mark, and remembered 512 for the pause. Three nodes of one home on the same hubs asked each other in circles: the Pi sent about 9,000 packets in 20 s, TANK2 took in 13,600 Wi-Fi packets a minute with its screen off and sent 15,000 | a profile: 35% of the main isolate in `_NativeSocket.multiplex`; then a listener on UDP 42671 | reticulum-dart `_discoverFor`: the mark stays the asker's, a hub's question goes to no other hub and not onto the LAN, a client is asked only when it passes on for others, 4,096 remembered. TANK2 sends 8,900; what comes in falls when the hubs run it |
+| **Copies for an archive that is off**, a link attempt about once a second, each send for itself | 447 of 650 `no direct link` lines for one address | `LxmfAway`: failures belong to the address, one attempt at a time, pauses to 15 min; copies wait for `lxmfBack` |
+| **An animation that shows nothing.** Every map kept `AnimationController.repeat()` running: 60 pictures a second, 43% of a core on the raster thread | raster thread busy with a still page | it repeats while there is something to pulse; a new live station breathes three times |
+| **A page nobody sees.** An open wapp page ticked with the screen off, Mesh with a median of 197 ms each second | `tick took` lines after the screen went off | no tick while Android has the app in the background; Mesh draws what the network moves every 5 s |
+| **The heartbeat ticked everybody** each 2 s: Check-in, which asks for 3 min, 30 times a minute | `checkin.tickN=30` | `BackgroundService` keeps to the declared interval |
+| **Work for others on battery**: files of followed torrents, comparing and finding archives | read in the code, not measured | waits for the charger |
+
+The battery repairs of 8.56 and 8.62 were in none of these betas: they reached
+main after 1.17.35 was cut.
+
+> **Count packets, not only CPU.** `/proc/net/dev` and `/proc/net/snmp` twice, a
+> minute apart, show in one look what no `perf:` line said for a week. An idle
+> phone that takes in 200 packets a second is a fault, whoever sends them.
+
+> **A cap on what is remembered is a limit on the protection it gives.** When more
+> comes than fits, the pause it stands for is gone, just when it is needed.
+
+> **`repeat()` is a clock at 60 Hz.** It runs whether anything listens or not.
