@@ -51,6 +51,7 @@ thing.
 | [folders.md](folders.md) / [sync.md](sync.md) | Mutable folders as a signed append-only op-log; collab folders on top. |
 | [archiver.md](archiver.md) | What happened while I was not listening — the question a station cannot answer for itself. With architecture.md §1a, what decides whether a feature belongs to this network: it works with n5 switched off. |
 | [plan-three-archives.md](plan-three-archives.md) | Since 2026-12-29: three archives for every X1 and X6, copies that are compared, who follows n5, where the index of a torrent is and who takes its bytes. |
+| [plan-wake-a-holder.md](plan-wake-a-holder.md) | Agreed 2026-12-31, not built: a request for a torrent wakes the sleeping phone that has it, over the socket to its archive, and when a device gives without asking its owner. |
 | [lan.md](lan.md) | The bearer that costs nothing when a station is on WiFi or ethernet. |
 
 **Kept in this repo and in `xprs-firmware`, and they must not drift**: `ble5.md`
