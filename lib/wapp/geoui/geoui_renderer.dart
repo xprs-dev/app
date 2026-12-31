@@ -1763,9 +1763,8 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
           else
             DropdownButtonFormField<String>(
               value: current.isEmpty ? null : current,
+              // Its name and its help stand above it already.
               decoration: InputDecoration(
-                labelText: label,
-                helperText: tip,
                 filled: true,
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12)),

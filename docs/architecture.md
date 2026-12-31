@@ -1281,8 +1281,8 @@ opened.
   to packet is something that flies past; a steady one stands on the ground
   (`pass_watch.dart`). From the passes it heard it knows how long one lasts there
   and how often, stays on that frequency while one is on or due, and shows what it
-  measured. Automatic is the default; an owner may set the shift of each frequency
-  by hand (Settings of the radio).
+  measured. Whether a frequency is a fixed station or a satellite is one switch of
+  that frequency; tracking is automatic, and nobody types a shift.
 - **A provenance is never a `tag:` and never words.** The first version (30
   December) marked APRS with a label and a prefix in the text, and the Chat
   compared the label. That was the wrong layer twice: a label is a topic a

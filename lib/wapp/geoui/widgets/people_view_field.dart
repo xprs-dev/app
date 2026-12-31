@@ -517,6 +517,13 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
     // reads at a glance. `chevron`: the row opens a level (a folder).
     final tint = _tints[(it['tint'] ?? '').toString()];
     final chevron = it['chevron'] == true;
+    // `switch: true|false`: the row is a setting that is on or off, drawn as the
+    // switch it is; a tap anywhere on it reports the row. `chosen: true|false`:
+    // the row is one of several of which exactly one holds, with the round mark
+    // of such a choice. Neither shows its state by an icon or a label of its own.
+    final onOff = it['switch'] is bool ? it['switch'] as bool : null;
+    final chosen = it['chosen'] is bool ? it['chosen'] as bool : null;
+    final setting = onOff != null || chosen != null;
     // `progress`: work in hand on the thing the row is (0 to 1), a bar under
     // its text; the subtitle says what the work is. Below 0: work whose size
     // is not known yet (a folder still being looked at), a moving bar.
@@ -575,6 +582,18 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                           ),
                   ),
                 )
+              else if (chosen != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Icon(
+                    chosen ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                    size: 24,
+                    color: chosen ? cs.primary : cs.onSurfaceVariant,
+                    semanticLabel: chosen ? tr('common.on') : tr('common.off'),
+                  ),
+                )
+              else if (onOff != null && iconName.isEmpty)
+                const SizedBox.shrink()
               else if (picture.startsWith('/') && localImage(picture) != null)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
@@ -652,7 +671,7 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                           ),
                         ),
                 ),
-              const SizedBox(width: 12),
+              SizedBox(width: onOff != null && iconName.isEmpty ? 0 : 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -707,7 +726,7 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                         padding: const EdgeInsets.only(top: 1),
                         child: Text(
                           subtitle,
-                          maxLines: 1,
+                          maxLines: setting ? 3 : 1,
                           overflow: TextOverflow.ellipsis,
                           style: unread == null
                               ? TextStyle(
@@ -780,6 +799,11 @@ class _PeopleViewFieldState extends State<PeopleViewField> {
                   ],
                 ),
               ),
+              if (onOff != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: Switch(value: onOff, onChanged: (_) => widget.onTap(id)),
+                ),
               if (action.isNotEmpty && actionLabel.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 filled
