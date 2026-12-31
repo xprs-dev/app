@@ -197,5 +197,19 @@ before it slept (a minute lost; a transport node forgets the way through a clien
 reticulum-dart); a yes within five minutes of the last one did not ask for a hub; an automatic yes
 on Wi-Fi counted on mobile data.
 
-Not seen: a real phone, with its processor suspended and in a mobile network, and the buttons of the
-Android notification.
+The same on a real phone (TANK2, release key, screen off, Android in deep Doze, told that it is
+on battery), over Wi-Fi to the same archive:
+
+| case | seen |
+|---|---|
+| asleep, no hub | asked, `202`, all 8 files whole within a second |
+| battery and mobile data (told so) | the notification with "Allow this download" and "Refuse"; the button answers without opening the app |
+| after the yes | 26 MB whole in 9 s |
+
+"Do not disturb" hides the notification like every other one; the question waits on the page.
+
+Found there and corrected: a yes that came while the downloader was still trying other holders was
+acted on only a minute later.
+
+Not seen: a phone whose processor is suspended (the USB cable keeps it running), and a real mobile
+network.
