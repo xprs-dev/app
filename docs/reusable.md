@@ -605,6 +605,8 @@ The host never branches on a wapp's name (arch guard
 | | `"votes": false`, `"repost": false` | no vote or repost buttons (a wire without those packets) |
 | people field | `"profiles": true` | names and pictures filled from known profiles; a tap opens the person's profile; rows default to a `<field>_unfollow` action |
 | people row | `"tint": "red\|orange\|amber\|green\|teal\|blue\|purple\|pink\|grey"` with `icon` | the icon sits in a rounded tile of that colour: a file manager's kinds of file (Collections). An unknown tint keeps the plain icon |
+| people row | `"switch": true\|false` | a real switch at the end of the row; a tap anywhere on the row sends the select action. For a setting that is on or off (the frequencies of a radio in Devices). Say the state in the subtitle, so that no row above appears or goes and moves the page |
+| people row | `"chosen": true\|false` | a radio mark in front: one of a choice, exactly one row `true` |
 | people row | `"chevron": true` | a trailing chevron: the row opens a level (a folder) |
 | people row | `"menu": [{label, value}]` | a "⋯" menu of labelled actions; a choice fires `<value>` with `<field>_id` |
 | people field | `"inline": true` | every row drawn in the page, titles included, with no scroll of its own; without it the list is capped at 460 px and scrolls inside the page (Devices' station settings) |

@@ -1268,14 +1268,22 @@ opened.
   first that knows it takes it: XPRS and APRS both ride on AX.25, on the same
   frequency. One nobody knows is a line of the traffic all the same.
 - **The next protocol is an entry in a list**: a carrier in `kRadioCarriers`
-  (pagers would be one, POCSAG on the same FM sound), a language in
-  `kRadioLanguages`. The page draws the switches, the usual frequencies and the
+  (POCSAG, the pagers, was the second one, on the same FM sound), a language in
+  `kRadioLanguages`, with the frequencies it is known on (`RadioFrequency`): they
+  are the presets of the page. A preset listens for what is there and nothing else
+  (`radioOffAt`). The page draws the switches, the usual frequencies and the
   traffic from what the core lists, so the wapp is not touched. A carrier that
   needs the samples and not the sound (ADS-B, 1090 MHz) needs one more thing: to
   be given them before `FmReceiver`.
 - **Before a language that carries other people's private messages is added**
   (pagers do), its default is off and it is asked what may be done with what is
-  heard: listening to it is not allowed everywhere.
+  heard: listening to it is not allowed everywhere. Pagers are `asked: true`: on
+  only on a preset somebody added or a switch somebody turned, shown in the traffic
+  of that radio, and no packet comes of them, so nothing is kept or passed on.
+- **Noise looks like a message.** Two minutes at a real antenna gave two pagers
+  that did not exist (31 December): a sync word of 32 bits is found in noise every
+  few minutes. A carrier whose frames have no checksum over the whole counts a
+  message only when most of its batch checks (`Pocsag`).
 - **An answer goes back in the language of the sender.** Each language may write
   a packet or decline (`RadioLanguage.write`); XPRS, which can say anything,
   is asked last. The traffic has a direction, and every line says `in` or `out`.
@@ -1293,10 +1301,13 @@ opened.
 - **Several frequencies on one radio** (four at most), each with its own switch
   per protocol. `radioTurns` (`fm_receiver.dart`) groups them: those within about
   1.2 MHz are heard at once, each by an `FmReceiver` of its own on the same
-  samples; groups further apart are heard in turn, five seconds each and longer
-  while somebody speaks, and the page says that messages are missed then. The
-  first frequency is where the people here speak; an answer goes out where who
-  is answered was heard (`_Radio.towards`).
+  samples; groups further apart cannot be. Then the radio stays where most is said,
+  nine minutes without interruption, and looks at one quiet group for a minute;
+  a look that finds somebody goes on (`radio_plan.dart`, pure, with the numbers).
+  The service decides on the level event of the worker, every two seconds, and the
+  worker only goes where it is told, after the end of a message. The first
+  frequency is where the people here speak; an answer goes out where who is
+  answered was heard (`_Radio.towards`), and the radio waits there for a minute.
 - **The Doppler shift is measured, never calculated** (owner, 31 December). A first
   version worked out orbits from data off the internet and a place somebody typed;
   a radio on a roof has neither, and it was taken out the same day. The radio knows
