@@ -1,7 +1,7 @@
 # Plan: a request for a torrent wakes the device that has it
 
-Status: agreed with the owner on 2026-12-31. Nothing is built. Step 1 (section 7) is a
-measurement; its first half is done (section 9), and the rest depends on the second.
+Status: agreed with the owner on 2026-12-31 and built the same day (section 10). Not proven:
+that data on the socket wakes a phone whose processor is suspended (section 9).
 
 ## 1. Why
 
@@ -136,3 +136,66 @@ So Doze does not close the socket and does not hold packets back. Whether a pack
 program that keeps it awake. It is also the likely reason why the hub of X36XK2 goes after 30 s, and
 if so, a transfer has to hold a wake lock. A receipt left the phone 34 to 83 s after the station had sent the
 message; the answer to a request does not wait like that, but has not been timed here.
+
+## 10. As built (2026-12-31)
+
+| what | where |
+|---|---|
+| the request, its way through an archive, the answer back | core `services/xprs/xprs_knock.dart` (`XprsKnock`) |
+| does this device give now; the question to its owner; awake while it gives | core `services/files/giving.dart` (`XprsGiving`) |
+| a download asks a holder that gives nothing within 4 s, once for a torrent in 5 minutes, and says what it answered | `TorrentDownloads._wake`, `TorrentWait` |
+| a file of a message or a release: the same request also goes to the archives of its holder | `XprsFileFetch._askHolder` |
+| the `X3` says which archives have its socket, and is on that socket by itself | `XprsPublisher.mailboxWires`, `MeshService._onLineUp` |
+| what comes in while a sweep runs is swept at once | `XprsMailbox.sweepHeld` |
+| the page, the notification with its two buttons | app `launcher/giving_page.dart`, Settings > Hardware > File sharing |
+
+Settled while building:
+
+- **No new word.** "Its owner is asked" is `code:429` ("ask later") with `m:asking the owner`, and
+  the `202` or `403` that follows answers the same request (`r:`).
+- **An archive passes on an ask for a file and nothing else**, signed, not older than 15
+  minutes: 20 an hour from one person to one device, 60 to one device in all. The binding of
+  the asker goes down the socket before it. When the socket is down just now the ask is kept
+  in memory for the same 15 minutes, by an archive the device named.
+- **The answer goes up the socket the ask came down.** A phone on battery has no other way to
+  a stranger.
+- **Asks for files have a limit of their own** at the holder: 60 an hour from one person, 240 in all.
+- **The list of a private torrent** is on the device alone, so an ask for it (`cmd:history only:X6...`)
+  wakes the device as well, and only for somebody who was let in. A stranger gets the answer they
+  always got, and nothing comes up.
+- **Nobody is asked about small things**: a file of no torrent up to 1 MB (a directory, a list of
+  keys, the picture of a message) is given, and the device is awake for it for 20 s.
+- **An ask that comes late is no question.** The network keeps packets for a device that is away.
+  One of its owner's questions was about a download that had finished 14 minutes before. After
+  3 minutes such an ask is answered `408`.
+- **What was given on Wi-Fi without asking gives no right on mobile data.** There the owner is asked.
+- **What a station fetches by itself** wakes nobody.
+- **While something is given** the device holds the processor awake and a hub, until two minutes
+  after the last byte.
+- **"Until that download is finished"** is, for the holder, a day without a request and
+  without a byte: nobody tells it that a download is complete.
+- **A link does not say who opened it.** While one person is allowed a torrent, whoever has
+  the hashes of its files can fetch them from this device too. A private torrent is not
+  touched by this: its files go through its door, which knows who asks.
+- What is taken for others because a torrent is followed wakes nobody.
+
+### Seen working (2026-12-31)
+
+Three stations of a private network, X3N5K5 not among them: a server as archive, the desktop
+app in the profile a phone has on battery (no hub, one socket to the archive), and the `xprs` command
+of a stranger. The app and the stranger could reach nothing but the port of the archive.
+
+| case | seen |
+|---|---|
+| battery and Wi-Fi, no hub | asked, `202` in the same second, first file of eight whole within a second after it |
+| battery and mobile data | the owner is asked once for the torrent; the downloader says "waiting for the owner to allow it" |
+| "Allow this download" | 19 MB whole 4 s later |
+| "Refuse" | the downloader says "refused by the owner" |
+
+Found by it and corrected: the archive went on sending links down the connection the phone had
+before it slept (a minute lost; a transport node forgets the way through a client that has gone,
+reticulum-dart); a yes within five minutes of the last one did not ask for a hub; an automatic yes
+on Wi-Fi counted on mobile data.
+
+Not seen: a real phone, with its processor suspended and in a mobile network, and the buttons of the
+Android notification.

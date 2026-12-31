@@ -17,6 +17,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/services.dart';
 
+import '../services/notification_service.dart';
 import '../services/i18n/core_i18n.dart';
 import '../profile/profile_service.dart';
 import '../services/power_state.dart';
@@ -64,6 +65,10 @@ class AndroidForegroundService implements KeepAlive {
       // The native service saw ACTION_SCREEN_ON/OFF. This is the only screen
       // signal a headless engine ever gets.
       PowerState.instance.setScreenOn(call.arguments == true);
+    } else if (call.method == 'notify.act') {
+      // A button of a notification: answered without opening the app.
+      final m = call.arguments as Map;
+      NotificationService.instance.act('${m['n']}', '${m['act']}');
     } else if (call.method == 'media.action') {
       final action = (call.arguments is Map)
           ? (call.arguments['action']?.toString() ?? '')

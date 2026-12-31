@@ -1,0 +1,26 @@
+{
+  "_meta": {
+    "language": "Português (Portugal)",
+    "reviewed": false
+  },
+  "giving.title": "Partilha de ficheiros",
+  "giving.subtitle": "Quando este dispositivo envia ficheiros a outros",
+  "giving.waiting": "À espera da sua resposta",
+  "giving.when": "Enviar ficheiros a outros",
+  "giving.ask.title": "Permitir uma transferência?",
+  "giving.ask.body": "{who} pede {name} ({size}). Este dispositivo está {when}.",
+  "giving.ask.body.nosize": "{who} pede {name}. Este dispositivo está {when}.",
+  "giving.allow": "Permitir esta transferência",
+  "giving.refuse": "Recusar",
+  "giving.on.batteryWifi": "com bateria e Wi-Fi",
+  "giving.on.batteryCellular": "com bateria e dados móveis",
+  "giving.on.powerCellular": "ligado à corrente e com dados móveis",
+  "giving.on.powerWifi.title": "Ligado à corrente e com Wi-Fi",
+  "giving.on.batteryWifi.title": "Com bateria e Wi-Fi",
+  "giving.on.batteryCellular.title": "Com bateria e dados móveis",
+  "giving.on.powerCellular.title": "Ligado à corrente e com dados móveis",
+  "giving.rule.always": "Sempre",
+  "giving.rule.never": "Nunca",
+  "giving.rule.ask": "Perguntar-me",
+  "giving.why": "Um pedido acorda este dispositivo. Uma transferência permitida vale para uma pessoa e um torrent até terminar. Os torrents privados vão apenas para as pessoas que admitiu."
+}

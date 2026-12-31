@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'giving_page.dart';
 import '../services/preferences_service.dart';
 import '../services/social/node_profile_service.dart';
 import '../services/i18n/core_i18n.dart';
@@ -182,6 +183,15 @@ class _HardwarePageState extends State<HardwarePage> {
                             p.fileServeOnCellular = v == 'unlimited';
                           }
                         })),
+              // Files for others: always, never or ask, by power and link.
+              ListTile(
+                leading: const Icon(Icons.upload_file),
+                title: Text(tr('giving.title')),
+                subtitle: Text(tr('giving.subtitle')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const GivingPage())),
+              ),
               // Shown once there is a measurement: until something has been
               // timed, "not measured yet" was all this line could ever say.
               if (profile.bwClass > 0)

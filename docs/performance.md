@@ -3606,3 +3606,25 @@ after the start and was dropped with 250 KB waiting.
 > **Name the object before the theory.** Class number, symbol, socket: three
 > look-ups. Three guesses from the log (replicas, held mail, the archive) were
 > all wrong.
+
+### 8.64 A request wakes a phone, and a transfer keeps it awake (2026-12-31)
+
+8.21 and 8.22 gave a phone on battery one idle socket and a hub on request, and a torrent
+used neither: its download opened links to a phone that had no hub. The archives had the
+socket the whole time. `XprsKnock` sends the ask down it (plan-wake-a-holder.md).
+
+What it costs a phone in a pocket: per request two lines on an open socket, one signature
+check and one answer. The hub comes up only after a yes. An archive lets 60 requests an hour
+through to one device, whoever sends them.
+
+**While something is given the processor is held** (`PowerState.holdActive('giving')`): one
+deadline, two minutes after the last byte, moved along by the bytes and not by a clock. On a
+phone on battery the tick lock of 8.11 lasts 1.5 s of 10, and a hub that came up between two
+of them was gone after 30 s, with 15 minutes asked for.
+
+> **Asking for a connection is not the same as being awake to use it.** Whoever holds a hub on
+> battery for something that is moving also says that something is moving.
+
+A sweep asked for while another ran was dropped (`XprsMailbox.sweepHeld`), so a message for
+somebody on the socket waited for the pass of the next minute, 16 to 76 s. It is
+remembered and done right after.

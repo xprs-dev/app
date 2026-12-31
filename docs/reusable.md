@@ -3343,3 +3343,19 @@ frequency of words a gateway brought in, from `znet:` `link:` `freq:` or from th
 callsign (XPRS.md 9.11.5). A new gateway writes them with `XprsOrigin.fields`. A wapp
 reads `carried`, `carriedName`, `carriedLink`, `carriedFreq` of its row.
 `xprsFreq(hz)` is the one way to write a frequency.
+
+## Reaching a device that is asleep: `XprsKnock`, `XprsGiving` (core, 2026-12-31)
+
+A phone on battery holds no hub; what reaches it is the socket to its archives.
+`XprsKnock.instance.ask(holder, self:, ref:, namedBy:, later:)` sends one signed `cmd:file` to
+the holder and to its archives and says what it answered (`KnockAnswer`); open the links after
+`gives`. `leave(holder, wire)` does the second half for an ask that was sent already. The
+archive passes it down the socket at once and never carries bytes.
+
+`XprsGiving.instance.wants(who, sha, name:, bytes:, later:)` is the one place that decides
+whether this device gives something to somebody far away now: true, false, or null while its
+owner is asked. `coming()` keeps the device awake and on a hub while something moves.
+The host shows `asks` / `changes` and calls `answer(key, yes:)`.
+
+A notification can carry buttons: `XprsNotification(actions: {'yes': 'Allow'}, onAct: ...)`,
+answered without opening the app on Android and on a Linux desktop.

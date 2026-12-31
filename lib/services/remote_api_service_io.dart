@@ -33,6 +33,9 @@ import 'mesh/mesh_custody.dart';
 import 'xprs/xprs_fetch.dart';
 import 'package:hex/hex.dart';
 import 'package:xprs_core/src/platform/usage_record.dart';
+import 'package:xprs_core/src/services/files/capacity_governor.dart';
+import 'package:xprs_core/src/services/files/giving.dart';
+import 'package:xprs_core/src/services/xprs/xprs_knock.dart';
 import 'package:xprs_core/src/services/xprs/xprs_file_catalog.dart';
 import 'package:xprs_core/src/services/xprs/xprs_fw_folder.dart'
     show kXprsFirmwarePublisher, kXprsFirmwarePublisherKey;
@@ -725,6 +728,45 @@ class RemoteApiService {
       // A hub session on request (docs/performance.md 8.22): GET shows the
       // hold, POST {hold: minutes, reason} asks for one. A station answers
       // the same shape with nothing held, because it needs none.
+      // Does this device give what it shares now, who was let have what, and who
+      // waits for a yes. POST answers one ({"key":..,"yes":true}), sets a rule
+      // ({"when":"batteryCellular","rule":"ask"}), or tells the bench what the
+      // device is connected by ({"net":"cellular"}, "" for what it is) and
+      // whether it is on power ({"powered":false}).
+      if (path == '/api/giving') {
+        if (req.method == 'POST') {
+          final b = await _body(req);
+          if (b['key'] is String) {
+            XprsGiving.instance.answer(b['key'] as String, yes: b['yes'] == true);
+          }
+          for (final w in GiveWhen.values) {
+            for (final r in GiveRule.values) {
+              if (w.name == b['when'] && r.name == b['rule']) {
+                XprsGiving.instance.setRule(w, r);
+              }
+            }
+          }
+          if (b['powered'] case final bool on) {
+            XprsGiving.instance.powered = () => on;
+            XprsGiving.instance.changed();
+          }
+          // The profile a phone has on battery, on a desktop too
+          // ({"profile":"normal"}, "auto" for what it is).
+          if (b['profile'] is String) {
+            PowerState.instance.setProfileMode(b['profile'] as String);
+          }
+          if (b['net'] is String) {
+            CapacityGovernor.instance.setNetworkOverride(NetKind.values
+                .where((k) => k.name == b['net'])
+                .firstOrNull);
+          }
+        }
+        return _json(res, {
+          ...XprsGiving.instance.json,
+          'net': CapacityGovernor.instance.netKind.value.name,
+          'knock': XprsKnock.instance.json,
+        });
+      }
       if (path == '/api/rns/session') {
         if (req.method == 'POST') {
           final data = await _body(req);

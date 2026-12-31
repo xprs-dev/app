@@ -79,6 +79,8 @@ Future<bool> showSystemNotification({
   String? view,
   String? id,
   Uint8List? picture,
+  Map<String, String> actions = const {},
+  void Function(String act)? onAct,
 }) async {
   try {
     if (Platform.isLinux) {
@@ -92,7 +94,12 @@ Future<bool> showSystemNotification({
         // rectangle that says a doorbell rang and swallows the click. `open`
         // is a visible button beside it, for shells that show actions but
         // have no notion of a default one.
-        if (routable) ...['--action=default=Open', '--action=open=Open', '--wait'],
+        if (routable) ...[
+          '--action=default=Open',
+          if (actions.isEmpty) '--action=open=Open',
+          for (final a in actions.entries) '--action=${a.key}=${a.value}',
+          '--wait',
+        ],
         title,
         if (body != null && body.isNotEmpty) body,
       ];
@@ -118,6 +125,10 @@ Future<bool> showSystemNotification({
       for (final line in out.split('\n')) {
         final k = line.trim();
         if (k == 'open' || k == 'default') return true;
+        if (actions.containsKey(k)) {
+          onAct?.call(k);
+          return false;
+        }
       }
       return false;
     } else if (Platform.isMacOS) {
@@ -145,6 +156,10 @@ Future<bool> showSystemNotification({
         if (id != null && id.isNotEmpty) 'n': id,
         // The sender's picture, shown beside the words (the large icon).
         if (picture != null && picture.isNotEmpty) 'picture': picture,
+        // Buttons: the one pressed comes back as `notify.act` with the
+        // identity above (AndroidForegroundService).
+        if (actions.isNotEmpty) 'acts': actions.keys.toList(),
+        if (actions.isNotEmpty) 'actLabels': actions.values.toList(),
       });
     }
     // Windows native balloon not implemented — use winrt toast later.

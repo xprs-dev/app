@@ -1,0 +1,26 @@
+{
+  "_meta": {
+    "language": "Español",
+    "reviewed": false
+  },
+  "giving.title": "Compartir archivos",
+  "giving.subtitle": "Cuándo este dispositivo envía archivos a otros",
+  "giving.waiting": "Espera tu respuesta",
+  "giving.when": "Enviar archivos a otros",
+  "giving.ask.title": "¿Permitir una descarga?",
+  "giving.ask.body": "{who} pide {name} ({size}). Este dispositivo está {when}.",
+  "giving.ask.body.nosize": "{who} pide {name}. Este dispositivo está {when}.",
+  "giving.allow": "Permitir esta descarga",
+  "giving.refuse": "Rechazar",
+  "giving.on.batteryWifi": "con batería y wifi",
+  "giving.on.batteryCellular": "con batería y datos móviles",
+  "giving.on.powerCellular": "enchufado y con datos móviles",
+  "giving.on.powerWifi.title": "Enchufado y con wifi",
+  "giving.on.batteryWifi.title": "Con batería y wifi",
+  "giving.on.batteryCellular.title": "Con batería y datos móviles",
+  "giving.on.powerCellular.title": "Enchufado y con datos móviles",
+  "giving.rule.always": "Siempre",
+  "giving.rule.never": "Nunca",
+  "giving.rule.ask": "Preguntarme",
+  "giving.why": "Una petición despierta este dispositivo. Permitir una descarga vale para una persona y un torrent hasta que termine. Los torrents privados solo van a las personas que has admitido."
+}

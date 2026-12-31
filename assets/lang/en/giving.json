@@ -1,0 +1,26 @@
+{
+  "_meta": {
+    "language": "English",
+    "reviewed": true
+  },
+  "giving.title": "File sharing",
+  "giving.subtitle": "When this device sends files to others",
+  "giving.waiting": "Waiting for your answer",
+  "giving.when": "Send files to others",
+  "giving.ask.title": "Allow a download?",
+  "giving.ask.body": "{who} asks for {name} ({size}). This device is {when}.",
+  "giving.ask.body.nosize": "{who} asks for {name}. This device is {when}.",
+  "giving.allow": "Allow this download",
+  "giving.refuse": "Refuse",
+  "giving.on.batteryWifi": "on battery and Wi-Fi",
+  "giving.on.batteryCellular": "on battery and mobile data",
+  "giving.on.powerCellular": "on power and mobile data",
+  "giving.on.powerWifi.title": "On power and Wi-Fi",
+  "giving.on.batteryWifi.title": "On battery and Wi-Fi",
+  "giving.on.batteryCellular.title": "On battery and mobile data",
+  "giving.on.powerCellular.title": "On power and mobile data",
+  "giving.rule.always": "Always",
+  "giving.rule.never": "Never",
+  "giving.rule.ask": "Ask me",
+  "giving.why": "A request wakes this device. Allowing a download covers one person and one torrent until the download is finished. Private torrents go only to the people you let in."
+}

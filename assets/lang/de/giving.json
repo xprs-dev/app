@@ -1,0 +1,26 @@
+{
+  "_meta": {
+    "language": "Deutsch",
+    "reviewed": false
+  },
+  "giving.title": "Dateifreigabe",
+  "giving.subtitle": "Wann dieses Gerät anderen Dateien sendet",
+  "giving.waiting": "Wartet auf deine Antwort",
+  "giving.when": "Anderen Dateien senden",
+  "giving.ask.title": "Download erlauben?",
+  "giving.ask.body": "{who} möchte {name} ({size}). Dieses Gerät läuft {when}.",
+  "giving.ask.body.nosize": "{who} möchte {name}. Dieses Gerät läuft {when}.",
+  "giving.allow": "Diesen Download erlauben",
+  "giving.refuse": "Ablehnen",
+  "giving.on.batteryWifi": "mit Akku und WLAN",
+  "giving.on.batteryCellular": "mit Akku und mobilen Daten",
+  "giving.on.powerCellular": "am Strom mit mobilen Daten",
+  "giving.on.powerWifi.title": "Am Strom und im WLAN",
+  "giving.on.batteryWifi.title": "Mit Akku im WLAN",
+  "giving.on.batteryCellular.title": "Mit Akku und mobilen Daten",
+  "giving.on.powerCellular.title": "Am Strom mit mobilen Daten",
+  "giving.rule.always": "Immer",
+  "giving.rule.never": "Nie",
+  "giving.rule.ask": "Mich fragen",
+  "giving.why": "Eine Anfrage weckt dieses Gerät. Ein erlaubter Download gilt für eine Person und einen Torrent, bis er fertig ist. Private Torrents bekommen nur die Personen, die du zugelassen hast."
+}

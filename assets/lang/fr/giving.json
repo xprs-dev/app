@@ -1,0 +1,26 @@
+{
+  "_meta": {
+    "language": "Français",
+    "reviewed": false
+  },
+  "giving.title": "Partage de fichiers",
+  "giving.subtitle": "Quand cet appareil envoie des fichiers aux autres",
+  "giving.waiting": "En attente de votre réponse",
+  "giving.when": "Envoyer des fichiers aux autres",
+  "giving.ask.title": "Autoriser un téléchargement ?",
+  "giving.ask.body": "{who} demande {name} ({size}). Cet appareil est {when}.",
+  "giving.ask.body.nosize": "{who} demande {name}. Cet appareil est {when}.",
+  "giving.allow": "Autoriser ce téléchargement",
+  "giving.refuse": "Refuser",
+  "giving.on.batteryWifi": "sur batterie et en Wi-Fi",
+  "giving.on.batteryCellular": "sur batterie et en données mobiles",
+  "giving.on.powerCellular": "branché et en données mobiles",
+  "giving.on.powerWifi.title": "Branché et en Wi-Fi",
+  "giving.on.batteryWifi.title": "Sur batterie et en Wi-Fi",
+  "giving.on.batteryCellular.title": "Sur batterie et en données mobiles",
+  "giving.on.powerCellular.title": "Branché et en données mobiles",
+  "giving.rule.always": "Toujours",
+  "giving.rule.never": "Jamais",
+  "giving.rule.ask": "Me demander",
+  "giving.why": "Une demande réveille cet appareil. Un téléchargement autorisé vaut pour une personne et un torrent, jusqu’à la fin. Les torrents privés vont seulement aux personnes admises."
+}

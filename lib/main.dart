@@ -41,6 +41,7 @@ import 'profile/storage_paths.dart';
 import 'services/task_monitor_service.dart';
 
 import 'launcher/archiver_page.dart';
+import 'launcher/giving_page.dart';
 import 'launcher/boot_splash.dart';
 import 'launcher/launcher.dart';
 import 'launcher/position_share_card.dart'
@@ -576,6 +577,10 @@ Future<void> _boot() async {
   sharePositionByDefault();
   // The archiver's cleanup result ("Free space") opens its page.
   hostNotificationPages[ArchiverPage.target] = () => const ArchiverPage();
+  // Somebody wants a file while this device is on battery or mobile data and
+  // its owner wants to be asked.
+  hostNotificationPages[GivingPage.target] = () => const GivingPage();
+  askTheOwnerToGive();
 
   // Deep links (Android): open xprs.dev/circle/<key> straight on the
   // circles "apply to join" flow. Needs the navigator live (after runApp).

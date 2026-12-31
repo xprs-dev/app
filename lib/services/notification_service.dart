@@ -103,6 +103,8 @@ class SystemTrayNotificationBackend implements NotificationBackend {
       view: n.view,
       id: NotificationService.idOf(n),
       picture: n.picture,
+      actions: n.actions,
+      onAct: (act) => NotificationService.instance.act(NotificationService.idOf(n), act),
     )
         .then((acted) async {
       if (!acted || wapp == null || wapp.isEmpty) return;
@@ -221,6 +223,17 @@ class NotificationService with WidgetsBindingObserver {
     if (id.isEmpty) return;
     EventBus().fire(NotificationsSeenEvent.one(id, source: source));
     unawaited(platform.withdrawSystemNotificationById(id));
+  }
+
+  /// The button [act] of notification [id] was pressed, wherever it was shown:
+  /// whoever raised it hears it, and it is read.
+  void act(String id, String act) {
+    for (final n in history.reversed) {
+      if (idOf(n) != id) continue;
+      markSeenById(id);
+      n.onAct?.call(act);
+      return;
+    }
   }
 
   bool _onScreenNow(XprsNotification n) {
@@ -533,8 +546,12 @@ class _NotificationLayerState extends State<NotificationLayer> {
       }
     });
 
-    final durationMs =
-        n.level == NotificationLevel.error ? 6000 : 3000;
+    // A question waits longer than a word; after that it is in the bell.
+    final durationMs = n.actions.isNotEmpty
+        ? 30000
+        : n.level == NotificationLevel.error
+            ? 6000
+            : 3000;
     Future.delayed(Duration(milliseconds: durationMs), () {
       if (!mounted) return;
       setState(() => _visible.removeWhere((v) => v.key == entry.key));
@@ -681,6 +698,20 @@ class _NotificationCard extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (n.actions.isNotEmpty)
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final a in n.actions.entries)
+                          TextButton(
+                            style: TextButton.styleFrom(
+                                foregroundColor: Colors.white),
+                            onPressed: () => NotificationService.instance
+                                .act(NotificationService.idOf(n), a.key),
+                            child: Text(a.value),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             ),

@@ -21,6 +21,7 @@ import 'package:xprs_core/src/platform/core_host.dart';
 import '../log_service.dart';
 import '../power_state.dart';
 import 'package:xprs_core/src/services/xprs/xprs_hub_ask.dart';
+import 'package:xprs_core/src/services/files/giving.dart';
 import '../xprs/xprs_files.dart';
 import '../xprs/xprs_publisher.dart';
 import 'rns_autostart.dart';
@@ -140,7 +141,7 @@ class RnsSession {
   void _tick() {
     if (_holdUntil == null) return;
     if (active) return;
-    if (XprsFileFetch.instance.busy) {
+    if (XprsFileFetch.instance.busy || XprsGiving.instance.isAwake) {
       _holdUntil = DateTime.now().add(busyExtension);
       return;
     }

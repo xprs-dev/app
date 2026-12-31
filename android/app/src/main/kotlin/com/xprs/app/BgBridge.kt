@@ -38,6 +38,7 @@ object BgBridge {
     fun attach(context: Context, engine: FlutterEngine) {
         val appCtx = context.applicationContext
         val ch = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL_NAME)
+        hearActs(appCtx, ch)
         ch.setMethodCallHandler { call, result ->
             when (call.method) {
                 // Dart reached its first runApp on this engine, so a view may be
@@ -109,6 +110,8 @@ object BgBridge {
                         view = call.argument<String>("view"),
                         n = call.argument<String>("n"),
                         picture = call.argument<ByteArray>("picture"),
+                        acts = call.argument<List<String>>("acts") ?: emptyList(),
+                        actLabels = call.argument<List<String>>("actLabels") ?: emptyList(),
                     )
                     result.success(true)
                 }
@@ -225,6 +228,28 @@ object BgBridge {
         }
     }
 
+    private const val ACTION_ACT = "com.xprs.app.NOTIFICATION_ACT"
+    private const val EXTRA_ACT = "act"
+    private var actReceiver: android.content.BroadcastReceiver? = null
+
+    /** A button of a notification was pressed: Dart, which raised it, is told.
+     * The process is alive while such a question is open (the foreground
+     * service), so nothing is declared in the manifest. */
+    private fun hearActs(context: Context, ch: MethodChannel) {
+        actReceiver?.let { runCatching { context.unregisterReceiver(it) } }
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val n = i.getStringExtra(EXTRA_N) ?: return
+                withdrawById(c, n)
+                ch.invokeMethod("notify.act", mapOf("n" to n, "act" to i.getStringExtra(EXTRA_ACT)))
+            }
+        }
+        actReceiver = r
+        ContextCompat.registerReceiver(
+            context, r, android.content.IntentFilter(ACTION_ACT), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
     /** Post a heads-up notification for a message/event. Tapping opens the
      * app — and when [wapp] is given, deep-links straight to that wapp (and
      * to [convo] or [view] inside it) via xprs://open, the same route the in-app
@@ -276,6 +301,8 @@ object BgBridge {
         view: String? = null,
         n: String? = null,
         picture: ByteArray? = null,
+        acts: List<String> = emptyList(),
+        actLabels: List<String> = emptyList(),
     ) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -322,6 +349,21 @@ object BgBridge {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .apply { if (pi != null) setContentIntent(pi) }
+            .apply {
+                if (n.isNullOrEmpty()) return@apply
+                acts.forEachIndexed { i, act ->
+                    val said = Intent(ACTION_ACT).setPackage(context.packageName)
+                        .putExtra(EXTRA_N, n).putExtra(EXTRA_ACT, act)
+                    addAction(
+                        0, actLabels.getOrElse(i) { act },
+                        PendingIntent.getBroadcast(
+                            context, id * 8 + i, said,
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                        ),
+                    )
+                }
+                if (acts.isNotEmpty()) setStyle(NotificationCompat.BigTextStyle().bigText(body ?: ""))
+            }
             .apply {
                 if (!n.isNullOrEmpty()) {
                     addExtras(android.os.Bundle().apply { putString(EXTRA_N, n) })

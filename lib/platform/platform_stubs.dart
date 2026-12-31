@@ -40,6 +40,8 @@ Future<bool> showSystemNotification({
   String? view,
   String? id,
   Uint8List? picture,
+  Map<String, String> actions = const {},
+  void Function(String act)? onAct,
 }) async {
   // no-op: on web the in-app layer is the only notification surface
   return false;
