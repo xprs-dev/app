@@ -1,7 +1,7 @@
 # Plan: a request for a torrent wakes the device that has it
 
 Status: agreed with the owner on 2026-12-31. Nothing is built. Step 1 (section 7) is a
-measurement, and the rest depends on what it says.
+measurement; its first half is done (section 9), and the rest depends on the second.
 
 ## 1. Why
 
@@ -38,6 +38,12 @@ socket to its archive, and a `cmd:file` it accepts brings a hub up. Torrents do 
 4. The phone leaves the hub after about 30 s, although an accepted request asks for 15
    minutes. The cause is not known.
 5. The downloader says "finding sources" when the holder is known and asleep.
+6. An archive does not pass on the request of a stranger to a third station: it carries what a
+   person said, and requests only of its own (performance.md 8.37). A test on 2026-12-31 ended there.
+7. What an archive does pass on to a station on its socket waited 16 to 76 s, for the sweep of
+   the minute. `onCarry` asks for a sweep at once, and `XprsMailbox.sweepHeld` returns without
+   doing anything while another one runs. Read in the code by the session "battery save", not
+   tested.
 
 ## 3. How a holder is woken
 
@@ -45,9 +51,9 @@ socket to its archive, and a `cmd:file` it accepts brings a hub up. Torrents do 
 2. **The downloader knocks**: a signed `cmd:file` for the first file it wants, addressed to the
    holder, given to the archives the holder declared, and to the holder itself on every
    lane that reaches it (LAN, Bluetooth).
-3. **An archive with the socket of the holder passes it on at once.** One without keeps it
-   and hands it over at the next contact, as XPRS.md 11.4 allows for a request that only
-   reads.
+3. **An archive with the socket of the holder passes it on at once**, without storing it and
+   also for a stranger, within the limit of section 5. One without the socket keeps it and hands it over at the
+   next contact, as XPRS.md 11.4 allows for a request that only reads.
 4. **The holder decides** (sections 4 and 5). Yes: `202`, a hub, and it stays reachable until
    the transfer is over. No: `403`. Its owner is asked: the downloader is told so.
 5. **The downloader opens its links** when the `202` is there, not before.
@@ -111,3 +117,22 @@ reachable, last heard 01:24". The same words in the wapp and in the terminal.
 - each line of section 4 is seen on a real phone, with allow, refuse and no answer;
 - a private torrent is refused to a stranger and wakes nothing but the check;
 - the battery used in a night without requests is not more than before.
+
+## 9. Measured so far (2026-12-31)
+
+TANK2, build 4019622, told it is on battery, screen off, Android forced into deep Doze, XPRS exempt
+from battery optimisation as on every phone that said yes at the start. A test key wrote to it
+from outside through X3N5K5, so that only the line socket could carry it.
+
+| what | measured |
+|---|---|
+| packets that reached the app | 4 of 4, about a second after the station sent them |
+| from the knock to the sending by the station | 24, 34, 38 and 76 s, and 16 s before the phone was put to sleep (section 2, point 7) |
+| the hub, asked for by hand | still there after more than 5 minutes |
+| the processor | never suspended: 100% running time, held by the USB cable and by the wake lock of Termux |
+
+So Doze does not close the socket and does not hold packets back. Whether a packet wakes a
+**suspended** processor is not known: that needs a phone without a cable and without another
+program that keeps it awake. It is also the likely reason why the hub of X36XK2 goes after 30 s, and
+if so, a transfer has to hold a wake lock. A receipt left the phone 34 to 83 s after the station had sent the
+message; the answer to a request does not wait like that, but has not been timed here.
