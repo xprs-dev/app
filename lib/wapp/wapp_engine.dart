@@ -4751,7 +4751,7 @@ class WappEngine {
     // The core composes, seals, signs, splits and airs it (XprsSend.post),
     // the same way for every room kind. Returns 1 sealed, 2 plain, 3 plain
     // to another network, 4 held for the key, -1 no key, -2 not a member,
-    // -3 can never be sealed, 0 malformed (XprsSendOutcome.code), and writes
+    // -3 can never be sealed, -5 a pager, 0 malformed (XprsSendOutcome.code), and writes
     // the §5 identifier to [idOut].
     final halXprsPost = WasmFunction(
       (int jPtr, int jLen, int idOut, int idCap) {

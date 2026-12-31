@@ -1278,8 +1278,17 @@ opened.
 - **Before a language that carries other people's private messages is added**
   (pagers do), its default is off and it is asked what may be done with what is
   heard: listening to it is not allowed everywhere. Pagers are `asked: true`: on
-  only on a preset somebody added or a switch somebody turned, shown in the traffic
-  of that radio, and no packet comes of them, so nothing is kept or passed on.
+  only on a preset somebody added or a switch somebody turned.
+- **A call to one pager is private, what is sent to every pager is news** (owner, 31
+  December). Nothing in a frame says which of the two it is: the number does, and each
+  pager network has its own (`PagersOnAir`; those of DAPNET are from its software, and
+  mean nothing on another frequency). News goes into the Regional chat, under the
+  channel it was sent on. A call to a pager whose number the person here entered is a
+  one-to-one message to them; a call to any other is a line of the traffic and no
+  packet. Such a message leaves the station only on the signed ask of the person it is
+  for, as the notice of an e-mail does (`xprsOnlyForWhoAsks`): it is not passed to
+  neighbours, copied to archives or carried, and no receipt is owed. The network only
+  speaks (`XprsNetworkRules.oneWay`), so an answer is refused with that reason.
 - **Noise looks like a message.** Two minutes at a real antenna gave two pagers
   that did not exist (31 December): a sync word of 32 bits is found in noise every
   few minutes. A carrier whose frames have no checksum over the whole counts a
