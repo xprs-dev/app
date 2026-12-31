@@ -14,6 +14,7 @@
 
 import 'dart:async';
 
+import 'package:xprs_core/src/platform/stall_watch.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/services.dart';
 
@@ -55,6 +56,7 @@ class AndroidForegroundService implements KeepAlive {
 
   Future<dynamic> _onCall(MethodCall call) async {
     if (call.method == 'onTick') {
+      StallWatch.nowIn('the heartbeat');
       // Native heartbeat — advance every live background engine.
       BackgroundWappManager.instance.tickAllFromNative();
       for (final listener in List<void Function()>.of(_tickListeners)) {

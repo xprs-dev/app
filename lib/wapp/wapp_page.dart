@@ -249,6 +249,10 @@ class _WappPageState extends State<WappPage>
   // Media-session state last reported by the wapp (Player music/radio). Drives
   // background keep-alive and the Android lock-screen / notification controls.
   bool _mediaActive = false; // playing or paused (something is loaded)
+  /// The phone's screen is off or another app is in front: nobody sees this
+  /// page, and its clock rests until they do (performance.md 8.67). What the
+  /// wapp must do then it does headless; a desktop window goes on.
+  bool _asleep = false;
   bool _bgKeepAlive = false; // this page's engine is ticking in the background
 
   /// Completion of the background engine's handover (suspend → onStop flush).
@@ -1228,6 +1232,9 @@ class _WappPageState extends State<WappPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
+    if (platform.isAndroid) {
+      _asleep = state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
+    }
     if (state == AppLifecycleState.resumed) {
       // Back in the foreground: this page owns the engine again — drop the
       // background one, and refresh so anything it received while we were away
@@ -1562,7 +1569,7 @@ class _WappPageState extends State<WappPage>
         if (task?.status == TaskStatus.paused) return;
         // While backgrounded as the media owner the native heartbeat drives the
         // engine; skip the (throttled) Dart timer so we don't double-tick.
-        if (_bgKeepAlive) return;
+        if (_bgKeepAlive || _asleep) return;
         TaskMonitorService.instance.reportStart(_tickTaskId);
         try {
           _engine.tick();

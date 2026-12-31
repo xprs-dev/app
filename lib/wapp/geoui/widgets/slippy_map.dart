@@ -710,10 +710,26 @@ class _SlippyMapState extends State<SlippyMap>
 
   late final AnimationController _pulse;
 
+  /// The ring around the place shown moves while there is one, and no longer:
+  /// a controller that repeats draws the page sixty times a second, also with
+  /// nothing on it that moves (performance.md 8.67).
+  void _pulseWhenShown() {
+    final on = widget.highlightLat != null && widget.highlightLon != null;
+    if (on == _pulse.isAnimating) return;
+    on ? _pulse.repeat() : _pulse.stop();
+  }
+
   /// The ring breathing out of a station heard in the last 15 minutes;
   /// runs only while one is drawn ([_liveDrawn], settled after each frame).
   late final AnimationController _breathe;
   bool _liveDrawn = false;
+
+  /// The ring breathes a few times when a station is new on the map, then the
+  /// map is still: on a busy network one was always live, and the page was
+  /// drawn without a pause.
+  static const int _breaths = 3;
+  bool _liveNew = false;
+  final Set<String> _liveSeen = {};
   String? _hoverId;
 
   @override
@@ -742,8 +758,8 @@ class _SlippyMapState extends State<SlippyMap>
       _syncViewport();
     });
     _pulse = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1200))
-      ..repeat();
+        vsync: this, duration: const Duration(milliseconds: 1200));
+    _pulseWhenShown();
     _breathe = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 2400));
     _lvlAnim = AnimationController(
@@ -851,6 +867,7 @@ class _SlippyMapState extends State<SlippyMap>
   @override
   void didUpdateWidget(SlippyMap old) {
     super.didUpdateWidget(old);
+    _pulseWhenShown();
     if (widget.openSeq != old.openSeq && widget.openId != null) {
       _pendingOpen = widget.openId;
       _spider = null;
@@ -1032,11 +1049,12 @@ class _SlippyMapState extends State<SlippyMap>
     _liveDrawn = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_liveDrawn && !_breathe.isAnimating) {
-        _breathe.repeat();
+      if (_liveNew && !_breathe.isAnimating) {
+        _breathe.repeat(count: _breaths);
       } else if (!_liveDrawn && wasLive) {
         _breathe.stop();
       }
+      _liveNew = false;
     });
     final cx = _index();
     final ms = widget.markers;
@@ -1585,7 +1603,14 @@ class _SlippyMapState extends State<SlippyMap>
     final heard = (m['heard'] as num?)?.toInt();
     final live = heard != null &&
         DateTime.now().millisecondsSinceEpoch ~/ 1000 - heard < _liveS;
-    if (live) _liveDrawn = true;
+    if (live) {
+      _liveDrawn = true;
+      if (!_liveSeen.contains(id)) {
+        if (_liveSeen.length > 2000) _liveSeen.clear();
+        _liveSeen.add(id);
+        _liveNew = true;
+      }
+    }
     final named = label.isNotEmpty &&
         (fan || chosen || _hoverId == id || tiles.viewZoom(_view) >= _namedZoom);
     const edge = Color(0xE60A0A0B);

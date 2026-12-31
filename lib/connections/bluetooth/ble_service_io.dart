@@ -24,6 +24,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:xprs_core/src/platform/stall_watch.dart';
 import 'package:bluetooth_low_energy/bluetooth_low_energy.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding, WidgetsBindingObserver, AppLifecycleState;
@@ -655,6 +656,8 @@ class BleService {
       // Surface scan self-healing events in the app log (the bus watchdog
       // re-registers a scan that a vendor power manager silently killed).
       Ble5Bus.instance.onLog = (m) => LogService.instance.add(m);
+      Ble5Bus.instance.onEvent =
+          (t) => StallWatch.nowIn('heard on Bluetooth (0x${t.toRadixString(16)})');
       Ble5Bus.instance.onFrame(Ble5Subtype.aprs, _onBle5Aprs);
       // GATT large-file transfer runs ENTIRELY native on BLE5 devices: a single
       // coordinated stack (native GATT server + client + legacy connectable advert
