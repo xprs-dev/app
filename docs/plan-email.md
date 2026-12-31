@@ -189,7 +189,7 @@ t:message f:X1ABCD d:alice@example.org ts:... relay:X3N5K5 file:<sha>.eml size:<
 
 | piece | layer | learns of change by |
 |---|---|---|
-| words to an address become a mail | core `XprsSend` (one branch) -> `XprsEmailSender` (`foreignSend['email']`) | called per message |
+| words to an address become a mail | core `XprsSend` (one branch) -> `XprsEmailSender` (an `XprsAccount`) | called per message |
 | writing the EML, cutting and sealing it | core `bridges/email/xprs_email_out_io.dart`, a worker per mail (`offThread`), attachments streamed in (`emailComposeFrames`, `EmailBase64Encoder`) | called per mail |
 | keeping the files, sending the notice | core `XprsEmailSender`: store in pieces, then `publishWire` | the worker's answer |
 | holding the notice while the gateway is away | core `XprsMailbox` (an e-mail address is held for its gateway) | reachability flush |

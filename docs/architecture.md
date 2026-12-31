@@ -1316,9 +1316,30 @@ and no pair is written anywhere:
 - **Who may use a radio is its owner's to say** (`RadioUse`: nobody, the people of
   this device, chosen callsigns, everybody with an issued callsign).
 
-Telegram, Meshtastic, MeshCore, LXMF and e-mail still have the hooks they had
-(`XprsSend.foreignSend` and its neighbours). They move to this contract one by
-one; nothing new is built on the hooks.
+- **Nothing is copied from room to room.** Words cross when they name or answer
+  somebody of another network who was heard here (`XprsNetwork.addressed`).
+  `XprsRouter.overheard` looks at every packet of the receive door for that, for
+  all networks alike; how one of them names people is its own business.
+- **What a network is like is one line of one list** (`xprs_networks.dart`):
+  licensed, proves its writers, private, can name an author, how much and how
+  long. The name people read, the mark beside a message and what never goes on the
+  air are read from it too.
+- **The person's own account on a network is one contract**
+  (`XprsAccount`, asked through `XprsRouter.accountOf`): send, like, open a
+  conversation, find, name. It took the place of six hooks, each a map by network
+  name (31 December). Telegram, LXMF and e-mail are accounts.
+- **A mesh that boards speak needs no radio here** (`XprsNodesNetwork`:
+  Meshtastic, MeshCore). Words of a third network are a signed message of this
+  station to the node, `CT1ABC-7 (APRS): ...`; a board that hears the node says it
+  there, as it says any direct message, so no board had to change. Off until the
+  owner switches it on (Bridges), and meant for one station of a place.
+- **A group a bot carries** (`XprsBots.onCarried`, `XprsBots.answer`): its bot was
+  told by the network who writes, so a linked member with a licence reaches a
+  radio from there. The answer goes into the group with its network named, and
+  the bot, which may post there, answers for it. A person's own session on such a
+  network never says words of others.
+- **E-mail and LXMF are private**: every message there is between two people. A
+  person writes there from their own account, and nothing of a room crosses.
 
 ### What an owner asks a station is an API, not the spec (2026-11-29)
 

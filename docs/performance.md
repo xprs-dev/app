@@ -2787,7 +2787,7 @@ to the receive door in one synchronous loop, about 115 ms each:
 | share of the main isolate while 3 groups loaded | what | fixed by |
 |---|---|---|
 | 38.6% | `XprsTelegram._fetchHistory`, one turn for 50 messages | one message per turn (`await Future<void>.delayed(Duration.zero)`), also on the first link |
-| 15.5% of it | `MeshCourier._acknowledge` signing a receipt for each Telegram message, which the publisher then drops | no XPRS receipt for a chat reached through an account on this device (`XprsSend.foreignSend`): the account marks it read |
+| 15.5% of it | `MeshCourier._acknowledge` signing a receipt for each Telegram message, which the publisher then drops | no XPRS receipt for a chat reached through an account on this device (`XprsAccount`): the account marks it read |
 | most of the rest | Chat's writes per row: each `hal_db` write a zx commit, and LZ4 cleared its 256 KiB table for every block | zx: positions offset per block instead of clearing (a 4 KiB page 170 µs → 22 µs, output unchanged); an UPDATE that leaves a row as it was counts and writes nothing (Chat's `SET closed=0` on an open room was a commit per message) |
 
 And at rest, unrelated to Telegram, 8.4% was `MeshCourier._reacknowledge`

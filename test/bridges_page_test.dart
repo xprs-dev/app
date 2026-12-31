@@ -127,4 +127,24 @@ void main() {
     expect(find.text('Max X1WATT'), findsOneWidget);
     expect(find.text('Renew'), findsNothing);
   });
+
+  testWidgets('carrying words of other networks is off until its owner '
+      'switches it on, per mesh', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await show(tester,
+        BridgeNetworkPage(network: BridgeNetwork.meshtastic, service: bridges));
+    expect(bridges.carries(BridgeNetwork.meshtastic), isFalse);
+    await tester.tap(find.text('Carry messages to people here'));
+    await tester.pump();
+    expect(bridges.carries(BridgeNetwork.meshtastic), isTrue);
+    expect(bridges.carries(BridgeNetwork.meshcore), isFalse);
+    // Kept, as a restart reads it.
+    bridges.reset();
+    expect(bridges.carries(BridgeNetwork.meshtastic), isTrue);
+    await show(tester,
+        BridgeNetworkPage(network: BridgeNetwork.lxmf, service: bridges));
+    expect(find.text('Carry messages to people here'), findsNothing);
+  });
 }

@@ -589,6 +589,16 @@ class _BridgeNetworkPageState extends State<BridgeNetworkPage>
               children: [
                 _section(tr('bridges.this_device'), _identity(m)),
                 _section(tr('bridges.profile'), _profile(m)),
+                if (XprsBridges.meshes.contains(_net))
+                  _section(tr('bridges.carry'), [
+                    SwitchListTile(
+                      title: Text(tr('bridges.carry.on')),
+                      subtitle: Text(tr('bridges.carry.help.$_net')),
+                      value: m['carry'] == true,
+                      onChanged: (on) => bridges.act(
+                          {'action': 'bridges.carry', 'network': _net, 'on': on}),
+                    ),
+                  ]),
                 _section(tr('bridges.others'), _others(m)),
               ],
             ),

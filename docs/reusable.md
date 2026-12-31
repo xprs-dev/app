@@ -2675,24 +2675,25 @@ them:
   back with `XprsLxmfBridge.wordsOf` / `textOf` (7.6 "Lines"), which are
   `xprsWireLines` / `xprsTypedLines` (core `xprs_file_lift.dart`). What goes
   through `XprsSend.post` is converted there; a newline never goes in `m:`.
-- **Out**: `XprsSend.foreignSend['<network>'] = (to, text, replyTo, id) =>`
-  in `message()`; the copy is filed as ours and the tick is
+- **The account is an `XprsAccount`** (core `bridges/xprs_account.dart`), joined with
+  `XprsRouter.instance.joinAccount`; the core asks it through `accountOf(address)`.
+- **Out**: its `send(packet, id, text:, replyTo:)`; the copy is filed as ours and the tick is
   `XprsOutbox.noteReceipt(id, state: 'ack')` once the network has it.
   `XprsPublisher.publishWire` drops any other wire addressed there.
 - **Names and pictures**: `XprsProfiles.localNames` / `localPictures` /
   `dropLocal` (never signed, never stored); the finder:
-  `XprsNames.foreign['<network>'] = (query, limit) => rows`.
+  its `find(query, limit)`.
 - **The page**: state and acts through `XprsBridges.state()['<network>']` and
   `XprsBridges.act({'action': '<network>.…'})`, like `TelegramBridgePage`.
 - **History when a conversation opens**: Chat already cues it with
   `hal_xprs_history` naming the address; `XprsFetch.requestStation` hands a
-  foreign address to `XprsFetch.foreignHistory['<network>'] = (call) =>`.
+  foreign address to its `history(call)`.
   Mark each fetched message `WappDelivery.instance.asHistory(id)` before the
   receive door: it reaches the wapp with `history: true` and Chat files it
   as a replay (no ring, no unread).
 - **Which conversations come here at all**:
-  `XprsMonitor.foreignStation['<network>'] = (call) => {call, kind, name,
-  carried}` answers `hal_xprs_station`; Chat drops a room whose answer says
+  its `station(call, heard)`, `{call, kind, name,
+  carried}`, answers `hal_xprs_station`; Chat drops a room whose answer says
   `carried: false`, at start and on `core.names`, so the bridge calls
   `CoreState.instance.changed(CoreState.names)` when its choice changes.
   Answer null when it cannot know yet (no store open): nobody drops a room
@@ -3091,7 +3092,7 @@ watch's lines.
   to a work file) and `copyOut` (the store to a file, a piece at a time,
   yielding between pieces) are public: the gateway and the sender use them.
 - `XprsEmailSender` (core `bridges/email/`): a network a person writes to
-  through `XprsSend.foreignSend` whose heavy half runs on a worker
+  through an `XprsAccount` whose heavy half runs on a worker
   (`xprs_email_out.dart`, `_io` / `_web`) and whose files are kept before
   the packet naming them leaves. The shape for any "send it as files"
   bridge.

@@ -2074,14 +2074,15 @@ class _ChatViewFieldState extends State<ChatViewField> {
           mentionWho: _mentionWho)
       : Text(t, style: _bodyStyle);
 
-  /// Who a mention names here (XprsMdText.mentionWho): a Meshtastic node,
-  /// `@!92550b8c` or a writer's short name `@7811`, shown by its name.
+  /// Who a mention names here (XprsMdText.mentionWho): somebody of another
+  /// network, `@!92550b8c`, `@MC5F0E1A22` or a writer's short name `@7811`, shown
+  /// by their name.
   ({String call, String? name})? _mentionWho(String token) {
     var call = token;
     if (xprsMdIsMeshShortName(token)) {
       call = _meshShort[token.toUpperCase()] ?? '';
       if (call.isEmpty) return null;
-    } else if (!(token.length == 10 && token.startsWith('MT'))) {
+    } else if (xprsNetworkOf(token) == null) {
       return null;
     }
     final n = ChatViewField.nameOf?.call(call);
