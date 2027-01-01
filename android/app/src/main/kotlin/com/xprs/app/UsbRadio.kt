@@ -64,6 +64,8 @@ object UsbRadio {
         val device = m?.deviceList?.get(name)
         when (call.method) {
             "list" -> {
+                // The folder a simulated radio is put in, over the cable (radio-air).
+                context.getExternalFilesDir(null)
                 // vendor * 65536 + product, of each radio the core can drive.
                 val kinds = (call.argument<List<Any>>("kinds") ?: emptyList()).map { (it as Number).toInt() }.toSet()
                 result.success((m?.deviceList?.values ?: emptyList<UsbDevice>())
