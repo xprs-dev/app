@@ -1,7 +1,8 @@
 # Plan: torrents that several people build, with the files in a ZX archive
 
-> Status, 2027-01-01: proposal, nothing built. Waits for the decision of the owner
-> (section 10). Builds on `core/docs/plan-collections.md` (sections 2b and 2c),
+> Status, 2027-01-01: accepted by the owner with the three proposals of section 10.
+> Step 1 is in work, nothing else is built. Builds on
+> `core/docs/plan-collections.md` (sections 2b and 2c),
 > [torrents.md](torrents.md), [plan-three-archives.md](plan-three-archives.md) and
 > XPRS.md 10.11.
 
@@ -236,12 +237,12 @@ it into the list. The archives (n5, the Pi) have to be updated before the app.
 happens when the owner never comes back is open: moderators can go on, but nobody can name
 new ones unless the key was handed on (XPRS.md 10.6).
 
-## 10. To decide
+## 10. Decided (owner, 2027-01-01)
 
-1. **Do changes of moderators count at once**, before the device of the owner has seen
-   them? Proposed: yes (section 4). Otherwise every torrent waits for one phone.
-2. **What is preselected for a new torrent?** Proposed: ZX when there is room for it, the
-   folder otherwise, and always the choice. For a phone with its own photos this means a
-   second copy until the person deletes the originals.
-3. **Who may send files to a new public torrent?** Proposed: nobody until the owner turns
-   it on. Today everybody may.
+1. **Changes of moderators count at once**, before the device of the owner has seen
+   them (section 4).
+2. **ZX is preselected for a new torrent** when there is room for it, the folder
+   otherwise, and the person always has the choice. For a phone with its own photos this
+   means a second copy until the person deletes the originals.
+3. **Nobody may send files to a new public torrent until the owner turns it on.** Until
+   this is built everybody may.
