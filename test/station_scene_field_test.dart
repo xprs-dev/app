@@ -167,10 +167,15 @@ void main() {
 
   testWidgets('a station from before there were pages is shown as text', (t) async {
     await open(t);
+    // Its first words are folded to the width asked for, so that is what fits.
+    final asked = link.screen.cols;
+    expect(asked, lessThan(80));
     link.stateIs('open', '');
     link.wrote('  1. The forest\r\nYour choice: ');
     await t.pump();
     expect(find.byType(TerminalField), findsOneWidget);
+    await t.pump();
+    expect(link.screen.cols, asked);
     link.sceneIs(town('a'));
     await t.pump();
     expect(find.byType(SceneField), findsOneWidget);

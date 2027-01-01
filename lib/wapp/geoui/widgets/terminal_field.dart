@@ -17,6 +17,21 @@ class TerminalField extends StatefulWidget {
   const TerminalField({super.key, required this.link});
   final StationScreen link;
 
+  /// How many characters fit in [width], and the size of the letters. Eighty
+  /// columns where they fit at a size that reads; else the size that reads,
+  /// and the station folds its text to what fits.
+  static ({int cols, double size}) fitIn(double width) {
+    final probe = TextPainter(
+        text: TextSpan(text: 'M' * 10, style: _TerminalFieldState._style(100)),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    final perSize = probe.width / 10 / 100;
+    probe.dispose();
+    final room = width - 16;
+    final size = (room / 80 / perSize).clamp(13.0, 16.0);
+    return (cols: (room / (size * perSize)).floor().clamp(20, 200), size: size);
+  }
+
   @override
   State<TerminalField> createState() => _TerminalFieldState();
 }
@@ -81,7 +96,7 @@ class _TerminalFieldState extends State<TerminalField> {
     return KeyEventResult.handled;
   }
 
-  TextStyle _style(double size) => TextStyle(
+  static TextStyle _style(double size) => TextStyle(
         fontFamily: 'monospace',
         fontFamilyFallback: const ['DejaVu Sans Mono', 'Liberation Mono', 'Courier New'],
         fontSize: size,
@@ -140,17 +155,8 @@ class _TerminalFieldState extends State<TerminalField> {
     final s = link.screen;
     return LayoutBuilder(builder: (context, box) {
       _wide = box.maxWidth >= 700;
-      // Eighty columns where they fit at a size that reads; else the size
-      // that reads, and the station folds its text to what fits.
-      final probe = TextPainter(
-          text: TextSpan(text: 'M' * 10, style: _style(100)), textDirection: TextDirection.ltr)
-        ..layout();
-      final perSize = probe.width / 10 / 100;
-      probe.dispose();
-      final room = box.maxWidth - 16;
-      final size = (room / 80 / perSize).clamp(13.0, 16.0);
+      final (:cols, :size) = TerminalField.fitIn(box.maxWidth);
       final base = _style(size);
-      final cols = (room / (size * perSize)).floor().clamp(20, 200);
       final keysHeight = 44.0 + 10 + (link.lastSaidTo.isEmpty ? 0 : 20);
       // The height it is given; between other fields, on a page that scrolls,
       // a set part of the window. Never measured from where it stands: a page

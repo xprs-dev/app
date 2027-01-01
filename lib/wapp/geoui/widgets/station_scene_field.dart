@@ -29,7 +29,11 @@ class _StationSceneFieldState extends State<StationSceneField> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.link.fit(80, 24);
+      if (!mounted) return;
+      // A station that knows no pages folds its first words to this width, and
+      // they are shown as they came.
+      final width = context.size?.width ?? 0;
+      widget.link.fit(width > 0 ? TerminalField.fitIn(width).cols : 80, 24);
     });
   }
 
