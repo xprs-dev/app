@@ -1,0 +1,6 @@
+Bundled: Mesh 1.11.30; the card in Portuguese says em 24 h, which fits
+Mesh 1.11.30: a Telegram account with a long number is listed, and people of other networks have a list section of their own
+A paused download is not loading again because a piece was under way
+Bundled: Games 0.17.1 (stars written (12*))
+Games 0.17.1: the stars behind a name are written (12*), in parentheses with the star after the number
+...and 81 more changes.
