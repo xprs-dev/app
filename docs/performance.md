@@ -3541,10 +3541,7 @@ The gate had not seen the start: it read the log once, at its end, and the ring
 of 2,000 lines held two minutes on a phone catching up; and the watch writes 20
 lines a minute, which the first small holds used up. Since 2027-01-01 it reads the
 log every 5 s and counts the start as well, and the watch says when it left some
-out. Open: the start of the mesh
-(`MeshService.start`, 850 ms in one go: it opens the stores and connects who
-receives what, and a turn in the middle would let a packet arrive before its
-receiver is there).
+out. What that named at the start is in 8.69.
 
 An anonymous closure has no name in a release. A build from a branch of its own
 with `recordEvery: 2, recordAtStart: 25 minutes` in `lib/main.dart` named the
@@ -3775,6 +3772,25 @@ waiting for a processor (0 to 3 ms of waiting in every hold).
 | **Opening a visit to an archive**, signed here | 139 ms for two | `StationVisitor.signAway` |
 | **Check-in, opened**: the newest 200 events read again at each opening and for each list, and its housekeeping before the first picture | 458 ms, 229 of them reading | the archive keeps the answer to "the newest of some types, to anybody" as it does for a room (`XprsArchive._rooms`); the housekeeping waits for the event after the first picture |
 | **The minute of the mesh**, fifteen steps in one turn; the heartbeat, every wapp in one turn | 134 ms, 114 ms | a turn for each |
+
+With the start counted, the same phone named these in one run (times of a build that
+records every callback, so somewhat high). Written and tested on the desktop; the run
+on the phone that confirms them is still to come:
+
+| At the start | Measured | Now |
+|---|---|---|
+| **The start of the mesh**, all stores and everything wired in one turn | 927 ms | a store a turn. A packet that arrives meanwhile waits at the door and is handed on in its order once everybody who receives is there (`PacketGateway.hold`, `release`; at most 30 s) |
+| **What the device says by itself**, signed here: identity, archives, decoration, beacons | 20 to 90 ms each, up to five in a turn | `xprsComposeAway`: the composers run as they are with the room of a signature held free, and the signatures are made on the crypto thread |
+| **Who named this archive**: in slices, but the list they come from was one statement | 150 to 359 ms | read by the archive's reading thread |
+| **The list of known archives**, the first one and each after an announcement | 94 to 219 ms | read there too; an older answer goes on meanwhile |
+| **Identities and acts of moderators** read back at each start | 158 ms, 203 ms | `queryLater` |
+| **Their signatures**: 64 handed to the crypto worker at once, which refuses when 64 wait, and the refused were checked here | 16 to 65 ms each | sixteen at a time |
+| **The newest 200 of a followed type**, read when its wapp was first opened | 274 ms | read ahead on the reading thread (`XprsArchive.warmNewest`) |
+| **The launcher's first picture** built two rows of icons below its edge | part of 478 ms | built once the sheet is lifted |
+| **Opening a wapp**: load and start in one turn, its first event inside the frame | 403 ms frame | a turn each |
+
+> **A slice is as long as its longest statement.** `warmCoHeld` gave way every 8 ms,
+> after a statement of 350.
 
 > **Who starts it is a question of its own.** Each round was cheap to read in review
 > and correct. That a music player asked twelve archives for old posts was not in

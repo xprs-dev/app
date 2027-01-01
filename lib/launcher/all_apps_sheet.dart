@@ -24,6 +24,11 @@ class _AllAppsSheetState extends State<_AllAppsSheet> {
   // drag frame was a measured build-time stall.
   final ValueNotifier<double> _expand = ValueNotifier<double>(0);
 
+  /// Lifted at least once. Until then the grid below the peek is not built: a
+  /// scroll view prepares 250 pixels beyond its edge, which was two rows of
+  /// icons nobody saw in the first picture of the launcher.
+  bool _lifted = false;
+
   /// Lets something OTHER than a drag open the sheet. A swipe is the only way
   /// up on a phone and needs nothing else; on a desktop there is no finger, and
   /// dragging a sheet with a mouse is a discoverability dead end — so the dock
@@ -79,6 +84,7 @@ class _AllAppsSheetState extends State<_AllAppsSheet> {
           onNotification: (n) {
             _expand.value =
                 ((n.extent - peek) / (0.45 - peek)).clamp(0.0, 1.0);
+            if (!_lifted && n.extent > peek) setState(() => _lifted = true);
             return false;
           },
           child: DraggableScrollableSheet(
@@ -105,6 +111,8 @@ class _AllAppsSheetState extends State<_AllAppsSheet> {
                 ),
                 child: CustomScrollView(
                   controller: controller,
+                  scrollCacheExtent:
+                      _lifted ? null : const ScrollCacheExtent.pixels(0),
                   slivers: [
                     SliverToBoxAdapter(
                       child: Column(
