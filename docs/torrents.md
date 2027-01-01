@@ -1106,3 +1106,36 @@ of it after 280 seconds over the hub.
 
 A private torrent is asked for at the door alone, also when its holder has
 first to be found.
+
+## 24. What people send to a torrent (2027-01-01)
+
+Step 1 of [plan-torrents-together.md](plan-torrents-together.md).
+
+```
+torrents> send 2 ~/talk.mp4        offers a file to the torrent of somebody else
+torrents> sent                     what became of it
+torrents> requests 1               what was sent to a torrent of yours
+torrents> accept 1 2               takes the second one
+torrents> refuse 1 1
+```
+
+- **Nothing is copied to send it.** The file is read from where it lies on the device of
+  the sender (`XprsCollectionShelf.sendFile`), until the torrent has it or refuses it.
+- **An accepted file is a download like any other** (`accept`, `_take`): in pieces, to the
+  disk, going on after a break and a restart. It arrives in a hidden folder, goes to
+  `<torrents>/<name> (received)/` and is listed by reference. Before, it was read whole
+  into memory and packed into the list that every follower downloads in full. A torrent
+  with such files in its list goes on working. A name that is taken gets a number; a file
+  that is in the torrent already is not fetched.
+- **The owner may be away** (`TorrentLog`, `torrent_log.zx`). The archives a torrent names
+  keep what was sent to it until it is decided, and hand it out with the answer to
+  `cmd:history only:<X6>`: to the devices the torrent names and to its moderators, checked
+  by the signature of the question. A sender is told what became of their own. Nobody else
+  hears that something waits. 200 wait at most, three a day from one person.
+- **The torrent says what it decided**, signed by its key, to its archives and to the
+  sender, so the lists of all moderators agree.
+
+Bench: `st/s6.sh` of the torrents session, four programs in a network of their own. A
+sender offers 40 MB and a text while the owner is off; 4 s after the owner is back both
+wait there, 8 s after the yes the file is in the torrent, and a new reader has it with the
+same hash.

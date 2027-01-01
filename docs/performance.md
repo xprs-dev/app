@@ -3734,3 +3734,26 @@ main after 1.17.35 was cut.
 > comes than fits, the pause it stands for is gone, just when it is needed.
 
 > **`repeat()` is a clock at 60 Hz.** It runs whether anything listens or not.
+
+### 8.68 Every message six times, and a client nobody could find (2027-01-01)
+
+Found with four programs at one station, while testing something else. Both were in the
+hub part of `rns_transport.dart`, so every phone behind a station paid for them.
+
+- **A confirmation had no way back through a station.** A single packet is confirmed by a
+  proof that names only the hash of the packet. A station that passed the packet on did not
+  remember where it came from, so the proof ended there and the sender repeated the message
+  after 2, 8, 18, 38 and 98 s. hub1 received 2,332 repeats in
+  half an hour, 382 messages five times each; that they have this cause is to be
+  confirmed once the stations between run the repair. Now the station keeps the way back (`_proofBack`, as the reverse table of
+  Reticulum), and a node sends its proof where the packet came from, not to all its
+  clients. Bench: 33 to 57 repeats for each program before, none after.
+- **A client that came back lost most of its announces.** It says all it has at once, and
+  the flood limit takes one unknown announce in three seconds. Since 2026-12-31 a station
+  does not ask its clients for what it does not know, so such an address could not be found
+  until the next announce. Announces of a client at the other end of a connection have a
+  limit of their own now, and a station asks the one client whose identity gives the
+  address (`_clientMay`), nobody else.
+
+> **Count repeats as well as packets.** `duplicate envelope` in the log of the receiver is
+> the number; a healthy lane has none.
