@@ -147,9 +147,15 @@ class ArchiverStats {
   void start() {
     if (_timer != null) return;
     _timer = Timer(const Duration(minutes: 3), () {
-      sample();
-      _timer = Timer.periodic(every, (_) => sample());
+      _sampleInTurns();
+      _timer = Timer.periodic(every, (_) => _sampleInTurns());
     });
+  }
+
+  /// [sample], the count of who is kept for in a turn of its own.
+  void _sampleInTurns() {
+    final cared = XprsArchive.instance.caredFor();
+    Timer.run(() => sample(cared: cared));
   }
 
   void stop() {
@@ -179,7 +185,7 @@ class ArchiverStats {
       '${t.day.toString().padLeft(2, '0')}';
 
   /// Take a reading now and fold it into today's row.
-  void sample() {
+  void sample({int? cared}) {
     final prefs = PreferencesService.instanceSync;
     final archive = XprsArchive.instance;
     if (prefs == null || !archive.ready) return;
@@ -195,7 +201,7 @@ class ArchiverStats {
       fol: c.followed,
       str: c.stranger,
       bytes: archive.spoolBytes,
-      cared: archive.caredFor(),
+      cared: cared ?? archive.caredFor(),
     );
     final log = days;
     final folded = foldArchiverReading(log, now, _last, dayOf(DateTime.now()));

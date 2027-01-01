@@ -3264,6 +3264,17 @@ done; `watch/standstill.dart` watches the server itself.
   `cmd:history` for a socket, its result codes signed on the crypto worker.
 - `XprsArchive.queryLater` (core): the packet archive read on a thread of its
   own. Whoever can await uses it, never `query` (performance.md 8.65).
+- `XprsArchiveAsk` with `XprsArchive.ask` / `askLater` (core): one question to
+  the archive as a value, with everything `query` knows (own rows, mail of a
+  person, about whom), answered here or on the reading thread.
+- `XprsArchive.warmCoHeld` (core): the list of who shares an archive, read in
+  slices of 8 ms. The shape for any list kept in memory and read again at times:
+  whoever asks meanwhile gets the list as it was.
+- `XprsPublisher.publishAsk` (core): anything this device or person asks,
+  signed on the crypto worker. Never `publishWire` with an unsigned ask.
+- `RnsCrypto.xprsPrime` (reticulum-dart): the long-term secret with a peer,
+  worked out on the crypto worker and kept, before something is sealed or
+  opened with it.
 - `ScanGuard` (reticulum-dart `util/scan_guard.dart`): tests fail on a
   statement that reads a whole table; `ScanGuard.keyOf` names a statement.
 - `tool/stall_gate.py`: `run` on a bench phone, `check` in `release.sh`;

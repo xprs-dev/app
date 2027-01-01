@@ -145,6 +145,10 @@ def run(args):
             steps = json.load(f)
     ran = []
     phone.adb('forward', f'tcp:{phone.port}', 'tcp:3456', check=True)
+    # With the screen off nothing is drawn and no key arrives: such a run
+    # measured nothing (2027-01-01).
+    phone.adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP')
+    phone.adb('shell', 'wm', 'dismiss-keyguard')
     phone.adb('shell', 'am', 'force-stop', PKG)
     since = phone.adb('shell', 'date', "+'%m-%d %H:%M:%S.000'").stdout.strip().strip("'")
     phone.adb('shell', 'monkey', '-p', PKG, '-c',
@@ -181,6 +185,9 @@ def run(args):
             ran.append(s['say'])
     time.sleep(5)
     found = list(phone.late)
+    if 'mAwake=true' not in phone.adb('shell', 'dumpsys', 'window').stdout:
+        found.append('the screen was off at the end: keep the phone on its charger, '
+                     'and awake')
     lines = []
     for _ in range(3):
         try:

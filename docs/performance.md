@@ -2137,7 +2137,7 @@ had never been reported, because the guard only knew one way to write a poll.
 | a download's progress bar to move | `MediaFetch.events` (`fetching`): every lane calls `MediaFetch.noteBytes`, coalesced to one event per file per 250 ms | 1 s |
 | a holder of a file to become reachable | `RnsService.uplinkUps` and `relayPeerFound`; re-ask on those, not every 20 s | 20 s |
 | a dialled Bluetooth session to come up | `MeshSession.settled` (a `Completer`) and the custody's new-session stream | 200 ms sleep loop |
-| peers to answer a feed backfill | `FeedBackfill`: a 3 min cadence, plus `uplinkUps` / `relayPeerFound` until the first answer | 15 s |
+| peers to answer a feed backfill | `FeedBackfill`: a 3 min cadence while the feed or a group is open, plus `uplinkUps` / `relayPeerFound` until the first answer, both paced by `BackfillPace` (8.69) | 15 s |
 | the web file tree to change | the `MemoryFileSystem`'s own `opHandle`, debounced to one commit per burst | 500 ms |
 | the launcher's numbers to change | uplink, relay peer, follow and NOSTR events; a 1 min pass for what changes only by ageing | 5 s |
 | the hero to rotate | one-shot, armed by each page change while the launcher is on screen | 6 s periodic |
@@ -3757,3 +3757,26 @@ hub part of `rns_transport.dart`, so every phone behind a station paid for them.
 
 > **Count repeats as well as packets.** `duplicate envelope` in the log of the receiver is
 > the number; a healthy lane has none.
+
+### 8.69 Questions nobody answered, asked by every wapp (2027-01-01)
+
+The stall gate refused 1.17.37 with holds of 108 to 436 ms on TANK2. A build with
+timers inside the named callbacks ran the gate once. The thread was computing, not
+waiting for a processor (0 to 3 ms of waiting in every hold).
+
+| What held the thread | Measured | Now |
+|---|---|---|
+| **The recovery of old posts.** Every wapp page started it, also the Player. Each relay peer heard started another round to twelve archives, one each five seconds, and no round brought a post. The key for each new archive was computed on the thread that draws | 15 to 85 ms an archive, several in one turn | only a page that shows the feed, or a group that is opened, starts it; `BackfillPace` is shared by the app and waits longer after each empty round; the key is computed once on the crypto worker (`RnsCrypto.xprsPrime`) |
+| **The paced answer to `cmd:history`** read the archive where it was asked. Only the answers on a socket had been looked at before | 436 ms, 290 of them reading | `XprsArchive.askLater`, the same steps for both doors (`XprsHistoryServer._pageSteps`) |
+| **Who shares an archive with us**, a statement per person, read again every five minutes by whichever packet came next | 472 ms in the middle of receiving a message | `XprsArchive.warmCoHeld`, in slices of 8 ms; packets use the list as it was |
+| **Asks signed here**: the mirror of groups, and a key asked for from each author of a group at once | 1,679 ms in 49 signatures, 422 ms in 17, over four minutes | `XprsPublisher.publishAsk` |
+| **Opening a visit to an archive**, signed here | 139 ms for two | `StationVisitor.signAway` |
+| **The minute of the mesh**, fifteen steps in one turn; the heartbeat, every wapp in one turn | 134 ms, 114 ms | a turn for each |
+
+> **Who starts it is a question of its own.** Each round was cheap to read in review
+> and correct. That a music player asked twelve archives for old posts was not in
+> the code of the round, but in the page that started it.
+
+> **A run with the screen off measures nothing.** One run of the gate went through
+> with a dark screen: no frame is drawn and no key arrives. The gate wakes the phone
+> now and fails when it is asleep at the end.

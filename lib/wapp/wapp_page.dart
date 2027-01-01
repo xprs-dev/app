@@ -1422,12 +1422,9 @@ class _WappPageState extends State<WappPage>
       await Future<void>(_feedPosts);
       if (!mounted) return;
     }
-    _feedBackfill ??= FeedBackfill(
-      archive: () => _activityArchive,
-      groupTopics: _openGroupTopics,
-      onGroupNotes: _mergeGroupNotes,
-      onChanged: _onActivityBackfilled,
-    )..start();
+    // Only a page that shows the feed recovers it. Every wapp did, the Player
+    // too: a round of questions to twelve archives at each opening.
+    if (_fieldValues.containsKey('activity')) _recoverPosts();
     // NOSTR web of trust: never firehose-evict posts from people the user
     // follows or who follow them. Harmless for other wapps (their callsign
     // authors never intersect the hex-pubkey trust set).
@@ -2468,6 +2465,7 @@ class _WappPageState extends State<WappPage>
               // The rooms layout keeps its own focus — honour select there
               // too, so "start a conversation" actually lands the user in it.
               _roomsOpenId = id;
+              _openedGroup(id);
               _convStore(field).clearUnread(id);
               _syncAppBadge();
             }
@@ -4386,6 +4384,7 @@ class _WappPageState extends State<WappPage>
     void openRoom(String id) {
       final tap = Stopwatch()..start();
       setState(() => _roomsOpenId = id);
+      _openedGroup(id);
       store.clearUnread(id);
       // Persist the cleared count NOW — the debounced save otherwise waits
       // for the next message event, and a restart in between resurrects a
@@ -9336,21 +9335,31 @@ class _WappPageState extends State<WappPage>
     }
   }
 
-  /// The group topics (`NAME` of `#NAME` / `#NAME*`) open in Messages: what
+  /// The feed or a group is on the screen: what was missed is asked for. The
+  /// core decides whether and whom ([FeedBackfill]).
+  void _recoverPosts() {
+    (_feedBackfill ??= FeedBackfill(
+      archive: () =>
+          _fieldValues.containsKey('activity') ? _activityArchive : null,
+      groupTopics: _openGroupTopics,
+      onGroupNotes: _mergeGroupNotes,
+      onChanged: _onActivityBackfilled,
+    )).start();
+  }
+
+  /// A conversation was opened: a group named by a topic is asked about.
+  void _openedGroup(String id) {
+    if (id.startsWith('#')) _recoverPosts();
+  }
+
+  /// The topic (`NAME` of `#NAME` / `#NAME*`) of the group on the screen: what
   /// [FeedBackfill] asks peers about.
   Set<String> _openGroupTopics() {
-    final store = _convStores['conversations'];
-    if (store == null) return const {};
-    final topics = <String>{};
-    for (final entry in store.items.entries) {
-      final id = entry.key;
-      if (!id.startsWith('#') || entry.value.closed) continue;
-      var t = id.substring(1);
-      final star = t.indexOf('*');
-      if (star >= 0) t = t.substring(0, star);
-      if (t.isNotEmpty) topics.add(t);
-    }
-    return topics;
+    final id = _roomsOpenId ?? _convOpenId ?? '';
+    if (!id.startsWith('#')) return const {};
+    if (_convStores['conversations']?.items[id]?.closed ?? true) return const {};
+    final t = id.substring(1).split('*').first;
+    return t.isEmpty ? const {} : {t};
   }
 
   /// Merges notes [FeedBackfill] recovered for [topic] into the group's open
@@ -9669,6 +9678,7 @@ class _WappPageState extends State<WappPage>
       setState(() {
         _panelScreen = null;
         _roomsOpenId = convo;
+        _openedGroup(convo);
         store.clearUnread(convo);
         if (_tabController != null && _tabController!.index != roomsIdx) {
           _tabController!.animateTo(roomsIdx);

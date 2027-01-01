@@ -395,8 +395,12 @@ class BackgroundWappManager {
   /// Dart Timers are throttled with the screen off, so the native service
   /// drives this on its own cadence.
   void tickAllFromNative() {
-    for (final svc in _running.values) {
-      unawaited(svc.tickNow());
+    for (final MapEntry(key: name, value: svc) in _running.entries) {
+      // Each in a turn of its own (performance.md 8.61): one heartbeat ticked
+      // five wapps in one go, 115 ms.
+      Timer.run(() {
+        if (identical(_running[name], svc)) unawaited(svc.tickNow());
+      });
     }
     // Also drive any foreground pages kept alive for background playback.
     for (final tick in _pageTicks.values) {

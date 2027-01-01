@@ -48,7 +48,6 @@
 ../core/lib/src/services/mesh/mesh_service.dart :: no-sub-minute-interval-constant :: static const Duration _beaconInterval = Duration(seconds: 30);
 ../core/lib/src/services/mesh/mesh_service.dart :: no-sub-minute-poll :: Timer.periodic(const Duration(seconds: 300), (_) => _sendXprsLanBeacon());
 ../core/lib/src/services/mesh/mesh_service.dart :: no-sub-minute-poll :: _beaconTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-../core/lib/src/services/mesh/mesh_service.dart :: no-sub-minute-poll :: _sweepTimer = Timer.periodic(const Duration(seconds: 60), (_) {
 ../core/lib/src/services/mesh/mesh_session.dart :: no-sub-minute-poll :: _finishTimer = Timer.periodic(const Duration(seconds: 3), (_) {
 ../core/lib/src/services/mesh/mesh_session.dart :: no-sub-minute-poll :: _stallTimer = Timer.periodic(const Duration(seconds: 5), (_) {
 ../core/lib/src/services/mesh/mesh_transfer_scheduler.dart :: no-sub-minute-interval-constant :: static const Duration _tick = Duration(seconds: 10);
