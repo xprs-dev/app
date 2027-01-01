@@ -1116,11 +1116,11 @@ torrents> send 2 ~/talk.mp4        offers a file to the torrent of somebody else
 torrents> sent                     what became of it
 torrents> requests 1               what was sent to a torrent of yours
 torrents> accept 1 2               takes the second one
-torrents> refuse 1 1
+torrents> reject 1 1
 ```
 
 - **Nothing is copied to send it.** The file is read from where it lies on the device of
-  the sender (`XprsCollectionShelf.sendFile`), until the torrent has it or refuses it.
+  the sender , until the torrent has it or it is rejected.
 - **An accepted file is a download like any other** (`accept`, `_take`): in pieces, to the
   disk, going on after a break and a restart. It arrives in a hidden folder, goes to
   `<torrents>/<name> (received)/` and is listed by reference. Before, it was read whole
@@ -1152,7 +1152,7 @@ torrents> contributor 2 X1ABCD     adds files, and changes what they added
 torrents> sending on               everybody may send files; a new torrent starts closed
 Field days> add ~/Evening          a file or a folder, as owner, moderator, contributor
 Field days> move 3 to Videos/      delete 3, changes, undo 2
-Field days> requests               accept 1, accept 1 files 2,3 to Videos, refuse 1 why
+Field days> requests               accept 1, accept 1 files 2,3 to Videos, reject 1 REASON
 Field days> people                 who works on it; stop X1ABCD takes nothing more from them
 torrents> pack 2                   its files in ZX archives; unpack 2, cleanup 2
 torrents> export 2 ~/Stick         the whole torrent as one file; import ~/Stick/talks.zx
