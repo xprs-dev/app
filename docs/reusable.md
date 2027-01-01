@@ -620,7 +620,7 @@ The host never branches on a wapp's name (arch guard
 | rooms field | (nothing to declare) | the host sends `rooms_left` with `rooms_convo` when the open room is closed (back on a phone, the room removed), as it sends `rooms_open` when one opens: a wapp keeps "the room on screen" right without guessing |
 | screen | `"tail": false` | the screen keeps its place instead of following new output |
 | string field | `"line": true` | above the text of a writing screen: one line with its name in front and a rule under it, no box (a letter's From, To, Subject) |
-| string field | `"input": "email"` / `"url"` | an address typed exactly: the phone keyboard for it, no autocorrect (`_renderStringField`) |
+| string field | `"input": "email"` / `"url"` / `"number"` | an address typed exactly, or a number: the phone keyboard for it (`_renderStringField`) |
 | manifest | `"font": "inter"` | the whole page in a typeface the app ships (Inter, SIL OFL, `assets/fonts/inter`), set on the theme's text styles and the default style (`wappFont`, `_inFont`): Emails reads like a mail service |
 | people row | `"unread": true\|false` | mail rows: sender semibold while unread and regular once read, the subject a step lighter, the first words grey, time at the end of the title line |
 | manifest | `"layout": "editor"` | the host draws its wapp-editor scaffold (App Creator) |
@@ -1049,7 +1049,8 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   `kind: "archive"` a white dot ringed in the colour (`filled` filled in),
   counted with everybody else (its group ringed white inside). `bottomInset` keeps the buttons above a
   drawer; `filter`/`onFilter` is the segmented filter over the map
-  (`ui.map.filter`); a popup shows `tags` as chips and drops the
+  (`ui.map.filter`; each segment at its own width and 15 pt, the bar moved
+  sideways when it is wider than the screen, never shrunk to fit); a popup shows `tags` as chips and drops the
   coordinates for `coords: false`. `openId`/`openSeq` open a marker's popup (fanned
   first) — `ui.map.locate` with an `id`. A pin's `actions` are buttons in
   its popup (`onMarkerAction`); `test/wapp_map_markers_test.dart`,

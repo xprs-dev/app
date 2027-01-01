@@ -447,6 +447,52 @@ void main() {
     expect(chosen, ['archive']);
   });
 
+  testWidgets('six segments on a phone keep their size: the bar moves sideways', (t) async {
+    final chosen = <String>[];
+    t.view.physicalSize = const Size(360, 700);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SlippyMap(
+          lat: lat0,
+          lon: lon0,
+          zoom: 10,
+          tileUrl: '',
+          showSearch: false,
+          minZoom: 2,
+          maxZoom: 18,
+          onViewportChanged: (_, __, ___) {},
+          embedChat: false,
+          filter: const [
+            {'id': 'all', 'label': 'All', 'count': 181, 'on': true},
+            {'id': 'people', 'label': 'People', 'count': 80, 'on': false},
+            {'id': 'archive', 'label': 'Archives', 'count': 20, 'on': false},
+            {'id': 'other', 'label': 'Stations', 'count': 63, 'on': false},
+            {'id': 'bots', 'label': 'Bots', 'count': 4, 'on': false},
+            {'id': 'net:meshtastic', 'label': 'Meshtastic', 'count': 14, 'on': false},
+          ],
+          onFilter: chosen.add,
+        ),
+      ),
+    ));
+    await settle(t);
+    final bar = find.byKey(const ValueKey('map_filter'));
+    // Nothing shrinks the words: they were half their size with six segments.
+    expect(find.descendant(of: bar, matching: find.byType(FittedBox)), findsNothing);
+    final all = t.getSize(find.byKey(const ValueKey('map_filter_all')));
+    expect(all.height, greaterThanOrEqualTo(36));
+    expect(all.width, greaterThanOrEqualTo(60), reason: 'All 181 at its own size');
+    // The last segment is off the edge until the bar is moved.
+    final last = find.byKey(const ValueKey('map_filter_net:meshtastic'));
+    expect(t.getRect(last).right, greaterThan(360));
+    await t.drag(bar, const Offset(-2000, 0));
+    await t.pump();
+    expect(t.getRect(last).right, lessThanOrEqualTo(360));
+    await t.tap(last);
+    expect(chosen, ['net:meshtastic']);
+  });
+
   testWidgets("a station's popup: its tags as chips, no coordinates; Visit and Keep my messages here", (t) async {
     final acted = <String>[];
     await pump(t, [

@@ -494,7 +494,7 @@ APRS, Telegram) was left out altogether. The rule now, in one place:
 
 | question | answer | where |
 |---|---|---|
-| who is active | whoever said something dated in the last 24 h, as the archive holds it, or whose own packet is heard now. An announce alone is nobody | `XprsActivity.compute` |
+| who is active | whoever said something dated in the last 24 h, as the archive holds it, or whose own packet is heard now. An announce alone is nobody, and neither is an identity announcement (`t:identity`): an install sends one every thirty minutes by itself | `XprsActivity.compute`, `XprsArchive.activeSince` (table `said`), `XprsMonitor.saidMs` |
 | on which network | the callsign says it (3.2), or the gateway did (`znet:`), kept per author at flush | `XprsActivity.who`, `XprsArchive.activeSince` (table `carried`) |
 | what they are | person, station, bot, device. A torrent and a group are addresses | `XprsActivity.who` |
 | who is in reach | everybody on XPRS, and on a network that is on the air. One reached through an account, or where every word is a letter, is not counted, has no pill and is not drawn (found by search only) | `XprsNetworkRules.inReach`, a line per network |
@@ -508,6 +508,14 @@ many are in reach and, when there is more than one network, how many on each.
 The graph (`RnsService.graphSnapshot`) draws and counts the same people: a
 named device only when the census counts it, and whoever is on a radio
 network beside the radio lanes.
+
+The identity line was added on 2027-01-01. The same phone still said 190 on
+XPRS for a day: 146 of them had sent nothing but their identity announcement,
+which every running install repeats every thirty minutes (XPRS.md 18.1), 53
+of them naming the n5 server as their archive. That packet says a program
+runs somewhere. The archive keeps, per author, the time of the newest packet
+that is not one (`said`, beside `newest`, which the directory still reads),
+and the monitor the same for who is heard now.
 
 ### E-mail is asked for, never sent out (2026-12-23)
 
@@ -1249,6 +1257,7 @@ opened.
 |---|---|---|
 | samples to frames: the FM receiver, the 1200 baud modem, AX.25 | core, `services/radio/`, on a worker isolate of its own (`radio`) | two million samples a second; 2 to 4% of a core on n5 |
 | reading the radio | core, `radio_capture_io.dart`: the V4L2 device Linux makes for it (`/dev/swradioN`) | nothing to install; a plug or unplug is an event of `/dev` |
+| the same on a phone, which has no such driver | `UsbRadio.kt` says what is plugged in, asks the person and opens it; the core gets the number of the open file (`CoreHost.usbRadio`) and drives the radio on its worker (`usb_port_io.dart`, `usb_radio_io.dart`, `rtl_stick_io.dart`) | a platform channel would put four million bytes a second through the main isolate; the same code runs on Linux, where it can be tried |
 | which protocols there are, in two layers: carriers (how bits travel) and languages (what a frame says) | core, `radio_languages.dart`, pure | several languages share a carrier on one frequency, and several carriers one channel |
 | APRS to XPRS, what is let in and how often | core, `aprs_gateway.dart`, pure | XPRS.md 9.11.5; the rules of every gateway |
 | the key, the settings, handing on | core, `RadioService`, wired in `MeshService` | a machine must go on listening with no wapp open |
@@ -1303,6 +1312,13 @@ opened.
   over its cable); a machine with no radio has a stand-in on it. A frame in it
   becomes tones, FM and noise, and passes the same receiver as one off an
   antenna.
+- **A radio is plugged in, and the rest follows.** It is listed and a notification
+  says so; nothing is asked until the person presses Start, and then Android asks
+  once. One left listening goes on by itself when it is plugged in again. The
+  protocols are chosen on its page (`{"protocol":, "listen":}` without a frequency):
+  the core finds the frequency usual for the time zone (`radioUsual`) and goes there
+  first. Plugging in is tried without a radio by making and removing the folder of
+  the simulated air.
 - **What was simulated stays on the station.** Its translated packets carry
   `zsim:1`, and `xprsStaysHere` is the one reader: such a packet is not passed on,
   not served to an ask, and not on the page of the station. A radio that
