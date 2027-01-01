@@ -2415,6 +2415,8 @@ IconData geoUiResolveIcon(String name) {
       return Icons.router;
     case 'history':
       return Icons.history;
+    case 'undo':
+      return Icons.undo;
     case 'more_vert':
       return Icons.more_vert;
     case 'more_horiz':
