@@ -565,6 +565,14 @@ somebody comes, or a one-shot deadline.
   people as well (`people.py`: slow at each question, with slips, with several
   windows, from an ordinary address), and it runs before any change of the door
   is installed.
+- **Login worked, and the screen stayed blank** (owner, the same day, and not a
+  fault of the limits: the old program did it too). Their device loses packets
+  over 1480 bytes and nobody reports it. Everything in a login is small; the
+  first screen filled a packet of 1500 and was sent again and again. The door now
+  writes pieces of at most 1200 bytes (`DoorListener.pieces`), each a packet of
+  its own. On a Linux server `net.ipv4.tcp_mtu_probing=1` does the same for every
+  other port after about 3 s; n5 has it since. An account with little on its
+  screen never shows this, so it is tested on a link that loses such packets.
 - While the station checks a password, or looks for one set in the app, no
   deadline ends the connection: that wait is ours.
 - From the moment a new key is shown, the person counts as inside. Nothing cuts
