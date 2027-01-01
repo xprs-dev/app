@@ -842,6 +842,20 @@ body.mapui.focus #content{top:0;bottom:0;height:auto!important;border-radius:0;b
 body.mapui.focus #shead{padding:calc(8px + var(--sat)) 10px 8px;background:var(--panel);touch-action:auto}
 body.mapui.focus #shead b{font-size:19px}
 body.mapui.focus .input-area{padding-bottom:calc(8px + var(--sab))}
+/* Games: one dark screen, whatever the page's look: the colours are made for it. */
+#v-games:not(.hide){display:flex;flex-direction:column;padding:0;overflow:hidden;background:#0c0c0d;position:relative}
+.gm-bar{flex:none;padding:8px 10px;background:var(--panel)}
+body.mapui .gm-bar{display:none}
+#gm-screen{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;position:relative;outline:none;padding:8px 10px;
+  color:#d4d4d4;line-height:1.3;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Roboto Mono","Droid Sans Mono",monospace;
+  font-variant-ligatures:none;-webkit-text-size-adjust:none;text-size-adjust:none;overscroll-behavior:contain;cursor:text}
+#gm-screen .gr{white-space:pre;min-height:1.3em}
+#gm-screen .ch{touch-action:manipulation}
+#gm-screen .cur{display:inline-block;width:.6em;height:1.1em;vertical-align:text-bottom;background:#d4d4d4;animation:gmcur 1.1s steps(1) infinite}
+@keyframes gmcur{50%{opacity:0}}
+/* Takes what a phone's keyboard types; 16px, or iOS zooms the page to it. */
+#gm-in{position:absolute;left:0;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px}
+body.mapui.focus #v-games{padding-bottom:var(--sab)}
 /* Accounts and archives: one row each, its actions at the end. */
 .accs{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .acc{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -1121,6 +1135,7 @@ var XprsTg = (function () {
       <div class="menu-sec">This station</div>
       <button onclick="closeMenu();goHome()">Chat</button>
       <button onclick="openView('map')">Map</button>
+      <button id="gamesbtn" style="display:none" onclick="openView('games')">Games</button>
       <button data-view="traffic" onclick="openView('traffic')">Traffic</button>
       <button data-view="devices" onclick="openView('devices')">Devices</button>
       <button data-view="station" onclick="openView('station')">Station</button>
@@ -1188,6 +1203,7 @@ var XprsTg = (function () {
   <div class="view hide" id="v-accounts"></div>
   <div class="view hide" id="v-map"></div>
   <div class="view hide" id="v-more"></div>
+  <div class="view hide" id="v-games"></div>
 </div>
 <div id="tabs" hidden></div>
 <div class="snackbar" id="snack"></div>
@@ -2265,6 +2281,157 @@ function mdRender(text,opts){
   return out.join('');
 }
 
+/* What a terminal shows, drawn by the page: the text games of a station
+   (POST /api/text) in their own colours. The same rules as the core's
+   term_screen.dart, which the app draws them with: text in through write(),
+   rows of characters with their colours out. It knows what the shell of a
+   station writes and no more: letters, CR, LF, backspace, tab, the cursor
+   moved by rows and columns, a line or the rest of the screen cleared, a new
+   page, and colours (bold, dim, inverse, the 16 and the 256). Every
+   character takes one column. Pure: no page, no station.
+
+     var t=new XprsTerm(cols,rows); t.write(text);
+     t.rows[i]                {c:[characters], s:[styles]}
+     t.runs(i)                [{t,fg,bg,b,d}], one for each style in a row
+     t.html(i)                the row as HTML
+     t.text(i)                the row as it reads
+     t.choices(from)          the keys a page offers ({key,row}), see below */
+function XprsTerm(cols,rows){
+  this.cols=cols||80;this.high=rows||24;this.keep=600;
+  /* Rows cut off the top so far: a row's number plus this never changes. */
+  this.gone=0;
+  this.clear();}
+XprsTerm.prototype={
+  clear:function(){
+    this.rows=[{c:[],s:[]}];this.cy=this.cx=this.top=0;
+    this.wrap=false;this.style=0;this.esc='';},
+  resize:function(c,r){
+    this.cols=Math.max(1,c);this.high=Math.max(1,r);
+    if(this.cx>=this.cols)this.cx=this.cols-1;},
+  page:function(){return Math.max(this.top,this.rows.length-this.high,0);},
+  need:function(y){
+    while(this.rows.length<=y)this.rows.push({c:[],s:[]});
+    var over=this.rows.length-(this.keep+this.high);
+    if(over>0){
+      this.rows.splice(0,over);this.gone+=over;
+      this.cy=Math.max(0,this.cy-over);this.top=Math.max(0,this.top-over);}},
+  put:function(ch){
+    if(this.wrap){this.wrap=false;this.cx=0;this.cy++;}
+    this.need(this.cy);
+    var r=this.rows[this.cy];
+    while(r.c.length<this.cx){r.c.push(' ');r.s.push(0);}
+    r.c[this.cx]=ch;r.s[this.cx]=this.style;
+    if(this.cx+1>=this.cols)this.wrap=true;else this.cx++;},
+  write:function(text){
+    var a=Array.from(String(text||''));
+    for(var i=0;i<a.length;i++){
+      var ch=a[i],n=ch.codePointAt(0);
+      if(this.esc){this.inEsc(ch,n);continue;}
+      if(n===0x1b)this.esc='\x1b';
+      else if(n===13){this.cx=0;this.wrap=false;}
+      else if(n===10){this.wrap=false;this.cy++;this.need(this.cy);}
+      else if(n===8){this.wrap=false;if(this.cx>0)this.cx--;}
+      else if(n===9)this.cx=Math.min(this.cols-1,(Math.floor(this.cx/8)+1)*8);
+      else if(n>=32&&n!==127)this.put(ch);}},
+  inEsc:function(ch,n){
+    if(this.esc==='\x1b'){
+      if(ch==='['||ch===']')this.esc+=ch;else this.esc='';
+      return;}
+    if(this.esc.charAt(1)===']'){
+      /* A title or the like: to its end (BEL, or ESC \). */
+      if(n===7||(ch==='\\'&&this.esc.slice(-1)==='\x1b'))this.esc='';
+      else this.esc=this.esc.length<256?this.esc+ch:'';
+      return;}
+    if(n>=0x40&&n<=0x7e){var p=this.esc.slice(2);this.esc='';this.csi(ch,p);}
+    else this.esc=this.esc.length<64?this.esc+ch:'';},
+  csi:function(what,params){
+    if(params.charAt(0)==='?')return;
+    var p=params.split(';').map(function(x){return parseInt(x,10)||0;}),n=p[0]||1,r,i;
+    this.wrap=false;
+    if(what==='A')this.cy=Math.max(0,this.cy-n);
+    else if(what==='B'){this.cy+=Math.min(n,500);this.need(this.cy);}
+    else if(what==='C')this.cx=Math.min(this.cols-1,this.cx+n);
+    else if(what==='D')this.cx=Math.max(0,this.cx-n);
+    else if(what==='G')this.cx=Math.min(this.cols-1,n-1);
+    else if(what==='H'||what==='f'){
+      this.cy=this.page()+Math.min(n,500)-1;
+      this.cx=Math.min(this.cols-1,(p[1]||1)-1);this.need(this.cy);}
+    else if(what==='J'){
+      if(p[0]===2||p[0]===3){
+        /* A new page under what was written, which stays to scroll back to. */
+        while(this.rows.length>1&&!this.rows[this.rows.length-1].c.length)this.rows.pop();
+        this.top=this.cy=this.rows.length;this.cx=0;this.need(this.cy);}
+      else if(p[0]===0){this.need(this.cy);this.cut(this.cy,this.cx);this.rows.length=this.cy+1;}}
+    else if(what==='K'){
+      this.need(this.cy);r=this.rows[this.cy];
+      if(p[0]===0)this.cut(this.cy,this.cx);
+      else if(p[0]===2)this.cut(this.cy,0);
+      else for(i=0;i<=this.cx&&i<r.c.length;i++){r.c[i]=' ';r.s[i]=0;}}
+    else if(what==='m')this.sgr(p);},
+  cut:function(y,from){
+    var r=this.rows[y];
+    if(from<r.c.length){r.c.length=from;r.s.length=from;}},
+  /* A style is one number: 9 bits each for the colour of the letter and of
+     its ground (0: the screen's own, else colour+1), then bold, dim, inverse. */
+  sgr:function(p){
+    var F=0x1ff,B=0x1ff<<9,BOLD=1<<18,DIM=1<<19,INV=1<<20,s=this.style,i,v,c;
+    for(i=0;i<p.length;i++){
+      v=p[i];
+      if(v===0)s=0;
+      else if(v===1)s|=BOLD;
+      else if(v===2)s|=DIM;
+      else if(v===7)s|=INV;
+      else if(v===22)s&=~(BOLD|DIM);
+      else if(v===27)s&=~INV;
+      else if(v>=30&&v<=37)s=(s&~F)|(v-29);
+      else if(v>=90&&v<=97)s=(s&~F)|(v-81);
+      else if(v===39)s&=~F;
+      else if(v>=40&&v<=47)s=(s&~B)|((v-39)<<9);
+      else if(v>=100&&v<=107)s=(s&~B)|((v-91)<<9);
+      else if(v===49)s&=~B;
+      else if((v===38||v===48)&&p[i+1]===5&&i+2<p.length){
+        c=Math.min(255,p[i+2])+1;
+        s=v===38?(s&~F)|c:(s&~B)|(c<<9);i+=2;}
+      else if((v===38||v===48)&&p[i+1]===2)i+=4;}
+    this.style=s;},
+  text:function(y){return this.rows[y]?this.rows[y].c.join(''):'';},
+  runs:function(y){
+    var r=this.rows[y],out=[],from=0,i,st,fg,bg;
+    if(!r)return out;
+    for(i=1;i<=r.c.length;i++){
+      if(i<r.c.length&&r.s[i]===r.s[from])continue;
+      st=r.s[from];fg=(st&0x1ff)-1;bg=((st>>9)&0x1ff)-1;
+      if(st&(1<<20)){var was=fg;fg=bg;bg=was<0?7:was;if(fg<0)fg=0;}
+      out.push({t:r.c.slice(from,i).join(''),fg:fg,bg:bg,b:!!(st&(1<<18)),d:!!(st&(1<<19))});
+      from=i;}
+    return out;},
+  html:function(y){
+    return this.runs(y).map(function(r){
+      var t=r.t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),
+        s=(r.fg>=0?'color:'+termRgb(r.fg)+';':'')+(r.bg>=0?'background:'+termRgb(r.bg)+';':'')+
+          (r.b?'font-weight:700;':'')+(r.d?'opacity:.6;':'');
+      return s?'<span style="'+s+'">'+t+'</span>':t;}).join('');},
+  /* What the page that is open offers, one key for each choice: the rows
+     that begin with a key and a full stop in the colour of a choice
+     ("  1. Deal the cards"), from row [from] on. A list of players has
+     numbers too, but not in that colour. */
+  choices:function(from){
+    var out=[],y,m,r;
+    for(y=Math.max(0,from||0);y<this.rows.length;y++){
+      m=/^ {1,3}([0-9a-z])\. \S/.exec(this.text(y));
+      r=m&&this.runs(y)[0];
+      if(r&&r.fg===11)out.push({key:m[1],row:y});}
+    return out;}
+};
+/* One of the 256 colours of a terminal as '#rrggbb'. */
+function termRgb(i){
+  var base=['000000','cd3131','0dbc79','e5e510','2472c8','bc3fbc','11a8cd','e5e5e5',
+    '666666','f14c4c','23d18b','f5f543','3b8eea','d670d6','29b8db','ffffff'];
+  function h(v){return ('0'+v.toString(16)).slice(-2);}
+  if(i<16)return '#'+base[Math.max(0,i)];
+  if(i>=232){var g=h(8+(Math.min(i,255)-232)*10);return '#'+g+g+g;}
+  var n=i-16,part=function(x){return h(x?55+x*40:0);};
+  return '#'+part(Math.floor(n/36))+part(Math.floor(n/6)%6)+part(n%6);}
 
 // ---- storage: localStorage -> cookie -> memory (captive WebViews) ----
 /* A cookie only where localStorage does not work: a cookie travels to the
@@ -2820,6 +2987,7 @@ function tsPlus(sec){
     '_'+p(d.getUTCHours())+':'+p(d.getUTCMinutes())+':'+p(d.getUTCSeconds());}
 function onSession(j){
   sessHolders=j.holders||null;
+  gmSession();
   tgKeyAsk();
   if(canSign())profileArchivers(j,function(mine,adopted){
     /* The account's archivers (accHold): the person's own, as the network
@@ -3531,6 +3699,9 @@ function dmFromAddress(){
   return m?baseCall(m[1].toUpperCase()):'';
 }
 window.addEventListener('hashchange',function(){
+  /* A step in the history brings its own view back (navRestore). */
+  if(navOurs)return;
+  if(gmOpenFromAddress())return;
   if(openGroupFromAddress())return;
   var h=personFromAddress();if(h){if(tab!=='chat')showTab('chat');switchRoom('p:'+h);addrRaise();return;}
   var p=dmFromAddress();if(p)openDm(p);
@@ -4697,7 +4868,7 @@ function load(){
 // spent on nobody looking.
 var tab='chat', tabTimer=null;
 var TAB_MS={chat:3000,traffic:5000,devices:5000,stats:60000,station:10000,settings:5000,admin:60000,
-  accounts:60000,map:120000,more:60000};
+  accounts:60000,map:120000,more:60000,games:60000};
 
 function el(id){return document.getElementById(id);}
 function esc(t){return String(t==null?'':t)
@@ -4953,7 +5124,7 @@ function showTab(t){
   if(tab==='admin'&&t!=='admin')adminDirty=false;
   tab=t;
   el('chatwrap').className=t==='chat'?'':'hide';
-  var views=['traffic','devices','stats','station','settings','admin','accounts','map','more'];
+  var views=['traffic','devices','stats','station','settings','admin','accounts','map','more','games'];
   for(var j=0;j<views.length;j++)
     el('v-'+views[j]).className='view'+(views[j]===t?'':' hide');
   if(tabTimer)clearInterval(tabTimer);
@@ -4998,6 +5169,7 @@ function tick(clocked){
   else if(tab==='accounts')loadAccounts();
   else if(tab==='map')loadMap();
   else if(tab==='more')loadMore();
+  else if(tab==='games')loadGames();
 }
 // Stats, Station and Settings live behind the menu, not in the tab row.
 function openView(t){closeMenu();showTab(t);}
@@ -5019,9 +5191,10 @@ function navHere(){
     galEv:GAL_KINDS[curRoom]&&galEvent?{id:galEvent.id,title:galEvent.title}:null,
     topic:curRoom.slice(0,2)==='f:'&&forumTopic?{id:forumTopic.id,title:forumTopic.title}:null,
     pv:curRoom.slice(0,2)==='p:'?personView:'',
+    game:tab==='games'?gm.game:'',
     menu:!!m&&/\bopen\b/.test(m.className),side:!!sd&&/\bopen\b/.test(sd.className),
     box:!!el('galbox')};}
-function navKey(s){return s?JSON.stringify([s.tab,s.room,s.gen||'',s.galCat,s.galEv,s.topic,s.menu,s.side,s.box,s.st,s.si,s.sheet,s.pv||'']):'';}
+function navKey(s){return s?JSON.stringify([s.tab,s.room,s.gen||'',s.galCat,s.galEv,s.topic,s.menu,s.side,s.box,s.st,s.si,s.sheet,s.pv||'',s.game||'']):'';}
 /* The places above a room inside a group, the top first: General's group
    list, a folder's group and the groups above that. Back walks up through
    them however the room was reached (the side list, a link), never from a
@@ -5040,7 +5213,10 @@ function navCheck(){
   if(navBusy||curRoom==='onew')return;
   var now=navHere(),cur=navStack[navAt],k=navKey(now);
   if(k===navKey(cur))return;
-  if(navAt>0&&k===navKey(navStack[navAt-1])){navBusy=true;history.back();return;}
+  /* A changed address made an entry of its own: that one is this view's, and
+     a step back from it would be to the view before, not the one named. */
+  var named=!history.state;
+  if(!named&&navAt>0&&k===navKey(navStack[navAt-1])){navBusy=true;history.back();return;}
   var ups=navUps(now),at=-1,j;
   /* Already on the way down from one of them: only what is below it. */
   for(j=ups.length-1;j>=0;j--)if(navKey(ups[j])===navKey(navOver(cur)?navStack[navAt-1]:cur)){at=j;break;}
@@ -5049,7 +5225,10 @@ function navCheck(){
     if(!ups.length){navStack[navAt]=now;history.replaceState({nav:navAt},'');return;}
     navStack[navAt]=ups.shift();history.replaceState({nav:navAt},'');}
   ups.concat([now]).forEach(function(s){
-    navStack.length=++navAt;navStack[navAt]=s;history.pushState({nav:navAt},'');});}
+    navStack.length=++navAt;navStack[navAt]=s;
+    if(named)history.replaceState({nav:navAt},'');else history.pushState({nav:navAt},'');
+    named=false;});}
+var navOurs=false;   /* the last step in the history was one of ours */
 function navRestore(s){
   navBusy=true;
   var wasConvo=mapui&&!sheetIndex&&tab==='chat';
@@ -5065,8 +5244,9 @@ function navRestore(s){
          forward into one is the whole screen again (sheetConvo). */
       if(!wideScreen()&&s.sheet){
         if(wasConvo&&sheetIndex&&sheetState==='full')sheetState='half';
-        else if(!sheetIndex&&s.tab==='chat')sheetState='full';}
+        else if(!sheetIndex&&(s.tab==='chat'||s.game))sheetState='full';}
       sheetDraw();}
+    if(s.tab==='games'&&(s.game||'')!==gm.game){if(s.game)gmOpen(s.game==='~'?'':s.game);else gmClose();}
     if(GAL_KINDS[s.room]&&(s.galCat!==galCat||navKey({galEv:s.galEv})!==navKey({galEv:galEvent}))){
       galCat=s.galCat;galEvent=s.galEv;galRows=null;loadGallery(true);}
     if(s.room.slice(0,2)==='p:'&&(s.pv||'')!==personView)personOpen(s.pv||'');
@@ -5077,10 +5257,12 @@ function navRestore(s){
 function navStart(){
   navStack=[navHere()];navAt=0;history.replaceState({nav:0},'');
   ['click','keyup','touchend','hashchange'].forEach(function(t){
-    (t==='hashchange'?window:document).addEventListener(t,function(){setTimeout(navCheck,0);},true);});
+    (t==='hashchange'?window:document).addEventListener(t,function(){setTimeout(function(){navCheck();
+      gmAddress();
+    },0);},true);});
   window.addEventListener('popstate',function(e){
     var n=e.state&&typeof e.state.nav==='number'?e.state.nav:null;
-    navBusy=false;
+    navBusy=false;navOurs=n!==null;
     if(n===null)return;
     navAt=n;
     var s=navStack[n];
@@ -6137,6 +6319,7 @@ function applyServices(sv){
     if(tab!=='chat')return;
     if(curRoom==='forum')loadForumIndex(true);else if(GAL_KINDS[curRoom])loadGallery(true);
   },0);
+  gmHere=!!(p&&p.text);gmButtons();
   if(!p)return tidyMenu();
   if(p.session){canSession=true;ensureSession(0);}
   /* The station makes link cards (GET /api/linkcard), as the app's Link
@@ -8261,6 +8444,7 @@ function accNote(){
   /* The shell of xprs.dev opens /in/ on one of these (in/shell.js). */
   stSet('xprs_hold',JSON.stringify(e.hold||[]));
   plainCache={};rSess={};told={};moreDone=false;
+  if(typeof gm==='object')gmIdentity();
 }
 function accSet(f){
   var a=accList(),i=accIndex(a,mycall);if(i<0)return;
@@ -9429,8 +9613,9 @@ var mapui=false,sheetTab='chat',sheetIndex=true,sheetState='peek',railed=false;
 var SHEET_IC={
   chat:'<path d="M4 4h12v9H9l-5 4z M18 8h2v10l-4-3h-6v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
   stations:'<path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 1113 0c0 5.2-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.3" fill="currentColor"/>',
+  games:'<path d="M7 8h10a5 5 0 014.9 6l-.5 2.3a2.4 2.4 0 01-4.3.8L15.5 15h-7l-1.6 2.1a2.4 2.4 0 01-4.3-.8L2.1 14A5 5 0 017 8z M7.5 10v3.5 M5.7 11.7h3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="15.3" cy="12.8" r="1.1" fill="currentColor"/><circle cx="17.7" cy="10.9" r="1.1" fill="currentColor"/>',
   more:'<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>'};
-var SHEET_NAMES={chat:'Chat',stations:'Mesh',more:'More'};
+var SHEET_NAMES={chat:'Chat',stations:'Mesh',games:'Games',more:'More'};
 function wideScreen(){return innerWidth>=720&&innerWidth>innerHeight;}
 // ---- inside Telegram (a Mini App): the page fits the window it opens in ------
 //
@@ -9650,7 +9835,7 @@ function mapuiOn(){
     '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'+
     '<div class="rt"><b id="stitle"></b><div class="rsub" id="ssub"></div></div><div class="racts" id="sacts"></div></div>');
   var t='';
-  ['chat','stations','more'].forEach(function(k){
+  ['chat','stations','games','more'].forEach(function(k){
     t+='<button data-st="'+k+'" onclick="sheetGo(\''+k+'\')"><svg viewBox="0 0 24 24">'+SHEET_IC[k]+'</svg>'+
       '<span>'+SHEET_NAMES[k]+'</span><em></em></button>';});
   t+='<button class="fold" onclick="sheetRail()" title="Fold the panel" aria-label="Fold the panel">'+
@@ -9667,17 +9852,20 @@ function mapuiOn(){
   if(mapPersonWant)mapFitted=true;
   loadMap();
   setInterval(function(){if(!document.hidden)loadMap();},120000);
+  gmButtons();
   sheetTab='chat';sheetIndex=false;
   if(addrAsked&&!wideScreen())sheetState='full';
+  /* Opened by the link of a game, before the map was there. */
+  if(tab==='games'){sheetTab='games';sheetIndex=false;}
   sheetDraw();
   if(mapPersonWant)mapToPerson(mapPersonWant.c,mapPersonWant.pos);
   /* Opened by a link, the conversation is the first page of the tab, and
      the phone's Back left the site. The map with the list goes under it,
      so Back shows it, as the arrow does. */
-  if(addrAsked&&!wideScreen()&&navAt===0&&tab==='chat'){
+  if(addrAsked&&!wideScreen()&&navAt===0&&(tab==='chat'||gm.game)){
     var cv=navHere(),base={},k;
     for(k in cv)base[k]=cv[k];
-    base.si=true;base.sheet=true;
+    base.si=true;base.sheet=true;base.game='';
     navStack=[base,cv];navAt=1;
     history.replaceState({nav:0},'');history.pushState({nav:1},'');}
 }
@@ -9691,6 +9879,7 @@ function sheetGo(k){
   if(k!=='stations'&&mapObj)mapObj.closePopup();
   if(k==='stations')showTab('map');
   else if(k==='more')showTab('more');
+  else if(k==='games'){showTab('games');sheetIndex=false;if(!wideScreen())sheetState='full';}
   else if(tab!=='chat')showTab('chat');
   if(sheetState==='peek')sheetState='half';
   sheetDraw();
@@ -9719,6 +9908,7 @@ function groupUpOf(r){
   var g=r.slice(2);
   return grpGeneral===g?r:groupUp[g]?'o:'+groupUp[g]:null;}
 function sheetBack(){
+  if(tab==='games'&&gm.game)return gmClose();
   if(tab==='chat'&&curRoom.slice(0,2)==='p:'&&personView)return ppBack();
   var up=tab==='chat'&&!sheetIndex&&groupUpOf(curRoom);
   if(up){switchRoom(up);return;}
@@ -9748,22 +9938,22 @@ function sheetDraw(){
   document.documentElement.style.setProperty('--tabsh',(wide?0:el('tabs').offsetHeight)+'px');
   var c=el('content');
   /* A conversation on a phone, the drawer full: the whole screen (CSS). */
-  var focus=!wide&&!listy&&tab==='chat'&&st==='full';
+  var focus=!wide&&!listy&&(tab==='chat'||tab==='games')&&st==='full';
   b.classList.toggle('focus',focus);
   /* Visiting somebody on a wide screen: their place gets the room of a page. */
-  b.classList.toggle('visit',wide&&!listy&&tab==='chat'&&curRoom.slice(0,2)==='p:');
+  b.classList.toggle('visit',wide&&!listy&&(tab==='games'||tab==='chat'&&curRoom.slice(0,2)==='p:'));
   if(wide||focus)c.style.height='';else c.style.height=sheetHeights()[st]+'px';
   var bs=el('tabs').querySelectorAll('[data-st]');
   for(var i=0;i<bs.length;i++)bs[i].className=bs[i].getAttribute('data-st')===sheetTab&&(wide?!railed:st!=='peek')?'on':'';
   el('stitle').textContent=listy?SHEET_NAMES[sheetTab]:
     (tab==='chat'?(curRoom==='forum'?'Forum':roomTitle(curRoom)):
-     ({accounts:'Accounts and archives',station:'Station',traffic:'Traffic',devices:'Devices',stats:'Stats',settings:'Settings',admin:'Administration'})[tab]||SHEET_NAMES[sheetTab]);
+     ({accounts:'Accounts and archives',station:'Station',traffic:'Traffic',devices:'Devices',stats:'Stats',settings:'Settings',admin:'Administration',games:typeof gm==='object'?gm.title:''})[tab]||SHEET_NAMES[sheetTab]);
   el('shead').className=listy?'list':'';
   var inRoom=!listy&&tab==='chat';
   /* Full screen, the station's header is gone: which station serves the
      room is said at the end of its line. */
   setHtml('ssub',inRoom?roomSub(curRoom)+(focus&&stationCall?' &middot; via '+esc(stationCall):''):'');
-  pageTitle(inRoom?el('stitle').textContent:'');
+  pageTitle(inRoom||tab==='games'?el('stitle').textContent:'');
   setHtml('sacts',inRoom?roomActs(curRoom):'');
   sheetBadges();
   /* A conversation coming into view (opened, or the drawer raised) shows its
@@ -9845,6 +10035,437 @@ function loadMore(){
   el('v-more').innerHTML=h;
 }
 function sheetRoom(r){sheetOpen('more',function(){if(tab!=='chat')showTab('chat');switchRoom(r);});}
+// ---- Games: the text games of a station, played in the page ------------------
+//
+// The Games wapp that `ssh xprs.chat` shows runs on the station, and a visitor
+// who proved their key plays it through POST /api/text (API-HTTP.md): the keys
+// go up, the text with its colours comes down (XprsTerm draws it). What the
+// wapp keeps for somebody there is opened by a lock made from their key, the
+// same one SSH and the app make (the core's person_kv_lock.dart), so it is one
+// character whichever way they come. The key itself never leaves the page.
+//
+// Where: the station that serves the page, when it runs games; where the page
+// reaches more than one (XPRS_REMOTE: xprs.chat, xprs.dev), always the main
+// hub, whichever archive the page is on, or the same person would find another
+// character after another archive answered.
+//
+// One call at a time, and none held open waiting for news: over a Reticulum
+// link calls go one after another, and a held one would stand before the keys.
+// A game writes only as an answer; what it writes late is fetched by the
+// follow-up below. #games opens the list, #game=<name> a game.
+//
+// It looks as it does over SSH, and nothing else: one dark screen, keys, no
+// buttons. The list is a menu on that same screen. A phone gets its keyboard
+// with a tap (an unseen field takes what it types), and a tap on a choice is
+// the key of that choice.
+/* The core's xprsPrimaryCallsign. */
+var GM_HUB='X3N5K5',GM_KEEP_MS=60000,GM_REST_MS=15*60000,GM_ANSWER_MS=90000;
+var gm={list:null,asked:false,game:'',cmd:'',title:'',who:'',term:null,id:'',typed:'',busy:false,
+  from:0,pre:null,live:null,opening:false,late:0,rest:0,tap:null,last:0,seen:false,note:'',wait:[],timer:0,turn:0,line:false,font:0};
+var gmHere=false;   /* this station runs text wapps (page.text) */
+function gmCan(){return !!remote()||gmHere;}
+/* '' is the station of this page; else its callsign, asked through the shell. */
+function gmStation(){return remote()&&baseCall(stationCall||'')!==GM_HUB?GM_HUB:'';}
+function gmButtons(){
+  var b=document.querySelectorAll('[data-st="games"],#gamesbtn'),i;
+  for(i=0;i<b.length;i++)b[i].style.display=gmCan()?'':'none';
+  tidyMenu();}
+/* The lock of what the games keep for this person: HMAC-SHA256 over the hex
+   of the private key. '' with the key in an extension: nothing is kept. */
+function gmLock(){
+  if(extMode||!priv)return '';
+  var k=new Uint8Array(64),i,inner=new Uint8Array(64),outer=new Uint8Array(64);
+  k.set(u8('xprs-person-kv-v1'));
+  for(i=0;i<64;i++){inner[i]=k[i]^0x36;outer[i]=k[i]^0x5c;}
+  return hex(sha256(cat(outer,sha256(cat(inner,u8(hex(priv)))))));}
+/* A session of this page came (onSession): who waited for one goes on. */
+function gmSession(){var w=gm.wait;gm.wait=[];w.forEach(function(f){f(true);});}
+function gmNeedSession(cb){
+  if(sess)return cb(true);
+  var done=false,f=function(ok){if(!done){done=true;cb(ok);}};
+  gm.wait.push(f);ensureSession(0);
+  setTimeout(function(){f(!!sess);},45000);}
+/* The identity is known, or is another one (accNote): a newcomer gets theirs
+   seconds after the page, and a game belongs to who plays it. */
+function gmIdentity(){
+  if(gm.who===mycall)return;
+  if(tab!=='games'){if(gm.game)gmStop();return;}
+  gm.asked=false;
+  if(gm.game&&!gm.who){gm.who=mycall;gmStart();}
+  else{gmStop();gm.note='';loadGames();}}
+/* One call: cb(status, answer); status 0 is no answer. They go strictly one
+   after another: the station keeps one screen for a person, so the list asked
+   for while a game opens would close the game. */
+var gmLineUp=[],gmOut=false;
+function gmAsk(q,cb){gmLineUp.push([q,cb]);gmNext();}
+function gmNext(){
+  if(gmOut||!gmLineUp.length)return;
+  var a=gmLineUp.shift(),done=false;
+  gmOut=true;
+  function over(s,j){
+    if(done)return;done=true;gmOut=false;clearTimeout(late);
+    a[1](s,j);gmNext();}
+  var late=setTimeout(function(){over(0,{});},GM_ANSWER_MS);
+  /* Opened by its link, the page does not know yet which station it is on,
+     and so not whether the hub is this one or another: our session tells. */
+  if(stationCall)gmCall(a[0],over);
+  else gmNeedSession(function(){if(!done)gmCall(a[0],over);});}
+function gmCall(q,cb){
+  var body=Object.assign({wapp:'games',lock:gmLock()},q),c=gmStation(),who=mycall;
+  function out(s,j){cb(mycall===who?s:0,j||{});}
+  if(c){
+    (function go(again){
+      remoteSession(c).then(function(s){
+        if(!s)return out(0);
+        return remote().ask(c,'POST','/api/text',{},JSON.stringify(Object.assign({session:s.session},body)))
+          .then(function(r){
+            if(r.status===403&&again&&/prove/.test((r.json||{}).error||'')){delete rSess[c];return go(false);}
+            out(r.status,r.json);});
+      }).catch(function(){out(0);});
+    })(true);
+    return;}
+  (function go(again){
+    gmNeedSession(function(ok){
+      if(!ok)return out(0);
+      var x=new XMLHttpRequest();
+      x.open('POST','/api/text',true);x.timeout=30000;
+      x.onerror=x.ontimeout=function(){out(0);};
+      x.onload=function(){
+        var j=null;try{j=JSON.parse(x.responseText);}catch(e){}
+        if(x.status===403&&again&&/prove/.test((j||{}).error||'')){sess='';return go(false);}
+        out(x.status,j);};
+      netSend(x,JSON.stringify(Object.assign({session:sess},body)),true,function(){out(0);});
+    });
+  })(true);}
+
+// The list: what the wapp says it has (its page for screens with buttons),
+// kept a day, so looking at it asks nothing.
+function gmKept(){
+  try{var v=JSON.parse(stGet('xprs_games')||'null');
+    return v&&v.at===(gmStation()||stationCall)&&v.list.length?v:null;}catch(e){return null;}}
+function loadGames(){
+  if(gm.game)return;
+  var k=gmKept();
+  if(k&&!gm.list)gm.list=k.list;
+  gmMenu();
+  if(gm.asked||(k&&Date.now()-k.ts<86400000)||!mycall)return;
+  gm.asked=true;
+  var me=mycall;
+  gmAsk({scenes:true,wait:3000,cols:80,rows:24},function(s,j){
+    if(me!==mycall)return;
+    if(s!==200){
+      gm.note=s===404?'This station runs no games.':s===403?(j.error||'The games are not open to you.'):
+        'The games do not answer right now.';
+      gm.failed=true;if(!gm.game)gmMenu();return;}
+    gm.failed=false;gm.note='';
+    var l=[];
+    ((j.scene||{}).blocks||[]).forEach(function(b){
+      if(b.k==='tiles')(b.items||[]).forEach(function(t){
+        var m=/^play ([a-z0-9-]{1,32})$/.exec(t.id||'');
+        if(m)l.push({id:m[1],title:String(t.title||m[1]),sub:String(t.sub||''),
+          color:/^#[0-9a-f]{6}$/i.test(t.color||'')?t.color:'#B45309'});});});
+    /* An older station has no such page: its folder, where games are typed. */
+    gm.list=l.length?l:gm.list||[{id:'',title:'Games',sub:'Open the games folder of the station.',color:'#B45309'}];
+    if(l.length)stSet('xprs_games',JSON.stringify({at:gmStation()||stationCall,ts:Date.now(),list:l}));
+    if(!gm.game)gmMenu();else gmTitle();
+  });}
+function gmRetry(){gm.asked=false;gm.failed=false;gm.note='';loadGames();}
+function gmLink(id){
+  var hub=remote()||/(^|\.)xprs\.chat$/.test(location.hostname);
+  return (hub?'https://xprs.chat/':location.origin+location.pathname)+(id?'#game='+id:'#games');}
+var GM_LOGO=['87m __  __ ____  ____  ____','81m \\ \\/ /|  _ \\|  _ \\/ ___|','75m  \\  / | |_) | |_) \\___ \\',
+  '69m  /  \\ |  __/|  _ < ___) |','63m /_/\\_\\|_|   |_| \\_\\____/'];
+/* The screen: what shows a game, and the menu before it. */
+function gmScreen(){
+  var v=el('v-games');
+  if(!el('gm-screen')){
+    v.innerHTML='<div class="gm-bar"><b id="gm-title"></b></div><div id="gm-screen" tabindex="0" role="log" aria-label="Games"></div>'+
+      '<input id="gm-in" aria-label="Your keys" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">';
+    el('gm-screen').addEventListener('click',gmTapRow);
+    el('gm-in').value=' ';el('gm-in').addEventListener('input',gmTyped);}
+  gmFit();}
+/* The list as a menu, made here: looking at it costs the station nothing. */
+function gmMenu(){
+  if(tab!=='games')return;
+  gmScreen();gmTitle();
+  var t=gm.term=new XprsTerm(gm.cols,gm.rows),Y='\x1b[38;5;11m',G='\x1b[38;5;245m',Z='\x1b[0m',n=0;
+  gm.from=0;gm.menu={};
+  function wrap(x,ind){
+    var out='',at=ind,w=gm.cols-1;
+    x.split(' ').forEach(function(a){
+      if(at>ind&&at+1+a.length>w){out+='\r\n'+new Array(ind+1).join(' ');at=ind;}
+      else if(at>ind){out+=' ';at++;}
+      out+=a;at+=a.length;});
+    return out;}
+  function say(x){t.write(x+'\r\n');}
+  function item(key,title,sub,go){
+    gm.menu[key]=go;
+    say(Y+'  '+key+'. '+Z+title+'.'+G+(sub?' '+wrap(sub,5).replace(/^ +/,''):'')+Z);}
+  GM_LOGO.forEach(function(l){say('\x1b[1;38;5;'+l+Z);});
+  say('');
+  if(gm.note){say('\x1b[38;5;10m'+wrap(gm.note,0)+Z);say('');}
+  if(!gm.list)say(gm.failed?'':G+(sess||remote()?'Looking for the games...':'Signing you in...')+Z);
+  else gm.list.forEach(function(g){
+    if(n>=9)return;
+    /* The words of a game stand under its name. */
+    gm.menu[++n]=function(){gmOpen(g.id);};
+    say(Y+'  '+n+'. '+Z+'\x1b[1m'+g.title+Z);say(G+'     '+wrap(g.sub,5)+Z);});
+  if(gm.failed)item('r','Try again','',gmRetry);
+  if(gm.list){
+    say('');
+    if(!extMode)item('k','Your key','',gmSaveKey);
+    item('i','Play as somebody else','',openAccounts);}
+  if(mycall&&gm.list){
+    say('');
+    say(wrap('You play as '+mycall+'. '+(extMode?'Your key is in an extension, so your games are not kept. To keep them, play with a key in this page.':
+      'This browser keeps your key, and your games are kept under it. With the same key you go on here, in the app and over SSH.'),0).replace(mycall,'\x1b[1;32m'+mycall+Z));
+    say('');say(G+'Link to a game:'+Z);say('\x1b[38;5;14m'+gmLink(gm.list[0].id)+Z);}
+  say('');t.write('\x1b[1;33mYour choice: '+Z);
+  gmDraw();
+  el('gm-screen').scrollTop=0;}
+function gmMenuKey(k){
+  var go=gm.menu&&gm.menu[k.toLowerCase()];
+  if(go){gm.term.write(k);gmDraw();gm.note='';go();}}
+function openAccounts(){sheetOpen('more',function(){showTab('accounts');});}
+function gmSaveKey(){
+  if(!priv)return;
+  var s=nsecEncode(priv);
+  copyText(s,function(ok){
+    gm.note=(ok?'Your key is copied. ':'')+'Keep it in a safe place. Anyone who has it is '+mycall+': '+s;gmMenu();});}
+
+// A game.
+function gmInfo(id){return (gm.list||[]).filter(function(g){return g.id===id;})[0];}
+function gmTitle(){
+  var g=gmInfo(gm.game);
+  gm.title=g&&g.id?g.title:gm.name?gm.name:gm.game==='~'||!gm.game?'Games':gm.game.charAt(0).toUpperCase()+gm.game.slice(1).replace(/-/g,' ');
+  var t=el('gm-title');if(t)t.textContent=gm.title;
+  if(mapui)sheetDraw();}
+/* [id] is the name of a game, '' the folder itself (an older station). */
+function gmOpen(id){
+  gmStop();
+  gm.game=id||'~';      /* before the tab opens, which asks for the list when no game is */
+  if(tab!=='games')showTab('games');
+  var k=gmKept();if(k&&!gm.list)gm.list=k.list;
+  gm.cmd=id?'play '+id:'';gm.who=mycall;gm.note='';
+  if(mapui){sheetTab='games';sheetIndex=false;railed=false;sheetState=wideScreen()?sheetState:'full';}
+  gmTitle();gmScreen();
+  gm.term=new XprsTerm(gm.cols,gm.rows);
+  if(mycall)gmStart();else gmState('Signing you in...');
+  if(document.activeElement!==el('gm-in'))el('gm-screen').focus({preventScroll:true});}
+function gmStart(){
+  gm.term=new XprsTerm(gm.cols,gm.rows);
+  /* The screen this visitor already has there is used again, its game left
+     with Ctrl-C: opening another one costs the station far more. */
+  gm.id=gm.live&&gm.live.who===mycall?gm.live.id:'';
+  gm.typed=gm.cmd?gm.cmd+'\r':'';gm.opening=true;
+  gm.leaving=gm.id&&gm.live.playing?3:0;
+  gm.from=0;gm.late=0;gm.rest=0;gm.tap=null;gm.seen=false;gm.pre=gm.cmd?'':null;gm.last=Date.now();
+  gmState('Opening the game...');gmPump(!gm.cmd);}
+/* The screen is left. What was done is kept by the station after each step,
+   and it closes its end when nobody calls. */
+function gmStop(){
+  gm.turn++;gm.game='';gm.name='';gm.term=null;gm.id='';gm.typed='';gm.busy=false;gm.who='';gm.pre=null;
+  clearTimeout(gm.timer);}
+function gmClose(note){
+  gmStop();gm.note=typeof note==='string'?note:'';
+  if(tab!=='games')return;
+  if(mapui)sheetIndex=false;
+  loadGames();if(mapui)sheetDraw();}
+/* What the page itself has to say, on the screen like everything else. */
+function gmState(t,again){
+  gm.again=!!again;
+  if(!t){if(gm.said){gm.said=false;gm.term.clear();}return;}
+  if(gm.again){gm.said=false;gm.term.write('\r\n\r\n\x1b[1;31m'+t+'\x1b[0m Press Enter to go on.');}
+  else{gm.said=true;gm.term.clear();gm.term.write('\x1b[38;5;245m'+t+'\x1b[0m');}
+  gmDraw();}
+/* As wide as the letters allow: 42 columns at least (the pictures of the
+   games are 40 wide), 80 at most. */
+function gmFit(){
+  var s=el('gm-screen');if(!s||!s.clientWidth)return false;
+  if(!gm.font){
+    var p=document.createElement('span');p.textContent=new Array(101).join('0');p.style.cssText='position:absolute;visibility:hidden;font-size:100px';
+    s.appendChild(p);gm.font=p.getBoundingClientRect().width/10000||0.6;s.removeChild(p);}
+  var w=s.clientWidth-20,fs=Math.max(8,Math.min(15,Math.floor(w/42.2/gm.font*10)/10)),
+    cols=Math.max(20,Math.min(80,Math.floor(w/(fs*gm.font)))),rows=Math.max(12,Math.min(100,Math.floor((s.clientHeight-16)/(fs*1.3))));
+  s.style.fontSize=fs+'px';
+  var moved=cols!==gm.cols||rows!==gm.rows;
+  gm.cols=cols;gm.rows=rows;
+  if(gm.term)gm.term.resize(cols,rows);
+  return moved;}
+/* What was typed goes up, one call at a time, in the order typed. */
+function gmPump(force){
+  if(gm.busy||!gm.game||gm.again||(!gm.typed&&!force))return;
+  /* A station takes no key in the first 200 ms of a question (the second tap
+     of a double tap would answer what nobody read): a quick one waits here. */
+  var early=gm.rest-Date.now();
+  if(gm.typed&&early>0){clearTimeout(gm.timer);gm.timer=setTimeout(gmPump,early);return;}
+  var turn=gm.turn,sent=gm.leaving?'\x03':gm.typed,q={cols:gm.cols,rows:gm.rows},had=gm.id;
+  var opening=gm.opening,who=mycall;
+  if(had)q.id=had;
+  if(sent)q.in=sent;else q.wait=force===true?1500:0;
+  if(!gm.leaving)gm.typed='';
+  gm.busy=true;clearTimeout(gm.timer);
+  if(sent&&!gm.opening)gm.from=gm.term.gone+gm.term.rows.length;
+  gmAsk(q,function(s,j){
+    if(s===200&&j.id&&who===mycall)gm.live={id:j.ended?'':j.id,who:who,playing:true};
+    if(turn!==gm.turn||!gm.game)return;
+    gm.busy=false;
+    if(s!==200){
+      gmState(s===404?'This station runs no games.':s===403?(j.error||'The games are not open to you.'):
+        'No answer from the games.',s!==404&&s!==403);return;}
+    if(gm.leaving&&s===200){
+      /* Out of the game that was open? A picture that moves takes the first
+         Ctrl-C for itself. Not out after three: a new screen. */
+      if(j.id===had&&!/:\/games\$ (\x1b\[0m)?\x1b\[K$/.test(String(j.out||'').replace(/\x1b\[[0-9;]*m/g,''))){
+        if(--gm.leaving)return gmPump();
+        gm.id='';}
+      else{gm.leaving=0;gm.id=j.id||'';}
+      return gmPump();}
+    gm.opening=false;gm.leaving=0;
+    if(had&&j.id!==had&&!opening){
+      /* The station gave this screen up (a phone that slept, the game opened
+         on another device): what was typed went to a new one, and is not
+         carried over. The game goes on where it stopped, when asked. */
+      gmState('The game was paused.',true);return;}
+    gm.id=j.id||'';gm.rest=Date.now()+220;
+    gmTake(String(j.out||''),j.ended===true);
+    if(turn!==gm.turn)return;
+    (j.post||[]).slice(0,4).forEach(gmPost);
+    if(gm.typed)return gmPump();
+    /* A page ends with its prompt (the line drawn again); what stops before
+       that has more on its way. */
+    if(!/\x1b\[K$/.test(j.out||'')&&!j.ended&&sent)gm.late=2;
+    else if(/\x1b\[K$/.test(j.out||''))gm.late=0;
+    if(gm.late>0){gm.late--;return gmPump(true);}
+    gm.timer=setTimeout(gmKeep,GM_KEEP_MS);});}
+/* The station closes a screen nobody called for three minutes: somebody who
+   reads, or thinks, is still there for a quarter of an hour. */
+function gmKeep(){
+  if(tab!=='games'||document.hidden||Date.now()-gm.last>GM_REST_MS)return;
+  gmPump('keep');}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&gm.id)gmKeep();});
+function gmTake(out,ended){
+  var t=gm.term,was=gm.tap;gm.tap=null;
+  if(gm.pre!==null){
+    /* The folder and the command typed there are not part of the game. */
+    gm.pre+=out;
+    var at=gm.pre.lastIndexOf(gm.cmd+'\x1b[K\r\n');
+    if(at<0&&gm.late!==1&&!ended)return;
+    out=(at<0?gm.pre:gm.pre.slice(at+gm.cmd.length+5))
+      .replace(/^\s*\x1b\[1;31m\* Private messages are sealed for you\.[\s\S]*?\x1b\[0m\r\n/,'');
+    gm.pre=null;gm.from=t.gone;
+    /* Opened by its link, with the list never seen: it says its own name. */
+    var nm=out.replace(/\x1b\[[0-9;]*[A-Za-z]/g,'').trim().split('\r\n')[0]||'';
+    if(!gmInfo(gm.game)&&/^[A-Za-z][\w ,'-]{1,30}$/.test(nm)){gm.name=nm;gmTitle();}}
+  if(out)gmState('');
+  t.write(out);
+  var line=t.text(t.rows.length-1);
+  /* The games ended under it (the station restarted them): every step was
+     kept, so it goes on from there. */
+  if(ended||/^\S+@\S+:\/\$ ?$/.test(line)){
+    gm.live=null;gmState('The game was interrupted.',true);return;}
+  /* Back in the folder: the game was left, or there is none of that name. */
+  if(gm.cmd&&/:\/games\$ ?$/.test(line)){
+    if(gm.live)gm.live.playing=false;
+    var say=[],y;
+    for(y=t.rows.length-2;y>=0&&say.length<3;y--){var x=t.text(y).trim();if(x)say.unshift(x);else if(say.length)break;}
+    return gmClose(gm.seen?'Your game is saved.':say.join(' ')||'This game did not open.');}
+  if(out)gm.seen=true;
+  /* A key for a question that wants a whole line: it stands there and waits. */
+  if(was&&line===was.line+was.key)gm.typed+='\r';
+  gmDraw();}
+function gmDraw(){
+  var s=el('gm-screen'),t=gm.term;if(!s||!t)return;
+  var from=gm.from-t.gone,ch={},key='',h='',y;
+  t.choices(from).forEach(function(c){ch[c.row]=c.key;});
+  for(y=Math.max(0,t.rows.length-300);y<t.rows.length;y++){
+    var x=t.text(y);
+    if(ch[y]!==undefined)key=ch[y];
+    /* The rest of a choice, when it took more than one row. */
+    else if(!/^ {5}/.test(x))key='';
+    h+='<div class="gr'+(key!==''?' ch':'')+'"'+(key!==''?' data-key="'+key+'"':'')+'>'+(t.html(y)||' ')+
+      (y===t.rows.length-1?'<i class="cur"></i>':'')+'</div>';}
+  s.innerHTML=h;
+  s.scrollTop=s.scrollHeight;}
+function gmType(k){
+  if(!gm.game)return gmMenuKey(k);
+  if(gm.again){if(k==='\r')gmStart();return;}
+  if(!gm.seen)return;
+  gm.last=Date.now();
+  if(gm.typed.length<1000)gm.typed+=k;
+  gmPump();}
+function gmKey(k){
+  if(!gm.game)return gmMenuKey(k);
+  if(!gm.term||gm.busy)return;
+  gm.tap={key:k,line:gm.term.text(gm.term.rows.length-1)};gmType(k);}
+function gmTapRow(e){
+  if(String(window.getSelection?getSelection():''))return;      /* text being copied */
+  var r=e.target.closest&&e.target.closest('[data-key]');
+  if(r)return gmKey(r.getAttribute('data-key'));
+  if(gm.again)return gmStart();
+  el('gm-in').focus({preventScroll:true});}
+/* A phone's keyboard says what it wrote, not which key: the field always
+   holds one space, and what stands beside it was typed. */
+function gmTyped(){
+  var i=el('gm-in'),v=i.value;i.value=' ';
+  try{i.setSelectionRange(1,1);}catch(e){}
+  if(!v)return gmType('\x7f');
+  v=(v.charAt(0)===' '?v.slice(1):v).replace(/[\x00-\x1f]/g,' ').slice(0,200);
+  if(v)gmType(v);}
+/* A keyboard types into the game wherever the focus is, but for a field. */
+document.addEventListener('keydown',function(e){
+  if(tab!=='games'||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+  var t=e.target,n=t&&t.tagName;
+  if((n==='INPUT'&&t.id!=='gm-in')||n==='TEXTAREA'||n==='SELECT')return;
+  if((n==='BUTTON'||n==='A')&&(e.key==='Enter'||e.key===' '))return;
+  if(t&&t.id==='gm-in'&&e.key.length===1)return;       /* gmTyped has it */
+  var k={Enter:'\r',Backspace:'\x7f',ArrowUp:'\x1b[A',ArrowDown:'\x1b[B',ArrowRight:'\x1b[C',ArrowLeft:'\x1b[D'}[e.key]||(e.key.length===1?e.key:'');
+  if(!k)return;
+  e.preventDefault();
+  gmType(k);});
+window.addEventListener('resize',function(){
+  clearTimeout(gm.sized);
+  gm.sized=setTimeout(function(){if(tab!=='games'||!el('gm-screen'))return;
+    if(gmFit()&&!gm.game)gmMenu();else gmDraw();},200);});
+/* A letter of a game to another player: the station has no key of ours, so
+   the page says it, sealed and signed like a message written in Chat. Only
+   words to one callsign, and not many: a station with a fault could
+   otherwise write to anybody in our name. */
+var gmSaid=[];
+function gmPost(p){
+  var to=String(p.to||'').trim().toUpperCase(),text=String(p.text||''),now=Date.now(),tag=String(p.tag||'');
+  if(!/^X[12][A-Z0-9]{4,8}$/.test(to)||!text||text.length>2000)return;
+  gmSaid=gmSaid.filter(function(x){return now-x<86400000;});
+  if(gmSaid.length>=20||(gmSaid.length&&now-gmSaid[gmSaid.length-1]<60000)){snack('Your letter was not sent: one a minute, twenty a day');return;}
+  gmSaid.push(now);
+  function no(why){snack('Your letter to '+to+' was not sent: '+why);}
+  sendIdentity();
+  fetchKey(to,function(k){
+    if(!k)return no('their key is not known yet');
+    function done(x){
+      if(!x)return no('it could not be sealed');
+      var o={t:'message',f:mycall,ts:tsNow(),d:to,x:x};
+      if(/^[a-z0-9,-]{1,40}$/.test(tag))o.tag=tag;
+      signAny(o,function(w,why){
+        if(!w)return no(why||'not signed');
+        if(u8(w).length>250)return no('it is too long');
+        postWire(w,function(ok,why){if(ok)snack('Your letter to '+to+' is on its way');else no(why||'the station refused it');});});}
+    if(extMode)nostrSeal(hex(k),text,done);else done(sealBody(priv,k,text));});}
+/* What the address asks for: null nothing, '' the list, else a game. */
+function gmFromAddress(){
+  var m=/[#&]games?(?:=([A-Za-z0-9-]{1,32}))?(?:&|$)/.exec(location.hash||'');
+  return m?(m[1]||'').toLowerCase():null;}
+function gmOpenFromAddress(){
+  var g=gmFromAddress();if(g===null)return false;
+  if(g){if(gm.game!==g)gmOpen(g);}
+  else{if(gm.game)gmClose();showTab('games');}
+  if(mapui){sheetTab='games';sheetIndex=false;railed=false;if(!wideScreen())sheetState='full';sheetDraw();}
+  return true;}
+/* The address is the link of what is open, for a reload and for passing on. */
+function gmAddress(){
+  var at=gmFromAddress(),now=tab==='games'?(gm.game==='~'?'':gm.game):null;
+  if(at===now||navBusy)return;
+  history.replaceState(history.state,'',now===null?location.pathname+location.search:now?'#game='+now:'#games');}
 // ---- boot: an identity before the first keystroke, the extension first ----
 (function(){
   var saved=stGet('xprs_nsec');
@@ -9860,6 +10481,7 @@ function sheetRoom(r){sheetOpen('more',function(){if(tab!=='chat')showTab('chat'
   else if(torFromAddress()){curRoom='library';addrAsked=true;}
   else if(peer&&peer!==baseCall(mycall)){dmPeers[peer]=true;curRoom='dm:'+peer;addrAsked=true;}
   switchRoom(curRoom);
+  if(gmOpenFromAddress())addrAsked=true;
   navStart();
   installOffer();
   load();
