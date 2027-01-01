@@ -29,6 +29,7 @@ object NativeBridgeRegistry {
             BgBridge.attach(appContext, flutterEngine)
             UpdateBridge.attach(appContext, flutterEngine)
             UsbSerial.attach(appContext, flutterEngine)
+            UsbRadio.attach(appContext, flutterEngine)
             ShareBridge.attach(appContext, flutterEngine)
             FileHashBridge.attach(flutterEngine)
             return
@@ -45,6 +46,7 @@ object NativeBridgeRegistry {
         // USB serial for the flasher: a Context is all it needs, so it lives
         // here with the other engine-scoped bridges.
         UsbSerial.attach(appContext, flutterEngine)
+            UsbRadio.attach(appContext, flutterEngine)
         // Share's APK path and hotspot screen: the web portal can come back at
         // boot on the headless engine, so its channel lives here too.
         ShareBridge.attach(appContext, flutterEngine)
@@ -109,6 +111,7 @@ object NativeBridgeRegistry {
         }
         engine?.let { UpdateBridge.dispose(it) }
         engine?.let { UsbSerial.dispose(it) }
+        engine?.let { UsbRadio.dispose(it) }
         engine?.let { ShareBridge.dispose(it) }
         engine?.let { FileHashBridge.dispose(it) }
         ble5 = null

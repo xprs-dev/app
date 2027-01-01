@@ -33,6 +33,7 @@ import '../services/files/open_path.dart';
 import '../services/flash/flash_service.dart';
 import '../services/hosted_map_io.dart';
 import '../services/flash/serial/serial_android.dart';
+import '../services/radio/usb_radio_android.dart';
 import '../services/location_service.dart';
 import '../services/reticulum/rns_session.dart';
 import 'core_stores_app.dart';
@@ -46,6 +47,7 @@ import '../services/update_service.dart';
 /// here is this app's decision, not the core's (architecture.md §3).
 const Map<String, String> coreNotificationWapps = {
   'core:nostr': 'social',
+  'core:radio': 'devices',
 };
 
 /// Which page of the app shows a core notification, for a topic handled by
@@ -145,4 +147,5 @@ void wireCoreHost() {
   // The map's tiles: kept, drawn, read from an archiver (hosted_map_io.dart).
   CoreHost.perfSources['map-tiles'] = HostedMap.instance.drainStats;
   CoreHost.usbSerial = const AndroidUsbSerialHost();
+  if (platform.isAndroid) CoreHost.usbRadio = AndroidUsbRadioHost();
 }
