@@ -121,6 +121,34 @@ class RnsGraphNode {
   /// [iface] can only ever name the newest of them.
   final List<String> bearers;
 
+  /// The local bearers this node is heard on FIRST-HAND (`meta.links`): a
+  /// line from here for each. Empty for a node reached through another.
+  final List<String> links;
+
+  /// The core knows no way to it (`meta.path` is `unknown`): heard neither
+  /// first-hand nor through a station it can name.
+  final bool pathUnknown;
+
+  /// The networks a line is drawn for, in the legend's order: one per local
+  /// bearer heard first-hand, else the one network of [iface].
+  List<RnsIface> get lineIfaces {
+    if (links.isEmpty) return [iface];
+    final set = {for (final b in links) ifaceForBearer(b)};
+    return [
+      for (final i in RnsIface.values)
+        if (set.contains(i)) i,
+    ];
+  }
+
+  /// Everybody this node hangs from on the canvas: [effectiveRelayer] first,
+  /// then the others of [relayers] (a node two gateways hear).
+  List<String> waysIn = const [];
+
+  /// What [regroupByUplink] made of a synthesized anchor: `unknown` (the
+  /// nodes the core knows no way to) or `shared` (the many nodes two
+  /// gateways both hear), empty for a real node.
+  String anchorOf = '';
+
   /// Those bearers as networks the legend groups by, deduplicated.
   Set<RnsIface> get ifaces => bearers.isEmpty
       ? {iface}
@@ -194,9 +222,39 @@ class RnsGraphNode {
                 .where((e) => e.isNotEmpty)
                 .toList() ??
             const [],
+        links = ((m['meta'] as Map?)?['links'] as List?)
+                ?.map((e) => e.toString())
+                .where((e) => e.isNotEmpty)
+                .toList() ??
+            const [],
+        pathUnknown = (m['meta'] as Map?)?['path'] == 'unknown',
         childCount = ((m['meta'] as Map?)?['children'] as num?)?.toInt() ?? 0 {
     effectiveRelayer = relayer;
     members = childCount;
+  }
+
+  /// A synthesized anchor that is not a connection: the nodes with no known
+  /// way (`unknown`), or the nodes two gateways have in common (`shared`).
+  RnsGraphNode.group(this.id, this.label, this.anchorOf,
+      {this.relayers = const []})
+      : kind = 'hub',
+        dm = '',
+        npub = '',
+        xprs = false,
+        cls = '',
+        mobility = '',
+        reachable = false,
+        relayer = relayers.isEmpty ? '' : relayers.first,
+        services = const [],
+        hops = 1,
+        via = '',
+        meta = const {},
+        firstSeenMs = 0,
+        bearers = const [],
+        links = const [],
+        pathUnknown = false,
+        childCount = 0 {
+    effectiveRelayer = relayer;
   }
 
   /// A synthesized uplink anchor for a connection whose direct peer we never
@@ -220,8 +278,21 @@ class RnsGraphNode {
         firstSeenMs = 0,
         relayers = const [],
         bearers = const [],
+        links = const [],
+        pathUnknown = false,
         childCount = 0;
 }
+
+/// The id of the anchor that holds the nodes the core knows no way to.
+const String kUnknownPathId = 'unknown:path';
+
+/// A cluster of at most this many is drawn open: a gateway with a dozen
+/// nodes needs no tap to show them. Larger ones fold behind their count.
+const int kOpenCluster = 12;
+
+/// At most this many nodes of open clusters on the canvas at once; past it
+/// the remaining clusters stay folded until tapped.
+const int kOpenBudget = 120;
 
 /// 'tcp:use.inertia.chat:4242' → 'use.inertia.chat' — the readable name of a
 /// connection when no announce named its far end.
@@ -289,6 +360,63 @@ List<RnsGraphNode> regroupByUplink(List<RnsGraphNode> nodes) {
     out.add(synth);
   }
 
+  // THE WAY TO EACH (2027-01-01). The core says who each node hangs from
+  // (`relayer`, and every gateway that hears it in `relayers`), and which
+  // ones it knows no way to. Two things are made of that here:
+  //
+  //  - the nodes with no known way gather behind one anchor that says so,
+  //    instead of each getting a line from here that nobody measured;
+  //  - a node two gateways hear keeps a line to each. When a pair has many
+  //    in common they fold behind one orb between the two, like any cluster.
+  final present = {for (final n in out) n.id};
+  final unknown = [
+    for (final n in out)
+      if (n.pathUnknown && n.effectiveRelayer.isEmpty && n.kind != 'self') n,
+  ];
+  if (unknown.isNotEmpty) {
+    for (final n in unknown) {
+      n.effectiveRelayer = kUnknownPathId;
+    }
+    out.add(RnsGraphNode.group(
+        kUnknownPathId, tr('graph.way.unknown'), 'unknown')
+      ..iface = RnsIface.internet);
+  }
+  final sharedBy = <String, List<RnsGraphNode>>{};
+  for (final n in out) {
+    if (n.anchorOf.isNotEmpty) continue;
+    final ways = <String>[
+      for (final r in n.relayers)
+        if (present.contains(r) && r != n.id) r,
+    ];
+    if (ways.length < 2 || !ways.contains(n.effectiveRelayer)) {
+      n.waysIn =
+          n.effectiveRelayer.isEmpty ? const [] : [n.effectiveRelayer];
+      continue;
+    }
+    n.waysIn = [
+      n.effectiveRelayer,
+      for (final r in ways)
+        if (r != n.effectiveRelayer) r,
+    ];
+    final pair = [...ways]..sort();
+    sharedBy.putIfAbsent(pair.join('|'), () => []).add(n);
+  }
+  sharedBy.forEach((key, list) {
+    if (list.length <= kOpenCluster) return;
+    final ways = key.split('|');
+    final byId = {for (final n in out) n.id: n};
+    final anchor = RnsGraphNode.group(
+        'shared:$key', tr('graph.way.common_title'), 'shared',
+        relayers: ways)
+      ..iface = byId[ways.first]?.iface ?? RnsIface.radio
+      ..waysIn = ways;
+    out.add(anchor);
+    for (final n in list) {
+      n.effectiveRelayer = anchor.id;
+      n.waysIn = [anchor.id];
+    }
+  });
+
   // Promote anchors and count each one's clustered members.
   //
   // XPRS devices only: the badge on a hub answers "how many of MY people are
@@ -304,11 +432,12 @@ List<RnsGraphNode> regroupByUplink(List<RnsGraphNode> nodes) {
   final deviceCount = <String, int>{};
   for (final n in out) {
     if (n.effectiveRelayer.isEmpty) continue;
-    memberCount[n.effectiveRelayer] =
-        (memberCount[n.effectiveRelayer] ?? 0) + 1;
-    if (n.isDevice) {
-      deviceCount[n.effectiveRelayer] =
-          (deviceCount[n.effectiveRelayer] ?? 0) + 1;
+    // Every station a node hangs from counts it: a second gateway hears it
+    // as much as the first, and is an anchor for it.
+    final ways = n.waysIn.isEmpty ? [n.effectiveRelayer] : n.waysIn;
+    for (final w in ways) {
+      memberCount[w] = (memberCount[w] ?? 0) + 1;
+      if (n.isDevice) deviceCount[w] = (deviceCount[w] ?? 0) + 1;
     }
   }
   final byId = {for (final n in out) n.id: n};
@@ -340,6 +469,9 @@ int _anchorRank(RnsGraphNode n) {
 const double kPeerShell = 620; // direct neighbours
 const double kHubShell = 1300; // uplink anchors / relayers
 const double kHopSpacing = 340; // extra radius per hop behind an anchor
+
+/// Screen pixels between two lines that join the same two nodes.
+const double kParallelGapPx = 6;
 
 /// The projected core radius below which a label is not worth drawing at all.
 /// This is a floor on absurdity — "is this orb even a dot" — NOT the density
@@ -396,11 +528,39 @@ List<RnsGraphNode> visibleRnsNodes(
   // the layout a pure function of the node SET.
   final anchors = <RnsGraphNode>[];
   final leaves = <RnsGraphNode>[];
+  // Small clusters are drawn open, smallest first, while the canvas has
+  // room: the way to a dozen nodes should not need a tap to be seen.
+  final byId = {for (final n in allNodes) n.id: n};
+  final small = [
+    for (final n in allNodes)
+      // Behind a station or a group, never behind an internet hub: what
+      // a hub floods at us stays one orb, however little of it there is.
+      if (n.effectiveKind == 'hub' &&
+          (n.kind == 'xprs' || n.anchorOf.isNotEmpty) &&
+          n.members > 0 &&
+          n.members <= kOpenCluster &&
+          n.id != expandedHubId)
+        n,
+  ]..sort((a, b) => a.members != b.members
+      ? a.members.compareTo(b.members)
+      : a.id.compareTo(b.id));
+  final open = <String>{};
+  var room = kOpenBudget;
+  for (final h in small) {
+    if (h.members > room) break;
+    room -= h.members;
+    open.add(h.id);
+  }
   for (final n in allNodes) {
     if (n.effectiveKind == 'self' || n.effectiveKind == 'hub') {
       anchors.add(n);
     } else if (n.effectiveKind == 'leaf' &&
-        (n.effectiveRelayer.isEmpty || n.effectiveRelayer == expandedHubId)) {
+        (n.effectiveRelayer.isEmpty ||
+            n.effectiveRelayer == expandedHubId ||
+            open.contains(n.effectiveRelayer) ||
+            // In common between two gateways, and few enough to show: that
+            // IS the picture somebody judging the mesh is after.
+            (n.waysIn.length > 1 && byId[n.effectiveRelayer] != null))) {
       leaves.add(n);
     }
   }
@@ -443,53 +603,83 @@ List<RnsGraphNode> visibleRnsNodes(
   ];
 
   final edges = <SceneEdge>[];
+  // From here to a node heard here: one line per network it is heard on,
+  // side by side, each in its colour (LAN, Bluetooth and LoRa at once are
+  // three ways that work, and read as three).
+  void fromHere(RnsGraphNode n, int to, {required bool anchor}) {
+    if (selfId == null) return;
+    final lines = n.lineIfaces;
+    for (var i = 0; i < lines.length; i++) {
+      edges.add(SceneEdge(
+        selfId,
+        to,
+        style: EdgeStyle(
+          color: lines[i].color.withValues(alpha: anchor ? 0.75 : 0.65),
+          width: anchor ? 1.6 : 1.0,
+          glow: true,
+          crawler: anchor,
+          pulseCount: anchor ? 2 : 1,
+          offsetPx: (i - (lines.length - 1) / 2) * kParallelGapPx,
+        ),
+      ));
+    }
+  }
+
+  // From each station a node hangs from to the node.
+  bool fromWays(RnsGraphNode n, int to, {required bool anchor}) {
+    var drawn = false;
+    for (final w in n.waysIn) {
+      final from = idOf[w];
+      if (from == null || from == to) continue;
+      drawn = true;
+      // Extra hops render as ghost ticks.
+      final ghost = !anchor && n.hops > 2;
+      edges.add(SceneEdge(
+        from,
+        to,
+        style: EdgeStyle(
+          color: n.iface.color.withValues(alpha: anchor ? 0.6 : 0.3),
+          width: anchor ? 1.2 : 0.8,
+          dashed: ghost,
+          ticks: ghost ? n.hops - 2 : 0,
+          crawler: false,
+        ),
+      ));
+    }
+    return drawn;
+  }
+
   for (final n in vis) {
     final to = idOf[n.id]!;
     switch (n.effectiveKind) {
       case 'self':
         break;
-      case 'hub': // uplink: self → anchor, traffic crawling along it
-        if (selfId != null) {
-          edges.add(SceneEdge(
-            selfId,
-            to,
-            style: EdgeStyle(
-              color: n.iface.color.withValues(alpha: 0.75),
-              width: 1.6,
-              glow: true,
-              crawler: true,
-              pulseCount: 2,
-            ),
-          ));
+      case 'hub':
+        if (n.anchorOf == 'unknown') {
+          // Nobody measured a way to these: a ghost line, so the group is
+          // not adrift, and not a claim that they are heard here.
+          if (selfId != null) {
+            edges.add(SceneEdge(
+              selfId,
+              to,
+              style: EdgeStyle(
+                color: const Color(0xFF8B949E).withValues(alpha: 0.45),
+                width: 0.8,
+                dashed: true,
+                crawler: false,
+              ),
+            ));
+          }
+        } else if (!fromWays(n, to, anchor: true)) {
+          // uplink: self → anchor, traffic crawling along it
+          fromHere(n, to, anchor: true);
         }
       default:
-        final from =
-            n.effectiveRelayer.isEmpty ? selfId : idOf[n.effectiveRelayer];
-        if (from == null) break;
         if (n.effectiveRelayer.isEmpty) {
           // A true local peer.
-          edges.add(SceneEdge(
-            from,
-            to,
-            style: EdgeStyle(
-              color: n.iface.color.withValues(alpha: 0.65),
-              width: 1.0,
-              glow: true,
-            ),
-          ));
+          fromHere(n, to, anchor: false);
         } else {
-          // An expanded cluster member; extra hops render as ghost ticks.
-          final ghost = n.hops > 2;
-          edges.add(SceneEdge(
-            from,
-            to,
-            style: EdgeStyle(
-              color: n.iface.color.withValues(alpha: 0.3),
-              width: 0.8,
-              dashed: ghost,
-              ticks: ghost ? n.hops - 2 : 0,
-            ),
-          ));
+          fromWays(n, to, anchor: false);
         }
     }
   }
@@ -631,6 +821,29 @@ LayoutGeometry rnsEgoLayout(List<SceneNode<RnsGraphNode>> nodes) {
   }
   final perHubSeen = <String, int>{};
   const golden = 0.6180339887498949;
+  // A node two gateways hear sits between the two, further out, so that
+  // both lines are seen; several of one pair fan up and down.
+  final indexOf = <String, int>{
+    for (var i = 0; i < all.length; i++) all[i].id: i,
+  };
+  final perPairSeen = <String, int>{};
+  for (var i = 0; i < all.length; i++) {
+    if (positions[i] != null) continue;
+    final n = all[i];
+    if (n.waysIn.length < 2) continue;
+    final ia = indexOf[n.waysIn[0]], ib = indexOf[n.waysIn[1]];
+    if (ia == null || ib == null) continue;
+    final a = positions[ia], b = positions[ib];
+    if (a == null || b == null) continue;
+    final mid = (a + b) * 0.5;
+    if (mid.length < 1) continue;
+    final pair = ([n.waysIn[0], n.waysIn[1]]..sort()).join('|');
+    final k = perPairSeen.update(pair, (v) => v + 1, ifAbsent: () => 0);
+    final out = mid.normalized() * (kHubShell + kHopSpacing * (1 + 0.3 * (k % 3)));
+    // Alternate above and below the line between the two.
+    final lift = ((k + 1) ~/ 2) * 95.0 * (k.isOdd ? 1 : -1);
+    positions[i] = Vector3(out.x, out.y + lift, out.z);
+  }
   for (var i = 0; i < all.length; i++) {
     if (positions[i] != null) continue;
     final n = all[i];
@@ -675,6 +888,23 @@ NodeSprite spriteOfRnsNode(
         label: n.label.isNotEmpty ? n.label : tr('graph.kind.self_short'),
         labelMinPx: kRnsLabelFloorPx,
         labelPriority: 3, // you are always worth naming
+      );
+    case 'hub' when n.anchorOf.isNotEmpty:
+      // Not a device: the nodes with no known way, or what two gateways
+      // have in common. Small, grey or in the radio colour, with its count.
+      final lost = n.anchorOf == 'unknown';
+      return NodeSprite(
+        radius: 30,
+        coreColor: lost ? const Color(0xFF6E7681) : n.iface.color,
+        haloScale: 1.8,
+        ringColor: Colors.white38,
+        badge: n.members > 0 && n.id != expandedHubId ? '${n.members}' : null,
+        badgeMinPx: 4.0,
+        label: lost
+            ? tr('graph.way.unknown')
+            : tr('graph.way.common', {'n': n.members}),
+        labelMinPx: kRnsLabelFloorPx,
+        labelPriority: 1,
       );
     case 'hub':
       // Anchors carry the "how big is this hub" number as their badge —

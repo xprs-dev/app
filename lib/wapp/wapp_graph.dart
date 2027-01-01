@@ -380,6 +380,12 @@ class _GraphViewState extends State<_GraphView> with TickerProviderStateMixin {
         // screen, because the controller keeps the old node objects.
         ..write(((d.meta['sigForged'] as num?)?.toInt() ?? 0) > 0 ? 1 : 0)
         ..write(':')
+        // The lines: one per network heard first-hand, one per station it
+        // hangs from.
+        ..write(d.links.join(','))
+        ..write('>')
+        ..write(d.waysIn.join(','))
+        ..write(':')
         ..write(d.label);
     }
     final sig = signature.toString();
@@ -1819,6 +1825,14 @@ class _GraphViewState extends State<_GraphView> with TickerProviderStateMixin {
             const SizedBox(height: 2),
             Text(kindName + (n.xprs && n.kind != 'xprs' ? ' · XPRS' : ''),
                 style: const TextStyle(color: _gMuted, fontSize: 13)),
+            // The way to it, in words: heard here, through a station, by
+            // two gateways, or not known.
+            if (_wayText(n).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(_wayText(n),
+                    style: const TextStyle(color: _gFg, fontSize: 14)),
+              ),
             if (n.kind != 'self' && m['lastSeen'] != null)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
@@ -2100,7 +2114,10 @@ class _GraphViewState extends State<_GraphView> with TickerProviderStateMixin {
 
   Widget _hubDevicesBody(String hubId) {
     final peers =
-        _allNodes.where((n) => n.effectiveRelayer == hubId).toList()
+        _allNodes
+            .where((n) =>
+                n.effectiveRelayer == hubId || n.waysIn.contains(hubId))
+            .toList()
       ..sort((a, b) {
         // Messageable people first, then by name — so the useful rows are on top.
         if (a.xprs != b.xprs) return a.xprs ? -1 : 1;
@@ -2436,6 +2453,26 @@ class _GraphViewState extends State<_GraphView> with TickerProviderStateMixin {
       parts.add(_hubLabel(relayers.first));
     }
     return parts.join('  ·  ');
+  }
+
+  // How this node is reached, as the core drew it: the stations it hangs
+  // from, the bearers it is heard on here, or that no way is known.
+  String _wayText(RnsGraphNode n) {
+    if (n.kind == 'self' || n.anchorOf.isNotEmpty) return '';
+    if (n.pathUnknown) return tr('graph.way.unknown');
+    final ways = n.relayers.isNotEmpty
+        ? n.relayers
+        : [if (n.relayer.isNotEmpty) n.relayer];
+    final names = [for (final r in ways) _hubLabel(r)];
+    if (names.length > 1) {
+      return tr('graph.way.heard_by', {'who': names.join(', ')});
+    }
+    if (names.length == 1) return tr('graph.way.through', {'who': names.first});
+    if (n.links.isNotEmpty) {
+      return tr('graph.way.here',
+          {'on': [for (final b in n.links) _bearerLabel(b)].join(', ')});
+    }
+    return '';
   }
 
   // A relayer identity → a readable hub label (its graph node's label, else a
