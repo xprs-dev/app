@@ -1050,7 +1050,8 @@ class _WappPageState extends State<WappPage>
         } else if (type == 'terminal') {
           // The text screen of this wapp on the main station; closed with
           // the page.
-          _fieldValues[name] = StationScreen(widget.title);
+          _fieldValues[name] =
+              StationScreen(widget.title, scenes: block.getBool('scenes') == true);
         } else if (type == 'chat') {
           _fieldValues[name] = <Map<String, dynamic>>[];
         } else {
@@ -13175,6 +13176,7 @@ class _WappPageState extends State<WappPage>
       ),
       i18n: _i18n,
       resolveImage: _imageForPicture,
+      loadAsset: _readWappArt,
       pickImage: _attachImageOnly,
       onAction: (action) {
         // A `$type:"image"` field's Choose button fires `<field>__pickimage`.

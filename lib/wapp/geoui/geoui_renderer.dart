@@ -22,6 +22,9 @@ import 'widgets/media_view.dart' show MediaThumbnail, GalleryMediaTile;
 import '../../util/media_ref.dart' show MediaRef;
 import 'widgets/letter_field.dart';
 import 'widgets/log_view_field.dart';
+import 'widgets/scene_field.dart';
+import 'widgets/station_choice_field.dart';
+import 'widgets/station_scene_field.dart';
 import 'widgets/terminal_field.dart';
 import '../station_screen.dart';
 import 'widgets/stats_grid_field.dart';
@@ -60,6 +63,9 @@ class GeoUiScreenRenderer extends StatefulWidget {
   /// Supplied by the host (wapp_page) which owns the MediaArchive.
   final ImageProvider? Function(String value)? resolveImage;
 
+  /// A picture of the wapp by its path (an SVG), for the pages of a scene.
+  final Future<String?> Function(String path)? loadAsset;
+
   /// Asks the person for a picture and keeps it in the media archive; its
   /// `file:<ref>` token, or null. A `$type:"markdown"` field's Picture button.
   final Future<String?> Function()? pickImage;
@@ -71,6 +77,7 @@ class GeoUiScreenRenderer extends StatefulWidget {
     this.onAction,
     this.i18n,
     this.resolveImage,
+    this.loadAsset,
     this.pickImage,
   });
 
@@ -155,6 +162,8 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     // the 40 columns the drawings of the wapps need.
     final only = children.where((c) => !_hidden(c.name ?? '')).toList();
     if (only.length == 1 && only[0].keyword == 'field' && only[0].type == 'terminal') {
+      // Pages with pictures go from side to side, and keep their own edges.
+      if (only[0].getBool('scenes') == true) return _renderTerminalField(only[0].name ?? '');
       return SafeArea(
         top: false,
         child: Padding(
@@ -162,6 +171,10 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
           child: _renderTerminalField(only[0].name ?? ''),
         ),
       );
+    }
+    // A page that is played fills the screen the same way (scene_field.dart).
+    if (only.length == 1 && only[0].keyword == 'field' && only[0].type == 'scene') {
+      return _sceneScreen(only[0].name ?? '');
     }
     final rendered = <Widget>[];
     var picAt = -1;
@@ -268,6 +281,24 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
         ),
       );
     });
+  }
+
+  /// `$type:"scene"`: what is tapped goes back as `<field>_tap` with
+  /// `<field>_id`, and `<field>_n` from a number picker.
+  Widget _sceneScreen(String name) {
+    void tapped(String id, String n) {
+      widget.bindings.setValue('${name}_id', id);
+      widget.bindings.setValue('${name}_n', n);
+      widget.onAction?.call('${name}_tap');
+    }
+
+    return SceneField(
+      value: _jsonValue(name),
+      iconFor: _iconFromName,
+      loadAsset: widget.loadAsset,
+      onTap: (id, n) => tapped(id, n == null ? '' : '$n'),
+      onWords: tapped,
+    );
   }
 
   /// The writing screen's text has the caret ([_writingScreen]).
@@ -679,6 +710,7 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       'code' => _renderCodeField(fieldName, label, tip, field),
       'log' => _renderLogField(fieldName, label, tip, field),
       'terminal' => _renderTerminalField(fieldName),
+      'station' => _renderStationField(field),
       'chat' => _renderChatField(fieldName, label, tip, field),
       'people' => _renderPeopleField(fieldName, label, tip, field),
       'icon' => _renderIconField(fieldName, label, tip, field),
@@ -1471,7 +1503,16 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
   /// drawn before it made one.
   Widget _renderTerminalField(String name) {
     final v = widget.bindings.getValue(name);
-    return v is StationScreen ? TerminalField(link: v) : const SizedBox.shrink();
+    if (v is! StationScreen) return const SizedBox.shrink();
+    return v.scenes
+        ? StationSceneField(link: v, iconFor: _iconFromName, loadAsset: widget.loadAsset)
+        : TerminalField(link: v);
+  }
+
+  /// Where the `terminal` field named in `for` is played.
+  Widget _renderStationField(GeoUiBlock field) {
+    final v = widget.bindings.getValue(field.getString('for') ?? '');
+    return v is StationScreen ? StationChoiceField(link: v) : const SizedBox.shrink();
   }
 
   Widget _renderLogField(
@@ -2622,6 +2663,10 @@ IconData geoUiResolveIcon(String name) {
     // Ordering a list by hand (the Homepage's sections), and the page itself.
     case 'arrow_upward':
       return Icons.arrow_upward;
+    case 'arrow_back':
+      return Icons.arrow_back;
+    case 'logout':
+      return Icons.logout;
     case 'arrow_downward':
       return Icons.arrow_downward;
     case 'article':

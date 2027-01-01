@@ -200,7 +200,7 @@ class _IwiSettingsPageState extends State<IwiSettingsPage> {
     );
     if (v == null) return;
     final call = v.trim().toUpperCase();
-    if (call.isNotEmpty && !RegExp(r'^X3[A-Z0-9]{4,8}$').hasMatch(call)) {
+    if (call.isNotEmpty && !StationTextClient.isStation(call)) {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(tr('settings.main_station.invalid'))));

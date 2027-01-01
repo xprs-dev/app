@@ -163,5 +163,12 @@
   "wapp_host.terminal.again": "Try again",
   "wapp_host.terminal.type": "Type here",
   "wapp_host.terminal.sent": "A message of yours was sent to {to}",
-  "wapp_host.terminal.sent_waits": "Your message to {to} is kept here until the key of {to} is found"
+  "wapp_host.terminal.sent_waits": "Your message to {to} is kept here until the key of {to} is found",
+  "wapp_host.station.note": "Your characters and the scores are kept on the server. Each server has its own.",
+  "wapp_host.station.default": "Default server",
+  "wapp_host.station.own": "Added by you",
+  "wapp_host.station.connected": "Connected",
+  "wapp_host.station.add": "Add server",
+  "wapp_host.station.callsign": "Callsign of the server",
+  "wapp_host.station.remove": "Remove {station}"
 }

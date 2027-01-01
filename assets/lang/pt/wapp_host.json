@@ -163,5 +163,12 @@
   "wapp_host.terminal.again": "Tentar de novo",
   "wapp_host.terminal.type": "Escreva aqui",
   "wapp_host.terminal.sent": "Uma mensagem sua foi enviada a {to}",
-  "wapp_host.terminal.sent_waits": "A sua mensagem para {to} fica aqui até a chave de {to} ser encontrada"
+  "wapp_host.terminal.sent_waits": "A sua mensagem para {to} fica aqui até a chave de {to} ser encontrada",
+  "wapp_host.station.note": "As suas personagens e as pontuações ficam no servidor. Cada servidor tem as suas.",
+  "wapp_host.station.default": "Servidor predefinido",
+  "wapp_host.station.own": "Adicionado por si",
+  "wapp_host.station.connected": "Ligado",
+  "wapp_host.station.add": "Adicionar servidor",
+  "wapp_host.station.callsign": "Indicativo do servidor",
+  "wapp_host.station.remove": "Remover {station}"
 }

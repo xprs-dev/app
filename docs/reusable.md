@@ -3336,6 +3336,31 @@ A screen whose only field is a `terminal` fills the page and shrinks with the
 keyboard (`GeoUiScreenRenderer`); never size a field from where it stands on a
 page that scrolls.
 
+## A page of pictures and buttons: `SceneField`, `StationSceneField` (2027-01-01)
+
+`lib/wapp/geoui/widgets/scene_field.dart` `SceneField` draws a page a wapp
+describes in blocks (tiles, chips, meters, pictures, cards, a race, a year of
+days, a table, choices, a number picker, a line to write): one column with the
+choices under the thumb on a phone, words left and buttons right on a wide
+window. A choice with a `key` answers to it on a keyboard, and no button shows
+a number: that belongs to a terminal. It
+knows nothing of games: a tutorial, a quiz or a setup guide is the same page.
+
+`station_scene_field.dart` `StationSceneField` is that page for a wapp played
+on the main station (`"$type": "terminal", "scenes": true`): it draws the
+page a `StationScreen` holds (`scene`, `waiting`, `tap(line)`), keeps the last
+one when the station is out of reach, and turns the back of the system into
+the way back of the page with a `PopScope` of its own, so the wapp page needs
+to know nothing. `tool/scratch/scene_shots_test.dart` draws pages kept as JSON
+with the real widget, for a phone and a desktop.
+
+`station_choice_field.dart` `StationChoiceField` is the list of stations such a
+wapp may be played on (`"$type": "station", "for": "<terminal field>"`): the main
+one, those the person added, add and remove. `StationScreen.playOn(call)` moves
+the open screen; `StationTextClient.choose` / `forget` / `stationOf` /
+`isStation` (core) keep the choice per wapp. Nothing is asked of a station for
+the list.
+
 ## Software radio on USB (2026-12-30)
 
 Core `lib/src/services/radio/`, all but the capture pure and usable alone:

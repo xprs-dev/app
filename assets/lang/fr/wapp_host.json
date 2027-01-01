@@ -163,5 +163,12 @@
   "wapp_host.terminal.again": "Réessayer",
   "wapp_host.terminal.type": "Écrire ici",
   "wapp_host.terminal.sent": "Un message de vous a été envoyé à {to}",
-  "wapp_host.terminal.sent_waits": "Votre message pour {to} reste ici tant que la clé de {to} est introuvable"
+  "wapp_host.terminal.sent_waits": "Votre message pour {to} reste ici tant que la clé de {to} est introuvable",
+  "wapp_host.station.note": "Vos personnages et les scores sont conservés sur le serveur. Chaque serveur a les siens.",
+  "wapp_host.station.default": "Serveur par défaut",
+  "wapp_host.station.own": "Ajouté par vous",
+  "wapp_host.station.connected": "Connecté",
+  "wapp_host.station.add": "Ajouter un serveur",
+  "wapp_host.station.callsign": "Indicatif du serveur",
+  "wapp_host.station.remove": "Retirer {station}"
 }

@@ -7,19 +7,61 @@
  * the work (StationTextClient: the visit over Reticulum, the proof of the
  * key, what is typed up and what is written down); this holds the screen
  * model the widget draws and says when it changed.
+ *
+ * With `"scenes": true` on the field it is a screen with pictures and buttons
+ * (StationSceneField): the wapp on the station draws pages, a tap goes up as
+ * the line it stands for, and nothing is typed. A station that knows no pages
+ * answers with text, and the text is shown.
+ *
+ * Which station that is, is the choice of the person for this wapp (a field
+ * `"$type": "station"`, StationChoiceField); [playOn] moves there at once.
  */
 import 'package:flutter/foundation.dart';
 import 'package:xprs_core/src/services/terminal/station_text_client.dart';
 import 'package:xprs_core/src/services/terminal/term_screen.dart';
 
 class StationScreen extends ChangeNotifier {
-  StationScreen(String wappTitle, {StationTextClient Function(StationScreen)? client}) {
-    _client = client?.call(this) ??
-        StationTextClient(StationTextClient.folderOf(wappTitle),
-            onOut: wrote, onState: stateIs, onSaid: saidTo);
+  StationScreen(String wappTitle,
+      {this.scenes = false, StationTextClient Function(StationScreen)? client})
+      : wapp = StationTextClient.folderOf(wappTitle),
+        _make = client {
+    _client = _new();
   }
 
-  late final StationTextClient _client;
+  /// The folder of the wapp at a station.
+  final String wapp;
+  final StationTextClient Function(StationScreen)? _make;
+  late StationTextClient _client;
+
+  StationTextClient _new() =>
+      _make?.call(this) ??
+      StationTextClient(wapp,
+          onOut: wrote, onState: stateIs, onSaid: saidTo, onScene: scenes ? sceneIs : null);
+
+  /// The field asks for pages with pictures and buttons.
+  final bool scenes;
+
+  /// The page shown now; null before the first one.
+  Map<String, dynamic>? scene;
+
+  /// Something was tapped and the next page is not here yet.
+  bool waiting = false;
+
+  void sceneIs(Map<String, dynamic> page) {
+    if (_gone) return;
+    scene = page;
+    waiting = false;
+    notifyListeners();
+  }
+
+  /// A button of the page: what it stands for, as a line. One at a time: a
+  /// second tap would be for a page nobody has seen.
+  void tap(String line) {
+    if (_gone || waiting) return;
+    waiting = state == 'open';
+    _client.type('$line\r');
+    notifyListeners();
+  }
   final TermScreen screen = TermScreen(cols: 80, rows: 24);
 
   /// `closed`, `connecting`, `open`, `offline`, `refused` or `ended`.
@@ -41,8 +83,37 @@ class StationScreen extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The station everybody plays on, to say where the screen is.
-  String get station => StationTextClient.mainStation();
+  /// The station it is played on, to say where the screen is.
+  String get station => StationTextClient.stationOf(wapp);
+
+  /// Play on [call] (empty: the main station). What the old station showed is
+  /// gone at once, and the new one is asked. False when it is no station.
+  bool playOn(String call) {
+    final was = station;
+    if (_gone || !StationTextClient.choose(wapp, call)) return false;
+    if (station != was) _moved();
+    notifyListeners();
+    return true;
+  }
+
+  /// [call] is taken off the list of the person.
+  void forget(String call) {
+    final was = station;
+    StationTextClient.forget(wapp, call);
+    if (!_gone && station != was) _moved();
+    if (!_gone) notifyListeners();
+  }
+
+  void _moved() {
+    _client.close();
+    scene = null;
+    why = '';
+    lastSaidTo = '';
+    waiting = false;
+    state = 'closed';
+    screen.clear();
+    _client = _new()..open(screen.cols, screen.rows);
+  }
 
   void wrote(String text) {
     if (_gone) return;
@@ -54,6 +125,7 @@ class StationScreen extends ChangeNotifier {
     if (_gone) return;
     state = s;
     why = reason;
+    if (s != 'open') waiting = false;
     notifyListeners();
   }
 

@@ -163,5 +163,12 @@
   "wapp_host.terminal.again": "Erneut versuchen",
   "wapp_host.terminal.type": "Hier tippen",
   "wapp_host.terminal.sent": "Eine Nachricht von Ihnen ging an {to}",
-  "wapp_host.terminal.sent_waits": "Ihre Nachricht an {to} bleibt hier, bis der Schlüssel von {to} gefunden ist"
+  "wapp_host.terminal.sent_waits": "Ihre Nachricht an {to} bleibt hier, bis der Schlüssel von {to} gefunden ist",
+  "wapp_host.station.note": "Ihre Figuren und die Punkte liegen auf dem Server. Jeder Server hat seine eigenen.",
+  "wapp_host.station.default": "Standardserver",
+  "wapp_host.station.own": "Von Ihnen hinzugefügt",
+  "wapp_host.station.connected": "Verbunden",
+  "wapp_host.station.add": "Server hinzufügen",
+  "wapp_host.station.callsign": "Rufzeichen des Servers",
+  "wapp_host.station.remove": "{station} entfernen"
 }
