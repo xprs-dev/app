@@ -3262,6 +3262,13 @@ done; `watch/standstill.dart` watches the server itself.
   thread of the archive; the answer is kept for both.
 - `XprsHistoryServer.serveInlineLater` (core): the whole answer to a
   `cmd:history` for a socket, its result codes signed on the crypto worker.
+- `xprsComposeAway(() => [...])` (core, `xprs_sig.dart`): whatever a composer signs
+  with `xprsSign`, signed on the crypto thread instead. The composer stays as it is
+  and must be synchronous. For what the device says by itself.
+- `XprsArchive.warmNewest(types, limit:)` (core): the newest of some types, read
+  ahead on the reading thread for a caller that cannot wait.
+- `PacketGateway.hold()` / `release()` (core): packets wait at the door, in order,
+  while whoever receives them is being set up.
 - `XprsArchive.queryLater` (core): the packet archive read on a thread of its
   own. Whoever can await uses it, never `query` (performance.md 8.65).
 - `XprsArchiveAsk` with `XprsArchive.ask` / `askLater` (core): one question to

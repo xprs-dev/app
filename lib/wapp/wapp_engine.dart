@@ -4703,8 +4703,19 @@ class WappEngine {
         if (!XprsPublisher.instance.mayAir(p)) return -2;
         // A command to a station is the core's to deliver: aired again until
         // it is answered, and reported on xprs.status.tx when it never is.
-        if (XprsCommandCourier.instance.send(wire)) return 0;
-        unawaited(XprsPublisher.instance.publishWire(wire));
+        // Signed on the crypto thread first, when it is an ask that leaves as it
+        // is (one packet, no file to lift out of its words): opening Devices
+        // signed two here, 30 to 60 ms each.
+        void go(String w) {
+          if (XprsCommandCourier.instance.send(w)) return;
+          unawaited(XprsPublisher.instance.publishWire(w));
+        }
+
+        final ask = (p.type == 'command' || p.type == 'request') &&
+            !(p['m'] ?? '').contains('file:') &&
+            utf8.encode(wire).length + 65 <= XprsPacket.maxBytes;
+        final signed = ask ? XprsPublisher.instance.signedAsk(wire) : wire;
+        signed is String ? go(signed) : unawaited(signed.then(go));
         return 0;
       },
       params: [ValueTy.i32, ValueTy.i32, ValueTy.i32, ValueTy.i32],

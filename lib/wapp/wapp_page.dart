@@ -1515,6 +1515,9 @@ class _WappPageState extends State<WappPage>
           if (mounted) _drainOutbox();
         });
       };
+      // Loading and starting are a turn each (performance.md 8.61).
+      await Future<void>.delayed(Duration.zero);
+      if (!mounted) return;
       final initWatch = Stopwatch()..start();
       _engine.init();
       _drainOutbox();
@@ -1529,7 +1532,8 @@ class _WappPageState extends State<WappPage>
       // One event after the first frame, so a wapp can leave work that is not
       // needed to draw (an archive catch-up) until the screen is up. A wapp
       // with nothing pending returns from it at once.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      // In a turn of its own: inside the callback it was part of that frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) => Timer.run(() {
         if (!mounted) return;
         final w = Stopwatch()..start();
         _engine.handleEvent();
@@ -1539,7 +1543,7 @@ class _WappPageState extends State<WappPage>
             'perf: wapp $_wappName deferred start ${w.elapsedMilliseconds}ms',
           );
         }
-      });
+      }));
 
       final interval = _engine.tickIntervalMs;
 
