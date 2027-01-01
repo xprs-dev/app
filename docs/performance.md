@@ -3771,6 +3771,7 @@ waiting for a processor (0 to 3 ms of waiting in every hold).
 | **Who shares an archive with us**, a statement per person, read again every five minutes by whichever packet came next | 472 ms in the middle of receiving a message | `XprsArchive.warmCoHeld`, in slices of 8 ms; packets use the list as it was |
 | **Asks signed here**: the mirror of groups, and a key asked for from each author of a group at once | 1,679 ms in 49 signatures, 422 ms in 17, over four minutes | `XprsPublisher.publishAsk` |
 | **Opening a visit to an archive**, signed here | 139 ms for two | `StationVisitor.signAway` |
+| **Check-in, opened**: the newest 200 events read again at each opening and for each list, and its housekeeping before the first picture | 458 ms, 229 of them reading | the archive keeps the answer to "the newest of some types, to anybody" as it does for a room (`XprsArchive._rooms`); the housekeeping waits for the event after the first picture |
 | **The minute of the mesh**, fifteen steps in one turn; the heartbeat, every wapp in one turn | 134 ms, 114 ms | a turn for each |
 
 > **Who starts it is a question of its own.** Each round was cheap to read in review
