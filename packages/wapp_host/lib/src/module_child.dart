@@ -137,7 +137,7 @@ class _Module extends WasmHost {
   void failed(String export) {
     if (export != 'module_handle_event') return;
     for (final m in const [
-      '{"type":"cli.bad","text":"This did not work. Please try again."}',
+      '{"type":"cli.bad","text":"Operation failed."}',
       '{"type":"cli.over","text":""}',
     ]) {
       _c.say({'op': 'out', 'm': id, 'n': now, 'msg': m});
