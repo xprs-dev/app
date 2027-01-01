@@ -1,8 +1,12 @@
 # Plan: torrents that several people build, with the files in a ZX archive
 
 > Status, 2027-01-01: accepted by the owner with the three proposals of section 10.
-> Step 1 is built and measured (section 11, [torrents.md](torrents.md) section 24), not
-> released. Steps 2 to 6 are not begun. Builds on
+> All six steps are built ([torrents.md](torrents.md) sections 24 and 25) and tried with
+> programs of their own on a closed network; not yet on phones, and not released. What
+> differs from the text below: who may send is everybody or nobody, without the middle
+> choice "chosen people"; what the owner adds from a folder is not listed in the history;
+> text inside files is not read for the search; a change says by hash, not by likeness, that
+> a picture is there already. Builds on
 > `core/docs/plan-collections.md` (sections 2b and 2c),
 > [torrents.md](torrents.md), [plan-three-archives.md](plan-three-archives.md) and
 > XPRS.md 10.11.

@@ -1139,3 +1139,75 @@ Bench: `st/s6.sh` of the torrents session, four programs in a network of their o
 sender offers 40 MB and a text while the owner is off; 4 s after the owner is back both
 wait there, 8 s after the yes the file is in the torrent, and a new reader has it with the
 same hash.
+
+## 25. A torrent that several people build (2027-01-01)
+
+Steps 2 to 5 of [plan-torrents-together.md](plan-torrents-together.md); XPRS.md 10.11 says
+how it goes over the air. Everything here is the core's (`services/collections/`); the
+Torrents wapp shows it.
+
+```
+torrents> moderator 2 X1ABCD       changes everything, decides, names contributors
+torrents> contributor 2 X1ABCD     adds files, and changes what they added
+torrents> sending on               everybody may send files; a new torrent starts closed
+Field days> add ~/Evening          a file or a folder, as owner, moderator, contributor
+Field days> move 3 to Videos/      delete 3, changes, undo 2
+Field days> requests               accept 1, accept 1 files 2,3 to Videos, refuse 1 why
+Field days> people                 who works on it; stop X1ABCD takes nothing more from them
+torrents> pack 2                   its files in ZX archives; unpack 2, cleanup 2
+torrents> export 2 ~/Stick         the whole torrent as one file; import ~/Stick/talks.zx
+```
+
+**One change, one way.** Adding a folder, sending it for approval, renaming, describing and
+taking back are all a `TorrentChange`: steps with the hash that was there before, in a small
+zx archive, announced by a signed `t:file` with `tag:collection`. `changeTorrent` of the
+shelf makes it, whoever the person is.
+
+**The same code puts it in everywhere** (`TorrentFold`). The device with the key folds the
+changes that count into the signed list; everybody else folds them into a working copy
+(`TorrentChanges`, `<torrents>/.shown/`), which is what screens, searches and downloads
+read through `TorrentChanges.shown(path)`. So no screen knows about changes, and what a
+reader sees before the owner wakes is what the owner signs afterwards
+(`torrent_fold_test.dart`, "the same changes come to the same list"). The working copy is
+not signed and never leaves the device.
+
+**Who counts** is decided by each device from the signed acts (`TorrentLog.roleAt`): the
+role at the time of the change, checked against the key in the grant. A callsign is four
+characters of a key, so a key that makes the same callsign is soon found; it is not taken.
+
+**The archives keep the changes** beside the list and hand them out with who has a role to
+everybody who asks (`kind:moderate`), and what waits only to the devices of the torrent and
+its moderators. `freshen` asks when somebody opens a torrent, before a change is refused for
+want of a role, and never on a clock.
+
+**What a moderator renamed stays renamed.** The folder of the owner keeps its names; the
+shelf remembers what each is called in the torrent (`collectionRename`), and the next look
+at the folder goes by that.
+
+**Files in ZX archives** (`TorrentVault`): named by their hash, 2 GB for each archive,
+packed in groups of 64 MB with at most 48 MB for the library, paused on battery. Reading,
+giving to others and playing go straight out of the archive. Originals are never deleted; a
+file that was downloaded only to be packed is, after its hash was compared. The content a
+file had before is kept until `cleanup`.
+
+**As one file:** the same archive with the signed list in it (`list.zx`). Opening it checks
+the signatures of the list as those of one from the network, and each file against it.
+
+**A private torrent** (`torrent_private_io.dart`, step 6) has no archive that knows it. Its
+people meet at the doors of the owner and of its moderators: over a link, signed, and only
+who is on the list of members is answered. A member hears there who has which role and what
+changed, gives what they changed, and reads the list and the files when the owner sleeps.
+The members are in the signed list (`xprs_members`), so a moderator lets in exactly those the
+owner let in. Nothing of it is kept or told on an open lane (`TorrentLog.secret`), and the
+content of a change is not given by its hash either. Somebody who was let into one folder
+only hears of no changes, which could name files of other folders. The price of having no
+archive: while neither the owner nor a moderator is reachable, nothing new is seen.
+
+**Two old faults of the terminal** showed with a folder of 120 files and more: looking up a
+name walked the list again for each row, which used up what a module may compute, and then
+the command waited for ever. Lookups go on from the last row now, and whoever waits is told
+when a module breaks off (`module_child.dart`, `failed`).
+
+**A fault of step 1 found on the way:** the clean-up at the start of the app deletes
+archives in the torrents folder that nothing names, and the log of roles and of what was
+sent was one of them. It was lost at every start.

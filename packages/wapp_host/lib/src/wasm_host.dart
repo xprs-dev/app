@@ -116,11 +116,15 @@ abstract class WasmHost {
       f.call([]);
     } catch (e) {
       LogService.instance.add('$label: $export failed: $e');
+      failed(export);
     } finally {
       _inModule--;
       _inAny--;
     }
   }
+
+  /// The module broke off in the middle of [export].
+  void failed(String export) {}
 
   void dispose() {
     disposed = true;

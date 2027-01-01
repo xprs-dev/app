@@ -131,6 +131,19 @@ class _Module extends WasmHost {
   final Map<String, String> _words;
   final bool _ownDbs;
 
+  /// Whoever waits for the answer to what they typed is told that none comes: an
+  /// event that held it was lost, and `ls` stood still for ever (2027-01-01).
+  @override
+  void failed(String export) {
+    if (export != 'module_handle_event') return;
+    for (final m in const [
+      '{"type":"cli.bad","text":"This did not work. Please try again."}',
+      '{"type":"cli.over","text":""}',
+    ]) {
+      _c.say({'op': 'out', 'm': id, 'n': now, 'msg': m});
+    }
+  }
+
   // What all visitors share is the server's to keep: asked each time, since
   // another person's module may have changed it a moment ago.
   @override
