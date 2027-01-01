@@ -898,7 +898,10 @@ class WappEngine {
                 wasmSimd: true, parallelCompilation: true),
           ),
         );
+    final dsw = Stopwatch()..start();
     final builder = module.builder();
+    LogService.instance.add('diag: wapp $_appId builder ${dsw.elapsedMilliseconds}ms');
+    dsw.reset();
 
     // ── System HAL ──
 
@@ -5977,7 +5980,11 @@ class WappEngine {
     // runtime, and one that is not needed throws. The 270 of them were a good
     // part of what opening a wapp held the thread that draws for (100 to 256 ms
     // on TANK2, stall gate 2026-12-29).
+    LogService.instance.add('diag: wapp $_appId host functions made ${dsw.elapsedMilliseconds}ms');
+    dsw.reset();
     final declared = _declaredImports(module);
+    LogService.instance.add('diag: wapp $_appId declared imports read ${dsw.elapsedMilliseconds}ms');
+    dsw.reset();
     for (final imp in allImports) {
       if (!halImportAllowed(imp.name, _granted)) {
         _refusedImports.add(imp.name);
@@ -6006,7 +6013,14 @@ class WappEngine {
           '${_refusedImports.take(8).join(", ")}');
     }
 
-    _instance = await builder.build();
+    LogService.instance.add('diag: wapp $_appId imports offered ${dsw.elapsedMilliseconds}ms');
+    dsw.reset();
+    final building = builder.build();
+    LogService.instance.add('diag: wapp $_appId build call held ${dsw.elapsedMilliseconds}ms');
+    dsw.reset();
+    _instance = await building;
+    LogService.instance.add('diag: wapp $_appId build waited ${dsw.elapsedMilliseconds}ms');
+    dsw.reset();
     _memory = _instance!.exports['memory'] as WasmMemory?;
     _loaded = true;
   }
@@ -6014,7 +6028,7 @@ class WappEngine {
   /// Anything a wapp does on this isolate over this long is worth a line: the
   /// UI waits for it, and the line says which wapp and which call, which the
   /// "main isolate stalled" heartbeat cannot (performance.md section 2).
-  static const _slowMs = 150;
+  static const _slowMs = 25;
 
   void _noteSlowSql(String what, String sql, Stopwatch sw) {
     WappCost.add(_appId ?? '?', 'db', sw.elapsedMicroseconds);

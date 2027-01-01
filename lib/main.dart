@@ -1,3 +1,4 @@
+import 'package:reticulum/src/util/diag_ops.dart';
 import 'dart:async';
 import 'dart:developer' as developer;
 
@@ -80,7 +81,13 @@ Future<void> main(List<String> args) async {
   // A tenth of a second: what a person feels, and what the stall gate
   // fails on (tool/stall_gate.py). Lines are capped per minute.
   final watch =
-      StallWatch(report: LogService.instance.add, thresholdMs: 100);
+      StallWatch(
+          report: LogService.instance.add,
+          thresholdMs: 60,
+          maxPerMinute: 80,
+          recordEvery: 1,
+          recordAtStart: const Duration(minutes: 25));
+  DiagOps.sink = LogService.instance.add;
   runZonedGuarded(_boot, zoneSpecification: watch.spec, (error, stack) {
     // The zone outlives boot, so it catches every uncaught async error for the
     // life of the process. Only the ones that land before the first runApp are
