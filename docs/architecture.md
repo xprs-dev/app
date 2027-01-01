@@ -516,6 +516,10 @@ of them naming the n5 server as their archive. That packet says a program
 runs somewhere. The archive keeps, per author, the time of the newest packet
 that is not one (`said`, beside `newest`, which the directory still reads),
 and the monitor the same for who is heard now.
+Both keep the time the packet was composed, not the time it arrived: after a
+start the catch-up replays days of a room at once, and stamped on arrival
+every author in it was heard now (67 became 136 for ten minutes, the same
+day).
 
 ### E-mail is asked for, never sent out (2026-12-23)
 
