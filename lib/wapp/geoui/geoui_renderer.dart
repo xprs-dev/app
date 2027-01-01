@@ -226,6 +226,9 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
       final side = box.maxWidth >= 900 && picAt >= 0;
       if (!side) {
         return SingleChildScrollView(
+          // Each screen scrolls by itself: a panel opened from the end of a long
+          // page began at its own end, and its first half was never seen.
+          key: PageStorageKey<String>('screen:${widget.screen.name}'),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1897,7 +1900,9 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
               ? TextInputType.emailAddress
               : input == 'url'
                   ? TextInputType.url
-                  : TextInputType.text,
+                  : input == 'number'
+                      ? const TextInputType.numberWithOptions(decimal: true)
+                      : TextInputType.text,
       autocorrect: !exact,
       style: multiline
           ? const TextStyle(fontFamily: 'monospace', fontSize: 13)
