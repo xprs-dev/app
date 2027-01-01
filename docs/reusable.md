@@ -1049,7 +1049,8 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   `kind: "archive"` a white dot ringed in the colour (`filled` filled in),
   counted with everybody else (its group ringed white inside). `bottomInset` keeps the buttons above a
   drawer; `filter`/`onFilter` is the segmented filter over the map
-  (`ui.map.filter`); a popup shows `tags` as chips and drops the
+  (`ui.map.filter`; each segment at its own width and 15 pt, the bar moved
+  sideways when it is wider than the screen, never shrunk to fit); a popup shows `tags` as chips and drops the
   coordinates for `coords: false`. `openId`/`openSeq` open a marker's popup (fanned
   first) — `ui.map.locate` with an `id`. A pin's `actions` are buttons in
   its popup (`onMarkerAction`); `test/wapp_map_markers_test.dart`,

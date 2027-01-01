@@ -494,7 +494,7 @@ APRS, Telegram) was left out altogether. The rule now, in one place:
 
 | question | answer | where |
 |---|---|---|
-| who is active | whoever said something dated in the last 24 h, as the archive holds it, or whose own packet is heard now. An announce alone is nobody | `XprsActivity.compute` |
+| who is active | whoever said something dated in the last 24 h, as the archive holds it, or whose own packet is heard now. An announce alone is nobody, and neither is an identity announcement (`t:identity`): an install sends one every thirty minutes by itself | `XprsActivity.compute`, `XprsArchive.activeSince` (table `said`), `XprsMonitor.saidMs` |
 | on which network | the callsign says it (3.2), or the gateway did (`znet:`), kept per author at flush | `XprsActivity.who`, `XprsArchive.activeSince` (table `carried`) |
 | what they are | person, station, bot, device. A torrent and a group are addresses | `XprsActivity.who` |
 | who is in reach | everybody on XPRS, and on a network that is on the air. One reached through an account, or where every word is a letter, is not counted, has no pill and is not drawn (found by search only) | `XprsNetworkRules.inReach`, a line per network |
@@ -508,6 +508,14 @@ many are in reach and, when there is more than one network, how many on each.
 The graph (`RnsService.graphSnapshot`) draws and counts the same people: a
 named device only when the census counts it, and whoever is on a radio
 network beside the radio lanes.
+
+The identity line was added on 2027-01-01. The same phone still said 190 on
+XPRS for a day: 146 of them had sent nothing but their identity announcement,
+which every running install repeats every thirty minutes (XPRS.md 18.1), 53
+of them naming the n5 server as their archive. That packet says a program
+runs somewhere. The archive keeps, per author, the time of the newest packet
+that is not one (`said`, beside `newest`, which the directory still reads),
+and the monitor the same for who is heard now.
 
 ### E-mail is asked for, never sent out (2026-12-23)
 

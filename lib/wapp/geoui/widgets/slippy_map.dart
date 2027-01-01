@@ -424,63 +424,71 @@ class _SlippyMapState extends State<SlippyMap>
   /// segment its label and how many, the chosen one filled.
   Widget _filterBar() {
     final cs = Theme.of(context).colorScheme;
-    // Every segment shares the width: the bar fits any phone at any text
-    // size, its words shrinking a little rather than running off the edge.
+    // Each segment keeps its own width and a size that is read at a glance;
+    // a bar wider than the phone is moved sideways with a finger. The
+    // segments used to share the width and shrink to fit: with six of them
+    // the words came out at half their size (TANK2, 2027-01-01).
     return Container(
       key: const ValueKey('map_filter'),
-      height: 38,
+      height: 46,
       // A phone's width; on a desktop it does not run across the whole map.
-      constraints: const BoxConstraints(maxWidth: 460),
-      padding: const EdgeInsets.all(3),
+      constraints: const BoxConstraints(maxWidth: 560),
+      padding: const EdgeInsets.all(4),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: const Color(0xF0141312),
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: BorderRadius.circular(23),
         border: Border.all(color: const Color(0xFF30363d)),
         boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 6, offset: Offset(0, 1))],
       ),
-      child: Row(
-        children: [
-          for (final f in widget.filter)
-            Expanded(
-              flex: '${f['label']}'.length + 3,
-              child: GestureDetector(
+      // With a mouse too: a desktop in a narrow window has no finger.
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(
+          scrollbars: false,
+          dragDevices: PointerDeviceKind.values.toSet(),
+        ),
+        child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final f in widget.filter)
+              GestureDetector(
                 key: ValueKey('map_filter_${f['id']}'),
                 behavior: HitTestBehavior.opaque,
                 onTap: () => widget.onFilter?.call('${f['id']}'),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: f['on'] == true ? cs.primary : Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(19),
                   ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text.rich(
-                      TextSpan(children: [
-                        TextSpan(text: '${f['label']}'),
-                        if (f['count'] != null)
-                          TextSpan(
-                            text: ' ${f['count']}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w500,
-                              color: (f['on'] == true ? cs.onPrimary : Colors.white).withAlpha(160),
-                            ),
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: '${f['label']}'),
+                      if (f['count'] != null)
+                        TextSpan(
+                          text: ' ${f['count']}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w500,
+                            color: (f['on'] == true ? cs.onPrimary : Colors.white).withAlpha(170),
                           ),
-                      ]),
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: f['on'] == true ? cs.onPrimary : Colors.white,
-                      ),
+                        ),
+                    ]),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: f['on'] == true ? cs.onPrimary : Colors.white,
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
+        ),
       ),
     );
   }
