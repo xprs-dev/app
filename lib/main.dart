@@ -60,6 +60,8 @@ import 'package:xprs_core/src/services/bridges/xprs_bridges.dart';
 /// the first `runApp` used to leave nothing behind at all — no widget, no log,
 /// no clue. Now it is written to the log ring the API serves.
 Future<void> main(List<String> args) async {
+  // Bench only: the sampler connects before anything starts.
+  await Future<void>.delayed(const Duration(seconds: 12));
   // A launch that carries a link (the desktop entry runs `xprs <link>` when
   // a browser opens an xprs:// address): the app already running takes it,
   // and this launch ends before it becomes a second station on the same
