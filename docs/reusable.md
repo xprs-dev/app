@@ -1056,6 +1056,14 @@ home screen's `_PermissionBanner` opens the page while Bluetooth is refused.
   its popup (`onMarkerAction`); `test/wapp_map_markers_test.dart`,
   `test/map_cluster_index_test.dart`. Reuse the index for any map of many
   points (it has no Flutter in it).
+- **The way to each node of the graph (`wapp_graph_scene.dart`)** — pure:
+  `RnsGraphNode.links` (a line per bearer heard first-hand, `lineIfaces`),
+  `waysIn` (every station a node hangs from), `pathUnknown`, and the
+  synthesized anchors `RnsGraphNode.group` (`kUnknownPathId`, `shared:<a>|<b>`).
+  `regroupByUplink` makes them, `visibleRnsNodes` opens clusters of up to
+  `kOpenCluster` behind a station, `buildRnsScene` draws parallel lines with
+  `EdgeStyle.offsetPx`. Reuse these for any view that shows who is reached
+  through whom.
 - **Map or graph behind one drawer (`wapp_drawer.dart`, `_drawerGraph`)** — a
   drawer screen that also holds a `$type:"graph"` group shows either view
   behind the same drawer; `extraControl` puts the switch button above the

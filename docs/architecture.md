@@ -509,6 +509,21 @@ The graph (`RnsService.graphSnapshot`) draws and counts the same people: a
 named device only when the census counts it, and whoever is on a radio
 network beside the radio lanes.
 
+**The graph draws the way to each node (2027-01-01).** Every node had a line
+from the centre, also a Meshtastic node that a LoRa station two hops away
+heard, so the picture said nothing about the mesh. By layer:
+
+| piece | layer | how it learns |
+|---|---|---|
+| who each node hangs from: heard here and on which bearers (`meta.links`), through which station (`relayer`), by which gateways (`meta.relayers`), or unknown (`meta.path`) | core, `RnsService.graphSnapshot` | the monitor (`XprsStation.direct`, `lastVia`) and the archive (`XprsArchive.broughtBy`, table `brought`, written at flush) |
+| a line per bearer side by side, a line to each gateway, clusters that fold behind a count, one group for the nodes with no known way | screen, `wapp_graph_scene.dart` (pure, tested) | the snapshot the wapp already hands over; no new timer |
+
+A cluster of up to twelve behind a station is drawn open; a larger one is one
+orb with its count until tapped, so two thousand nodes behind a gateway are
+two orbs and the lines between them. What two gateways have in common stays
+visible between the two, and folds into one orb when it is more than twelve.
+The Mesh wapp is not touched, and nothing new is on the wire.
+
 The identity line was added on 2027-01-01. The same phone still said 190 on
 XPRS for a day: 146 of them had sent nothing but their identity announcement,
 which every running install repeats every thirty minutes (XPRS.md 18.1), 53

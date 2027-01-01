@@ -507,4 +507,63 @@ void main() {
     expect((local['nodes'] as List).any((n) => '${(n as Map)['id']}'.startsWith('net:')), false);
     XprsMonitor.instance.clear();
   });
+
+  test('a node hangs from the gateway that brought it in, and from both when two hear it', () {
+    XprsMonitor.instance.clear();
+    final was = XprsActivity.archiveSince;
+    final wasBy = RnsService.graphBroughtBy;
+    addTearDown(() {
+      XprsActivity.archiveSince = was;
+      RnsService.graphBroughtBy = wasBy;
+      XprsActivity.reset();
+      XprsMonitor.instance.clear();
+    });
+    final t = DateTime.now().millisecondsSinceEpoch - 60000;
+    XprsActivity.archiveSince = (_) => [
+          (call: 'MT0C39F654', tsMs: t, net: ''),
+          (call: 'MT11111111', tsMs: t, net: ''),
+          (call: 'MT22222222', tsMs: t, net: ''),
+          (call: 'X1RELAYD', tsMs: t, net: ''),
+        ];
+    // What the archive kept: one node heard by two gateways, one by one,
+    // and one whose gateway nobody wrote down.
+    RnsService.graphBroughtBy = (_) => {
+          'MT0C39F654': ['X3GATE', 'X3OTHER'],
+          'MT11111111': ['X3GATE'],
+        };
+    XprsActivity.reset();
+    // Somebody of XPRS whose words a station passed on.
+    XprsMonitor.instance.offer(
+        XprsPacket.parse('t:message f:X1RELAYD m:hello via:X3MIDDLE')!,
+        bearer: 'lan',
+        selfCallsign: 'X1TEST');
+    final snap = RnsService.instance.graphSnapshot(includeXprs: true);
+    final nodes = {
+      for (final n in (snap['nodes'] as List).cast<Map<String, dynamic>>())
+        n['id'] as String: n,
+    };
+    final edges = (snap['edges'] as List).cast<Map<String, dynamic>>();
+    final self = nodes.values.firstWhere((n) => n['kind'] == 'self')['id'];
+    Set<Object?> into(String id) =>
+        {for (final e in edges) if (e['to'] == id) e['from']};
+
+    final both = nodes['net:meshtastic:MT0C39F654']!;
+    expect(both['relayer'], 'xprs:X3GATE');
+    expect((both['meta'] as Map)['relayers'], ['xprs:X3GATE', 'xprs:X3OTHER']);
+    expect(into('net:meshtastic:MT0C39F654'), {'xprs:X3GATE', 'xprs:X3OTHER'},
+        reason: 'a line to each gateway, none from here');
+    expect(into('net:meshtastic:MT11111111'), {'xprs:X3GATE'});
+    expect(nodes.keys, containsAll(['xprs:X3GATE', 'xprs:X3OTHER']),
+        reason: 'a gateway is drawn for what hangs from it');
+
+    final lost = nodes['net:meshtastic:MT22222222']!;
+    expect((lost['meta'] as Map)['path'], 'unknown');
+    expect(into('net:meshtastic:MT22222222'), isEmpty,
+        reason: 'no line that nobody measured');
+
+    final relayed = nodes['xprs:X1RELAYD']!;
+    expect(relayed['relayer'], 'xprs:X3MIDDLE');
+    expect(into('xprs:X1RELAYD'), {'xprs:X3MIDDLE'});
+    expect(into('xprs:X1RELAYD'), isNot(contains(self)));
+  });
 }

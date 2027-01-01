@@ -4,6 +4,8 @@
 // "self + one orb per uplink + true local peers" no matter how big the flood.
 import 'package:xprs/wapp/wapp_graph_scene.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:graph3d/graph3d.dart';
+import 'package:vector_math/vector_math_64.dart' show Vector3;
 
 RnsGraphNode node(
   String id, {
@@ -13,6 +15,7 @@ RnsGraphNode node(
   String relayer = '',
   List<String> services = const [],
   bool xprs = false,
+  Map<String, dynamic> meta = const <String, dynamic>{},
 }) =>
     RnsGraphNode({
       'id': id,
@@ -23,7 +26,7 @@ RnsGraphNode node(
       'relayer': relayer,
       'xprs': xprs,
       'services': services,
-      'meta': const <String, dynamic>{},
+      'meta': meta,
     });
 
 List<RnsGraphNode> prepared(List<RnsGraphNode> nodes) {
@@ -221,6 +224,170 @@ void main() {
         if (built.scene.nodes[i].data.effectiveKind != 'hub') continue;
         expect(g.poses[i].position.length, closeTo(kHubShell, 1e-6));
       }
+    });
+  });
+
+  group('the way to each node', () {
+    RnsGraphNode station(String id,
+            {List<String> links = const [],
+            String relayer = '',
+            List<String> relayers = const [],
+            bool unknown = false,
+            String via = 'lan'}) =>
+        node(id, kind: 'xprs', hops: 1, via: via, relayer: relayer, meta: {
+          if (links.isNotEmpty) 'links': links,
+          if (relayers.isNotEmpty) 'relayers': relayers,
+          if (unknown) 'path': 'unknown',
+        });
+    List<SceneEdge> edgesTo(
+        ({GraphScene<RnsGraphNode> scene, LayoutStrategy<RnsGraphNode> layout})
+            built,
+        String id) {
+      final to = built.scene.nodes.indexWhere((n) => n.data.id == id) + 1;
+      return [for (final e in built.scene.edges) if (e.to == to) e];
+    }
+
+    String fromOf(
+        ({GraphScene<RnsGraphNode> scene, LayoutStrategy<RnsGraphNode> layout})
+            built,
+        SceneEdge e) =>
+        built.scene.nodes[e.from - 1].data.id;
+
+    test('heard on three bearers: three lines side by side, each its colour',
+        () {
+      final built = buildRnsScene(
+          allNodes: prepared([
+            node('self', kind: 'self', hops: 0, via: ''),
+            station('xprs:X3HOME', links: ['lan', 'ble', 'lora']),
+            station('xprs:X3ONE', links: ['espnow']),
+          ]),
+          expandedHubId: null);
+      final three = edgesTo(built, 'xprs:X3HOME');
+      expect(three.length, 3);
+      expect({for (final e in three) e.style.color.toARGB32() & 0xFFFFFF}, {
+        RnsIface.ble.color.toARGB32() & 0xFFFFFF,
+        RnsIface.lanWifi.color.toARGB32() & 0xFFFFFF,
+        RnsIface.lora.color.toARGB32() & 0xFFFFFF,
+      });
+      expect({for (final e in three) e.style.offsetPx}.length, 3,
+          reason: 'stacked on one another they would read as one');
+      expect(three.every((e) => fromOf(built, e) == 'self'), isTrue);
+      final one = edgesTo(built, 'xprs:X3ONE');
+      expect(one.length, 1);
+      expect(one.single.style.offsetPx, 0);
+    });
+
+    test('a node of a radio network hangs from its gateway, not from here',
+        () {
+      final built = buildRnsScene(
+          allNodes: prepared([
+            node('self', kind: 'self', hops: 0, via: ''),
+            station('xprs:X3GATE', links: ['lan']),
+            for (var i = 0; i < 3; i++)
+              station('net:meshtastic:MT$i',
+                  via: 'radio',
+                  relayer: 'xprs:X3GATE',
+                  relayers: ['xprs:X3GATE']),
+          ]),
+          expandedHubId: null);
+      // A few nodes behind a station are drawn open, with no tap.
+      expect(built.scene.nodes.length, 5);
+      for (var i = 0; i < 3; i++) {
+        final e = edgesTo(built, 'net:meshtastic:MT$i');
+        expect(e.length, 1);
+        expect(fromOf(built, e.single), 'xprs:X3GATE');
+      }
+      final gate = edgesTo(built, 'xprs:X3GATE');
+      expect(gate.length, 1);
+      expect(fromOf(built, gate.single), 'self');
+      expect(built.scene.edges.length, 4, reason: 'one line from here, not four');
+    });
+
+    test('a node two gateways hear has a line to each, and sits between them',
+        () {
+      final built = buildRnsScene(
+          allNodes: prepared([
+            node('self', kind: 'self', hops: 0, via: ''),
+            station('xprs:X3A', links: ['lan']),
+            station('xprs:X3B', links: ['ble']),
+            station('net:meshtastic:MTBOTH',
+                via: 'radio',
+                relayer: 'xprs:X3A',
+                relayers: ['xprs:X3A', 'xprs:X3B']),
+            station('net:meshtastic:MTONLYA',
+                via: 'radio', relayer: 'xprs:X3A', relayers: ['xprs:X3A']),
+          ]),
+          expandedHubId: null);
+      final both = edgesTo(built, 'net:meshtastic:MTBOTH');
+      expect({for (final e in both) fromOf(built, e)}, {'xprs:X3A', 'xprs:X3B'});
+      expect(edgesTo(built, 'net:meshtastic:MTONLYA').length, 1);
+      final g = built.layout(built.scene.nodes);
+      Vector3 at(String id) => g
+          .poses[built.scene.nodes.indexWhere((n) => n.data.id == id)].position;
+      final a = at('xprs:X3A'), b = at('xprs:X3B'), m = at('net:meshtastic:MTBOTH');
+      expect(m.distanceTo(a) - m.distanceTo(b), closeTo(0, 400),
+          reason: 'about as far from one gateway as from the other');
+    });
+
+    test('many in common between two gateways fold into one orb between them',
+        () {
+      final all = prepared([
+        node('self', kind: 'self', hops: 0, via: ''),
+        station('xprs:X3A', links: ['lan']),
+        station('xprs:X3B', links: ['lan']),
+        for (var i = 0; i < 40; i++)
+          station('net:meshtastic:MT$i',
+              via: 'radio',
+              relayer: 'xprs:X3A',
+              relayers: ['xprs:X3A', 'xprs:X3B']),
+      ]);
+      final built = buildRnsScene(allNodes: all, expandedHubId: null);
+      expect(built.scene.nodes.length, 4, reason: 'me, two gateways, the group');
+      final group = built.scene.nodes
+          .firstWhere((n) => n.data.anchorOf == 'shared')
+          .data;
+      expect(group.members, 40);
+      expect({for (final e in edgesTo(built, group.id)) fromOf(built, e)},
+          {'xprs:X3A', 'xprs:X3B'});
+      final open = buildRnsScene(allNodes: all, expandedHubId: group.id);
+      expect(open.scene.nodes.length, 44);
+    });
+
+    test('no known way: no line from here, one group that says so', () {
+      final built = buildRnsScene(
+          allNodes: prepared([
+            node('self', kind: 'self', hops: 0, via: ''),
+            station('xprs:X3NEAR', links: ['lan']),
+            station('xprs:X1FAR', via: 'rns', unknown: true),
+            station('net:aprs:CT2XYZ', via: 'radio', unknown: true),
+          ]),
+          expandedHubId: null);
+      for (final id in ['xprs:X1FAR', 'net:aprs:CT2XYZ']) {
+        final e = edgesTo(built, id);
+        expect(e.length, 1);
+        expect(fromOf(built, e.single), kUnknownPathId);
+      }
+      final ghost = edgesTo(built, kUnknownPathId).single;
+      expect(ghost.style.dashed, isTrue);
+    });
+
+    test('two thousand nodes behind one gateway are one orb and one line',
+        () {
+      final sw = Stopwatch()..start();
+      final all = prepared([
+        node('self', kind: 'self', hops: 0, via: ''),
+        station('xprs:X3GATE', links: ['lan', 'ble']),
+        for (var i = 0; i < 2000; i++)
+          station('net:meshtastic:MT$i',
+              via: 'radio', relayer: 'xprs:X3GATE', relayers: ['xprs:X3GATE']),
+      ]);
+      final built = buildRnsScene(allNodes: all, expandedHubId: null);
+      built.layout(built.scene.nodes);
+      sw.stop();
+      expect(built.scene.nodes.length, 2);
+      expect(built.scene.edges.length, 2, reason: 'LAN and Bluetooth to the gateway');
+      expect(built.scene.nodes.last.data.members, 2000);
+      expect(sw.elapsedMilliseconds, lessThan(500));
     });
   });
 }
