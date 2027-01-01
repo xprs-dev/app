@@ -1,7 +1,8 @@
 # Plan: torrents that several people build, with the files in a ZX archive
 
 > Status, 2027-01-01: accepted by the owner with the three proposals of section 10.
-> Step 1 is in work, nothing else is built. Builds on
+> Step 1 is built and measured (section 11, [torrents.md](torrents.md) section 24), not
+> released. Steps 2 to 6 are not begun. Builds on
 > `core/docs/plan-collections.md` (sections 2b and 2c),
 > [torrents.md](torrents.md), [plan-three-archives.md](plan-three-archives.md) and
 > XPRS.md 10.11.
@@ -246,3 +247,35 @@ new ones unless the key was handed on (XPRS.md 10.6).
    means a second copy until the person deletes the originals.
 3. **Nobody may send files to a new public torrent until the owner turns it on.** Until
    this is built everybody may.
+
+## 11. Step 1: what was built and measured (2027-01-01)
+
+Built: accepted files no longer go into the list and never whole into memory; what was sent
+while the owner was away arrives; the lists of all moderators agree; the sender hears what
+became of it; a file is sent from where it lies, without a copy. Tried with four programs on
+one computer in a network of their own, not yet on phones. On the way two faults of stations
+were found and repaired ([performance.md](performance.md) 8.68).
+
+ZX as the place for the files, three films and 2,000 small files of generated data, stored
+without compressing them:
+
+| | n5 (films of 400 MB) | Raspberry Pi 4 (films of 150 MB) |
+|---|---|---|
+| packing | 17 to 24 MB/s | 4 to 7 MB/s |
+| adding 2,000 small files at once | 1.4 s | 1.6 s |
+| reading in order | 34 MB/s | 17 MB/s |
+| a jump in a film, half of them under | 20 ms | 44 ms |
+| removing one film | 0.1 s | 0.2 s |
+| writing the archive again after that | 2.9 s | 4.2 s |
+| most memory of the program | 273 MB | 285 MB |
+
+What follows from it:
+
+- **Reading is fast enough** to play a film and to give files to others.
+- **Packing is slow on small devices:** 10 GB take 25 to 40 minutes on a Raspberry Pi, and a
+  phone is not expected to be faster. So it runs in the background, with its progress, pauses
+  on battery and goes on, and new files can be used from their folder meanwhile.
+- **Writing an archive again is quick.** 2 GB for each archive stands: about half a minute
+  on a Raspberry Pi.
+- **Memory needs a limit before it runs on a phone.** 200 MB and more is too much there;
+  files have to be added in smaller groups. To be measured on a phone in step 4.
