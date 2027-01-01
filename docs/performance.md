@@ -3802,6 +3802,10 @@ that each stop in the log could be laid over what ran inside it:
 | **The files of a publisher**: the newest one held, before asking | 137 ms | `XprsArchive.newestPtsLater` |
 | **A fetched file**, hashed and stored here | 116 ms | `putBytesAsync` |
 | **Keys worked out again at each start**: the device, a radio, the profile | 20 to 40 ms each | `offThread`, `xprsPrimeProfilePub` |
+| **The first picture of the launcher**: where somebody is was asked with their whole profile, and the profile asked whether we ever wrote to each other, a walk over all our own messages, for each card | 384 of 495 ms | looked up by the other person (`idx_pk_tt`), and for a picture fetched ahead read on the reading thread (`XprsArchive.hasExchangedLater`) |
+| **The first packets off the internet**: may this person leave mail here, answered from every declaration they ever made | 250 of 337 ms | who stands is kept as the reading thread found it (`XprsArchive.hasActiveDecl`); whoever declared something since is looked up |
+| **A visit to an archive**: two signatures of its proof | 80 ms | `stationProofWarm` |
+| **A page opens while the one before goes back to the background**: two starts in one turn | 103 ms | a turn each |
 
 > **Many statements, one transaction.** The work of each was small. The commit of each,
 > and the empty memory after it, was the cost.

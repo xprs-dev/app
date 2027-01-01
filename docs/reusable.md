@@ -3274,6 +3274,11 @@ done; `watch/standstill.dart` watches the server itself.
 - `XprsArchiveAsk` with `XprsArchive.ask` / `askLater` (core): one question to
   the archive as a value, with everything `query` knows (own rows, mail of a
   person, about whom), answered here or on the reading thread.
+- `XprsArchive.hasExchangedLater(a, b)` (core): whether two callsigns ever wrote
+  to each other, read on the reading thread of the archive; `hasExchanged` only
+  where the answer is needed at once.
+- `stationProofWarm(proof)` (core): both signatures of a station's proof on the
+  crypto thread, before `stationProofFault`.
 - `XprsArchive.warmCoHeld` (core): the list of who shares an archive, read in
   slices of 8 ms. The shape for any list kept in memory and read again at times:
   whoever asks meanwhile gets the list as it was.

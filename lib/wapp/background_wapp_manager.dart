@@ -559,9 +559,17 @@ class _WappBackgroundService extends BackgroundService {
         _drain();
       });
     };
+    // A turn of its own: a page that closes starts its wapp again here while
+    // the next page opens, and the two together held the thread that draws for
+    // 103 ms (TANK2, docs/performance.md 8.69).
+    await Future<void>.delayed(Duration.zero);
+    if (_ended) return;
     engine.init();
     _drain(); // handle the init outbox (e.g. APRS host.run_command:connect)
   }
+
+  /// Stopped, its engine closed: possibly before it had its first turn.
+  bool _ended = false;
 
   /// One drain per microtask: a burst of messages from one event is one pass,
   /// and a drain scheduled from inside a drain is not re-entrant.
@@ -575,6 +583,7 @@ class _WappBackgroundService extends BackgroundService {
 
   @override
   Future<void> onStop() async {
+    _ended = true;
     // Nothing to flush: every conversation mutation was committed as it
     // happened, so the page engine about to open the same database already
     // sees the last message that arrived here.
