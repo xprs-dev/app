@@ -550,11 +550,21 @@ somebody comes, or a one-shot deadline.
 
 | Step | Until | Time |
 |---|---|---|
-| handshake | the keys are exchanged | 30 s |
+| handshake | the station has shown its key | 30 s |
 | login | the key or the password was right; a newcomer has opened a terminal | 3 min from the start |
 | newcomer | Enter at the welcome: an identity is made | 10 min from the start |
 | inside | logged in, or the new key is on the screen | 30 min without a key pressed, as before |
 
+- **The time a person needs is never the time of the handshake.** On a first
+  connection the client shows the key of the station and asks whether to go on,
+  and until the answer it sends nothing. The first version counted that as
+  silence: whoever read the question for more than 30 s was cut off before the
+  password was asked (proven on the live door after the owner could not log in),
+  and the door went back to the old program the same morning. It had been tested
+  with attacks and with clients that accept every key at once. The bench now has
+  people as well (`people.py`: slow at each question, with slips, with several
+  windows, from an ordinary address), and it runs before any change of the door
+  is installed.
 - While the station checks a password, or looks for one set in the app, no
   deadline ends the connection: that wait is ours.
 - From the moment a new key is shown, the person counts as inside. Nothing cuts
@@ -586,9 +596,19 @@ time, up to 10 minutes.
 | connected and said nothing for 30 s | 10 |
 | did not log in within 3 min | 5 |
 | broke the protocol (a packet that makes no sense, too much sent, a second key exchange) | 15 |
-| sent a command as a newcomer, or asked for a second session | 10 |
+| sent a command as a newcomer (the second one also ends the connection) | 10 |
 | over 30 connections a minute | 5 each |
 
+- **Who has their private key gets in all the same** (owner, 2027-01-01): the key
+  is the person, and nobody is shut out of their own account because somebody
+  beside them misbehaves. A place that is held back keeps a narrow way: one
+  connection at a time, one in 2 seconds, 90 seconds to log in, four tries. Only
+  something that looks like an nsec is checked there. A password is not looked
+  at, so guessing costs the station nothing and does not count against the
+  callsign; a newcomer is told when new accounts can be made again. Trying there
+  adds nothing to the time of the place, and all such places together have a
+  limit of their own (10 at once, then 2 a second). A program that hammers from
+  the same address competes for that one way, so a person may need several tries.
 - Three wrong passwords are 6 seconds and hold nobody back. The count of wrong
   passwords for a callsign and for an address (A2, `GuessGate`) is unchanged, and
   the nsec still logs in whatever that count says.
@@ -607,8 +627,10 @@ time, up to 10 minutes.
 - a key share that was not asked for ends it: each costs a key exchange;
 - keys that an agent offers to a door that takes none are not tries (20 of
   them), so somebody with many keys still reaches the password question;
-- a newcomer has one session. A program that gets the line "open a terminal
-  here" and asks for the next session is disconnected;
+- a newcomer has one session at a time. A second one beside the terminal (some
+  clients ask for it, to list files) is refused, and the terminal stays. A
+  program that gets the line "open a terminal here" and sends the next command
+  is disconnected;
 - a session without a terminal (`pty-req`) is a program: no identity is made.
 
 Inside: at most 10 new key exchanges a minute and 64 sessions over the life of
@@ -621,9 +643,10 @@ what was typed.
 
 **What this does not stop.**
 
-- Anybody can make a key and log in with it, so an attacker with eight
-  addresses who logs in properly can still take the 64 seats for as long as
-  they keep typing. The idle limit and the 8 seats of a place are what bounds it.
+- A free key for everybody is the purpose of this door. An attacker with eight
+  addresses who takes one and logs in properly can still take the 64 seats for as
+  long as they keep typing. The idle limit and the 8 seats of a place are what
+  bounds it.
 - A flood that fills the line of the house cannot be stopped by the door.
 - Ten new connections a second is also the limit for people while such a flood
   lasts: some of them are refused then and try again.
