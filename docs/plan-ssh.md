@@ -237,7 +237,7 @@ on the crypto the core already carries for Reticulum:
   cipher listed.
 - **The parsing runs per connection with bounded buffers**; a packet over
   35,000 bytes or a stalled handshake (30 s, one-shot deadline) closes the
-  connection.
+  connection. Section G has every limit of the door.
 
 ## D4. The shell, and wapps as text
 
@@ -489,6 +489,7 @@ operating system.
   is heard at once: the question is not awaited by the packets that follow.
 - **Login time.** A connection has three minutes to log in (`DoorSeats`):
   fetching a password from another program on a phone takes more than one.
+  The time a station spends checking a password is not counted (G).
 
 **Over Reticulum (step 3).** The same SSH connection, its bytes on the channel
 of a Reticulum link instead of a socket: login, station key, limits and later
@@ -533,3 +534,101 @@ only dials it; core `terminal_rns_test.dart`, reticulum-dart
 `rns_channel_test.dart`, and 40 kB both ways with Python Reticulum
 (`tool/interop_python/channel_echo.*`). **Not yet:** streams, Windows (a window program has no console there:
 a console program beside it), macOS (no build of the app exists).
+
+## G. Attacks on the door (2027-01-01)
+
+Asked for by the owner after a night at the live door: a program that logged in
+as `root`, was let in as a newcomer and then sent one command after another over
+the same connection for hours, and programs that connected, said nothing and
+kept their seat for three minutes. The door has 64 seats, so a few addresses
+could have filled it, and nothing slowed anybody down. All of it is core
+(`DoorSeats`, `DoorPenalties`, `SshConnection`), the same for the port and for
+Reticulum, with no clock of its own: every limit is a count at the moment
+somebody comes, or a one-shot deadline.
+
+**How far a connection has come** (`DoorStage`), and how long it may take:
+
+| Step | Until | Time |
+|---|---|---|
+| handshake | the keys are exchanged | 30 s |
+| login | the key or the password was right; a newcomer has opened a terminal | 3 min from the start |
+| newcomer | Enter at the welcome: an identity is made | 10 min from the start |
+| inside | logged in, or the new key is on the screen | 30 min without a key pressed, as before |
+
+- While the station checks a password, or looks for one set in the app, no
+  deadline ends the connection: that wait is ours.
+- From the moment a new key is shown, the person counts as inside. Nothing cuts
+  them off while they save it.
+
+**Seats.** 64 in all and 8 for one place, as before. New: at most 32 of them, and
+4 of one place, for connections that are not inside yet. When one more comes,
+the oldest of those leaves ("The station is busy"): first one that has not
+exchanged keys, then one that has not logged in, then one at the welcome, never
+one whose password is being checked. So silent connections keep nobody out, and
+**somebody who is inside is never sent away to make room.**
+
+**How many may come.** 30 new connections a minute from one place. From
+everywhere 40 at once and then 10 a second: a key exchange costs the station
+about 4 ms on the thread that does everything else, so 10 a second are 4% of
+it, and the 230 a second that would take all of it are never reached. Who is
+over the limit gets a closed connection and nothing else; nothing is computed
+for them.
+
+**A place that misbehaves is held back** (`DoorPenalties`, as OpenSSH does since
+9.8). Each offence adds seconds; from 15 s on, that place is not let in until
+the time has run out. Who is held back again within an hour pays double each
+time, up to 10 minutes.
+
+| What | Seconds |
+|---|---|
+| a wrong key or password | 2 |
+| more than 10 tries on one connection | 15 |
+| connected and said nothing for 30 s | 10 |
+| did not log in within 3 min | 5 |
+| broke the protocol (a packet that makes no sense, too much sent, a second key exchange) | 15 |
+| sent a command as a newcomer, or asked for a second session | 10 |
+| over 30 connections a minute | 5 each |
+
+- Three wrong passwords are 6 seconds and hold nobody back. The count of wrong
+  passwords for a callsign and for an address (A2, `GuessGate`) is unchanged, and
+  the nsec still logs in whatever that count says.
+- A place is one IPv4 address or the /64 of an IPv6 one. **Reticulum and the
+  machine itself are held back for nothing** (`shared`): everybody who comes
+  that way is one place, and one of them must not shut out the others. They
+  keep their limits on seats.
+- A household behind one router is one place too. Good logins add nothing; the
+  offences of one program there hold the others back, for 10 minutes at most.
+- Nothing is kept on disk, and a place is forgotten an hour after its time ran
+  out. 20,000 places at most.
+
+**One connection, before it is inside:**
+
+- one key exchange, and 64 KB in all (a login is a few kilobytes);
+- a key share that was not asked for ends it: each costs a key exchange;
+- keys that an agent offers to a door that takes none are not tries (20 of
+  them), so somebody with many keys still reaches the password question;
+- a newcomer has one session. A program that gets the line "open a terminal
+  here" and asks for the next session is disconnected;
+- a session without a terminal (`pty-req`) is a program: no identity is made.
+
+Inside: at most 10 new key exchanges a minute and 64 sessions over the life of
+a connection.
+
+**What the log says.** One line for each place when it begins to be held back,
+with the reason (30 such lines in ten minutes at most), and one line a minute
+with how many connections were refused and why. Never a name, a password or
+what was typed.
+
+**What this does not stop.**
+
+- Anybody can make a key and log in with it, so an attacker with eight
+  addresses who logs in properly can still take the 64 seats for as long as
+  they keep typing. The idle limit and the 8 seats of a place are what bounds it.
+- A flood that fills the line of the house cannot be stopped by the door.
+- Ten new connections a second is also the limit for people while such a flood
+  lasts: some of them are refused then and try again.
+
+Tests: core `door_seats_test.dart` (penalties, seats, who leaves, deadlines, one
+connection before the login), `terminal_door_test.dart` (the loop of commands
+with the real OpenSSH client, twelve keys before the password),
+`ssh_client_test.dart` (key exchanges in a loop).
