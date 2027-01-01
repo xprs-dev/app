@@ -62,7 +62,7 @@ class XprsStatusHeroSource implements HeroSource {
     final since = now -
         (follows.isEmpty ? window : followedWindow).inMilliseconds;
 
-    final rows = archive.query(
+    final rows = await archive.queryLater(
       sinceMs: since,
       types: const ['status'],
       limit: limit,
@@ -71,7 +71,7 @@ class XprsStatusHeroSource implements HeroSource {
 
     // Popularity only matters while nothing has been followed; when it has,
     // the choice is already made and this query is skipped entirely.
-    final likes = follows.isEmpty ? _likeCounts(archive, since) : const {};
+    final likes = follows.isEmpty ? await _likeCounts(archive, since) : const {};
 
     final out = <HeroItem>[];
     for (final r in rows) {
@@ -115,8 +115,8 @@ class XprsStatusHeroSource implements HeroSource {
   /// A reaction names its target in `r:` (section 6.5) and either adds or
   /// removes the like, so an unliked post does not keep the credit. Counted
   /// per author so one station cannot like the same post into the hero.
-  static Map<String, int> _likeCounts(XprsArchive archive, int sinceMs) =>
-      _tally(archive.query(
+  static Future<Map<String, int>> _likeCounts(XprsArchive archive, int sinceMs) async =>
+      _tally(await archive.queryLater(
         sinceMs: sinceMs,
         types: const ['reaction'],
         limit: 500,

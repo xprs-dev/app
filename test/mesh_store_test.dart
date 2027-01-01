@@ -267,7 +267,8 @@ void main() {
   // A custodian carries anyone's mail, so the sorting happens under pressure:
   // a stranger's frame (low) must be shed before our own (normal). Backwards
   // would quietly delete the user's outgoing messages first.
-  test('under quota pressure a stranger is evicted before our own mail', () {
+  test('under quota pressure a stranger is evicted before our own mail, '
+      'a step a turn', () async {
     store.quotaBytes = 450; // three 200 B frames will not fit
     final mine = Uint8List.fromList(List.filled(200, 1));
     final theirs = Uint8List.fromList(List.filled(200, 2));
@@ -289,7 +290,7 @@ void main() {
         wire: Uint8List.fromList(List.filled(200, 3)),
         am: 'other1',
         urg: MeshUrgency.low);
-    store.sweep();
+    await store.sweepSliced();
 
     // Ours survives; a stranger's was shed to make room.
     expect(

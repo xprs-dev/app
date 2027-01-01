@@ -79,7 +79,7 @@ import 'power_state.dart';
 import 'folders/folder_event.dart' show FolderShareType;
 import 'folders/disk_folder.dart' show DiskFolderSource;
 import 'xprs/xprs_folder.dart';
-import 'xprs/xprs_sig.dart' show xprsProfileScalar;
+import 'xprs/xprs_sig.dart' show xprsProfilePubXonly, xprsProfileScalar;
 import 'preferences_service.dart';
 import 'hero/hero_feed_service.dart';
 import 'wapp_unread_service.dart';
@@ -2395,7 +2395,7 @@ class RemoteApiService {
     // Street-mesh M2 diagnostics: node + custody store + bulk spool state.
     Map<String, dynamic> mesh;
     try {
-      final counts = MeshStore.instance.counts();
+      final counts = await MeshStore.instance.countsLater();
       mesh = {
         ...jsonDecode(MeshService.instance.statusJson())
             as Map<String, dynamic>,
@@ -2525,9 +2525,10 @@ class RemoteApiService {
       'keyOk': (() {
         try {
           if (p == null || p.nsec.isEmpty || p.npub.isEmpty) return false;
-          final privHex = NostrCrypto.decodeNsec(p.nsec);
-          final pubHex = NostrCrypto.derivePublicKey(privHex);
-          return NostrCrypto.encodeNpub(pubHex) == p.npub;
+          // Worked out once per profile, not at every look.
+          final pub = xprsProfilePubXonly();
+          return pub != null &&
+              NostrCrypto.encodeNpub(HEX.encode(pub)) == p.npub;
         } catch (_) {
           return false;
         }

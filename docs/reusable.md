@@ -3277,6 +3277,17 @@ done; `watch/standstill.dart` watches the server itself.
 - `XprsArchive.warmCoHeld` (core): the list of who shares an archive, read in
   slices of 8 ms. The shape for any list kept in memory and read again at times:
   whoever asks meanwhile gets the list as it was.
+- `XprsArchive.coHeldReady` (core): awaited before `partners` or `sharedWith`
+  by whoever can wait; who cannot gets nobody until the first reading is done.
+- `XprsArchive.newestPtsLater(call, types:)` (core): the date of the newest row
+  held of somebody, for the `since:` of a question, read off the main isolate.
+- `XprsPeople.initLater` (core): the record of people read on another thread.
+- `MeshStore.sweepSliced`, `countsLater`, `countsSeen` (core): the custody
+  store cleaned in slices, and counted on its own thread.
+- `xprsPrimeProfilePub` (core): the public key of the profile worked out once,
+  on another thread, before the start needs it.
+- A schema mark in the store of a wapp (`INDEX_SCHEMA`, `ROOM_SCHEMA` in
+  `apps/chat/db.c`): one keyed read instead of every CREATE and ALTER.
 - `XprsPublisher.publishAsk` (core): anything this device or person asks,
   signed on the crypto worker. Never `publishWire` with an unsigned ask.
 - `RnsCrypto.xprsPrime` (reticulum-dart): the long-term secret with a peer,

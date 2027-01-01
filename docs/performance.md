@@ -3774,8 +3774,7 @@ waiting for a processor (0 to 3 ms of waiting in every hold).
 | **The minute of the mesh**, fifteen steps in one turn; the heartbeat, every wapp in one turn | 134 ms, 114 ms | a turn for each |
 
 With the start counted, the same phone named these in one run (times of a build that
-records every callback, so somewhat high). Written and tested on the desktop; the run
-on the phone that confirms them is still to come:
+records every callback, so somewhat high):
 
 | At the start | Measured | Now |
 |---|---|---|
@@ -3788,6 +3787,27 @@ on the phone that confirms them is still to come:
 | **The newest 200 of a followed type**, read when its wapp was first opened | 274 ms | read ahead on the reading thread (`XprsArchive.warmNewest`) |
 | **The launcher's first picture** built two rows of icons below its edge | part of 478 ms | built once the sheet is lifted |
 | **Opening a wapp**: load and start in one turn, its first event inside the frame | 403 ms frame | a turn each |
+
+A second list, from a profile build of which every sample was kept with its time, so
+that each stop in the log could be laid over what ran inside it:
+
+| What held the thread | Measured | Now |
+|---|---|---|
+| **The status answer** of the remote API, which the gate itself asks for: who shares this archive, read for the first time, and two whole tables of the custody store counted | 558 to 640 ms | `partners()` answers nobody until `coHeldReady`, which the start does on the reading thread; `MeshStore.countsLater` counts on the thread of the store |
+| **Chat, the first message after a start**: the history of Local, Regional and Global, one after another | 177 to 337 ms | read ahead while the stores open (`warmNewest(room:)`); "since a date" is answered from the kept rows when they reach back to it (`_reachingTo`). Packets wait for it at the door |
+| **Check-in, the sample of visits**: a commit for each statement, and after each commit the next read began with nothing in memory | 421 to 473 ms | one transaction |
+| **Chat, opened**: thirty statements that prepare its index, at each opening, with nothing to prepare | 80 of 130 ms | a mark in the index, one keyed read (`INDEX_SCHEMA`) |
+| **The names of groups**, a search for each, every time the list is drawn | 118 ms | read on the reading thread; `core.groups` says when a name is there |
+| **A file asked for by another device** opened the archive of Telegram to say no | 114 ms | the sizes are read once on its worker (`TelegramArchive.sizeOf`) |
+| **The files of a publisher**: the newest one held, before asking | 137 ms | `XprsArchive.newestPtsLater` |
+| **A fetched file**, hashed and stored here | 116 ms | `putBytesAsync` |
+| **Keys worked out again at each start**: the device, a radio, the profile | 20 to 40 ms each | `offThread`, `xprsPrimeProfilePub` |
+
+> **Many statements, one transaction.** The work of each was small. The commit of each,
+> and the empty memory after it, was the cost.
+
+> **Preparing what is prepared already is work.** `IF NOT EXISTS` and a refused `ALTER`
+> take the lock of the file all the same. A store says which version it has.
 
 > **A slice is as long as its longest statement.** `warmCoHeld` gave way every 8 ms,
 > after a statement of 350.
