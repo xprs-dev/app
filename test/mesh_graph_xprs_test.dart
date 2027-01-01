@@ -116,7 +116,9 @@ void main() {
     // or `mailbox` word -- a packet claiming those claims nothing, because
     // xprsServices drops anything section 24 does not define.
     final svc = XprsPacket.parse('t:service f:X3WWAJ '
-        'serve:relay,archive count:212 ts:2026-08-17_15:00:00');
+        'serve:relay,archive count:212');
+    // No `ts:` on purpose: the graph draws who is active, and a fixed date
+    // of last summer would be a replay of old words (XprsMonitor.saidMs).
     XprsMonitor.instance
         .offer(svc!, bearer: 'lan', selfCallsign: 'X1TEST');
 
@@ -477,9 +479,22 @@ void main() {
           (call: 'X1GONE', tsMs: t, net: ''),
         ];
     XprsActivity.reset();
+    // The gateway aired the words of the node on the LAN, and a replay of
+    // somebody who said nothing today came by: both are in the monitor.
+    for (final w in [
+      't:message f:MT0C39F654 via:X3GATE m:hello',
+      't:message f:X1LONGAGO ts:2026-01-01_00:00:00 m:old',
+    ]) {
+      XprsMonitor.instance
+          .offer(XprsPacket.parse(w)!, bearer: 'lan', selfCallsign: 'X1TEST');
+    }
     final snap = RnsService.instance.graphSnapshot(includeXprs: true);
     final nodes = (snap['nodes'] as List).cast<Map<String, dynamic>>();
     final ids = {for (final n in nodes) n['id']};
+    expect(ids, isNot(contains('xprs:MT0C39F654')),
+        reason: 'a node of another network is one dot, under its network');
+    expect(ids, isNot(contains('xprs:X1LONGAGO')),
+        reason: 'a replay of old words draws nobody');
     expect(ids, contains('net:meshtastic:MT0C39F654'));
     expect(ids, contains('net:aprs:CT2XYZ'));
     expect(ids.any((i) => '$i'.contains('TG1234567890')), false,
@@ -490,5 +505,6 @@ void main() {
     // "Who is in the room" is another question.
     final local = RnsService.instance.graphSnapshot(localOnly: true, includeXprs: true);
     expect((local['nodes'] as List).any((n) => '${(n as Map)['id']}'.startsWith('net:')), false);
+    XprsMonitor.instance.clear();
   });
 }
