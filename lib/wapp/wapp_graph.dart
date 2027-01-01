@@ -1749,9 +1749,16 @@ class _GraphViewState extends State<_GraphView> with TickerProviderStateMixin {
 
   Widget _detailBody(RnsGraphNode n) {
     final m = n.meta;
+    // Somebody a gateway brought in from another network is named by that
+    // network (the core says its name in `role`), not as an XPRS station.
+    final otherNet = (m['net'] ?? '').toString().isNotEmpty
+        ? (m['role'] ?? '').toString()
+        : '';
     final kindName = n.effectiveKind == 'self'
         ? tr('graph.kind.self')
-        : n.kind == 'xprs'
+        : otherNet.isNotEmpty
+            ? otherNet
+            : n.kind == 'xprs'
             ? tr('graph.kind.xprs')
             : n.effectiveKind == 'hub'
                 ? tr('graph.kind.hub')
@@ -2577,7 +2584,6 @@ class _GraphViewState extends State<_GraphView> with TickerProviderStateMixin {
     final passive = d['passive'] == true;
     final stats = (d['stats'] as Map?)?.cast<String, dynamic>() ?? const {};
     final total = (stats['total'] as num?)?.toInt() ?? 0;
-    final geo = (stats['xprs'] as num?)?.toInt() ?? 0;
     final seen24h = (stats['seen24h'] as num?)?.toInt() ?? 0;
     final oldest = (stats['oldest'] as num?)?.toInt() ?? 0;
     final live = (d['observed'] as num?)?.toInt() ?? _allNodes.length;
@@ -2591,15 +2597,18 @@ class _GraphViewState extends State<_GraphView> with TickerProviderStateMixin {
     }
 
     Widget stat(String label, String value, {Color? color}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
+          padding: const EdgeInsets.symmetric(vertical: 7),
           child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(label, style: const TextStyle(color: _gMuted, fontSize: 13)),
+                Expanded(
+                    child: Text(label,
+                        style: const TextStyle(color: _gMuted, fontSize: 15))),
+                const SizedBox(width: 12),
                 Text(value,
                     style: TextStyle(
                         color: color ?? _gFg,
-                        fontSize: 14,
+                        fontSize: 16,
                         fontWeight: FontWeight.w600)),
               ]),
         );
@@ -2618,24 +2627,24 @@ class _GraphViewState extends State<_GraphView> with TickerProviderStateMixin {
       return 0;
     }
 
-    final unnamed = (_counts['unnamed'] is int) ? _counts['unnamed'] as int : 0;
+    // Only who is active is listed here (owner, 2027-01-01). "Seen all time"
+    // (936 on a phone ten days old) and "running XPRS, but unnamed" (515)
+    // stood under this heading and read as hundreds of XPRS devices.
     return ListView(padding: const EdgeInsets.all(14), children: [
       Text(tr('graph.stats.xprs_devices'),
-          style: const TextStyle(color: _gMuted, fontSize: 10, letterSpacing: 0.5)),
+          style: const TextStyle(color: _gMuted, fontSize: 12, letterSpacing: 0.5)),
       const SizedBox(height: 4),
       stat(tr('graph.stats.reachable'), '${at('devices', 'reachable')}', color: _gGeo),
       stat(tr('graph.stats.heard'), '${at('devices', 'seen')}'),
       stat(tr('graph.stats.people'), tr('graph.stats.of', {'a': at('users', 'reachable'), 'b': at('users', 'seen')})),
       stat(tr('graph.stats.stations'), tr('graph.stats.of', {'a': at('stations', 'reachable'), 'b': at('stations', 'seen')})),
-      stat(tr('graph.stats.seen_all'), '$geo'),
-      if (unnamed > 0) stat(tr('graph.stats.unnamed'), '$unnamed'),
       const SizedBox(height: 4),
       Text(
           tr('graph.stats.ours_help'),
-          style: const TextStyle(color: _gMuted, fontSize: 11)),
+          style: const TextStyle(color: _gMuted, fontSize: 13)),
       const Divider(color: _gBorder, height: 28),
       Text(tr('graph.stats.reticulum'),
-          style: const TextStyle(color: _gMuted, fontSize: 10, letterSpacing: 0.5)),
+          style: const TextStyle(color: _gMuted, fontSize: 12, letterSpacing: 0.5)),
       const SizedBox(height: 4),
       stat(tr('graph.stats.nodes_all'), '$total'),
       stat(tr('graph.stats.active_24h'), '$seen24h'),
@@ -2646,7 +2655,7 @@ class _GraphViewState extends State<_GraphView> with TickerProviderStateMixin {
       const SizedBox(height: 4),
       Text(
           tr('graph.stats.others_help'),
-          style: const TextStyle(color: _gMuted, fontSize: 11)),
+          style: const TextStyle(color: _gMuted, fontSize: 13)),
       const Divider(color: _gBorder, height: 28),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
