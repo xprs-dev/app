@@ -13,6 +13,9 @@ them (docs/performance.md 8.50):
     3. the taps of --steps, when given (tool/stall_gate/<device>.json: send a
        mail, open a room, whatever the device has data for)
 
+The log is read every 5 s during the whole run, and every line of it counts,
+those of the start too.
+
 It fails on any of:
 
     perf: main isolate held N ms ...       N >= 100   (stall_watch.dart)
@@ -43,6 +46,7 @@ HOLD_MS = 100
 FRAME_MS = 250
 SKIPPED = 30
 HELD = re.compile(r'perf: main isolate held (\d+)\s*ms(.*)')
+MORE = re.compile(r'perf: main isolate held more than .*')
 FRAME = re.compile(r'perf: frame (\d+)\s*ms(.*)')
 SKIP = re.compile(r'Skipped (\d+) frames')
 PKG = 'com.xprs.app'
@@ -118,6 +122,26 @@ class Phone:
                 return
         self.late.append(f'the page of {name} did not close after Back three times')
 
+    def watch(self):
+        """Reads the log every 5 s for as long as the run takes: the ring of
+        the app holds about a minute, and the stops of the start were gone when
+        only the end of the run was read (2027-01-01)."""
+        import threading
+
+        self.seen, self.done, self.reads = {}, threading.Event(), 0
+
+        def go():
+            while True:
+                try:
+                    self.seen.update(dict.fromkeys(self.log()))
+                    self.reads += 1
+                except Exception:
+                    pass
+                if self.done.wait(5):
+                    return
+        self.watcher = threading.Thread(target=go, daemon=True)
+        self.watcher.start()
+
     def log(self):
         d = self.api('/api/log?n=3000')
         return [str(x) for x in (d.get('lines', d) if isinstance(d, dict) else d)]
@@ -158,6 +182,7 @@ def run(args):
         print('FAIL: the app did not answer on its remote API within 120 s '
               '(is Settings > Remote control API on?)')
         return 2
+    phone.watch()
     ran.append(f'start: API up after {time.time() - started:.0f} s')
     time.sleep(args.seconds)
     names = [w['name'] for w in (phone.ask('the wapp list', '/api/wapps') or {}).get('wapps', [])
@@ -197,10 +222,20 @@ def run(args):
             time.sleep(5)
     else:
         found.append('no answer to the log read, three times')
+    phone.done.set()
+    phone.watcher.join(20)
+    if phone.reads < 3:
+        found.append(f'the log was read {phone.reads} times during the run: '
+                     'what stood in it is not known')
+    # Every line of the run, the start included, each once.
+    lines = sorted({**phone.seen, **dict.fromkeys(lines)})
     for l in lines:
         m = HELD.search(l)
         if m and int(m.group(1)) >= HOLD_MS:
             found.append(f'held {m.group(1)} ms {m.group(2).strip()[:140]}')
+        m = MORE.search(l)
+        if m:
+            found.append(m.group(0)[6:])
         m = FRAME.search(l)
         if m and int(m.group(1)) >= FRAME_MS:
             found.append(f'frame {m.group(1)} ms {m.group(2).strip()[:80]}')
@@ -225,7 +260,7 @@ def run(args):
         json.dump(record, f, indent=1)
     print(f'{len(ran)} steps on {phone.serial} (versionCode '
           f'{record["versionCode"]}); {len(found)} findings')
-    for x in found[:20]:
+    for x in found[:40]:
         print(f'  {x}')
     print('ok' if not found else 'FAIL: the thread that draws was held')
     return 0 if not found else 1

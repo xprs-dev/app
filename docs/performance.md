@@ -3537,12 +3537,14 @@ one turn.
 | 3 s at every start, 28 groups | the founding of each closed group, its signature checked where it is offered: 100 to 180 ms each, one after another, a frame waited 2.9 s | the crypto worker first, as the acts already did (`XprsGroups.hydrateSliced`) |
 | 407 ms at every start | the signatures of the firmware list | the same (`FirmwareMirrorService.tick`) |
 
-The gate had not seen the start: it reads the log once, at its end, and the ring
+The gate had not seen the start: it read the log once, at its end, and the ring
 of 2,000 lines held two minutes on a phone catching up; and the watch writes 20
-lines a minute, which the first small holds used up. Open: the start of the mesh
+lines a minute, which the first small holds used up. Since 2027-01-01 it reads the
+log every 5 s and counts the start as well, and the watch says when it left some
+out. Open: the start of the mesh
 (`MeshService.start`, 850 ms in one go: it opens the stores and connects who
 receives what, and a turn in the middle would let a packet arrive before its
-receiver is there), and a gate that reads the log as it runs.
+receiver is there).
 
 An anonymous closure has no name in a release. A build from a branch of its own
 with `recordEvery: 2, recordAtStart: 25 minutes` in `lib/main.dart` named the
