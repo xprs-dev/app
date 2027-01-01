@@ -77,14 +77,14 @@ jobs:
       - run: flutter pub get
       - run: flutter build apk --release
         if: ${{ inputs.build_number == '' }}
-      - run: flutter build apk --release --split-per-abi --target-platform android-arm64
+      - run: flutter build apk --profile --split-per-abi --target-platform android-arm64
         if: ${{ inputs.build_number != '' }}
 
       - name: Rename artifact
         run: |
           mkdir -p dist
           if [ -n "${{ inputs.build_number }}" ]; then
-            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/xprs.apk
+            cp build/app/outputs/flutter-apk/app-arm64-v8a-profile.apk dist/xprs.apk
           else
             cp build/app/outputs/flutter-apk/app-release.apk dist/xprs.apk
           fi
