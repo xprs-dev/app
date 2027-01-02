@@ -3841,6 +3841,7 @@ that each stop in the log could be laid over what ran inside it:
 | **Social, as it starts in the background**: the newest forty statuses, read there | 108 to 228 ms at each of four starts | read ahead on the reading thread; a wapp of the background starts when that is done (`MeshService.readAhead`, at most 5 s); a question for forty is answered from two hundred kept |
 | **The conversations of a wapp, opened**: eight statements that prepare what is prepared | 10 to 20 ms a wapp | the store says so (`user_version`) |
 | **What came late**, in an answer to another archive: walked and parsed here | 120 ms | `XprsArchive.cameLateLater`, on the reading thread |
+| **Social, the first event after a start**: three pieces of the archive in one call, two thousand rows each | 202 ms | a piece a turn (`SOCIAL_MORE`), five hundred rows each |
 
 Three other explanations for these stops were measured and were wrong: cleaning up memory
 (10 to 20 ms each), waiting for the lock of a file (37 ms, once in a run), reading the
