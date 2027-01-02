@@ -141,5 +141,7 @@ void main() {
         .image;
     expect(((shown as ResizeImage).imageProvider as MemoryImage).bytes.length,
         big.length);
+    // When it was looked at is written two seconds later.
+    await t.pump(const Duration(seconds: 3));
   });
 }

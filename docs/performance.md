@@ -3823,6 +3823,9 @@ that each stop in the log could be laid over what ran inside it:
 | **The counters of the archive**, read again after each batch of the writing thread | 60 ms | they come with its answer (`XprsArchive._apply`) |
 | **An act of a group sent on**: the identity and the acts of the group read here | part of 186 ms | `askLater` |
 | **The list of Mesh**: who can be browsed, asked at every comparison of the sort | 41 of 116 ms | once for each |
+| **Opening a wapp said again that its folder exists**: a commit of the profile each time | 103 ms | only when it is new (`EncryptedProfileStorage.createDirectory`) |
+| **The callsigns of another archive**, fifty statements a turn | 114 ms | one statement for fifty (`XprsGossip.notePointers`) |
+| **The lists of groups known already** written again at each start | part of the start | only what differs (`XprsGroupIndex.noteSource`) |
 | **Loading a wapp**: a hundred functions of the host linked in one turn | 107 ms | slices of 8 ms (`WappEngine.load`) |
 | **Chat read a room again that had been read ahead**: the clean-up of the start deleted something in it, and the whole answer was thrown away | 148 ms | a kept answer loses the rows that went, nothing else (`XprsArchive._dropRooms`) |
 | **Every declaration somebody ever made** was read to say who keeps their mail | 117 ms for one packet | the newest 32 without an end are kept (`XprsArchive._trimDecls`) |
