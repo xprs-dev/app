@@ -1773,8 +1773,9 @@ costs on the ten thousand occasions when it is no.**
 
 The Dart VM service and Android's native heap profiler both work on a **profile
 build**, which is what to reach for when `dumpsys meminfo` says Native Heap is
-growing but the Dart heap is not. Neither needs root; `simpleperf` does, and is
-refused by SELinux on stock builds.
+growing but the Dart heap is not. Neither needs root. `simpleperf` needs none
+either when the app says `<profileable android:shell="true"/>` (TANK2, Android 14,
+§8.70); without that line a stock phone refuses it.
 
 ```sh
 flutter build apk --profile --target-platform android-arm --build-number=<high>
@@ -1811,7 +1812,7 @@ build with symbols kept if a specific call stack is needed.
 ### What the device tools could NOT do (2026-08-07)
 
 Save the next person the hours: on this stock tablet `simpleperf` is refused by
-SELinux; **heapprofd sees only ~200 KB net while the process gains 8 MB**, so it
+SELinux (the app did not say it may be recorded, §8.70); **heapprofd sees only ~200 KB net while the process gains 8 MB**, so it
 misses whatever this is; `getCpuSamples` returns zero samples even when the app
 is launched with `--ez enable-dart-profiling true`; and
 `setTraceClassAllocation` never fires for `_Map`, which is VM-internal.
@@ -3862,3 +3863,77 @@ flash (0). The recorder of Dart did not name these three; `simpleperf` did, in a
 > **A run with the screen off measures nothing.** One run of the gate went through
 > with a dark screen: no frame is drawn and no key arrives. The gate wakes the phone
 > now and fails when it is asleep at the end.
+
+### 8.70 Looking for stops: what two days of it taught (2027-01-02)
+
+8.69 lists what was found. This is how it was found, and what cost time. The work is not
+finished: on the last build measured, one start of five was without a stop.
+
+**Which tool sees what.** Each was right about its part and silent about the rest.
+
+| Tool | Says | Does not say |
+|---|---|---|
+| the stall watch (`main isolate held`) | that it happened, how long, the root of the turn | what ran inside; `(dynamic) => Null` is any `await` |
+| `perf:` lines of a part | which part, when the part was given a name before | anything nobody thought of |
+| a profile build, the samples of Dart | our functions, with callers | the system, other threads, and some stops altogether |
+| `/proc/<pid>/task/<pid>/schedstat`, read every 10 ms | whether the thread ran or waited for a processor | why |
+| `simpleperf` on a release build | everything on every thread, the system included | the names, without the symbols of that build |
+
+**The order that works.**
+
+1. Did the thread run, or wait for a processor? A stop of 141 ms had 85 ms of work in it.
+   The rest was other threads, and no repair of the function named in the log would have
+   helped.
+2. Record the release build with `simpleperf`: `<profileable android:shell="true"/>` in the
+   manifest, `--split-debug-info` in the build, `-e task-clock -g --clockid realtime`, so that
+   the samples have the time of the log. Names of `libapp.so` come from the symbols file.
+3. Cut the samples at the stops (the log says the end and the length) and read whole
+   chains of callers. The function with most samples was `aesCbcEncode` each time: it says
+   that a store was read, not who read it. One sample in ten carries the whole chain, and
+   that one names the caller.
+4. Count what the other threads did in the same stretch. That is how the compiler of the
+   wapps was seen: 570 of 898 samples.
+
+> **Work moved off the thread that draws still needs a processor.** With eight things moved
+> to other threads and all started in the same second, the thread that draws waited for its
+> turn. Move it, and also spread it: one after the other, when nobody waits for it.
+
+> **A start is not one measurement.** The same build gave no stop, one, and three in
+> consecutive starts. One good run proves nothing and one bad run does not say a repair
+> failed. Five starts, each stop counted, before and after.
+
+> **Count a stop once.** The watch writes a line for the turn and one for what ran in it, with
+> the same time. Fifteen lines were about eight stops.
+
+> **Number the guesses, and measure each before repairing it.** Cleaning up memory, the lock
+> of a file and the flash were all plausible, and all wrong. Each took one run to refute. A
+> repair built on any of them would have changed code for nothing.
+
+> **Just under the limit is not repaired.** Three stops of 100 to 103 ms are three pieces of
+> work nobody has cut yet. On a slower phone they are twice as long.
+
+> **The number that is shown and the number that decides are two questions.** How much mail
+> waits may be a second old in a beacon. "Is anything owed?" may not be answered "no" from an
+> old number: a message would stay where it is. `pendingCount` and `owesMail` are two
+> functions for that reason.
+
+> **An answer from another thread is older than it looks.** What was written since it was asked
+> for is not in it, and a newer count made here must not be replaced by it. Whoever keeps such
+> an answer compares what changed meanwhile.
+
+> **The tool has to see the start.** The gate read a ring of 2,000 lines once at the end and never
+> saw the first minute, where nearly all of this was. A check that passes is asked first what
+> it cannot see.
+
+**What is missing:**
+
+- The stops that are left at the start have no cause yet, and neither has one of 474 ms a minute
+  after a start (build 402111, once in five starts).
+- The gate starts the app once. It should start it five times and fail on any of them.
+- All of this is from one phone, TANK2. The slow phone of 8.67 was not measured again.
+- Nothing compares the recordings by itself. The scripts that cut the samples at the stops are not in
+  `tool/` yet; until they are, the next person writes them again.
+- The start has no plan. Each service starts when its turn comes up in the code. What is not needed
+  for the first picture has no common place to wait.
+- Battery and memory with these changes were not measured: answers that are kept take memory, and more
+  threads are not less work.
