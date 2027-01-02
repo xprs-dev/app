@@ -3828,6 +3828,7 @@ that each stop in the log could be laid over what ran inside it:
 | **The lists of groups known already** written again at each start | part of the start | only what differs (`XprsGroupIndex.noteSource`) |
 | **The status answer again**: everything else it says, in the turn in which the counts arrived | 137 ms | a turn for each part, and a slow one names itself (`_part`) |
 | **Chat, the first event**: the three public rooms read back in one call | 188 and 218 ms | a room a turn: Chat publishes an event to itself for the next (`CHAT_MORE`) |
+| **For whom mail is held**: every held message read whole, at each status and each look of Mesh | 77 and 99 ms | read with the counts on the thread of the store (`MeshStore.heldSeen`) |
 | **Loading a wapp**: a hundred functions of the host linked in one turn | 107 ms | slices of 8 ms (`WappEngine.load`) |
 | **Chat read a room again that had been read ahead**: the clean-up of the start deleted something in it, and the whole answer was thrown away | 148 ms | a kept answer loses the rows that went, nothing else (`XprsArchive._dropRooms`) |
 | **Every declaration somebody ever made** was read to say who keeps their mail | 117 ms for one packet | the newest 32 without an end are kept (`XprsArchive._trimDecls`) |
