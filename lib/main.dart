@@ -80,7 +80,7 @@ Future<void> main(List<String> args) async {
   // A tenth of a second: what a person feels, and what the stall gate
   // fails on (tool/stall_gate.py). Lines are capped per minute.
   final watch =
-      StallWatch(report: LogService.instance.add, thresholdMs: 100);
+      StallWatch(report: LogService.instance.add, thresholdMs: 100, recordEvery: 1, recordAtStart: const Duration(minutes: 25));
   runZonedGuarded(_boot, zoneSpecification: watch.spec, (error, stack) {
     // The zone outlives boot, so it catches every uncaught async error for the
     // life of the process. Only the ones that land before the first runApp are
