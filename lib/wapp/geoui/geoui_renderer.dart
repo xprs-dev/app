@@ -1231,6 +1231,26 @@ class _GeoUiScreenRendererState extends State<GeoUiScreenRenderer> {
     // live view that has frozen.
     final capRaw = widget.bindings.getValue('${name}__caption');
     final caption = capRaw is String ? capRaw : null;
+    // `"shape": "whole"`: all of it, as high and as wide as it is. For a picture that
+    // is looked at and not a frame filled with one; nothing while there is none.
+    if (field.getString('shape') == 'whole') {
+      if (provider == null) return const SizedBox.shrink();
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 460, maxWidth: 460),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Stack(
+              alignment: Alignment.bottomLeft,
+              children: [
+                Image(image: provider, fit: BoxFit.contain, gaplessPlayback: true),
+                if (caption != null && caption.isNotEmpty) Positioned.fill(child: _imageCaption(caption)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     if (wide) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,

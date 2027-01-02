@@ -2321,6 +2321,9 @@ maxBytes`). Any wapp reading an address it did not vet sends one.
   `_pickCallsign`): a wapp opens that screen; the answer is the command
   `<field>_picked` with `<field>_call`, plus the secret `<field>_nsec` unless
   the kind keeps its key in the core (X5).
+- **An image field with `"shape": "whole"`** shows all of a picture, as high and as wide
+  as it is, and nothing while there is none (the picture a weather satellite is sending,
+  Devices). `wide` fills a frame and cuts the rest.
 - **An image field takes a web URL** (`_imageForPicture`): `https://` goes
   through `bannerImage`, decoded bounded like every network picture.
 

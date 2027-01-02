@@ -1301,8 +1301,9 @@ opened.
   are the presets of the page. A preset listens for what is there and nothing else
   (`radioOffAt`). The page draws the switches, the usual frequencies and the
   traffic from what the core lists, so the wapp is not touched. A carrier that
-  needs the samples and not the sound (ADS-B, 1090 MHz) needs one more thing: to
-  be given them before `FmReceiver`.
+  needs the band and not the sound is `wide`: it is given 192000 samples a second
+  (`FmReceiver.band`) and measures the shift of its sender itself (the weather
+  satellites). ADS-B, 1090 MHz, needs more than that and would be given the samples.
 - **Before a language that carries other people's private messages is added**
   (pagers do), its default is off and it is asked what may be done with what is
   heard: listening to it is not allowed everywhere. Pagers are `asked: true`: on
@@ -1324,6 +1325,35 @@ opened.
 - **An answer goes back in the language of the sender.** Each language may write
   a packet or decline (`RadioLanguage.write`); XPRS, which can say anything,
   is asked last. The traffic has a direction, and every line says `in` or `out`.
+- **Weather pictures (2027-01-02).** METEOR-M satellites send a picture of the Earth
+  below them on 137.9 MHz. By layer:
+
+  | piece | where |
+  |---|---|
+  | samples to whole frames, errors corrected | `lrpt/lrpt_receiver.dart`, pure, on the worker of the radio |
+  | frames to strips to pictures | `lrpt/lrpt_picture.dart`, pure, on a thread of its own (`radio_pictures.dart`), so that a picture is not lost when the radio stops |
+  | the pictures of a pass kept, turned, deleted | `RadioService`, in the store of media like any picture; `XprsFileIndex.own` keeps them from being announced as held here |
+  | shown, shared | the Devices wapp (a simulated one is not shared); sharing is a message in the Regional chat through `hal_xprs_post`, only when somebody asks for it |
+
+  A whole frame is proof that the satellite is there, so its passes are learned from
+  frames as others are from packets, each satellite by itself (it says who it is).
+  Nothing is known of where it is: the pictures have no map, and the person turns one
+  that stands on its head.
+- **What to receive is chosen from templates (2027-01-02)**, in plain words and with one
+  tap (`radio_templates.dart`, a list of the core): a template sets the frequencies, the
+  protocols and what comes first, and starts the radio. Setting them by hand is behind
+  "My own choice" and comes back as it was left. What was learned on a frequency, such as
+  when a satellite passes, is kept while another template holds.
+- **Its owner decides where a radio listens (2027-01-02)**: where most is said, in the
+  order of a list, or on one frequency alone (`RadioShare`). A pass of a satellite comes
+  first only where the owner said so (`ahead`), or by its place in the list. The page
+  says where it listens and why (`RadioPlan.why`).
+- **What a radio heard and sent is kept for 30 days** (`radio_history.dart`), private
+  calls to pagers with their words too, and the pictures of the newest 30 passes. It is a
+  store of the profile, encrypted with it, read by the page of the radio and by nothing
+  else: a line of it is not a packet and never leaves the device.
+- **The page offers what a radio can do.** `sends` is false for one without a way out:
+  then nothing about sending is on its page.
 - **Only a simulation sends.** Every radio has a switch for it on its page:
   the same `X4`, on a simulated air and not at its antenna.
   `simulated_air_io.dart` is a folder two devices share (`station/air` where XPRS
