@@ -3847,6 +3847,7 @@ that each stop in the log could be laid over what ran inside it:
 | **A page of history**: the corrections of a group and the key of each signer, read here | 120 ms | read like the page, on the reading thread (`_ReadFixes`, `_Page.keys`) |
 | **The settings of a wapp**, saved in the turn of the event that changed them | 65 of 127 ms | a turn of their own (`WappEventBroker.later`) |
 | **The first copies for the archives**, before it was known whether hub1 is there: read and its signature checked here | 115 and 120 ms | they wait for the answer of the other threads (`XprsCanonical.knowing`) |
+| **The look for a world map**, at the first start after an update: the list of known archives read here, while the other thread had it nearly done | 426 ms | who can wait for the list does, and all wait for one reading (`xprsKnownArchiversLater`) |
 
 Three other explanations for these stops were measured and were wrong: cleaning up memory
 (10 to 20 ms each), waiting for the lock of a file (37 ms, once in a run), reading the
