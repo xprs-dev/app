@@ -1184,6 +1184,16 @@ want of a role, and never on a clock.
 shelf remembers what each is called in the torrent (`collectionRename`), and the next look
 at the folder goes by that.
 
+**What the owner does in the folder is in the history** (2027-01-02, Torrents 0.13.2): one
+entry for each look that changed something, however many versions it took, with the files
+added, updated and removed (`TorrentFold.noteFolder`, written in the version that lists
+them). What the owner does, there and in the app, is listed as "Owner" and not by callsign,
+because a torrent does not publish who owns it. It can be undone while it only added files,
+at most 2000 and not the first ones of the torrent: an earlier content and a file deleted
+from the folder are not on the device any more. Folders synchronized before 0.13.2 have no
+entries. Titles and descriptions written by the owner are not listed, on purpose
+(2027-01-02).
+
 **Files in ZX archives** (`TorrentVault`): named by their hash, 2 GB for each archive,
 packed in groups of 64 MB with at most 48 MB for the library, paused on battery. Reading,
 giving to others and playing go straight out of the archive. Originals are never deleted; a
