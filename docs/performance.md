@@ -3810,6 +3810,12 @@ that each stop in the log could be laid over what ran inside it:
 | **The decoration handed to the archives**: for each, when hub1 was last heard and whether that archive is on mobile data, read anew | 76 of 116 ms | read before the first packet is let in and renewed on the reading thread (`MeshService._warmAnnounced`); `xprsWarmMetered` on the reading thread |
 | **A receipt, and a station saying it keeps a message**: the signature checked where the packet is taken in | 110 ms for one | waits at the door for the crypto thread, as an identity does, in the order of its author (`PacketGateway._afterKey`) |
 | **The list of packets** (XPRS page), redrawn while it is open: the end of the message was looked for from its front at each of some thousand pieces | 142 ms | the end is known (`end_of` in `apps/xprs/main.c`); each row is sorted into its sections once |
+| **One packet taken in**: no single fault, eight small jobs in one turn, each with its own read or write | 103 to 208 ms | the next five rows |
+| what it says of a file: a commit each, most of them saying again what stood there | the largest share | written together half a second later, a repeat not at all (`MediaRefIndex.flush`) |
+| who else has that file, read twice for each record | second | once, and not again for ten minutes (`XprsFileIndex`) |
+| whether a packet of our own is held already | third | `XprsArchive.holdsLater`, on the reading thread |
+| a message for several wapps: all of them in the turn of the packet | 102 ms | a turn for each (`WappEventBroker.ownTurns`) |
+| how much mail of others is held, counted for each overheard frame | 4 percent | counted again only near the limit (`MeshStore._full`); decorations, `hears:` and asks wait for their signature check at the door |
 | **Loading a wapp**: a hundred functions of the host linked in one turn | 107 ms | slices of 8 ms (`WappEngine.load`) |
 | **Chat read a room again that had been read ahead**: the clean-up of the start deleted something in it, and the whole answer was thrown away | 148 ms | a kept answer loses the rows that went, nothing else (`XprsArchive._dropRooms`) |
 | **Every declaration somebody ever made** was read to say who keeps their mail | 117 ms for one packet | the newest 32 without an end are kept (`XprsArchive._trimDecls`) |

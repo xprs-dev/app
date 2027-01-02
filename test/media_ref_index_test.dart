@@ -64,16 +64,19 @@ void main() {
         pkt('t:file f:X1ARKL d:X1WATT ts:2026-09-08_10:00:01 r:zz99 '
             'file:$original.jpg size:2457600'),
         msgId: 'x');
+    MediaRefIndex.instance.flush();
     expect(told, isEmpty);
     MediaRefIndex.instance.note(
         pkt('t:message f:X1ARKL d:X1WATT ts:2026-09-08_10:00:00 '
             'file:$preview.jpg size:23800 m:x'),
         msgId: 'aa11bb');
+    MediaRefIndex.instance.flush();
     expect(told, isEmpty, reason: 'a message names no original');
     MediaRefIndex.instance.note(
         pkt('t:file f:X1ARKL d:X1WATT ts:2026-09-08_10:00:01 r:aa11bb '
             'file:$original.jpg size:2457600 name:antenna.jpg'),
         msgId: 'y');
+    MediaRefIndex.instance.flush();
     expect(told, [preview]);
   });
 

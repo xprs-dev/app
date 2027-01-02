@@ -3280,6 +3280,8 @@ done; `watch/standstill.dart` watches the server itself.
 - `XprsArchive.hasExchangedLater(a, b)` (core): whether two callsigns ever wrote
   to each other, read on the reading thread of the archive; `hasExchanged` only
   where the answer is needed at once.
+- `XprsArchive.holdsLater(id)` (core): is this packet held, answered by the reading
+  thread; `wireById` only where the answer cannot wait.
 - `xprsWarmMetered(calls)` (core): which archives are on mobile data, looked up on
   the reading thread before `xprsArchiverMetered` is asked for each.
 - `stationProofWarm(proof)` (core): both signatures of a station's proof on the
