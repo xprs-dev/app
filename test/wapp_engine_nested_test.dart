@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xprs/profile/profile_storage.dart';
 import 'package:xprs/wapp/hal_permissions.dart';
 import 'package:xprs/wapp/wapp_engine.dart';
 import 'package:xprs_core/src/services/events/wapp_event_broker.dart';
@@ -96,5 +97,49 @@ void main() {
         reason: 'one a turn: $depths');
     e.dispose();
     broker.unregisterEngine('busy');
+  }, skip: ready ? false : 'needs WASM_RUN_DART_DYNAMIC_LIBRARY');
+
+  test('settings set in an event are saved in the turn after it, and at the end',
+      () async {
+    final broker = WappEventBroker.instance;
+    final was = WappEventBroker.ownTurns;
+    addTearDown(() => WappEventBroker.ownTurns = was);
+    final storage = MemoryProfileStorage();
+    String onDisk() {
+      final b = storage.readBytesSync('kv.json');
+      return b == null ? '' : utf8.decode(b);
+    }
+
+    final e = WappEngine(headless: true)
+      ..setAppId('saver')
+      ..setStorage(storage)
+      ..grantedPermissions = HalPermission.all;
+    WappEventBroker.ownTurns = false;
+    await e.load(_module);
+    e.init();
+    var n = 0;
+    broker
+      ..registerEngine('setter', onEvent: () {
+        // Inside the event of the module, as its own host calls are.
+        e.kvSet('n', '${++n}');
+        WappEventBroker.ownTurns = true;
+      })
+      ..subscribe('setter', 'heard');
+    addTearDown(() => broker.unregisterEngine('setter'));
+
+    broker.publish('host', 'said', 'x');
+    expect(n, 1);
+    expect(e.kvGet('n'), '1', reason: 'readable at once');
+    expect(onDisk(), '', reason: 'not in the turn of the event');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(onDisk(), '{"n":"1"}');
+
+    WappEventBroker.ownTurns = false;
+    broker.publish('host', 'said', 'x');
+    expect(onDisk(), '{"n":"1"}');
+    e.dispose();
+    expect(onDisk(), '{"n":"2"}', reason: 'closed before its turn came');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(onDisk(), '{"n":"2"}');
   }, skip: ready ? false : 'needs WASM_RUN_DART_DYNAMIC_LIBRARY');
 }
