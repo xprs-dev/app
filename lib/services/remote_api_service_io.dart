@@ -2396,9 +2396,13 @@ class RemoteApiService {
     Map<String, dynamic> mesh;
     try {
       final counts = await MeshStore.instance.countsLater();
-      mesh = {
-        ...jsonDecode(MeshService.instance.statusJson())
-            as Map<String, dynamic>,
+      // A turn for each part: together they held the thread that draws for
+      // 137 ms at the start (TANK2, performance.md 8.69).
+      final service = await _part(
+          'mesh',
+          () => jsonDecode(MeshService.instance.statusJson())
+              as Map<String, dynamic>);
+      final store = await _part('store', () => {
         'storeReady': MeshStore.instance.ready,
         'pendingMsgs': MeshStore.instance.ready
             ? MeshStore.instance.pendingCount()
@@ -2408,6 +2412,8 @@ class RemoteApiService {
         'spoolReady': MeshBulkSpool.instance.ready,
         'spoolPending': MeshBulkSpool.instance.pendingCount(),
         'transfers': MeshBulkSpool.instance.transfersJson(),
+      });
+      final radio = await _part('radio', () => {
         'dialable': BleService.instance.meshDialable(),
         // Peers heard recently that CANNOT be dialled, and why. Empty while
         // beacons keep arriving from nobody dialable is the signature of a
@@ -2421,6 +2427,8 @@ class RemoteApiService {
         // previous version of this gate read a table that is always empty and
         // there was no way to SEE that from outside the app.
         'custody': BleService.instance.custodyStatus(),
+      });
+      final said = await _part('packets', () => {
         // Protocol wires refused at the one door into what a person reads.
         // Climbing means machinery is still being handed to the chat by some
         // caller — visible here instead of on somebody's screen.
@@ -2458,6 +2466,8 @@ class RemoteApiService {
         'fetch': XprsFetch.instance.json,
         // 12.1: how often this station told its archivers who it hears.
         'hearsReports': MeshService.instance.hearsReports,
+      });
+      final rest = await _part('delivery', () => {
         'courier': {
           'aired': MeshCourierCounters.aired,
           'ingested': MeshCourierCounters.ingested,
@@ -2493,11 +2503,12 @@ class RemoteApiService {
               <MeshNeighbor>[])
             n.callsign: [n.pendingMsgs, n.pendingBulk]
         },
-      };
+      });
+      mesh = {...service, ...store, ...radio, ...said, ...rest};
     } catch (e) {
       mesh = {'error': '$e'};
     }
-    return {
+    return _part('profile', () => {
       'app': 'xprs',
       'build': kXprsBuildTag,
       // Wedge forensics: the Dart VM service URI (with its auth token) is the
@@ -2535,7 +2546,19 @@ class RemoteApiService {
       })(),
       'wappCount': wapps.length,
       'wapps': [for (final w in wapps) w['id']],
-    };
+    });
+  }
+
+  /// One part of the status answer, in a turn of its own. One that is slow
+  /// says so by name.
+  Future<Map<String, dynamic>> _part(
+      String name, Map<String, dynamic> Function() read) async {
+    await Future<void>.delayed(Duration.zero);
+    final at = Stopwatch()..start();
+    final out = read();
+    final ms = at.elapsedMilliseconds;
+    if (ms >= 50) LogService.instance.add('perf: status $name took ${ms}ms');
+    return out;
   }
 
   /// Resolve an installed wapp (by folder / id / name) to its package dir, or
