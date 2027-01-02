@@ -908,20 +908,42 @@ class WappEngine {
     }
   }
 
-  Future<void> load(Uint8List wasmBytes, {WasmModule? precompiled}) async {
+  /// The compilation in progress for an engine nobody waits for.
+  static Future<void> _compiling = Future.value();
+
+  /// One core, one module after the other: at the start every wapp of the
+  /// background was compiled at once on all cores, and the thread that draws
+  /// waited for a processor (TANK2, 570 of 898 samples of a stop of 141 ms;
+  /// performance.md 8.69).
+  static Future<WasmModule> _compileQuietly(Uint8List bytes, bool? fuel) {
+    final done = _compiling.then((_) => compileWasmModule(bytes,
+        config: ModuleConfig(
+            consumeFuel: fuel,
+            wasmtime: const ModuleConfigWasmtime(
+                wasmSimd: true, parallelCompilation: false))));
+    _compiling = done.then((_) {}, onError: (Object _) {});
+    return done;
+  }
+
+  /// [background]: nobody is looking at a screen for this engine.
+  Future<void> load(Uint8List wasmBytes,
+      {WasmModule? precompiled, bool background = false}) async {
     _stopwatch.start();
     // Compiling a large module (the media player wapp is ~2.7 MB) takes
     // seconds on phones — callers that replay the same wapp repeatedly
     // (inline video, poster generation) pass a cached [precompiled] module.
+    final fuel = fuelPerCall != null ? true : null;
     final module = precompiled ??
-        await compileWasmModule(
-          wasmBytes,
-          config: ModuleConfig(
-            consumeFuel: fuelPerCall != null ? true : null,
-            wasmtime: const ModuleConfigWasmtime(
-                wasmSimd: true, parallelCompilation: true),
-          ),
-        );
+        (background
+            ? await _compileQuietly(wasmBytes, fuel)
+            : await compileWasmModule(
+                wasmBytes,
+                config: ModuleConfig(
+                  consumeFuel: fuel,
+                  wasmtime: const ModuleConfigWasmtime(
+                      wasmSimd: true, parallelCompilation: true),
+                ),
+              ));
     final builder = module.builder();
 
     // ── System HAL ──

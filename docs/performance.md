@@ -3833,6 +3833,14 @@ that each stop in the log could be laid over what ran inside it:
 | **Chat read a room again that had been read ahead**: the clean-up of the start deleted something in it, and the whole answer was thrown away | 148 ms | a kept answer loses the rows that went, nothing else (`XprsArchive._dropRooms`) |
 | **Every declaration somebody ever made** was read to say who keeps their mail | 117 ms for one packet | the newest 32 without an end are kept (`XprsArchive._trimDecls`) |
 | **The people of a list**: name and picture of each read while it was drawn | 24 of 104 ms | `XprsProfiles.pictureSeen`: read on the reading thread, the list is told once |
+| **A beacon**: how much mail waits, counted over the whole custody store | 122 ms | the number the thread of the store counted last, and what came since (`MeshStore.pendingCount`); what is decided by it asks `owesMail` |
+| **Somebody proves whom they visit** (`/xprs/prove`): a signature and our own identity looked up, in one turn | 105 ms | signed on the crypto thread (`signAsStationAway`), the identity looked up every ten minutes |
+| **The wapps of the background, compiled at once on all cores** while Chat read its rooms | 141 ms, 85 of them running: the rest waited for a processor | one core, one module after the other (`WappEngine.load(background: true)`); a page that is opened still gets them all |
+
+Three other explanations for these stops were measured and were wrong: cleaning up memory
+(10 to 20 ms each), waiting for the lock of a file (37 ms, once in a run), reading the
+flash (0). The recorder of Dart did not name these three; `simpleperf` did, in a build that says
+`<profileable android:shell="true"/>`, with the names from `--split-debug-info`.
 
 > **Many statements, one transaction.** The work of each was small. The commit of each,
 > and the empty memory after it, was the cost.

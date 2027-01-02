@@ -654,7 +654,7 @@ class BotRunner {
         ..maySubscribe = (t) =>
             (t != 'xprs.message' && t != 'xprs.reaction') ||
             (_usesCache[call] ?? const <String>[]).contains('groups');
-      await engine.load(Uint8List.fromList(wasm));
+      await engine.load(Uint8List.fromList(wasm), background: true);
       final r = _running[call] = _Running(call, engine);
       void drainSoon() {
         if (r.drainScheduled) return;

@@ -180,7 +180,7 @@ class BackgroundWappManager {
       } else {
         prefs.declaredBackground.remove(name);
       }
-      await engine.load(wasm);
+      await engine.load(wasm, background: true);
       // The words a headless wapp composes (a notification, a note in a
       // room) in the person's language, as its page does (WappPage.
       // _reloadI18n). Without a table every hal_i18n_get missed and the C
