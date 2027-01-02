@@ -3842,6 +3842,11 @@ that each stop in the log could be laid over what ran inside it:
 | **The conversations of a wapp, opened**: eight statements that prepare what is prepared | 10 to 20 ms a wapp | the store says so (`user_version`) |
 | **What came late**, in an answer to another archive: walked and parsed here | 120 ms | `XprsArchive.cameLateLater`, on the reading thread |
 | **Social, the first event after a start**: three pieces of the archive in one call, two thousand rows each | 202 ms | a piece a turn (`SOCIAL_MORE`), five hundred rows each |
+| **Check-in, as it starts in the background**: twenty statements that prepare its database, a round of visits, three hundred events read for the kinds of place | 109 to 146 ms at each of four starts | a mark in the database; the rest a step a turn (`CI_MORE`) |
+| **The custody store aged out** what is old, here, a step a turn | 100 ms for one step | found and deleted on the thread of the store (`MeshStore._sweepAway`) |
+| **A page of history**: the corrections of a group and the key of each signer, read here | 120 ms | read like the page, on the reading thread (`_ReadFixes`, `_Page.keys`) |
+| **The settings of a wapp**, saved in the turn of the event that changed them | 65 of 127 ms | a turn of their own (`WappEventBroker.later`) |
+| **The first copies for the archives**, before it was known whether hub1 is there: read and its signature checked here | 115 and 120 ms | they wait for the answer of the other threads (`XprsCanonical.knowing`) |
 
 Three other explanations for these stops were measured and were wrong: cleaning up memory
 (10 to 20 ms each), waiting for the lock of a file (37 ms, once in a run), reading the
@@ -3932,8 +3937,8 @@ finished: on the last build measured, one start of five was without a stop.
 
 **What is missing:**
 
-- The stops that are left at the start have no cause yet, and neither has one of 474 ms a minute
-  after a start (build 402111, once in five starts).
+- Two long stops have no cause yet: 474 ms a minute after a start (build 402111) and 785 ms half
+  a minute into one (402113). Each came once in five starts and never while it was recorded.
 - The gate starts the app once. It should start it five times and fail on any of them.
 - All of this is from one phone, TANK2. The slow phone of 8.67 was not measured again.
 - Nothing compares the recordings by itself. The scripts that cut the samples at the stops are not in

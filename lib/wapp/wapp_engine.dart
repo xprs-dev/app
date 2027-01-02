@@ -544,6 +544,21 @@ class WappEngine {
   Timer? _kvSoon;
   bool _kvDue = false;
 
+  /// What [export] set is saved when it returned; after an event in a turn of
+  /// its own, where the host gives turns: event and commit together held the
+  /// thread that draws for 127 ms (TANK2). [dispose] saves what still waits.
+  void _saveKvAfter(String export) {
+    if (export != 'module_handle_event' || !WappEventBroker.ownTurns) return _saveKv();
+    if (_kvWaits) return;
+    _kvWaits = true;
+    WappEventBroker.instance.later(() {
+      _kvWaits = false;
+      if (_kvDue) _saveKv();
+    });
+  }
+
+  bool _kvWaits = false;
+
   void _saveKv() {
     // Several keys set in one call of the module are saved once, when it
     // returns ([_timedCall], [tick]).
@@ -6123,7 +6138,7 @@ class WappEngine {
       f.call([]);
     } finally {
       _inModule--;
-      if (_kvDue && _inModule == 0) _saveKv();
+      if (_kvDue && _inModule == 0) _saveKvAfter(export);
     }
     WappCost.add(_appId ?? '?',
         export == 'module_handle_event' ? 'event' : export, sw.elapsedMicroseconds);

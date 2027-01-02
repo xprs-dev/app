@@ -3267,6 +3267,22 @@ done; `watch/standstill.dart` watches the server itself.
   and must be synchronous. For what the device says by itself.
 - `XprsArchive.warmNewest(types, limit:)` (core): the newest of some types, read
   ahead on the reading thread for a caller that cannot wait.
+- `MeshService.readAhead` (core): completes when what is read ahead at the start is
+  there, at most 5 s after the first who waits. For what starts with the app and
+  would otherwise read the archive itself.
+- `XprsArchive.cameLateLater`, `correctionsInLater` (core): two questions of their
+  own read on the reading thread; the operations of `_ArchiveReader` are the shape
+  for the next.
+- `MeshStore.pendingCount()` / `owesMail` (core): a number to show, and the
+  decision. Never decide by the number.
+- `XprsCanonical.knowing` (core): awaited before copies are handed to the archives.
+- `WappEventBroker.later(job)` (core): work of the host in a turn of its own, in one
+  row with the wapps that wait for theirs.
+- `WappEngine.load(bytes, background: true)` (app): compiled on one core, after the
+  others, for a wapp nobody waits for.
+- A wapp with much to do takes a piece a call and publishes an event to itself for the
+  next (`CHAT_MORE`, `SOCIAL_MORE`, `CI_MORE` in apps). The content must not be empty:
+  the host does not hand on an event without one.
 - `PacketGateway.hold()` / `release()` (core): packets wait at the door, in order,
   while whoever receives them is being set up.
 - `XprsArchive.queryLater` (core): the packet archive read on a thread of its
