@@ -67,6 +67,9 @@ void _drainEngineLogs(WappEngine engine) {
 /// inline playback and every poster generation made the first frame take
 /// tens of seconds (and tripped the "unsupported codec" timeout). Keyed by
 /// wapp dir + byte length so a wapp update naturally misses the cache.
+/// Filled by the first video somebody is shown, never at the start: compiling
+/// it ahead took all eight cores for two seconds of every start, mostly for
+/// nobody (TANK2, docs/performance.md 8.69).
 class WappModuleCache {
   WappModuleCache._();
   static final Map<String, Future<WasmModule>> _cache = {};
@@ -90,23 +93,6 @@ class WappModuleCache {
       );
       return m;
     });
-  }
-}
-
-/// Pre-compile the player wapp's decoder module so the first inline playback
-/// skips the multi-second wasmtime compile (wasm_run has no module
-/// serialization — the cache is per-session). No-op when no frame-push
-/// player wapp is installed. Called shortly after startup from main.dart.
-Future<void> warmVideoDecoderModule() async {
-  try {
-    final matches = framePushPlayersFor('mp4');
-    if (matches.isEmpty) return;
-    final dirPath = matches.first.manifest.dirPath;
-    final wasm = await wappPackageStorage(dirPath).readBytes('app.wasm');
-    if (wasm == null) return;
-    await WappModuleCache.compile(dirPath, wasm);
-  } catch (e) {
-    _wvpLog('warm compile failed: $e');
   }
 }
 

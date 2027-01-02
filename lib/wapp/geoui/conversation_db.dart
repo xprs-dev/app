@@ -61,7 +61,14 @@ class ConversationDb {
     return out;
   }
 
+  /// What [_migrate] makes; one more when it changes.
+  static const int _schema = 1;
+
   void _migrate() {
+    // Said by the store itself: eight statements with nothing to prepare took
+    // the lock of the file each time (docs/performance.md 8.69).
+    final v = _db.select('PRAGMA user_version').firstOrNull?['user_version'];
+    if (v is int && v >= _schema) return;
     _db.execute('''
       CREATE TABLE IF NOT EXISTS threads (
         field       TEXT NOT NULL,
@@ -109,6 +116,7 @@ class ConversationDb {
         PRIMARY KEY (field, rid)
       );
     ''');
+    _db.execute('PRAGMA user_version = $_schema');
   }
 
   // ── writes ────────────────────────────────────────────────────────────

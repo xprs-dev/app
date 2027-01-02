@@ -3837,6 +3837,10 @@ that each stop in the log could be laid over what ran inside it:
 | **A beacon**: how much mail waits, counted over the whole custody store | 122 ms | the number the thread of the store counted last, and what came since (`MeshStore.pendingCount`); what is decided by it asks `owesMail` |
 | **Somebody proves whom they visit** (`/xprs/prove`): a signature and our own identity looked up, in one turn | 105 ms | signed on the crypto thread (`signAsStationAway`), the identity looked up every ten minutes |
 | **The wapps of the background, compiled at once on all cores** while Chat read its rooms | 141 ms, 85 of them running: the rest waited for a processor | one core, one module after the other (`WappEngine.load(background: true)`); a page that is opened still gets them all |
+| **The video decoder, compiled at every start** on all eight cores for two seconds, in case somebody plays a video | 16 s of processor time; 845 of 1,691 samples of a stop of 224 ms | by the first video that is shown (`WappModuleCache`) |
+| **Social, as it starts in the background**: the newest forty statuses, read there | 108 to 228 ms at each of four starts | read ahead on the reading thread; a wapp of the background starts when that is done (`MeshService.readAhead`, at most 5 s); a question for forty is answered from two hundred kept |
+| **The conversations of a wapp, opened**: eight statements that prepare what is prepared | 10 to 20 ms a wapp | the store says so (`user_version`) |
+| **What came late**, in an answer to another archive: walked and parsed here | 120 ms | `XprsArchive.cameLateLater`, on the reading thread |
 
 Three other explanations for these stops were measured and were wrong: cleaning up memory
 (10 to 20 ms each), waiting for the lock of a file (37 ms, once in a run), reading the

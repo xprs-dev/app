@@ -37,6 +37,7 @@ import 'geoui/conversation_db.dart';
 import 'geoui/conversation_store.dart';
 import 'shared_media_fetch.dart';
 import '../services/log_service.dart';
+import '../services/mesh/mesh_service.dart';
 import '../services/notification_service.dart';
 import '../services/wapp_unread_service.dart';
 import '../services/hero/hero_inbox.dart';
@@ -562,6 +563,8 @@ class _WappBackgroundService extends BackgroundService {
     // A turn of its own: a page that closes starts its wapp again here while
     // the next page opens, and the two together held the thread that draws for
     // 103 ms (TANK2, docs/performance.md 8.69).
+    // What it asks for as it starts is read ahead on a thread of the archive.
+    await MeshService.instance.readAhead;
     await Future<void>.delayed(Duration.zero);
     if (_ended) return;
     engine.init();

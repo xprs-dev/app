@@ -14,7 +14,6 @@ import 'services/xprs/archiver_stats.dart';
 import 'services/media/media_fetch.dart';
 import 'wapp/shared_media_fetch.dart';
 import 'wapp/native/media_capability.dart';
-import 'wapp/native/wasm_video_player.dart' show warmVideoDecoderModule;
 import 'wapp/native/wasm_video_session.dart';
 import 'services/power_governor.dart';
 import 'services/i2p/i2p_background_service.dart';
@@ -487,14 +486,6 @@ Future<void> _boot() async {
   }
 
   runApp(IwiApp(messengerKey: rootMessengerKey));
-
-  // Warm the video decoder wasm module off the critical path: the first tap
-  // on an inline video then skips the multi-second wasmtime compile
-  // (wasm_run has no module serialization, so this is per-session). Delayed
-  // so it never competes with first paint; the compile itself runs on
-  // wasmtime's native threads.
-  unawaited(
-      Future<void>.delayed(const Duration(seconds: 3), warmVideoDecoderModule));
 
   // Remote-control API: start after runApp so the root navigator is live
   // (it backs /api/launch). Gated by a setting (default off); see Settings.
