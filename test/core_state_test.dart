@@ -12,6 +12,8 @@
  * Two properties carry the whole design, and both are here: a change is
  * ANNOUNCED, and a burst is announced ONCE.
  */
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xprs/services/receive/core_state.dart';
@@ -115,6 +117,28 @@ void main() {
     for (final t in CoreState.topics) {
       expect(CoreState.instance.revisionOf(t), 2);
     }
+  });
+
+  test('several topics go out one a turn, and then nothing is armed', () {
+    fakeAsync((t) {
+      const all = [CoreState.groups, CoreState.names, CoreState.people];
+      WappEventBroker.instance.registerEngine('t');
+      for (final x in all) {
+        WappEventBroker.instance.subscribe('t', x);
+      }
+      final seen = <String>[], between = <int>[];
+      CoreState.onPublish = (x, _) {
+        seen.add(x);
+        scheduleMicrotask(() => between.add(seen.length));
+      };
+      for (final x in all) {
+        CoreState.instance.changed(x);
+      }
+      t.elapse(CoreState.window);
+      expect(seen, all);
+      expect(between, [1, 2, 3], reason: 'the turn ends after each');
+      expect(t.pendingTimers, isEmpty);
+    });
   });
 
   test('a wapp datagram topic is named after the wapp, not shared', () {

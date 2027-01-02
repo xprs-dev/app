@@ -3274,6 +3274,9 @@ done; `watch/standstill.dart` watches the server itself.
 - `XprsArchiveAsk` with `XprsArchive.ask` / `askLater` (core): one question to
   the archive as a value, with everything `query` knows (own rows, mail of a
   person, about whom), answered here or on the reading thread.
+- `XprsProfiles.pictureSeen(call)` (core), `stationAvatarImage(call, later: true)`
+  (app): the picture of somebody in a list. Null while the reading thread of the
+  archive looks; `XprsProfiles.revision` ticks once for all who were asked about.
 - `XprsArchive.hasExchangedLater(a, b)` (core): whether two callsigns ever wrote
   to each other, read on the reading thread of the archive; `hasExchanged` only
   where the answer is needed at once.

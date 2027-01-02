@@ -86,11 +86,14 @@ bool isOwnCallsign(String call) {
 }
 
 /// The picture of [call], as a reference, or null when it has none known.
-MediaRef? stationPictureRef(String call) {
+/// [later]: for a list, which is drawn again when a picture is found
+/// ([XprsProfiles.pictureSeen]).
+MediaRef? stationPictureRef(String call, {bool later = false}) {
   if (isOwnCallsign(call)) {
     return MediaRef.parse(ProfileService.instance.activeProfile?.avatar ?? '');
   }
-  return XprsProfiles.instance.pictureFor(call);
+  final profiles = XprsProfiles.instance;
+  return later ? profiles.pictureSeen(call) : profiles.pictureFor(call);
 }
 
 /// The bytes of [call]'s picture, or null when none is here yet (asked for,
@@ -111,8 +114,10 @@ Uint8List? stationPictureOf(String call, {int maxBytes = 512 * 1024}) {
 
 /// The picture of [call] decoded at [px] pixels, or null when it has none
 /// here yet. Asks for a stranger's picture when [want] (a screen showing it).
-ImageProvider? stationAvatarImage(String call, {int px = 128, bool want = true}) {
-  final ref = stationPictureRef(call);
+/// [later] as [stationPictureRef] has it.
+ImageProvider? stationAvatarImage(String call,
+    {int px = 128, bool want = true, bool later = false}) {
+  final ref = stationPictureRef(call, later: later);
   if (ref == null) return null;
   final bytes = _bytesOf(ref.sha256);
   if (bytes == null) {
@@ -144,7 +149,7 @@ class StationAvatar extends StatelessWidget {
         builder: (context, _, _) {
           final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 2.0;
           final img =
-              stationAvatarImage(callsign, px: (size * dpr).ceil());
+              stationAvatarImage(callsign, px: (size * dpr).ceil(), later: true);
           final fb = fallback ?? GeneratedAvatar(seed: callsign, size: size);
           if (img == null) return fb;
           return ClipOval(
