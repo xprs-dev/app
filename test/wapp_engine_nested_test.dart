@@ -61,4 +61,40 @@ void main() {
       e.dispose();
     }
   }, skip: ready ? false : 'needs WASM_RUN_DART_DYNAMIC_LIBRARY');
+
+  test('what waits for a module comes in slices, and all of it comes',
+      () async {
+    final broker = WappEventBroker.instance;
+    final was = WappEventBroker.ownTurns;
+    WappEventBroker.ownTurns = true;
+    addTearDown(() => WappEventBroker.ownTurns = was);
+    final e = WappEngine(headless: true)
+      ..setAppId('slow')
+      ..grantedPermissions = HalPermission.all;
+    await e.load(_module);
+    e.init();
+    for (var i = 0; i < 6; i++) {
+      broker.publish('host', 'said', 'x');
+    }
+    final id = broker
+        .registeredEngines()
+        .firstWhere((id) => broker.queueDepth(id) == 6);
+    // Each event costs 10 ms, more than a slice.
+    final depths = <int>[];
+    broker
+      ..registerEngine('busy', onEvent: () {
+        final sw = Stopwatch()..start();
+        while (sw.elapsedMilliseconds < 10) {}
+      })
+      ..subscribe('busy', 'heard');
+    WappEventBroker.ownTurns = false; // its cost falls inside the call
+    while (broker.queueDepth(id) > 0) {
+      await Future<void>.delayed(Duration.zero);
+      depths.add(broker.queueDepth(id));
+    }
+    expect(depths.toSet(), containsAll([5, 4, 3, 2, 1, 0]),
+        reason: 'one a turn: $depths');
+    e.dispose();
+    broker.unregisterEngine('busy');
+  }, skip: ready ? false : 'needs WASM_RUN_DART_DYNAMIC_LIBRARY');
 }

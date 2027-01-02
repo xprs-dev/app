@@ -3814,8 +3814,15 @@ that each stop in the log could be laid over what ran inside it:
 | what it says of a file: a commit each, most of them saying again what stood there | the largest share | written together half a second later, a repeat not at all (`MediaRefIndex.flush`) |
 | who else has that file, read twice for each record | second | once, and not again for ten minutes (`XprsFileIndex`) |
 | whether a packet of our own is held already | third | `XprsArchive.holdsLater`, on the reading thread |
-| a message for several wapps: all of them in the turn of the packet | 102 ms | a turn for each (`WappEventBroker.ownTurns`) |
+| a message for several wapps: all of them in the turn of the packet | 102 ms | a turn for each, one timer after the other (`WappEventBroker.ownTurns`) |
 | how much mail of others is held, counted for each overheard frame | 4 percent | counted again only near the limit (`MeshStore._full`); decorations, `hears:` and asks wait for their signature check at the door |
+| **A wapp took all that waited for it in one call**: several messages of one moment in Chat | 150 and 164 ms | after 8 ms its queue says empty, the rest comes in the next turn (`WappEngine._sliceOver`) |
+| **A picture looked at** wrote down when, a commit each, and the next read began with nothing in memory | 70 of 250 ms | written together two seconds later (`MediaArchive.touch`) |
+| **Each letter typed** in a field saved all settings of the wapp | 117 ms | half a second after the last letter (`WappEngine.kvSetSoon`); several keys set in one call are saved once |
+| **The names in Chat**, read while its first picture is drawn | a third of that picture | `XprsProfiles.nickSeen`, as the pictures of a list |
+| **The counters of the archive**, read again after each batch of the writing thread | 60 ms | they come with its answer (`XprsArchive._apply`) |
+| **An act of a group sent on**: the identity and the acts of the group read here | part of 186 ms | `askLater` |
+| **The list of Mesh**: who can be browsed, asked at every comparison of the sort | 41 of 116 ms | once for each |
 | **Loading a wapp**: a hundred functions of the host linked in one turn | 107 ms | slices of 8 ms (`WappEngine.load`) |
 | **Chat read a room again that had been read ahead**: the clean-up of the start deleted something in it, and the whole answer was thrown away | 148 ms | a kept answer loses the rows that went, nothing else (`XprsArchive._dropRooms`) |
 | **Every declaration somebody ever made** was read to say who keeps their mail | 117 ms for one packet | the newest 32 without an end are kept (`XprsArchive._trimDecls`) |
@@ -3826,6 +3833,10 @@ that each stop in the log could be laid over what ran inside it:
 
 > **Preparing what is prepared already is work.** `IF NOT EXISTS` and a refused `ALTER`
 > take the lock of the file all the same. A store says which version it has.
+
+> **Two timers due together are one turn.** Dart runs all that are due one after the
+> other and lets nothing in between. What should give way starts the next timer when it
+> is done.
 
 > **A slice is as long as its longest statement.** `warmCoHeld` gave way every 8 ms,
 > after a statement of 350.

@@ -3280,6 +3280,11 @@ done; `watch/standstill.dart` watches the server itself.
 - `XprsArchive.hasExchangedLater(a, b)` (core): whether two callsigns ever wrote
   to each other, read on the reading thread of the archive; `hasExchanged` only
   where the answer is needed at once.
+- `WappEventBroker.wakeAgain(engineId)` (core): a turn of its own for a wapp, in one
+  chain with all others.
+- `WappEngine.kvSetSoon` (app): a setting that changes with every letter.
+- `XprsProfiles.nickSeen` / `pictureSeen` (core): name and picture for a list being
+  drawn; `revision` ticks when they are read.
 - `XprsArchive.holdsLater(id)` (core): is this packet held, answered by the reading
   thread; `wireById` only where the answer cannot wait.
 - `xprsWarmMetered(calls)` (core): which archives are on mobile data, looked up on

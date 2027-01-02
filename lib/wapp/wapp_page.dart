@@ -1131,11 +1131,13 @@ class _WappPageState extends State<WappPage>
     // (lib/people), else as they named themselves (t:identity).
     ChatViewField.nameOf ??= (c) =>
         PeopleBook.instance.nickFor(c) ??
-        XprsProfiles.instance.nickFor(c) ??
+        XprsProfiles.instance.nickSeen(c) ??
         XprsMonitor.instance.foreignNickOf(c);
     // And how far they are, from what they said of their own position.
     ChatViewField.distanceOf ??= XprsDistance.textTo;
     PeopleBook.instance.revision.addListener(_peopleChanged);
+    // And a name or picture read meanwhile (XprsProfiles.nickSeen).
+    XprsProfiles.instance.revision.addListener(_peopleChanged);
     WidgetsBinding.instance.addObserver(this);
     // Restore the selected feed tab SYNCHRONOUSLY, before the first build, so
     // ActivityFeed seeds its filter from the right value. If we waited for the
@@ -5387,6 +5389,7 @@ class _WappPageState extends State<WappPage>
       if (v is StationScreen) v.dispose();
     }
     PeopleBook.instance.revision.removeListener(_peopleChanged);
+    XprsProfiles.instance.revision.removeListener(_peopleChanged);
     for (final stop in List.of(_pendingOpens)) {
       stop();
     }
@@ -9976,7 +9979,7 @@ class _WappPageState extends State<WappPage>
     // The picture the station announced itself (XPRS.md 6.3.2) wins; the
     // NOSTR kind-0 note below is for stations that only speak NOSTR.
     final announced = stationAvatarImage(callsign, px: 256);
-    final announcedNick = XprsProfiles.instance.nickFor(callsign);
+    final announcedNick = XprsProfiles.instance.nickSeen(callsign);
     final meta = RnsService.instance.profileMetaFor(callsign);
     if (announced != null || (announcedNick ?? '').isNotEmpty) {
       final pic = (meta?['picture'] ?? '').toString();
@@ -13569,7 +13572,7 @@ class _WappFieldBindings implements GeoUiBindings {
     // terminal's) actually take effect. Without it, edits live only in
     // a host-side map the module never sees.
     if (value is String) {
-      _engine.kvSet(fieldName, value);
+      _engine.kvSetSoon(fieldName, value);
     } else if (value is num || value is bool) {
       _engine.kvSet(fieldName, value.toString());
     }

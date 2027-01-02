@@ -539,7 +539,21 @@ class WappEngine {
     } catch (_) {}
   }
 
+  /// What the page wrote while somebody types, saved once they pause: each
+  /// save is a commit of the encrypted profile (117 ms for a letter, TANK2).
+  Timer? _kvSoon;
+  bool _kvDue = false;
+
   void _saveKv() {
+    // Several keys set in one call of the module are saved once, when it
+    // returns ([_timedCall], [tick]).
+    if (_inModule > 0) {
+      _kvDue = true;
+      return;
+    }
+    _kvDue = false;
+    _kvSoon?.cancel();
+    _kvSoon = null;
     final storage = _storage;
     if (storage == null) return;
     // MERGE ONTO DISK, never replace it.
@@ -600,6 +614,16 @@ class WappEngine {
     _kvDeleted.remove(key);
     _kvWritten.add(key);
     _saveKv();
+  }
+
+  /// [kvSet] for a field somebody is typing in: readable at once, on disk half
+  /// a second after the last letter, with the next save, or at [dispose].
+  void kvSetSoon(String key, String value) {
+    _kv[key] = Uint8List.fromList(value.codeUnits);
+    _kvDeleted.remove(key);
+    _kvWritten.add(key);
+    _kvSoon?.cancel();
+    _kvSoon = Timer(const Duration(milliseconds: 500), _saveKv);
   }
 
   /// Delete a KV key directly, the host-side twin of `hal_kv_delete`.
@@ -2230,14 +2254,24 @@ class WappEngine {
       results: [ValueTy.i32],
     );
     final halEventAvailable = WasmFunction(
-      () => WappEventBroker.instance.availableSize(engineId),
+      () {
+        final size = WappEventBroker.instance.availableSize(engineId);
+        if (size == 0 || !_sliceOver) return size;
+        _eventsLeft = true; // the rest in a turn of its own ([handleEvent])
+        return 0;
+      },
       params: [],
       results: [ValueTy.i32],
     );
     final halEventRecv = WasmFunction(
       (int tPtr, int tLen, int dPtr, int dLen) {
+        if (_sliceOver) {
+          _eventsLeft = WappEventBroker.instance.queueDepth(engineId) > 0;
+          return 0;
+        }
         final ev = WappEventBroker.instance.recv(engineId);
         if (ev == null) return 0;
+        _eventsTaken++;
         // Null-terminate both buffers so C wapps can read them with
         // strlen(). Reserve one byte of each buffer for the null.
         final tWritten = _writeStr(tPtr, tLen - 1, ev.topic);
@@ -6067,6 +6101,7 @@ class WappEngine {
       f.call([]);
     } finally {
       _inModule--;
+      if (_kvDue && _inModule == 0) _saveKv();
     }
     WappCost.add(_appId ?? '?',
         export == 'module_handle_event' ? 'event' : export, sw.elapsedMicroseconds);
@@ -6096,6 +6131,7 @@ class WappEngine {
       _instance?.getFunction('module_tick')?.call([]);
     } finally {
       _inModule--;
+      if (_kvDue && _inModule == 0) _saveKv();
     }
     WappCost.add(_appId ?? '?', 'tick', sw.elapsedMicroseconds);
   }
@@ -6113,8 +6149,28 @@ class WappEngine {
       });
       return;
     }
-    _timedCall('module_handle_event');
+    _eventsTaken = 0;
+    _eventsLeft = false;
+    _slice = Stopwatch()..start();
+    try {
+      _timedCall('module_handle_event');
+    } finally {
+      _slice = null;
+    }
+    if (_eventsLeft) WappEventBroker.instance.wakeAgain(engineId);
   }
+
+  /// A module takes what waits for it in a loop, and all of it in one turn held
+  /// the thread that draws (164 ms for the messages of one moment in Chat,
+  /// TANK2). After [_sliceMs], and never before the first event, its queue says
+  /// empty; what is left comes in the next turn, in its order.
+  static const int _sliceMs = 8;
+  Stopwatch? _slice;
+  int _eventsTaken = 0;
+  bool _eventsLeft = false;
+  bool get _sliceOver =>
+      _eventsTaken > 0 && (_slice?.elapsedMilliseconds ?? 0) >= _sliceMs;
+
   void destroy() {
     _refuel();
     _instance?.getFunction('module_destroy')?.call([]);
@@ -6166,6 +6222,7 @@ class WappEngine {
 
   void dispose() {
     if (_loaded) { destroy(); _loaded = false; }
+    if (_kvSoon != null || _kvDue) _saveKv();
     // Free the instance itself. Its store held the 8 GiB of address space
     // the wapp's memory reserves; never freed, each page opened and closed
     // kept one, and after a day a phone could start no engine at all (the

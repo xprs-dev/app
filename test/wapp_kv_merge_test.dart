@@ -80,4 +80,18 @@ void main() {
     a.kvSet('k', '2');
     expect(onDisk()['k'], '2');
   });
+
+  test('a field being typed in is saved once, and never lost', () async {
+    final page = WappEngine(headless: true)..setStorage(storage);
+    for (final t in ['h', 'he', 'hel']) {
+      page.kvSetSoon('draft', t);
+    }
+    expect(page.kvGet('draft'), 'hel', reason: 'readable at once');
+    expect(onDisk()['draft'], isNull);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    expect(onDisk()['draft'], 'hel');
+    page.kvSetSoon('draft', 'hello');
+    page.dispose();
+    expect(onDisk()['draft'], 'hello', reason: 'closing saves what waits');
+  });
 }
