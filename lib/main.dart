@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'services/desktop_link.dart';
+import 'package:zx/src/format/zx/zx_lock.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform, kDebugMode, kProfileMode;
 import 'package:flutter/material.dart';
@@ -79,6 +80,7 @@ Future<void> main(List<String> args) async {
   // touches and the platform channels is this one.
   // A tenth of a second: what a person feels, and what the stall gate
   // fails on (tool/stall_gate.py). Lines are capped per minute.
+  ZxWriteLock.onWait = (p, ms) => LogService.instance.add('perf: waited ${ms}ms for ${p.split('/').last}');
   final watch =
       StallWatch(report: LogService.instance.add, thresholdMs: 100);
   runZonedGuarded(_boot, zoneSpecification: watch.spec, (error, stack) {
