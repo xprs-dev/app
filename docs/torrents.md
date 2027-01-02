@@ -1203,6 +1203,18 @@ content of a change is not given by its hash either. Somebody who was let into o
 only hears of no changes, which could name files of other folders. The price of having no
 archive: while neither the owner nor a moderator is reachable, nothing new is seen.
 
+**Between two real phones** (2027-01-02, one of them behind a repeater that lost 10 to 30
+percent of its packets) four faults of the door showed that no bench on one machine had:
+an address of an earlier installation was asked for ever (`StationWays`); a list whose first
+reading broke off was never read again (`_listOwed`); "not here", which a private torrent
+says to anybody asking in the open, ended the try (`CollectionDoor._wake`); and a path that
+led nowhere was kept (`stationPathFailed`). A door nobody opened is tried again after 1, 2, 4
+and 8 minutes. Measured then: the newest list after 5 s, a change of the owner seen after 6 s,
+a file added by a moderator at the owner after 33 s.
+
+**Removing a torrent kept in ZX** extracts first what lies nowhere else, or deletes it with
+the archives when the person says so (`leaveArchives`).
+
 **Two old faults of the terminal** showed with a folder of 120 files and more: looking up a
 name walked the list again for each row, which used up what a module may compute, and then
 the command waited for ever. Lookups go on from the last row now, and whoever waits is told
