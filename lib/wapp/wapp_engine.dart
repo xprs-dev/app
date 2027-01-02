@@ -5988,8 +5988,17 @@ class WappEngine {
     // runtime, and one that is not needed throws. The 270 of them were a good
     // part of what opening a wapp held the thread that draws for (100 to 256 ms
     // on TANK2, stall gate 2026-12-29).
+    //
+    // In slices: Devices declares a hundred, 107 ms in one turn (same place,
+    // 2027-01-02).
+    await Future<void>.delayed(Duration.zero);
     final declared = _declaredImports(module);
+    final slice = Stopwatch()..start();
     for (final imp in allImports) {
+      if (slice.elapsedMilliseconds >= 8) {
+        await Future<void>.delayed(Duration.zero);
+        slice.reset();
+      }
       if (!halImportAllowed(imp.name, _granted)) {
         _refusedImports.add(imp.name);
         continue;

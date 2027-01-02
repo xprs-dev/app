@@ -3806,7 +3806,10 @@ that each stop in the log could be laid over what ran inside it:
 | **The first packets off the internet**: may this person leave mail here, answered from every declaration they ever made | 250 of 337 ms | who stands is kept as the reading thread found it (`XprsArchive.hasActiveDecl`); whoever declared something since is looked up |
 | **A visit to an archive**: two signatures of its proof | 80 ms | `stationProofWarm` |
 | **A page opens while the one before goes back to the background**: two starts in one turn | 103 ms | a turn each |
-| **A state change reached Chat with all others of that moment**, and looking after the groups wrote every row again, changed or not, a commit each | 250 and 279 ms | one topic a turn (`CoreState._nextDue`); Chat looks first and writes what differs |
+| **A state change reached Chat with all others of that moment**, and looking after the groups wrote every row again, changed or not, a commit each | 250 and 279 ms | one topic a turn (`CoreState._nextDue`); Chat looks first and writes what differs, with one read for a group that needs nothing (`room_stands`) |
+| **The decoration handed to the archives**: for each, when hub1 was last heard and whether that archive is on mobile data, read anew | 76 of 116 ms | kept until an archive announces itself (`MeshService._announcedMs`); `xprsWarmMetered` on the reading thread |
+| **A receipt, and a station saying it keeps a message**: the signature checked where the packet is taken in | 110 ms for one | waits at the door for the crypto thread, as an identity does, in the order of its author (`PacketGateway._afterKey`) |
+| **Loading a wapp**: a hundred functions of the host linked in one turn | 107 ms | slices of 8 ms (`WappEngine.load`) |
 | **Chat read a room again that had been read ahead**: the clean-up of the start deleted something in it, and the whole answer was thrown away | 148 ms | a kept answer loses the rows that went, nothing else (`XprsArchive._dropRooms`) |
 | **Every declaration somebody ever made** was read to say who keeps their mail | 117 ms for one packet | the newest 32 without an end are kept (`XprsArchive._trimDecls`) |
 | **The people of a list**: name and picture of each read while it was drawn | 24 of 104 ms | `XprsProfiles.pictureSeen`: read on the reading thread, the list is told once |
